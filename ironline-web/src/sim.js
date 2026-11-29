@@ -1,5 +1,6 @@
 // 경기 시뮬레이션: 병사·무기·점령·병력·봇 AI. 렌더와 무관해서 Node 에서 그대로 돌려 시험할 수 있다.
-// 규칙과 수치는 이전(Godot) 판의 Sim.gd 와 같다. 30Hz 고정 틱.
+// 이전(Godot) 판 Sim.gd 의 규칙을 바탕으로 하지만 같지 않다: 점령·병력·티켓 흐름은 그대로이고, 피해 감쇠·탄 퍼짐·피격 판정 크기·이동 가속·정조준/장전 감속,
+// 병과·무기(카빈·산탄총)·능력은 이 판에서 새로 정했다. 30Hz 고정 틱.
 import { World, RNG, NPOINTS, POINT_R, POINT_X, POINT_Z } from './world.js';
 
 export const TICK = 1 / 30, GRAV = 17, WALK = 4.8, SPRINT = 5.8, JUMP = 5.6, EYE = 1.62, RADIUS = 0.38;
@@ -38,7 +39,7 @@ export class Unit {
     // 입력(사람은 키보드, 봇은 AI 가 채운다)
     this.moveX = 0; this.moveY = 0; this.jump = false; this.fire = false; this.reload = false; this.sprint = false; this.ads = false;
     this.trigger = false;
-    this.remote = false; this.inp = null; this.spawnN = 0;   // 원격 사람(다른 브라우저)이 조종하는 유닛
+    this.remote = false; this.inp = null; this.spawnN = 0; this.moveBudget = 2.2;   // 원격 사람(다른 브라우저)이 조종하는 유닛
     this.px = 0; this.py = 0; this.pz = 0; this.pyaw = 0;   // 직전 틱 상태(화면 보간용)
     // 봇
     this.target = -1; this.obj = -1; this.wp = { x: 0, z: 0 }; this.wpT = 0; this.thinkT = 0; this.stuckT = 0;
@@ -133,13 +134,20 @@ export class Sim {
   stepRemote(u, dt) {
     const i = u.inp;
     if (!i) return;
+    // 위치는 그쪽이 계산해 보낸 값이지만 그대로 믿지 않는다: 달리기 속도에 맞춘 이동 예산 안이어야 하고(패킷이 잠깐 끊겨도 따라잡을 만큼만 쌓임),
+    // 땅 밑이거나 하늘 높이거나 벽 안이면 무시한다. 어긋나면 클라이언트가 스냅샷의 위치로 되돌아온다.
+    u.moveBudget = Math.min(2.4, u.moveBudget + SPRINT * CLASSES[u.cls].speed * 1.1 * dt);
     if (i.sn === u.spawnN) {
-      const d = Math.hypot(i.x - u.x, i.z - u.z);
-      if (d < 12) { u.speedNow = Math.min(d / dt, 9); u.walkDist += d; u.x = i.x; u.y = i.y; u.z = i.z; }
+      const d = Math.hypot(i.x - u.x, i.z - u.z), g = this.world.heightAt(i.x, i.z);
+      if (d <= u.moveBudget && i.y >= g - 0.3 && i.y <= g + 3 && Math.abs(i.y - u.y) < 1.5 && this.world.blocked(i.x, i.z, RADIUS * 0.7, i.y) < -1e8) {
+        u.moveBudget -= d; u.speedNow = Math.min(d / dt, 9); u.walkDist += d; u.x = i.x; u.y = i.y; u.z = i.z;
+      }
       u.onGround = !!i.og;
     }
-    u.yaw = i.yaw; u.pitch = i.pitch; u.fire = !!i.fire; u.ads = !!i.ads; u.sprint = !!i.sp;
-    if (i.c >= 0 && i.c < CLASSES.length) u.loadout = i.c;   // 다음 출격부터 적용
+    if (Number.isFinite(i.yaw)) u.yaw = i.yaw;
+    if (Number.isFinite(i.pitch)) u.pitch = clamp(i.pitch, -1.5, 1.5);
+    u.fire = !!i.fire; u.ads = !!i.ads; u.sprint = !!i.sp;
+    if (Number.isInteger(i.c) && i.c >= 0 && i.c < CLASSES.length) u.loadout = i.c;   // 다음 출격부터 적용
     if (i.ab) { i.ab = 0; u.abil = true; }
     if (i.rl) { u.reload = true; i.rl = 0; }
     this.humanActions(u);

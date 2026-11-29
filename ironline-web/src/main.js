@@ -7,8 +7,8 @@ import { Models, Batch, scatter, modelNames, setDecorStyle } from './decor.js';
 import { UnitViews, PointViews, makeViewmodel, COL_A, COL_B } from './units.js';
 import { Fx } from './fx.js';
 import { Audio } from './audio.js';
-import { Hud } from './hud.js';
-import { Net, makeSnap, makeScore, applySnap } from './net.js';
+import { Hud, esc } from './hud.js';
+import { Net, makeSnap, makeScore, applySnap, cleanName } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -200,18 +200,20 @@ function applyBuilds(list) {
 // ---- 온라인: 자리 배정과 네트워크 콜백 ----
 let pendingWel = null;
 function pickSlot(want) {
-  const u0 = want >= 0 ? sim.units[want] : null;
+  const u0 = Number.isInteger(want) && want >= 0 && want < sim.units.length ? sim.units[want] : null;
   if (u0 && (u0.isBot || (u0.orphan > 0 && u0.remote))) return want;   // 같은 자리로 복귀(판 인계 직후 포함)
   const humans = [0, 0]; for (const u of sim.units) if (!u.isBot) humans[u.team]++;
-  const team = humans[0] <= humans[1] ? 0 : 1;
-  const cand = sim.units.filter((u) => u.team === team && u.isBot);
-  const dead = cand.filter((u) => !u.alive);
-  return (dead.length ? dead : cand)[0].id;
+  const order = humans[0] <= humans[1] ? [0, 1] : [1, 0];
+  for (const team of order) {   // 한 팀이 가득 차면 다른 팀으로, 둘 다 가득이면 -1
+    const cand = sim.units.filter((u) => u.team === team && u.isBot);
+    if (cand.length) { const dead = cand.filter((u) => !u.alive); return (dead.length ? dead : cand)[0].id; }
+  }
+  return -1;
 }
 function applyScore(m) {
   if (!m) return;
   m.k.forEach((v, i) => { sim.units[i].kills = v; }); m.d.forEach((v, i) => { sim.units[i].deaths = v; });
-  for (const id in m.names) sim.units[id].label = m.names[id];
+  for (const id in m.names) if (sim.units[id]) sim.units[id].label = cleanName(m.names[id]) || sim.units[id].label;
 }
 function netCallbacks() {
   return {
@@ -219,6 +221,7 @@ function netCallbacks() {
     // 판을 도는 쪽: 새 참가자에게 자리를 내주고 현재 상태를 통째로 보낸다
     hello: (pid, m) => {
       const id = pickSlot(m.want);
+      if (id < 0) return null;
       const u = sim.units[id];
       u.isBot = false; u.remote = true; u.inp = null; u.label = m.name || u.label; u.orphan = 0;
       const c = Math.max(0, Math.min(CLASSES.length - 1, m.w | 0));
@@ -341,7 +344,7 @@ function onEvents() {
       if (e.v === me.id) { hud.damage(); audio.hurt(); S.shake = Math.max(S.shake, 0.5); }
     } else if (e.t === 'kill') {
       const k = sim.units[e.k], v = sim.units[e.v];
-      hud.feed(`<b class="${k.team ? 'b' : 'a'}">${k.label}</b> ▸ ${WEAPONS[e.w].name}${e.head ? ' ◎' : ''} ▸ <b class="${v.team ? 'b' : 'a'}">${v.label}</b>`, '', k === me || v === me);
+      hud.feed(`<b class="${k.team ? 'b' : 'a'}">${esc(k.label)}</b> ▸ ${WEAPONS[e.w] ? WEAPONS[e.w].name : ''}${e.head ? ' ◎' : ''} ▸ <b class="${v.team ? 'b' : 'a'}">${esc(v.label)}</b>`, '', k === me || v === me);
       if (k === me) { audio.kill(); hud.message('처치', 900); S.stats.k0++; }
     } else if (e.t === 'cap') {
       const mine = e.o === 0, L = 'ABCDE'[e.i], p = sim.pts[e.i];
@@ -425,12 +428,13 @@ function placeCamera(alpha, dt) {
 }
 
 // ---- 루프 ----
-let lastT = performance.now(), stepSnd = 0, fps = 60, demoAcc = 0;
+let lastT = performance.now(), stepSnd = 0, fps = 60, demoAcc = 0, demoWarm = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   if (!S.running) {
+    if (demoWarm < 750) { for (let k = 0; k < 50; k++) sim.step(TICK); demoWarm += 50; }   // 로비 배경: 교전이 벌어진 상태를 프레임마다 조금씩 미리 돌린다
     demoAcc += dt; let k = 0;
     while (demoAcc >= TICK && k++ < 3) { sim.step(TICK); demoAcc -= TICK; if (sim.winner >= 0) sim.reset(32); }
     sim.events.length = 0;
@@ -539,8 +543,6 @@ setQuality(1);
 $('go').disabled = false; loadBar('출격');
 window.__game = { net: () => ({ role, humans: role === 'hub' ? net.humans : hubHumans, me: me && me.id, alive: me && me.alive, tickN, time: sim.time, units: sim.units.filter((u) => !u.isBot).map((u) => [u.id, u.label, u.remote ? 1 : 0]) }), sim, scene, camera, renderer, S, hud, fx, keys, get me() { return me; }, start, setView(x, z, yaw = 0, pitch = 0) { me.x = x; me.z = z; me.y = world.heightAt(x, z); me.yaw = yaw; me.pitch = pitch; S.prev = null; } };
 window.__ready = true;
-for (let i = 0; i < 30 * 25; i++) sim.step(TICK);   // 로비 배경: 이미 교전이 벌어진 상태에서 시작
-sim.events.length = 0;
 requestAnimationFrame(frame);
 show('menu');
 if (q.get('auto')) { if (q.get('qual')) $('qual').value = q.get('qual'); if (q.get('weapon')) S.loadout = +q.get('weapon'); if (q.get('bots')) $('per').value = q.get('bots'); start(); }

@@ -9,6 +9,20 @@ const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.goo
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 
+// ---- 상대가 보낸 값은 믿지 않고 모양과 범위를 확인해서 쓴다 ----
+export const cleanName = (s) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 12) : '');
+const num = (v, lo, hi, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+const int = (v, lo, hi, d = -1) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+export function cleanInput(m) {
+  if (!m || typeof m !== 'object') return null;
+  return {
+    x: num(m.x, -400, 400), y: num(m.y, -50, 100), z: num(m.z, -400, 400), yaw: num(m.yaw, -1e3, 1e3), pitch: num(m.pitch, -1.5, 1.5),
+    fire: m.fire ? 1 : 0, ads: m.ads ? 1 : 0, sp: m.sp ? 1 : 0, og: m.og ? 1 : 0, ab: m.ab ? 1 : 0, rl: m.rl ? 1 : 0,
+    c: int(m.c, 0, 63), sn: int(m.sn, 0, 1e9),
+  };
+}
+const RATE = 90;   // 한 연결이 1초에 보낼 수 있는 메시지 수(정상은 30)
+
 export class Net {
   constructor(opts = {}) {
     this.opts = opts;               // { host, port, secure, path } 비우면 PeerJS 기본 서버
@@ -72,24 +86,35 @@ export class Net {
 
   hubWire(c) {
     const pid = c.peer;
+    if (c.label !== 'r' && c.label !== 'u') { try { c.close(); } catch (e) { /* */ } return; }
     let rec = this.remotes.get(pid);
-    if (!rec) { rec = { r: null, u: null, unit: -1, last: performance.now(), name: '' }; this.remotes.set(pid, rec); }
-    rec[c.label === 'r' ? 'r' : 'u'] = c;
+    if (!rec) {
+      if (this.remotes.size >= MAX_HUMANS + 4) { try { c.close(); } catch (e) { /* */ } return; }   // 연결 수 제한
+      rec = { r: null, u: null, unit: -1, last: performance.now(), name: '', win: 0, cnt: 0 }; this.remotes.set(pid, rec);
+    }
+    if (rec[c.label]) { try { c.close(); } catch (e) { /* */ } return; }   // 같은 종류 연결은 하나만
+    rec[c.label] = c;
     c.on('data', (m) => this.hubData(pid, rec, m));
     c.on('close', () => { if (c.label === 'r') this.hubDrop(pid); });
     c.on('error', () => { /* 끊김은 close 에서 처리 */ });
   }
   hubData(pid, rec, m) {
-    rec.last = performance.now();
-    if (!m || !m.t) return;
+    const now = performance.now();
+    rec.last = now;
+    if (now - rec.win > 1000) { rec.win = now; rec.cnt = 0; }
+    if (++rec.cnt > RATE) return;                       // 너무 자주 보내면 버린다
+    if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     if (m.t === 'hi') {
-      if (this.remotes.size > MAX_HUMANS) { rec.r && rec.r.send({ t: 'wel', full: 1 }); return; }
-      const reply = this.cb.hello(pid, m);
+      if (rec.unit >= 0) return;                        // 한 연결은 자리를 하나만 가진다(반복 hi 무시)
+      let reply = null;
+      try {
+        if (this.remotes.size <= MAX_HUMANS) reply = this.cb.hello(pid, { name: cleanName(m.name), want: int(m.want, 0, 255), w: int(m.w, 0, 63, 0) });
+      } catch (e) { reply = null; }
       if (!reply) { rec.r && rec.r.send({ t: 'wel', full: 1 }); return; }
-      rec.unit = reply.id; rec.name = m.name || '';
+      rec.unit = reply.id; rec.name = cleanName(m.name);
       this.humans = this.remotes.size + 1;
       rec.r && rec.r.send(Object.assign({ t: 'wel' }, reply));
-    } else if (m.t === 'in') { if (rec.unit >= 0) this.cb.input(rec.unit, m); }
+    } else if (m.t === 'in') { if (rec.unit >= 0) { const c = cleanInput(m); if (c) this.cb.input(rec.unit, c); } }
     else if (m.t === 'bye') this.hubDrop(pid);
   }
   hubDrop(pid) {
