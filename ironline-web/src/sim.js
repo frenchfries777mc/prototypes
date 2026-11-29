@@ -487,6 +487,8 @@ export class Sim {
     if (!hit) { bx += this.rng.range(-1.6, 1.6); by += this.rng.range(-1, 0.6); bz += this.rng.range(-1.6, 1.6); }
     const dx = bx - ex, dy = by - ey, dz = bz - ez, dl = Math.hypot(dx, dy, dz);
     this.events.push({ t: 'shot', id: u.id, team: u.team, a: { x: ex + dx / dl * 0.9, y: ey - 0.15 + dy / dl * 0.9, z: ez + dz / dl * 0.9 }, b: { x: bx, y: by, z: bz }, hit, weapon: u.weapon, surface: hit ? 'body' : 'world' });
-    if (hit) this.damage(tgt, w.dmg * this.falloff(w, dist), u, false);
+    // 산탄총은 알갱이 수만큼 피해가 들어가되, 거리가 멀수록 맞는 알갱이가 줄어든다(사람이 쏠 때의 평균과 맞춘 값: 10m 95% → 25m 약 20% → 30m 이상 10%)
+    const pel = w.pellets ? w.pellets * clamp(0.95 - (dist - 10) * 0.05, 0.1, 0.95) : 1;
+    if (hit) this.damage(tgt, w.dmg * pel * this.falloff(w, dist), u, false);
   }
 }

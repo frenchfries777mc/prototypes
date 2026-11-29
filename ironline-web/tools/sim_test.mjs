@@ -29,5 +29,27 @@ check(kills > 20, '교전이 실제로 일어난다 (킬 ' + kills + ')');
 check(caps >= 2, '점령이 진행된다 (변화 ' + caps + ')');
 check(sim.winner >= 0, '경기가 끝난다');
 check(worst < 40, '틱 비용이 30Hz 예산(33ms) 안이다');
+// 봇 산탄총: 알갱이 수만큼 피해가 들어가야 한다(예전에는 한 발 피해 11만 들어가는 버그가 있었다)
+{
+  const s2 = new Sim(1, 2), A = s2.units[0], T = s2.units[2];
+  let spot = null;
+  for (let x = -60; x < 60 && !spot; x += 4) for (let z = -40; z < 40 && !spot; z += 4) {
+    const g = s2.world.heightAt(x, z), g2 = s2.world.heightAt(x + 30, z);
+    if (s2.world.los(x, g + 1.62, z, x + 30, g2 + 1.2, z)) spot = [x, z];
+  }
+  const dmgAt = (d) => {
+    A.alive = T.alive = true; A.isBot = true; A.weapon = 4; A.invT = T.invT = 0; A.x = spot[0]; A.z = spot[1]; A.y = s2.world.heightAt(A.x, A.z);
+    T.x = spot[0] + d; T.z = spot[1]; T.y = s2.world.heightAt(T.x, T.z);
+    let sum = 0, n = 0;
+    for (let i = 0; i < 600; i++) { T.hp = 100; T.alive = true; s2.events.length = 0; s2.botFire(A, T, d); for (const e of s2.events) if (e.t === 'hit') { sum += e.dmg; n++; } }
+    return n ? sum / n : 0;
+  };
+  check(spot !== null, '봇 산탄총 시험 위치를 찾았다');
+  if (spot) {
+    const near = dmgAt(8), far = dmgAt(30);
+    check(near >= 80, `봇 산탄총 8m 적중 피해 ${near.toFixed(0)} (알갱이 9발이 적용되어 80 이상)`);
+    check(far < 25, `봇 산탄총 30m 적중 피해 ${far.toFixed(0)} (먼 거리에서는 알갱이가 거의 안 맞아 25 미만)`);
+  }
+}
 console.log(fails ? `\n${fails}개 실패` : '\n모두 통과');
 process.exit(fails ? 1 : 0);
