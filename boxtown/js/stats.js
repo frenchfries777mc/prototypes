@@ -1,6 +1,7 @@
 // 내 기록과 오늘의 일거리. 숫자 몇 개를 브라우저에 저장해 두고, 하루마다 세 가지 일거리를 낸다.
 const KEY = 'boxtown.stats', DAY = 'boxtown.daily';
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+import { readJSON, isNumMap, isPlain } from './util.js';
+const load = (k, d) => (k === KEY ? readJSON(k, isNumMap, d) : readJSON(k, (v) => isPlain(v) && typeof v.date === 'string' && Array.isArray(v.picks) && v.picks.every((i) => Number.isInteger(i) && i >= 0 && i < POOL.length) && Array.isArray(v.base) && v.base.every((n) => typeof n === 'number') && Array.isArray(v.done), d));
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 무시 */ } };
 
 // 일거리 후보: [기록 이름, 목표, 문구, 보상]

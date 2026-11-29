@@ -1,5 +1,6 @@
 // 가게에서 파는 물건과 음식, 그리고 가방. 산 것은 가방에 담기고, B(또는 🎒 버튼)로 가방을 열어 쓴다.
 import { Panel } from './panel.js';
+import { readJSON, isNumMap, has } from './util.js';
 const won = (n) => n.toLocaleString('ko-KR');
 const BAG_MAX = 16;
 // 이름, 값, 효과 종류, 효과 크기, 설명
@@ -27,14 +28,16 @@ export class Bag {
   constructor({ player, jobs, health, interiors, garage, weapons, police }) {
     Object.assign(this, { player, jobs, health, interiors, garage, weapons, police });
     this.items = {}; this.speedT = 0; this.jumpT = 0;
-    try { this.items = JSON.parse(localStorage.getItem('boxtown.bag') || '{}') || {}; } catch (e) { /* 무시 */ }
-    for (const k of Object.keys(this.items)) if (!ITEMS[k] || !(this.items[k] > 0)) delete this.items[k];
+    this.items = readJSON('boxtown.bag', isNumMap, {});
+    for (const k of Object.keys(this.items)) if (!has(ITEMS, k) || !(this.items[k] > 0)) delete this.items[k];
     addEventListener('keydown', (e) => { if (e.code === 'KeyB' && !e.repeat) this.toggle(); });
     document.getElementById('btnBag').addEventListener('click', () => this.toggle());
     this.buff = document.getElementById('buff');
   }
   count() { return Object.values(this.items).reduce((a, b) => a + b, 0); }
   save() { try { localStorage.setItem('boxtown.bag', JSON.stringify(this.items)); } catch (e) { /* 무시 */ } }
+  // 내 가게에서는 20% 싸다.
+  price(shop, k) { return Math.round(ITEMS[k][1] * (this.shops ? this.shops.discount(shop) : 1)); }
   // ----- 가게 -----
   shop() {
     const d = this.interiors.inside, r = d && this.interiors.rooms[d.room];
@@ -50,11 +53,12 @@ export class Bag {
     this.note = '';
     Panel.show({
       title: SHOP_NAME[s], note: () => this.note || `산 것은 가방에 담겨요 (${this.count()}/${BAG_MAX}). B로 꺼내 써요`,
-      items: () => MENUS[s].map((k) => ({ id: k, label: ITEMS[k][0], sub: `${ITEMS[k][4]} · ${won(ITEMS[k][1])}원`, state: 'buy' })),
+      items: () => [...(this.shops ? this.shops.entries(s) : []), ...MENUS[s].map((k) => ({ id: k, label: ITEMS[k][0], sub: `${ITEMS[k][4]} · ${won(this.price(s, k))}원`, state: 'buy' }))],
       pick: (k) => {
+        if (k.startsWith('shop:')) { this.note = (this.shops && this.shops.pick(s, k)) || ''; return; } // 내 가게로 사거나 운영하기
         if (!MENUS[s].includes(k)) return;
         if (this.count() >= BAG_MAX) { this.note = '가방이 가득 찼어요'; return; }
-        if (!this.jobs.spend(ITEMS[k][1])) { this.note = '돈이 모자라요'; return; }
+        if (!this.jobs.spend(this.price(s, k))) { this.note = '돈이 모자라요'; return; }
         this.items[k] = (this.items[k] || 0) + 1; this.save(); this.note = `${ITEMS[k][0]}을(를) 담았어요`;
         if (this.weapons.sfx.ctx) this.weapons.sfx.play('pop');
       },

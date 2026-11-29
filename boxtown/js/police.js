@@ -381,7 +381,8 @@ export class Police {
     if (this.catchT > (P.vehicle ? 2.2 : 1.3)) { this.arrest(); el.hidden = true; this.siren(false); return; }
     el.hidden = false;
     el.classList.toggle('flash', !hidden);
-    el.innerHTML = '★'.repeat(this.level) + '☆'.repeat(3 - this.level) + `<small>${hidden ? '따돌리는 중…' : this.catchT > 0.2 ? '붙잡히는 중!' : nearest < 1e8 ? `경찰 ${Math.round(nearest)}m` : '경찰 출동 중'}</small>`;
+    const html = '★'.repeat(this.level) + '☆'.repeat(3 - this.level) + `<small>${hidden ? '따돌리는 중…' : this.catchT > 0.2 ? '붙잡히는 중!' : nearest < 1e8 ? `경찰 ${Math.round(nearest)}m` : '경찰 출동 중'}</small>`;
+    if (html !== this.hudHtml) { this.hudHtml = html; el.innerHTML = html; } // 문구가 바뀔 때만 다시 쓴다(프레임마다 DOM을 새로 만들지 않게)
     this.siren(nearest < 110);
   }
 

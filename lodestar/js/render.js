@@ -27,6 +27,7 @@ var R = (function () {
     resize();
   }
   function resize() {
+    tiles.clear(); tileB = null;
     dpr = Math.min(2, window.devicePixelRatio || 1);
     var w = cv.clientWidth || 1, h = cv.clientHeight || 1;
     cw = Math.round(w * dpr); ch = Math.round(h * dpr);
@@ -60,33 +61,83 @@ var R = (function () {
     for (var i = 1; i < s.pts.length; i++) c.lineTo(s.pts[i][0], s.pts[i][1]);
     c.lineWidth = s.hw * 2 + extra; c.stroke();
   }
-  function terrain(c, mini) {
+  /* 도형이 bb([x0,y0,x1,y1]) 와 겹치는지. 선 굵기·가장자리 덧칠(최대 +70)을 감안해 넉넉히 잡는다. */
+  function shapeBB(s) {
+    if (s._bb) return s._bb;
+    var m = 120, x0, y0, x1, y1, i;
+    if (s.c) { x0 = s.c[0] - s.r - m; y0 = s.c[1] - s.r - m; x1 = s.c[0] + s.r + m; y1 = s.c[1] + s.r + m; }
+    else {
+      x0 = y0 = 1e9; x1 = y1 = -1e9;
+      for (i = 0; i < s.pts.length; i++) { x0 = Math.min(x0, s.pts[i][0]); x1 = Math.max(x1, s.pts[i][0]); y0 = Math.min(y0, s.pts[i][1]); y1 = Math.max(y1, s.pts[i][1]); }
+      x0 -= s.hw + m; y0 -= s.hw + m; x1 += s.hw + m; y1 += s.hw + m;
+    }
+    return (s._bb = [x0, y0, x1, y1]);
+  }
+  function inBB(s, bb) { var b = shapeBB(s); return b[2] >= bb[0] && b[0] <= bb[2] && b[3] >= bb[1] && b[1] <= bb[3]; }
+  function terrain(c, mini, bb) {
     var sh = MAP.shapes, i;
+    function sk(s, extra) { if (!bb || inBB(s, bb)) strokeShape(c, s, extra); }
     c.lineCap = 'round'; c.lineJoin = 'round';
     c.strokeStyle = c.fillStyle = mini ? '#31474a' : C.edge;
-    for (i = 0; i < sh.length; i++) strokeShape(c, sh[i], mini ? 110 : 70);
+    for (i = 0; i < sh.length; i++) sk(sh[i], mini ? 110 : 70);
     var col = { path: C.path, camp: C.camp, lane: C.lane, base: C.lane, pit: C.pit };
     if (mini) col = { path: '#4a6062', camp: '#4a6062', lane: '#667c76', base: '#667c76', pit: '#3d6a7c' };
     var order = ['path', 'camp', 'pit', 'lane', 'base'];
     for (var o = 0; o < order.length; o++) {
       c.strokeStyle = c.fillStyle = col[order[o]];
-      for (i = 0; i < sh.length; i++) if (sh[i].kind === order[o]) strokeShape(c, sh[i], mini ? 60 : 0);
+      for (i = 0; i < sh.length; i++) if (sh[i].kind === order[o]) sk(sh[i], mini ? 60 : 0);
     }
     c.globalAlpha = 0.82;
     c.strokeStyle = mini ? '#2f7e9c' : C.river;
-    for (i = 0; i < sh.length; i++) if (sh[i].kind === 'river') strokeShape(c, sh[i], mini ? 40 : -30);
+    for (i = 0; i < sh.length; i++) if (sh[i].kind === 'river') sk(sh[i], mini ? 40 : -30);
     if (!mini) {
       c.globalAlpha = 0.35; c.strokeStyle = C.river2;
-      for (i = 0; i < sh.length; i++) if (sh[i].kind === 'river') strokeShape(c, sh[i], -300);
+      for (i = 0; i < sh.length; i++) if (sh[i].kind === 'river') sk(sh[i], -300);
       c.globalAlpha = 0.5; c.strokeStyle = C.road;
-      for (i = 0; i < sh.length; i++) if (sh[i].kind === 'lane') strokeShape(c, sh[i], -300);
+      for (i = 0; i < sh.length; i++) if (sh[i].kind === 'lane') sk(sh[i], -300);
     }
     c.globalAlpha = 1;
     for (var T = 0; T < 2; T++) {
-      var b = MAP.BASE[T], g = c.createRadialGradient(b.x, b.y, 100, b.x, b.y, 950);
+      var b = MAP.BASE[T];
+      if (bb && (b.x + 950 < bb[0] || b.x - 950 > bb[2] || b.y + 950 < bb[1] || b.y - 950 > bb[3])) continue;
+      var g = c.createRadialGradient(b.x, b.y, 100, b.x, b.y, 950);
       g.addColorStop(0, T ? 'rgba(255,107,94,0.20)' : 'rgba(79,224,210,0.20)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = g; c.beginPath(); c.arc(b.x, b.y, 950, 0, 6.2832); c.fill();
     }
+  }
+
+  /* 정적 지형 캐시.
+     지형은 바뀌지 않는데 예전에는 매 프레임 도형 전부를 여러 패스로 stroke 했다(프레임당 약 100회, DPR 2 풀스크린에서 비쌈).
+     이제 월드를 TT 크기 타일로 나눠, 화면에 보이는 타일만 한 번씩 오프스크린 캔버스에 그려 두고 이후에는 drawImage 로 복사한다.
+     - 확대 배율이 바뀌면 캐시 배율 단계(CB 배씩)가 바뀔 때만 다시 만든다(그 사이에는 ±5% 안에서 늘려 그린다).
+     - 이웃 타일은 정수 화면 좌표의 경계를 공유하게 그려서 이음매와 이중 합성이 생기지 않는다.
+     - 캐시는 최근에 쓴 타일 TMAX 개까지만 둔다. */
+  var TT = 512, TMAX = 56, CB = 1.1, LOGCB = Math.log(1.1), tiles = new Map(), tileB = null;
+  function getTile(tx, ty, px) {
+    var key = tx + ',' + ty, t = tiles.get(key);
+    if (t) { tiles.delete(key); tiles.set(key, t); return t; }
+    t = document.createElement('canvas'); t.width = t.height = px;
+    var g = t.getContext('2d'), k = px / TT;
+    g.setTransform(k, 0, 0, k, -tx * TT * k, -ty * TT * k);
+    terrain(g, false, [tx * TT, ty * TT, (tx + 1) * TT, (ty + 1) * TT]);
+    tiles.set(key, t);
+    if (tiles.size > TMAX) tiles.delete(tiles.keys().next().value);
+    return t;
+  }
+  function drawTerrain(x0, y0, x1, y1, shx, shy) {
+    var b = Math.round(Math.log(S) / LOGCB);
+    if (b !== tileB) { tiles.clear(); tileB = b; }
+    var px = Math.ceil(TT * Math.pow(CB, b)), pad = 24 / S;
+    var ax = Math.max(0, Math.floor((x0 - pad) / TT)), bx = Math.min(Math.floor((MAP.W - 1) / TT), Math.floor((x1 + pad) / TT));
+    var ay = Math.max(0, Math.floor((y0 - pad) / TT)), by = Math.min(Math.floor((MAP.H - 1) / TT), Math.floor((y1 + pad) / TT));
+    var ox = cw / 2 - cam.x * S + shx, oy = ch / 2 - cam.y * S + shy, tx, ty;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (ty = ay; ty <= by; ty++) for (tx = ax; tx <= bx; tx++) {
+      var sx0 = Math.round(ox + tx * TT * S), sy0 = Math.round(oy + ty * TT * S);
+      var sx1 = Math.round(ox + (tx + 1) * TT * S), sy1 = Math.round(oy + (ty + 1) * TT * S);
+      ctx.drawImage(getTile(tx, ty, px), 0, 0, px, px, sx0, sy0, sx1 - sx0, sy1 - sy0);
+    }
+    ctx.setTransform(S, 0, 0, S, ox, oy);
   }
 
   function drawTrees(x0, y0, x1, y1) {
@@ -394,7 +445,7 @@ var R = (function () {
     ctx.fillStyle = C.forest; ctx.fillRect(0, 0, cw, ch);
     ctx.setTransform(S, 0, 0, S, cw / 2 - cam.x * S + shx, ch / 2 - cam.y * S + shy);
     var x0 = cam.x - cw / 2 / S, x1 = cam.x + cw / 2 / S, y0 = cam.y - ch / 2 / S, y1 = cam.y + ch / 2 / S;
-    terrain(ctx, false);
+    drawTerrain(x0, y0, x1, y1, shx, shy);
     /* 우물 */
     for (var T = 0; T < 2; T++) {
       var f = MAP.FOUNT[T], col = T === me ? C.ally : C.enemy;

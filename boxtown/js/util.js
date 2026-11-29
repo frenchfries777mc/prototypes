@@ -115,3 +115,19 @@ export function flatMat(name, hex, scene, opts = {}) {
   if (opts.alpha !== undefined) m.alpha = opts.alpha;
   return m;
 }
+
+// ----- 저장 데이터 읽기: JSON.parse한 값을 그대로 믿지 않는다(깨졌거나 손으로 고친 값이 와도 게임이 죽지 않게). -----
+export const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+export const isNumMap = (v) => isPlain(v) && Object.keys(v).every((k) => typeof v[k] === 'number' && isFinite(v[k]));
+export const isStrArr = (v, max = 400) => Array.isArray(v) && v.length <= max && v.every((x) => typeof x === 'string' && x.length < 64);
+// 저장소에서 키를 읽어 check를 통과하면 그 값을, 아니면(없음·깨짐·모양 다름) fallback을 돌려준다.
+export function readJSON(key, check, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const v = JSON.parse(raw);
+    return check(v) ? v : fallback;
+  } catch (e) { return fallback; }
+}
+// 그 자신의 속성인지 본다("constructor", "__proto__" 같은 상속 이름이 허용 목록을 통과하지 못하게).
+export const has = (obj, key) => !!obj && typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);

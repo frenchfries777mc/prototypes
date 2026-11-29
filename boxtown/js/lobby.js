@@ -47,7 +47,7 @@ export class Lobby {
     let tries = 0;
     const wait = () => {
       if (!this.open) return;
-      const g = window.__game;
+      const g = this.game;
       if ((g && g.ready0) || tries > 12) this.freeze(); else { tries++; this.armT = setTimeout(wait, 150); }
     };
     this.armT = setTimeout(wait, 450);
@@ -63,14 +63,14 @@ export class Lobby {
       this.el.style.backgroundImage = `url(${BG})`; this.el.classList.add('still');
       this.frozen = true; this.slim(false);
       requestAnimationFrame(() => setTimeout(() => { if (this.frozen) this.loop.stop(); }, 60));
-      this.musicT = setInterval(() => { const g = window.__game; if (g) g.music.update(0.1); }, 100); // 음악은 계속 돌본다
+      this.musicT = setInterval(() => { const g = this.game; if (g) g.music.update(0.1); }, 100); // 음악은 계속 돌본다
     };
     im.onload = go; im.onerror = () => { this.freezing = false; }; // 그림을 못 받으면 살아 있는 화면을 그대로 쓴다
     im.src = BG;
   }
   // 살아 있는 화면을 쓰는 동안(얼리기 전, 옷장, 같이 하기)은 그림자를 몇 프레임에 한 번만 다시 그리고 마을 시뮬레이션을 쉰다.
   slim(on) {
-    const sm = window.__game && window.__game.csm && window.__game.csm.getShadowMap();
+    const sm = this.game && this.game.csm && this.game.csm.getShadowMap();
     if (sm) sm.refreshRate = on ? 3 : 1;
   }
   thaw() {
@@ -119,7 +119,7 @@ export class Lobby {
     }).join('')}</div>`;
   }
   raceRows() {
-    const R = window.__game && window.__game.race;
+    const R = this.game && this.game.race;
     if (!R || !R.courses.length) return '';
     const rows = R.courses.map((c) => { const b = R.data[c.id]; const m = b ? { gold: '🥇', silver: '🥈', bronze: '🥉', '': '' }[R.medalOf(c, b.t)] : ''; const f = (t) => { const mm = Math.floor(t / 60); return `${mm}:${(t - mm * 60) < 10 ? '0' : ''}${(t - mm * 60).toFixed(1)}`; }; return `<span>${c.name}</span><b>${b ? f(b.t) + ' ' + m : '—'}</b>`; }).join('');
     return `<div class="text"><b>🏁 서킷 레이스 최고 기록</b></div><div class="text rec">${rows}</div>`;
@@ -140,11 +140,11 @@ export class Lobby {
       panel = `<div class="sheet multi"><h3>👥 같이 하기</h3>
         <label>내 이름<input id="mpName" maxlength="12" value="${esc(N.name)}" ${N.mode ? 'disabled' : ''}></label>
         ${N.on ? `<div class="code"><small>방 코드 (친구에게 알려 주세요)</small><b>${N.code}</b><button data-act="mcopy">${this.copied ? '복사됨!' : '복사'}</button></div><ul class="who">${who}</ul>
-          <p class="tip">게임 중 T 또는 Enter로 채팅해요. 주민·경찰·일거리는 각자 따로 돌아가요.</p><button data-act="mleave" class="danger">방 나가기</button>`
+          <p class="tip">게임 중 T 또는 Enter로 채팅해요. 주민·경찰·일거리는 각자 따로 돌아가요. 방 안에서는 늘 PvP가 켜져 있어서 친구끼리 서로 공격할 수 있어요(건물 안과 막 일어난 뒤 3초는 안전). 판매장 동쪽 투기장에서는 경기를 열 수 있어요.</p><button data-act="mleave" class="danger">방 나가기</button>`
         : N.mode ? `<p class="tip">${esc(N.status || '연결하는 중…')}</p><button data-act="mleave" class="danger">그만두기</button>`
         : `<button data-act="mhost" class="primary">방 만들기</button>
-          <div class="join"><input id="mpCode" maxlength="5" placeholder="방 코드" value="${esc(this.codeDraft || '')}" autocapitalize="characters" autocomplete="off"><button data-act="mjoin" class="primary">들어가기</button></div>
-          ${N.status ? `<p class="tip warn">${esc(N.status)}</p>` : '<p class="tip">한 사람이 방을 만들고, 나머지는 코드로 들어와요. 최대 8명.</p>'}`}
+          <div class="join"><input id="mpCode" maxlength="6" placeholder="방 코드" value="${esc(this.codeDraft || '')}" autocapitalize="characters" autocomplete="off"><button data-act="mjoin" class="primary">들어가기</button></div>
+          ${N.status ? `<p class="tip warn">${esc(N.status)}</p>` : '<p class="tip">한 사람이 방을 만들고, 나머지는 여섯 글자 코드로 들어와요. 최대 8명.</p>'}`}
         <button data-act="back" class="back">닫기</button></div>`;
     }
     else if (this.panel === 'credits') panel = `<div class="sheet"><h3>🎵 크레딧</h3><div class="text">
@@ -155,7 +155,8 @@ export class Lobby {
       <span>지금까지 번 돈</span><b>${won(s('earned'))}원</b><span>해낸 일</span><b>${won(s('jobs'))}번</b><span>혼내 준 불량배</span><b>${won(s('kos'))}명</b>
       <span>경찰 따돌리기</span><b>${won(s('escapes'))}번</b><span>붙잡힘</span><b>${won(s('arrests'))}번</b><span>병원 신세</span><b>${won(s('downs'))}번</b>
       <span>기차 탄 횟수</span><b>${won(s('rides'))}번</b><span>가진 치장품</span><b>${this.wardrobe.owned.size}개</b><span>내 집</span><b>${this.interiors.owned.size}채</b>
-      <span>레이스 완주</span><b>${won(s('races'))}번</b><span>레이스 금메달</span><b>${won(s('golds'))}개</b></div>
+      <span>레이스 완주</span><b>${won(s('races'))}번</b><span>레이스 금메달</span><b>${won(s('golds'))}개</b>
+      <span>PvP 처치</span><b>${won(s('pvpKills'))}명</b><span>PvP 쓰러짐</span><b>${won(s('pvpDeaths'))}번</b><span>투기장 우승</span><b>${won(s('arenaWins'))}번</b></div>
       <div class="text"><b>🏅 일 평판 <small>(단계마다 벌이 +5%, 2단계부터 단골 팁)</small></b>${this.repRows()}</div>
       ${this.raceRows()}
       <button data-act="back" class="back">닫기</button></div>`;

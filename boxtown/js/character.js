@@ -294,7 +294,8 @@ export class Character {
     for (const m of this.cheeks) m.setEnabled(!look.grim);
     this.swagger = !!look.grim; // 어깨를 흔들며 건들건들 걷는다
     const add = (slot, parent) => {
-      for (const p of (PARTS[slot][look[slot]] || PARTS[slot][slot === 'head' ? 'hair' : 'none'])) {
+      const key = Object.prototype.hasOwnProperty.call(PARTS[slot], look[slot]) ? look[slot] : slot === 'head' ? 'hair' : 'none'; // 상속 이름("constructor")이 부품 목록으로 쓰이지 않게
+      for (const p of PARTS[slot][key]) {
         const m = this.part(slot, p[0], p[1], p[2], p[3], col(p[4]), parent, p[5], p[6], p[7]);
         if (p[8]) m.rotation.x = p[8];
         if (p[9]) m.rotation.z = p[9] * Math.sign(p[5] || 1);
