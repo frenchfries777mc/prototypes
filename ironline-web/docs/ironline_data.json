@@ -1,7 +1,7 @@
 {
  "meta": {
   "source": "ironline-web/src (main)",
-  "note": "모든 수치는 코드를 실행해 계산. 거리 감쇠는 fall0 이후 선형으로 사거리 끝에서 45%까지."
+  "note": "모든 수치는 코드를 실행해 계산(봇 산탄총 수정 PR #101 반영). 거리 감쇠는 fall0 이후 선형으로 사거리 끝에서 45%까지."
  },
  "constants": {
   "TICK": 0.03333333333333333,
@@ -847,12 +847,12 @@
     "still": {
      "hitProb": 0.215,
      "interval": 2.32,
-     "dps": 0.9
+     "dps": 5.9
     },
     "moving": {
      "hitProb": 0.151,
      "interval": 2.32,
-     "dps": 0.7
+     "dps": 4.1
     }
    },
    "30": {
@@ -920,59 +920,59 @@
  "botSim": {
   "games": 60,
   "perTeam": 32,
-  "avgMinutes": 5.18,
+  "avgMinutes": 5.06,
   "endReasons": {
-   "적 병력 소진": 56,
-   "시간 종료 · 거점 우세": 4
+   "적 병력 소진": 59,
+   "시간 종료 · 거점 우세": 1
   },
   "events": {
-   "heal": 92.2,
-   "build": 129.7,
-   "unbuild": 121.7,
-   "cap": 3.4,
-   "shot": 15108.6,
-   "kill": 361.9
+   "heal": 93.2,
+   "build": 137.6,
+   "unbuild": 129.6,
+   "cap": 3.5,
+   "shot": 15285.3,
+   "kill": 364.1
   },
   "classes": [
    {
     "name": "돌격병",
-    "units": 1026,
-    "winRate": 50,
-    "kills": 5.31,
-    "deaths": 5.72,
-    "kd": 0.93
+    "units": 987,
+    "winRate": 48.2,
+    "kills": 5.45,
+    "deaths": 5.76,
+    "kd": 0.95
    },
    {
     "name": "소총수",
-    "units": 848,
-    "winRate": 50.4,
-    "kills": 6.32,
-    "deaths": 5.59,
-    "kd": 1.13
+    "units": 868,
+    "winRate": 50.7,
+    "kills": 6.17,
+    "deaths": 5.68,
+    "kd": 1.09
    },
    {
     "name": "기관총수",
-    "units": 856,
-    "winRate": 48.8,
-    "kills": 5.88,
-    "deaths": 5.72,
-    "kd": 1.03
+    "units": 794,
+    "winRate": 49.6,
+    "kills": 6.08,
+    "deaths": 5.76,
+    "kd": 1.05
    },
    {
     "name": "의무병",
-    "units": 601,
-    "winRate": 51.9,
-    "kills": 5.84,
-    "deaths": 5.56,
+    "units": 652,
+    "winRate": 48.8,
+    "kills": 5.81,
+    "deaths": 5.55,
     "kd": 1.05
    },
    {
     "name": "공병",
-    "units": 509,
-    "winRate": 49.1,
-    "kills": 4.62,
-    "deaths": 5.63,
-    "kd": 0.82
+    "units": 539,
+    "winRate": 54.2,
+    "kills": 4.65,
+    "deaths": 5.62,
+    "kd": 0.83
    }
   ]
  }
