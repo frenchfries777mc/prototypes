@@ -102,21 +102,28 @@ export class MapView {
       this.diamond(ctx, x, y, S * 0.04, '#ffd84a');
     }
     this.arrow(ctx, S / 2, S / 2, I.yaw, S * 0.065);
-    if (this.open) this.drawFull();
+    if (this.open) { this.fullT = (this.fullT || 0) - 0.1; if (this.fullT <= 0) { this.fullT = 0.2; this.drawFull(); } } // 큰 지도는 초당 5번만 갱신한다
   }
   drawFull() {
     const cv = this.full, I = this.info();
     const size = Math.floor(Math.min(innerWidth, innerHeight) * 0.9), dpr = Math.min(devicePixelRatio || 1, 2);
     if (cv.width !== size * dpr) { cv.width = cv.height = size * dpr; cv.style.width = cv.style.height = size + 'px'; }
     const ctx = cv.getContext('2d'), k = cv.width / W;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.img, 0, 0, cv.width, cv.height);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    for (const p of PLACES) {
-      ctx.font = `${p.big ? 900 : 700} ${(p.big ? 15 : 11.5) * dpr}px "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
-      ctx.lineWidth = 3.5 * dpr; ctx.strokeStyle = 'rgba(22,34,58,0.85)'; ctx.fillStyle = p.big ? '#ffe98a' : '#fff';
-      ctx.strokeText(p.name, mx(p.x) * k, mz(p.z) * k); ctx.fillText(p.name, mx(p.x) * k, mz(p.z) * k);
+    // 바뀌지 않는 바탕(지도 그림과 지명)은 한 번만 그려 두고 매번 붙여 넣는다.
+    if (!this.base || this.base.width !== cv.width) {
+      const b = (this.base = document.createElement('canvas')); b.width = b.height = cv.width;
+      const bc = b.getContext('2d');
+      bc.imageSmoothingEnabled = true;
+      bc.drawImage(this.img, 0, 0, b.width, b.height);
+      bc.textAlign = 'center'; bc.textBaseline = 'middle'; bc.lineJoin = 'round';
+      for (const p of PLACES) {
+        bc.font = `${p.big ? 900 : 700} ${(p.big ? 15 : 11.5) * dpr}px "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+        bc.lineWidth = 3.5 * dpr; bc.strokeStyle = 'rgba(22,34,58,0.85)'; bc.fillStyle = p.big ? '#ffe98a' : '#fff';
+        bc.strokeText(p.name, mx(p.x) * k, mz(p.z) * k); bc.fillText(p.name, mx(p.x) * k, mz(p.z) * k);
+      }
     }
+    ctx.drawImage(this.base, 0, 0);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     for (const p of I.pads) {
       const x = mx(p.x) * k, y = mz(p.z) * k;
       ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(x, y, 4 * dpr, 0, 7); ctx.fill(); ctx.lineWidth = 1.5 * dpr; ctx.strokeStyle = '#fff'; ctx.stroke();

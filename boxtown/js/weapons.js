@@ -2,7 +2,7 @@
 // 주민은 체력이 다하면 하늘로 날아가 별이 되고(잠시 뒤 돌아온다), 차는 연기 → 불길 → 폭발 순서로 망가진다. 피는 없다.
 import { stats } from './stats.js';
 import { spark } from './jobs.js';
-import { flatMat, clamp, damp } from './util.js';
+import { flatMat, clamp, damp, readJSON, isStrArr } from './util.js';
 import { SEA } from './terrain.js';
 const B = window.BABYLON;
 
@@ -97,7 +97,7 @@ export class Weapons {
     // ----- 화면 표시 -----
     // 처음에는 주먹뿐이다. 나머지는 사거나 빼앗아서 얻는다.
     this.owned = new Set(['fist']);
-    try { const saved = JSON.parse(localStorage.getItem('boxtown.weapons') || '[]').filter((id) => id !== 'fist' && WEAPONS.some((w) => w.id === id)); if (saved.length) this.owned.add(saved[saved.length - 1]); } catch (e) { /* 무시 */ }
+    { const saved = readJSON('boxtown.weapons', (v) => isStrArr(v, 12), []).filter((id) => id !== 'fist' && WEAPONS.some((w) => w.id === id)); if (saved.length) this.owned.add(saved[saved.length - 1]); }
     residents.onDefeat = (n) => { if (n.kind === 'thug') stats.bump('kos'); if (n.kind === 'thug') this.unlock('bat', '불량배에게서', '빼앗았어요'); else if (n.kind === 'soldier') this.unlock('rifle', '군인에게서', '빼앗았어요'); else if (n.kind === 'cop') this.unlock('pistol', '경찰관에게서', '빼앗았어요'); };
     this.renderBar();
     this.select(0);
@@ -342,44 +342,52 @@ export class Weapons {
     for (const m of meshes) { m.material = this.burnt; m.useVertexColors = false; }
   }
 
+  // 차 연기·불: 내구도가 다 떨어져 터진 차에만 만들고, 부활하거나 고쳐져서 멀쩡해지면 바로 치운다.
+  // (예전에는 조금만 다쳐도 입자 장치 둘을 만들어 두고 부활할 때만 치웠고, 프레임마다 색과 벡터를 새로 만들었다.)
+  makeCarFx() {
+    const mk = (cap) => { const p = new B.ParticleSystem('carFx', cap, this.scene); p.particleTexture = spark(this.scene); p.emitter = new B.Vector3(); p.updateSpeed = 0.016; p.emitRate = 0; p.start(); return p; };
+    const smoke = mk(140), fire = mk(180);
+    smoke.minEmitBox = new B.Vector3(-0.4, 0, -0.4); smoke.maxEmitBox = new B.Vector3(0.4, 0.3, 0.4);
+    smoke.color1 = new B.Color4(0.12, 0.12, 0.14, 0.65); smoke.color2 = new B.Color4(0.084, 0.084, 0.084, 0.5); // 터진 차의 짙은 연기
+    smoke.colorDead = new B.Color4(0.4, 0.4, 0.42, 0); smoke.minSize = 0.9; smoke.maxSize = 2.6; smoke.minLifeTime = 1; smoke.maxLifeTime = 2.4;
+    smoke.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; smoke.gravity = new B.Vector3(0.5, 2.6, 0); smoke.direction1 = new B.Vector3(-0.3, 1.5, -0.3); smoke.direction2 = new B.Vector3(0.3, 3, 0.3); smoke.minEmitPower = 0.5; smoke.maxEmitPower = 1.4;
+    fire.minEmitBox = new B.Vector3(-0.55, 0, -0.6); fire.maxEmitBox = new B.Vector3(0.55, 0.4, 0.6);
+    fire.color1 = new B.Color4(1, 0.75, 0.2, 1); fire.color2 = new B.Color4(1, 0.35, 0.08, 1); fire.colorDead = new B.Color4(0.4, 0.05, 0, 0);
+    fire.minSize = 0.6; fire.maxSize = 1.7; fire.minLifeTime = 0.25; fire.maxLifeTime = 0.7; fire.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+    fire.gravity = new B.Vector3(0, 6, 0); fire.direction1 = new B.Vector3(-0.4, 1.5, -0.4); fire.direction2 = new B.Vector3(0.4, 4, 0.4); fire.minEmitPower = 0.5; fire.maxEmitPower = 1.5;
+    return { smoke, fire };
+  }
+  dropCarFx(c) {
+    const fx = this.carFx.get(c);
+    if (!fx) return;
+    fx.smoke.dispose(false); fx.fire.dispose(false); this.carFx.delete(c);
+  }
   carEffects(dt) {
     for (const c of this.garage.cars) {
-      if (c.hp >= 100 && !c.dead) continue;
-      let fx = this.carFx.get(c);
-      if (!fx) {
-        const mk = (cap) => { const p = new B.ParticleSystem('carFx', cap, this.scene); p.particleTexture = spark(this.scene); p.emitter = new B.Vector3(); p.updateSpeed = 0.016; p.emitRate = 0; p.start(); return p; };
-        const smoke = mk(140), fire = mk(180);
-        smoke.minEmitBox = new B.Vector3(-0.4, 0, -0.4); smoke.maxEmitBox = new B.Vector3(0.4, 0.3, 0.4);
-        smoke.colorDead = new B.Color4(0.4, 0.4, 0.42, 0); smoke.minSize = 0.9; smoke.maxSize = 2.6; smoke.minLifeTime = 1; smoke.maxLifeTime = 2.4;
-        smoke.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; smoke.gravity = new B.Vector3(0.5, 2.6, 0); smoke.direction1 = new B.Vector3(-0.3, 1.5, -0.3); smoke.direction2 = new B.Vector3(0.3, 3, 0.3); smoke.minEmitPower = 0.5; smoke.maxEmitPower = 1.4;
-        fire.minEmitBox = new B.Vector3(-0.55, 0, -0.6); fire.maxEmitBox = new B.Vector3(0.55, 0.4, 0.6);
-        fire.color1 = new B.Color4(1, 0.75, 0.2, 1); fire.color2 = new B.Color4(1, 0.35, 0.08, 1); fire.colorDead = new B.Color4(0.4, 0.05, 0, 0);
-        fire.minSize = 0.6; fire.maxSize = 1.7; fire.minLifeTime = 0.25; fire.maxLifeTime = 0.7; fire.blendMode = B.ParticleSystem.BLENDMODE_ADD;
-        fire.gravity = new B.Vector3(0, 6, 0); fire.direction1 = new B.Vector3(-0.4, 1.5, -0.4); fire.direction2 = new B.Vector3(0.4, 4, 0.4); fire.minEmitPower = 0.5; fire.maxEmitPower = 1.5;
-        this.carFx.set(c, (fx = { smoke, fire }));
-      }
-      // 연기와 불은 보닛 위에서 난다.
-      const at = c.pos.add(c.up.scale(Math.min(c.height * 0.62, 1.2))).add(c.fwd.scale(c.zc + c.length * 0.28));
-      fx.smoke.emitter.copyFrom(at); fx.fire.emitter.copyFrom(at);
-      const burning = c.hp < 35 && !c.dead;
-      const dark = c.hp < 35 ? 0.12 : 0.55;
-      fx.smoke.color1 = new B.Color4(dark, dark, dark + 0.02, 0.65); fx.smoke.color2 = new B.Color4(dark * 0.7, dark * 0.7, dark * 0.7, 0.5);
-      // 연기와 불은 내구도가 다 떨어져 터졌을 때만 난다(망가져 가는 중에는 나지 않는다).
-      fx.smoke.emitRate = c.dead ? 16 : 0;
-      fx.fire.emitRate = c.dead ? (c.respawnT > 8 ? 60 : 0) : 0;
-      if (c.dead) {
-        c.respawnT -= dt;
-        if (c.respawnT <= 0) {
-          for (const [m, mat, vc] of c.paint) { m.material = mat; m.useVertexColors = vc; }
-          c.dead = false; c.hp = 100; c.fuse = undefined;
-          c.reset(c.home.pos.x, c.home.pos.y + 0.4, c.home.pos.z, null);
-          fx.smoke.dispose(false); fx.fire.dispose(false); this.carFx.delete(c);
-          this.emit('star', c.home.pos.x, c.home.pos.y + 1, c.home.pos.z, 30);
+      if (c.hp >= 100 && !c.dead) { if (this.carFx.has(c)) this.dropCarFx(c); continue; }
+      if (!c.dead) {
+        if (this.carFx.has(c)) this.dropCarFx(c); // 터진 뒤 고쳐졌다면 치운다
+        if (c.hp <= 0) { // 불이 붙은 채 잠깐 버티다가 터진다.
+          c.fuse = c.fuse === undefined ? 2.2 : c.fuse - dt;
+          if (c.fuse <= 0) this.blow(c);
         }
-      } else if (c.hp <= 0) {
-        // 불이 붙은 채 잠깐 버티다가 터진다.
-        c.fuse = c.fuse === undefined ? 2.2 : c.fuse - dt;
-        if (c.fuse <= 0) this.blow(c);
+        continue;
+      }
+      let fx = this.carFx.get(c);
+      if (!fx) this.carFx.set(c, (fx = this.makeCarFx()));
+      // 연기와 불은 보닛 위에서 난다(새 벡터를 만들지 않고 값만 쓴다).
+      const k = Math.min(c.height * 0.62, 1.2), f = c.zc + c.length * 0.28;
+      const ex = c.pos.x + c.up.x * k + c.fwd.x * f, ey = c.pos.y + c.up.y * k + c.fwd.y * f, ez = c.pos.z + c.up.z * k + c.fwd.z * f;
+      fx.smoke.emitter.set(ex, ey, ez); fx.fire.emitter.set(ex, ey, ez);
+      fx.smoke.emitRate = 16;
+      fx.fire.emitRate = c.respawnT > 8 ? 60 : 0;
+      c.respawnT -= dt;
+      if (c.respawnT <= 0) {
+        for (const [m, mat, vc] of c.paint) { m.material = mat; m.useVertexColors = vc; }
+        c.dead = false; c.hp = 100; c.fuse = undefined;
+        c.reset(c.home.pos.x, c.home.pos.y + 0.4, c.home.pos.z, null);
+        this.dropCarFx(c);
+        this.emit('star', c.home.pos.x, c.home.pos.y + 1, c.home.pos.z, 30);
       }
     }
   }

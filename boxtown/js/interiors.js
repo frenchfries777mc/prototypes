@@ -1,7 +1,7 @@
 // 건물 내부와 내 집 마련.
 // 건물 모델은 속이 막혀 있어서, 문 앞에서 E를 누르면 하늘 높이 따로 지어 둔 방으로 옮겨 간다(나올 때는 들어간 문 앞으로).
 // 방은 상자로 짓는다: 바닥·벽·천장 + 가구 목록.
-import { flatMat, rng } from './util.js';
+import { flatMat, rng, readJSON, isStrArr } from './util.js';
 import { SITES } from './world.js';
 import { Character, randomLook } from './character.js';
 const B = window.BABYLON;
@@ -373,8 +373,7 @@ export function buildInteriors(h) {
     return d;
   });
 
-  let owned = new Set();
-  try { owned = new Set(JSON.parse(localStorage.getItem('boxtown.houses') || '[]')); } catch (e) { /* 저장소를 못 쓰는 환경 */ }
+  const owned = new Set(readJSON('boxtown.houses', isStrArr, []));
   const paint = () => homes.forEach((d) => { d.board.material = owned.has(d.id) ? mine : forSale; });
   paint();
   const save = (key, v) => { try { localStorage.setItem(key, v); } catch (e) { /* 무시 */ } };

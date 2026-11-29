@@ -1,25 +1,30 @@
 // 멀티플레이: 방 코드로 모여 서로의 캐릭터, 옷차림, 탈것, 채팅, 공격을 주고받는다.
 // 방장에게 모두가 붙는 별 모양 연결이다(방장이 받은 것을 나머지에게 돌린다). 연결은 PeerJS(WebRTC)를 쓴다.
 // 주민, 지나다니는 차, 경찰, 직업은 저마다 자기 화면에서 따로 돌아간다. 기차와 신호등만 방장 기준으로 맞춘다.
-import { Character, LOOKS } from './character.js';
+import { Character, LOOKS, PARTS } from './character.js';
+import { has } from './util.js';
 import { CAR_MASK } from './vehicles.js';
 const B = window.BABYLON;
 
 const PEER_JS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const PREFIX = 'boxtown-v1-';
-const MAX_PLAYERS = 8, SEND_HZ = 12, DELAY = 0.13; // 다른 사람은 0.13초 전 모습을 부드럽게 이어 그린다
+// 종류별 허용량: [초당, 모아 둘 수]. 위치 소식은 넉넉히, 채팅·폭발 같은 무거운 것은 짧게.
+const LIMITS = { s: [30, 40], chat: [1.5, 3], fx: [5, 8], fxall: [3, 4], hit: [20, 30], dmg: [300, 500], g: [6, 10], look: [1, 3], kl: [0.4, 2] };
+const MAX_PLAYERS = 8, MAX_CONNS = 12, SEND_HZ = 12, DELAY = 0.13; // 다른 사람은 0.13초 전 모습을 부드럽게 이어 그린다
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const newCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+const CODE_LEN = 6; // 32^6 ≈ 10억 가지
+// 추측하기 어렵도록 암호용 난수로 만든다(Math.random은 예측할 수 있다).
+const newCode = () => { const a = new Uint32Array(CODE_LEN); (globalThis.crypto || window.crypto).getRandomValues(a); return Array.from(a, (v) => CODE_CHARS[v % CODE_CHARS.length]).join(''); };
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const num = (v) => typeof v === 'number' && isFinite(v);
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
-// 남이 보낸 옷차림은 그대로 믿지 않는다: 색은 색 형식만, 나머지는 짧은 글자만 받는다.
+// 남이 보낸 옷차림은 그대로 믿지 않는다: 색은 색 형식만, 나머지는 알려진 항목 이름만 받는다.
 function cleanLook(l) {
   const out = { ...LOOKS.courier, face: 'none', neck: 'none', back: 'none' };
   if (!l || typeof l !== 'object') return out;
   for (const k of ['skin', 'shirt', 'pants', 'shoes', 'hat', 'brim']) if (typeof l[k] === 'string' && HEX.test(l[k])) out[k] = l[k];
-  for (const k of ['head', 'face', 'neck', 'back']) if (typeof l[k] === 'string' && /^[a-z]{1,16}$/.test(l[k])) out[k] = l[k];
+  for (const k of ['head', 'face', 'neck', 'back']) if (typeof l[k] === 'string' && has(PARTS[k], l[k])) out[k] = l[k]; // 알려진 항목만("constructor" 같은 상속 이름이 통과하지 못하게)
   return out;
 }
 const cleanName = (n) => (typeof n === 'string' ? n.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12) : '') || '손님';
@@ -27,7 +32,7 @@ const cleanName = (n) => (typeof n === 'string' ? n.replace(/[\u0000-\u001f<>]/g
 // ----- 연결 방식 둘: PeerJS(진짜), BroadcastChannel(같은 브라우저 안에서 시험용) -----
 // 공통 모양: open(), sendTo(id, msg), all(msg, except), close(). 이벤트: onOpen, onPeer(id), onMsg(id, msg), onGone(id), onFail(문구)
 class PeerLink {
-  constructor(code, host) { this.code = code; this.host = host; this.conns = new Map(); }
+  constructor(code, host) { this.code = code; this.host = host; this.conns = new Map(); this.seq = 0; this.opening = 0; }
   async open() {
     if (!window.Peer) await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = PEER_JS; s.onload = ok; s.onerror = () => bad(new Error('연결 도구를 불러오지 못했어요')); document.head.appendChild(s); });
     const peer = (this.peer = this.host ? new window.Peer(PREFIX + this.code) : new window.Peer());
@@ -41,7 +46,13 @@ class PeerLink {
       this.wire(c, 'host', () => this.onOpen());
       setTimeout(() => { if (!c.open && !this.closed) this.onFail('방에 들어가지 못했어요(시간 초과)'); }, 12000);
     });
-    if (this.host) peer.on('connection', (c) => this.wire(c, c.peer, () => this.onPeer(c.peer)));
+    // 손님 번호는 방장이 직접 붙인다. 손님이 고른 PeerJS 이름을 번호로 쓰면 'host' 같은 예약 이름으로 방장 행세를 할 수 있다.
+    if (this.host) peer.on('connection', (c) => {
+      if (this.conns.size + this.opening >= MAX_CONNS) { try { c.close(); } catch (e) { /* 무시 */ } return; }
+      const id = 'p' + (++this.seq); this.opening++;
+      this.wire(c, id, () => { this.opening = Math.max(0, this.opening - 1); this.onPeer(id); });
+      setTimeout(() => { if (!c.open) { this.opening = Math.max(0, this.opening - 1); try { c.close(); } catch (e) { /* 무시 */ } } }, 10000);
+    });
     peer.on('disconnected', () => { if (!this.closed) { try { peer.reconnect(); } catch (e) { /* 무시 */ } } });
   }
   wire(c, id, opened) {
@@ -52,6 +63,7 @@ class PeerLink {
   }
   sendTo(id, msg) { const c = this.conns.get(id); if (c && c.open) { try { c.send(msg); } catch (e) { /* 끊기는 중 */ } } }
   all(msg, except) { for (const [id, c] of this.conns) if (id !== except && c.open) { try { c.send(msg); } catch (e) { /* 끊기는 중 */ } } }
+  kick(id) { const c = this.conns.get(id); this.conns.delete(id); if (c) { try { c.close(); } catch (e) { /* 무시 */ } } }
   close() { this.closed = true; try { this.peer && this.peer.destroy(); } catch (e) { /* 무시 */ } }
 }
 class LocalLink {
@@ -61,7 +73,7 @@ class LocalLink {
     ch.onmessage = (e) => {
       const m = e.data;
       if (m.to && m.to !== this.me) return;
-      if (m.c === 'hi' && this.host) { this.peers.add(m.from); ch.postMessage({ to: m.from, from: 'host', c: 'ok' }); this.onPeer(m.from); }
+      if (m.c === 'hi' && this.host) { if (typeof m.from !== 'string' || !/^g[a-z0-9]{1,8}$/.test(m.from)) return; this.peers.add(m.from); ch.postMessage({ to: m.from, from: 'host', c: 'ok' }); this.onPeer(m.from); }
       else if (m.c === 'ok' && !this.host) { this.peers.add('host'); this.onOpen(); }
       else if (m.c === 'bye') { if (this.peers.delete(m.from)) this.onGone(m.from); }
       else if (m.d && this.peers.has(m.from)) this.onMsg(m.from, m.d);
@@ -71,6 +83,7 @@ class LocalLink {
     addEventListener('pagehide', () => this.close());
   }
   sendTo(id, msg) { if (this.peers.has(id)) this.ch.postMessage({ to: id, from: this.me, d: msg }); }
+  kick(id) { this.peers.delete(id); }
   all(msg, except) { for (const id of this.peers) if (id !== except) this.sendTo(id, msg); }
   close() { if (this.closed) return; this.closed = true; try { this.ch.postMessage({ from: this.me, c: 'bye' }); this.ch.close(); } catch (e) { /* 무시 */ } }
 }
@@ -109,7 +122,7 @@ class Remote {
     if (two) { draw(text, 44, 'rgba(255,255,255,.95)', '#16223a', 40); draw(nm, 120, nameBg, '#fff', 34); } else draw(text, 112, nameBg, '#fff', 42);
     this.tex.update();
   }
-  speak(text) { this.say = text; this.sayT = 6; this.drawTag(); }
+  speak(text) { const now = performance.now(); if (now - (this.lastSay || 0) < 700) return; this.lastSay = now; this.say = text; this.sayT = 6; this.drawTag(); } // 말풍선(그림판)은 너무 자주 다시 그리지 않는다
   // 받은 모습을 쌓아 두었다가 조금 늦게 이어 그린다.
   push(m, now) {
     if (!Array.isArray(m.p) || m.p.length !== 3 || !m.p.every(num) || !num(m.h)) return;
@@ -213,6 +226,7 @@ export class Net {
     this.seat = { seat: new B.Vector3(), r: null }; // 친구 차에 얻어 탈 때의 자리
     // scene, assets, player, character, wardrobe, weapons, health, train, traffic, addShadow, local(시험용 연결)
     this.mode = null; this.code = ''; this.id = ''; this.status = ''; this.link = null; this.remotes = new Map(); this.sendT = 0; this.worldT = 0; this.swingN = 0; this.swingWas = 0; this.log = [];
+    this.buckets = new Map(); this.hitAt = new Map();
     this.name = '';
     try { this.name = localStorage.getItem('boxtown.name') || ''; } catch (e) { /* 무시 */ }
     if (!this.name) this.name = '박스' + Math.floor(100 + Math.random() * 900);
@@ -230,15 +244,16 @@ export class Net {
     this.mode = 'host'; this.ready = false; this.code = newCode(); this.id = 'host'; this.status = '방을 만드는 중…'; this.changed();
     const link = (this.link = this.local ? new LocalLink(this.code, true) : new PeerLink(this.code, true));
     link.onOpen = () => { this.ready = true; this.status = ''; this.say(`방을 만들었어요. 코드 ${this.code}`); this.changed(); };
-    link.onPeer = () => {}; // 인사(hello)가 오면 그때 들인다
+    // 인사(hello)가 오면 그때 들인다. 8초 안에 인사가 없는 연결은 끊는다.
+    link.onPeer = (id) => setTimeout(() => { if (this.link === link && !this.remotes.has(id)) link.kick(id); }, 8000);
     link.onMsg = (id, m) => this.fromGuest(id, m);
     link.onGone = (id) => this.drop(id, true);
     link.onFail = (why) => { if (this.link !== link) return; if (why === 'taken' && tries < 4) return this.host(tries + 1); this.fail(why === 'taken' ? '방을 만들지 못했어요. 다시 해 보세요' : why); };
     try { await link.open(); } catch (e) { if (this.link === link) this.fail(e.message); }
   }
   async join(code) {
-    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-    if (code.length !== 5) { this.status = '방 코드는 다섯 글자예요'; this.changed(); return; }
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN);
+    if (code.length !== CODE_LEN) { this.status = '방 코드는 여섯 글자예요'; this.changed(); return; }
     this.leave(true);
     this.mode = 'guest'; this.ready = false; this.code = code; this.status = '방에 들어가는 중…'; this.changed();
     const link = (this.link = this.local ? new LocalLink(code, false) : new PeerLink(code, false));
@@ -254,7 +269,7 @@ export class Net {
   leave(quiet) {
     if (this.link) { this.link.close(); this.link = null; }
     for (const r of this.remotes.values()) r.dispose();
-    this.remotes.clear();
+    this.remotes.clear(); this.buckets.clear(); this.hitAt.clear();
     if (this.player.riding === this.seat) this.getOff();
     const was = this.mode; this.mode = null; this.ready = false; this.code = '';
     if (!quiet) { this.status = ''; if (was) this.say('방에서 나왔어요'); this.changed(); }
@@ -273,7 +288,7 @@ export class Net {
     const r = this.remotes.get(id);
     if (!r) return;
     this.say(`${r.name} 님이 나갔어요`);
-    r.dispose(); this.remotes.delete(id);
+    r.dispose(); this.remotes.delete(id); this.buckets.delete(id);
     if (tell && this.mode === 'host') this.link.all({ t: 'leave', i: id });
     this.changed();
   }
@@ -291,7 +306,12 @@ export class Net {
     }
     if (!this.remotes.has(id)) return;
     m.i = id; // 보낸 사람은 연결로 정한다(남인 척 못 하게)
-    if (m.t === 'hit') { if (m.to === 'host') this.gotHit(m); else if (this.remotes.has(m.to)) this.link.sendTo(m.to, m); return; }
+    if (!this.allow(id, this.kindOf(m))) return; // 보낸 사람마다 종류별로 초당 횟수를 제한한다(방장이 걸러서 나머지가 한꺼번에 느려지지 않게)
+    if (m.t === 'hit') {
+      if (m.to === 'host') this.gotHit(m);
+      else if (this.remotes.has(m.to) && this.vetHit(id, m.to, +m.d)) this.link.sendTo(m.to, m);
+      return;
+    }
     this.apply(m);
     if (m.t === 's' || m.t === 'look' || m.t === 'chat' || m.t === 'fx' || m.t === 'g') this.link.all(m, id);
   }
@@ -300,15 +320,38 @@ export class Net {
     this.hostHeard = performance.now() / 1000;
     if (m.t === 'welcome') {
       this.id = m.you; this.ready = true; this.status = '';
-      for (const p of m.peers || []) this.add(p.i, p.name, p.look);
+      for (const p of (Array.isArray(m.peers) ? m.peers : []).slice(0, MAX_PLAYERS)) if (p && typeof p.i === 'string' && p.i.length < 32) this.add(p.i, p.name, p.look);
       this.say(`방 ${this.code}에 들어왔어요`);
       this.applyWorld(m.w); this.changed();
     } else if (m.t === 'full') this.fail('방이 가득 찼어요');
-    else if (m.t === 'join') this.add(m.i, m.name, m.look);
+    else if (m.t === 'join') { if (typeof m.i === 'string' && m.i.length < 32 && m.i !== this.id && this.remotes.size < MAX_PLAYERS) this.add(m.i, m.name, m.look); }
     else if (m.t === 'leave') this.drop(m.i, false);
     else if (m.t === 'w') this.applyWorld(m.w);
-    else if (m.t === 'hit') this.gotHit(m);
-    else this.apply(m);
+    else if (m.t === 'hit') { if (this.allow('in:' + m.i, 'hit')) this.gotHit(m); }
+    else if (this.allow('in:' + m.i, this.kindOf(m))) this.apply(m);
+  }
+  // ----- 받는 양 제한과 검증 -----
+  kindOf(m) { return m.t === 'g' && m.k === 'kl' ? 'kl' : m.t; }
+  // 토큰 버킷: [초당 채워지는 수, 한 번에 모아 둘 수]
+  allow(id, kind, cost = 1) {
+    const L = LIMITS[kind]; if (!L) return true;
+    const now = performance.now() / 1000;
+    let b = this.buckets.get(id); if (!b) this.buckets.set(id, (b = {}));
+    let t = b[kind]; if (!t) t = b[kind] = { n: L[1], at: now };
+    t.n = Math.min(L[1], t.n + (now - t.at) * L[0]); t.at = now;
+    if (t.n < cost) return false;
+    t.n -= cost; return true;
+  }
+  myId() { return this.mode === 'host' ? 'host' : this.id; }
+  posOf(id) { if (id === this.myId()) return this.player.feet; const r = this.remotes.get(id); return r && r.seen ? (r.car ? r.car.root.position : r.pos) : null; }
+  // PvP 피해가 말이 되는지: 둘 다 PvP 상태이고, 거리가 무기 사거리 안이고, 보낸 사람이 한꺼번에 낼 수 있는 피해 안인지.
+  vetHit(from, to, d) {
+    if (!(d > 0 && d <= 150)) return false;
+    const a = this.posOf(from), b = this.posOf(to);
+    if (!a || !b || Math.hypot(a.x - b.x, a.z - b.z) > 460) return false; // 가장 먼 무기(저격 420m)에 여유
+    const ra = this.remotes.get(from), rb = to === this.myId() ? null : this.remotes.get(to);
+    if (!ra || !ra.pvp || (rb && !rb.pvp)) return false;
+    return this.allow('dmg:' + from, 'dmg', d);
   }
   apply(m) {
     const r = this.remotes.get(m.i);
@@ -319,7 +362,7 @@ export class Net {
     else if (m.t === 'chat' && typeof m.text === 'string') { const text = m.text.replace(/[\u0000-\u001f]/g, ' ').slice(0, 80); if (text.trim()) { r.speak(text); this.say(text, r.name); } }
     else if (m.t === 'fx' && Array.isArray(m.p) && m.p.every(num) && this.weapons) {
       const far = Math.hypot(m.p[0] - this.player.feet.x, m.p[2] - this.player.feet.z);
-      if (far > 220) return;
+      if (far > 220 || !this.allow('all', 'fxall')) return; // 폭발은 모두를 합쳐서도 초당 몇 번까지만
       if (m.k === 'boom') { this.weapons.emit('boom', m.p[0], m.p[1] + 0.5, m.p[2], 110); this.weapons.emit('puff', m.p[0], m.p[1] + 1, m.p[2], 40); if (far < 140) this.weapons.sfx.play('boom'); }
       else if (m.k === 'shot') { this.weapons.emit('spark', m.p[0], m.p[1], m.p[2], 8); if (far < 90) this.weapons.sfx.play('shot'); }
     }
@@ -356,6 +399,7 @@ export class Net {
   // PvP: 방 안에서는 늘 켜져 있다(둘 다 PvP 상태일 때만 피해가 간다).
   hit(r, dmg, dx, dz) {
     if (!this.pvpOn || !r.pvp) return;
+    if (this.pvp) this.pvp.noteDealt(r.id, dmg);
     const m = { t: 'hit', to: r.id, d: Math.round(dmg), x: r2(dx), z: r2(dz) };
     if (this.mode === 'host') { m.i = 'host'; this.link.sendTo(r.id, m); } else this.send(m);
   }
@@ -369,6 +413,7 @@ export class Net {
     if (!d || P.inside || P.jailed) return; // 건물 안이나 감옥에서는 맞지 않는다
     const from = this.remotes.get(m.i);
     if (!this.pvpOn || !from || !from.pvp) return; // 방 밖이거나, 쏜 사람이 PvP 상태가 아니면 무시
+    if (!this.vetHit(m.i, this.myId(), d)) return; // 거리·피해량이 말이 되지 않으면 무시
     if (this.pvp && this.pvp.shielded()) return; // 막 일어난 뒤 3초는 보호
     if (P.vehicle) { P.vehicle.hp -= d * 0.5; P.shake = Math.max(P.shake, 0.4); if (this.pvp) this.pvp.combatT = 8; return; }
     if (this.pvp) this.pvp.hurtBy(m.i, d, dx, dz); else this.health.hurt(d * 0.8, dx, dz, 'player', 3);

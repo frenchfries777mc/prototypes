@@ -10,11 +10,12 @@ const ITEMS = [['loungeSofa', '소파', 900], ['loungeChair', '안락의자', 60
   ['lampRoundFloor', '스탠드', 400], ['pottedPlant', '화분', 300], ['plantSmall1', '작은 화분', 150], ['rugRectangle', '네모 깔개', 400], ['rugRound', '둥근 깔개', 400], ['bench', '벤치', 400], ['speaker', '스피커', 800], ['radio', '라디오', 400], ['bear', '곰 인형', 1200], ['toilet', '변기', 500], ['bathroomSink', '세면대', 500], ['trashcan', '휴지통', 100], ['coatRackStanding', '옷걸이', 300]];
 const PRICE = Object.fromEntries(ITEMS.map((i) => [i[0], i[2]]));
 
+import { readJSON, isPlain } from './util.js';
 export class Furnish {
   constructor({ assets, player, jobs, interiors }) {
     Object.assign(this, { assets, player, jobs, interiors });
     this.data = {}; this.meshes = new Map(); this.shownRoom = null;
-    try { this.data = JSON.parse(localStorage.getItem('boxtown.furn') || '{}') || {}; } catch (e) { /* 무시 */ }
+    this.data = readJSON('boxtown.furn', isPlain, {});
     addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat) this.toggle(); });
     document.getElementById('btnFurn').addEventListener('click', () => this.toggle());
   }

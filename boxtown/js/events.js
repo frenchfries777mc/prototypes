@@ -4,7 +4,7 @@
 import { spark } from './jobs.js';
 import { NAV } from './police.js';
 import { Character, randomLook } from './character.js';
-import { SEA } from './terrain.js';
+import { SEA, WORLD } from './terrain.js';
 import { flatMat } from './util.js';
 import { stats } from './stats.js';
 import { rep } from './reputation.js';
@@ -187,8 +187,10 @@ export class Events {
   }
   use() { const c = this.cur; if (!c) return false; const f = this.player.feet; return (c.type === 'rescue' && dist(f, c.x, c.z) < 3.4) || (c.type === 'fire' && dist(f, c.x, c.z) < 7); }
   onNet(m) {
-    if (m.k !== 'evs' || this.cur || !this.net || this.net.mode === 'host') return;
-    if (!TYPES[m.type] || ![m.x, m.y, m.z, m.seed].every((v) => typeof v === 'number' && isFinite(v))) return;
+    if (m.k !== 'evs' || this.cur || !this.net || this.net.mode === 'host' || m.i !== 'host') return; // 사건은 방장만 정한다
+    if (typeof m.type !== 'string' || !Object.prototype.hasOwnProperty.call(TYPES, m.type)) return; // "constructor" 같은 상속 이름은 안 된다
+    if (![m.x, m.y, m.z, m.seed].every((v) => typeof v === 'number' && isFinite(v))) return;
+    if (m.x < WORLD.x0 || m.x > WORLD.x1 || m.z < WORLD.z0 || m.z > WORLD.z1 || m.y < -20 || m.y > 400) return; // 세상 밖 좌표는 받지 않는다
     this.start({ type: m.type, x: m.x, y: m.y, z: m.z, seed: m.seed });
   }
   paint() {
