@@ -7,7 +7,7 @@ import { makeBalloon } from './rides.js';
 import { NAV } from './police.js';
 import { Panel } from './panel.js';
 import { rep, CAR_REQ } from './reputation.js';
-import { flatMat } from './util.js';
+import { flatMat, readJSON, isStrArr } from './util.js';
 const B = window.BABYLON;
 const won = (n) => n.toLocaleString('ko-KR');
 
@@ -26,7 +26,8 @@ export class Dealer {
     const S = SITES.dealer, y = groundY(S.x, S.z);
     this.x = S.x; this.z = S.z; this.y = y; this.car = null; this.cd = 0;
     this.owned = new Set(); this.active = '';
-    try { this.owned = new Set(JSON.parse(localStorage.getItem('boxtown.cars') || '[]')); this.active = localStorage.getItem('boxtown.car') || ''; } catch (e) { /* 무시 */ }
+    this.owned = new Set(readJSON('boxtown.cars', isStrArr, []).filter((k) => CARS.some((c) => c[0] === k)));
+    try { this.active = localStorage.getItem('boxtown.car') || ''; } catch (e) { /* 무시 */ }
     if (!this.owned.has(this.active)) this.active = [...this.owned][0] || '';
     // ----- 판매장: 바닥, 사무실, 전시차, 간판, 착륙장 -----
     const col = lazyCollider();
@@ -47,7 +48,7 @@ export class Dealer {
       parts.body.parent = root; for (const w of parts.wheels) { w.mesh.parent = root; w.mesh.position.copyFrom(w.pos); }
     });
     // 착륙장과 헬리콥터
-    put(11, 0.3, 11, 9, -0.13, 6, '#3a3d4d', true); put(6, 0.02, 1, 9, 0.04, 6, '#ffd84a'); put(1, 0.02, 6, 9, 0.045, 6, '#ffd84a');
+    put(11, 0.3, 11, 9, -0.11, 6, '#3a3d4d', true); put(6, 0.02, 1, 9, 0.06, 6, '#ffd84a'); put(1, 0.02, 6, 9, 0.075, 6, '#ffd84a'); // 착륙장은 마당보다 2cm 높게, 표시는 서로 겹치는 높이를 피한다
     put(8, 0.3, 8, 21, -0.13, 6, '#8fa86a', true); put(8.4, 0.05, 0.4, 21, 0.05, 2, '#ffd84a'); // 열기구 자리
     col.done();
     this.heli = new Heli(scene, S.x + 9, y + 0.3, S.z + 6, Math.PI, addShadow);

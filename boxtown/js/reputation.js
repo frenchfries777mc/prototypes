@@ -2,7 +2,8 @@
 const KEY = 'boxtown.rep';
 const LV = [0, 5, 14, 30, 55, 90]; // 이 점수에 닿으면 그 단계
 const TITLES = ['신입', '일꾼', '단골 확보', '동네 명물', '달인', '전설'];
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+import { readJSON, isNumMap } from './util.js';
+const load = () => readJSON(KEY, isNumMap, {});
 
 export const rep = {
   data: load(),
