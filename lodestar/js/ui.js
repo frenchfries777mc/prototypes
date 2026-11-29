@@ -4,7 +4,7 @@
 (function () {
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
-  var STEP = 1 / 60, KEYS = ['Q', 'E', 'R', 'F'], CODES = { KeyQ: 0, KeyE: 1, KeyR: 2, KeyF: 3 }, MOVEKEYS = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowUp: 1, ArrowLeft: 1, ArrowDown: 1, ArrowRight: 1 };
+  var STEP = SIM_STEP, KEYS = ['Q', 'E', 'R', 'F'], CODES = { KeyQ: 0, KeyE: 1, KeyR: 2, KeyF: 3 }, MOVEKEYS = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowUp: 1, ArrowLeft: 1, ArrowDown: 1, ArrowRight: 1 };
   var cv = $('cv'), state = 'menu', sel = 'kael', diff = 1, P = null;
   var mouse = { px: 0, py: 0, x: 0, y: 0, inside: false, down: false }, aim = null, keys = {}, stick = { x: 0, y: 0 }, stickId = null, touchAtk = false, touchMode = false;
   var clickBuf = 0, muted = false, last = 0, acc = 0, demoT = 0, demoH = null, annT = 0, throwTouch = false;
@@ -417,7 +417,7 @@
     buildMenu();
     newGame({ noPlayer: true });
     /* 메뉴 뒤에서 흐르는 경기가 처음부터 한창이도록 미리 돌려 둔다 */
-    for (var i = 0; i < 30 * 40; i++) { tick(1 / 30); G.events.length = 0; }
+    for (var i = 0, n = Math.round(40 / SIM_STEP); i < n; i++) { tick(SIM_STEP); G.events.length = 0; }
     R.cam.x = 4200; R.cam.y = 3200;
     requestAnimationFrame(frame);
   }
