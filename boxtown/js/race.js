@@ -8,6 +8,7 @@ import { stats } from './stats.js';
 import { flatMat, angDiff, clamp } from './util.js';
 import { Vehicle } from './vehicles.js';
 import { rep } from './reputation.js';
+import { readJSON, isPlain, has } from './util.js';
 const B = window.BABYLON;
 const KEY = 'boxtown.race';
 const $ = (id) => document.getElementById(id);
@@ -22,7 +23,17 @@ export const COURSES = [
 ];
 const AVG = { gold: 22, silver: 17, bronze: 13 }; // 메달 기준 평균 속도(m/s)
 const fmt = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}`; };
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+// 기록은 알려진 코스에 대해, 시간과 고스트 점들이 숫자일 때만 받는다.
+const load = () => {
+  const raw = readJSON(KEY, isPlain, {}), out = {};
+  for (const c of COURSES) {
+    const d = has(raw, c.id) ? raw[c.id] : null;
+    if (!d || !isPlain(d) || !Number.isFinite(d.t) || d.t <= 0 || d.t > 3600) continue;
+    const g = Array.isArray(d.g) && d.g.length <= 6000 && d.g.every((p) => Array.isArray(p) && p.length === 4 && p.every((n) => Number.isFinite(n))) ? d.g : [];
+    out[c.id] = { t: d.t, k: typeof d.k === 'string' && d.k.length < 40 ? d.k : 'cars/sedan', g, lap: Number.isFinite(d.lap) ? d.lap : 0 };
+  }
+  return out;
+};
 const save = (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* 저장소를 못 쓰는 환경 */ } };
 const valid = (v) => !!v && !v.isBoat && !v.isHeli && !v.dead;
 
@@ -380,7 +391,7 @@ export class Race {
     }
     if (!this.multi || this.multi.course !== this.course) return;
     if (m.k === 'rrdy') this.multi.ready.add(from);
-    else if (m.k === 'rgo') { if (this.state === 'wait') this.startCountMulti(); else if (this.state === 'toStart') this.cancel('친구들이 먼저 출발했어요'); }
+    else if (m.k === 'rgo') { if (from !== this.multi.owner) return; if (this.state === 'wait') this.startCountMulti(); else if (this.state === 'toStart') this.cancel('친구들이 먼저 출발했어요'); }
     else if (m.k === 'rfin') { const t = +m.ft; if (isFinite(t) && t > 0 && t < 3600) { this.multi.results.push({ id: from, name, t }); this.showResults(); } }
     else if (m.k === 'rquit') this.multi.ready.delete(from);
   }

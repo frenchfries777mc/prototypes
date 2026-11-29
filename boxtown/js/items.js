@@ -1,5 +1,6 @@
 // 가게에서 파는 물건과 음식, 그리고 가방. 산 것은 가방에 담기고, B(또는 🎒 버튼)로 가방을 열어 쓴다.
 import { Panel } from './panel.js';
+import { readJSON, isNumMap, has } from './util.js';
 const won = (n) => n.toLocaleString('ko-KR');
 const BAG_MAX = 16;
 // 이름, 값, 효과 종류, 효과 크기, 설명
@@ -27,8 +28,8 @@ export class Bag {
   constructor({ player, jobs, health, interiors, garage, weapons, police }) {
     Object.assign(this, { player, jobs, health, interiors, garage, weapons, police });
     this.items = {}; this.speedT = 0; this.jumpT = 0;
-    try { this.items = JSON.parse(localStorage.getItem('boxtown.bag') || '{}') || {}; } catch (e) { /* 무시 */ }
-    for (const k of Object.keys(this.items)) if (!ITEMS[k] || !(this.items[k] > 0)) delete this.items[k];
+    this.items = readJSON('boxtown.bag', isNumMap, {});
+    for (const k of Object.keys(this.items)) if (!has(ITEMS, k) || !(this.items[k] > 0)) delete this.items[k];
     addEventListener('keydown', (e) => { if (e.code === 'KeyB' && !e.repeat) this.toggle(); });
     document.getElementById('btnBag').addEventListener('click', () => this.toggle());
     this.buff = document.getElementById('buff');
