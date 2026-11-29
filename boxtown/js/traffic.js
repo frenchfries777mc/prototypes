@@ -224,7 +224,7 @@ export class Traffic {
     } else this.inJ = null;
 
     // 길을 막는 것들: 서 있는 차, 주민. 플레이어 앞에서는 멈추지 않는다(치고 달아나면 경찰이 그 차를 쫓는다).
-    const obs = [];
+    const obs = this.obsBuf || (this.obsBuf = []); obs.length = 0; // 프레임마다 새 배열을 만들지 않고 비워서 다시 쓴다
     for (const g of this.garage.cars) if (Math.hypot(g.pos.x - me.x, g.pos.z - me.z) < 300) obs.push(g.pos);
     for (const n of this.residents.list) if (n.mode !== 'sky') obs.push(n.pos);
 

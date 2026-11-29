@@ -3,14 +3,14 @@
 import { SITES } from './world.js';
 import { Panel } from './panel.js';
 import { stats } from './stats.js';
-import { flatMat } from './util.js';
+import { flatMat, readJSON, isPlain } from './util.js';
 const B = window.BABYLON;
 const $ = (id) => document.getElementById(id);
 const won = (n) => Math.round(n).toLocaleString('ko-KR');
 const DAILY_CAP = 900; // 하루에 놀이로 받을 수 있는 상금 한도
 const KEY = 'boxtown.arcade';
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && d.date === today() ? d : { date: today(), got: 0 }; } catch (e) { return { date: today(), got: 0 }; } };
+const load = () => { const d = readJSON(KEY, (v) => isPlain(v) && typeof v.date === 'string' && Number.isFinite(v.got) && v.got >= 0, null); return d && d.date === today() ? d : { date: today(), got: 0 }; };
 
 export class Arcade {
   constructor({ scene, player, jobs, groundY, lazyCollider }) {

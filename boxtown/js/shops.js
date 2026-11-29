@@ -7,7 +7,13 @@ const DEF = {
 };
 const MAX_STAFF = 3;
 const won = (n) => Math.round(n).toLocaleString('ko-KR');
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+import { readJSON, isPlain, has } from './util.js';
+// 가게 이름이 알려진 것이고 직원 수·마지막 수령 시각이 숫자인 항목만 받는다.
+const load = () => {
+  const raw = readJSON(KEY, isPlain, {}), out = {};
+  for (const id of Object.keys(DEF)) { const d = has(raw, id) ? raw[id] : null; if (d && isPlain(d) && Number.isFinite(d.last)) out[id] = { staff: Math.max(0, Math.min(3, Math.floor(+d.staff) || 0)), last: Math.min(d.last, Date.now()) }; }
+  return out;
+};
 
 export class Shops {
   constructor({ jobs, interiors }) {

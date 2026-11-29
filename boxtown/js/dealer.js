@@ -7,7 +7,7 @@ import { makeBalloon } from './rides.js';
 import { NAV } from './police.js';
 import { Panel } from './panel.js';
 import { rep, CAR_REQ } from './reputation.js';
-import { flatMat } from './util.js';
+import { flatMat, readJSON, isStrArr } from './util.js';
 const B = window.BABYLON;
 const won = (n) => n.toLocaleString('ko-KR');
 
@@ -26,7 +26,8 @@ export class Dealer {
     const S = SITES.dealer, y = groundY(S.x, S.z);
     this.x = S.x; this.z = S.z; this.y = y; this.car = null; this.cd = 0;
     this.owned = new Set(); this.active = '';
-    try { this.owned = new Set(JSON.parse(localStorage.getItem('boxtown.cars') || '[]')); this.active = localStorage.getItem('boxtown.car') || ''; } catch (e) { /* 무시 */ }
+    this.owned = new Set(readJSON('boxtown.cars', isStrArr, []).filter((k) => CARS.some((c) => c[0] === k)));
+    try { this.active = localStorage.getItem('boxtown.car') || ''; } catch (e) { /* 무시 */ }
     if (!this.owned.has(this.active)) this.active = [...this.owned][0] || '';
     // ----- 판매장: 바닥, 사무실, 전시차, 간판, 착륙장 -----
     const col = lazyCollider();
