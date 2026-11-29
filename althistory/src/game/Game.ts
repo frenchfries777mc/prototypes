@@ -8,6 +8,7 @@ import type { Army } from '../engine/state';
 import { armiesOf, cloneState, controlledBy, fmtDate, getRel, isAlive, isAtWar, newGame, ownedBy, totalTroops, warsOf } from '../engine/state';
 import { buildArmies, reachWithin } from '../engine/armies';
 import { promptAt, PROMPT_LEVELS } from '../llm/prompt';
+import { HOUSE_AI_URL } from '../llm/house';
 import { DEFAULT_CLAUDE_MODEL, DEFAULT_OPENAI_MODEL, FREE_PRESETS, LlmError, adjudicate, listOpenAiModels, providerLabel, resetFreeCooldowns, retryPolicy, testClaude, testGemini } from '../llm/providers';
 import { Thumbs } from '../ui/thumbs';
 import { headlineOf, renderPaper } from '../ui/paper';
@@ -132,10 +133,10 @@ export async function startApp(opts: GameOptions) {
     container.innerHTML = `<div class="ai-cards">${AIS.map((a) => `<label class="ai-card" data-ai="${a.id}"><input type="radio" name="${p}-prov" value="${a.id}" />
         <span class="ai-logo ai-${a.id}">${a.id === 'openai' ? 'GPT' : a.name[0]}</span><span class="ai-txt"><b>${a.name}</b><span>${a.maker}</span><small>${a.desc}</small></span></label>`).join('')}</div>
       <div class="ai-key" id="${p}-free">
-        <div class="hint" id="${p}-fnote">서비스를 고를 필요가 없습니다. 게임이 쓸 수 있는 무료 서비스(Pollinations·LLM7 …)를 자동으로 고르게 나눠 쓰고, 한쪽이 한도에 걸리면 기다리지 않고 바로 다른 쪽으로 넘어갑니다. 명령 내용은 그때 쓰는 서비스의 서버로 전송됩니다.</div>
+        <div class="hint" id="${p}-fnote">서비스를 고를 필요가 없습니다. 게임이 쓸 수 있는 무료 서비스(Pollinations·LLM7 …)를 자동으로 고르게 나눠 쓰고, 한쪽이 한도에 걸리면 기다리지 않고 바로 다른 쪽으로 넘어갑니다. 명령 내용은 그때 쓰는 서비스의 서버로 전송됩니다.${HOUSE_AI_URL ? ' 제작자가 제공하는 Gemini도 함께 쓰이며, 이때는 제공 서버를 거쳐 Gemini로 전송됩니다.' : ''}</div>
         <details class="free-more"><summary>내 무료 키 추가 (선택)</summary>
           <div class="hint">넣은 키는 자동 분배에 함께 쓰이고(한도가 더 넉넉합니다), 이 기기에만 저장됩니다.</div>
-          ${FREE_PRESETS.filter((x) => x.id !== 'custom').map((x) => `<div class="row"><input id="${p}-fk-${x.id}" type="password" placeholder="${x.name.replace(/ \(.*\)$/, '')} 키${x.needKey ? '' : ' (선택 사항)'}" autocomplete="off" />${x.keyUrl ? `<a class="small" href="${x.keyUrl}" target="_blank" rel="noopener">발급</a>` : ''}</div>`).join('')}
+          ${FREE_PRESETS.filter((x) => x.id !== 'custom' && x.id !== 'house').map((x) => `<div class="row"><input id="${p}-fk-${x.id}" type="password" placeholder="${x.name.replace(/ \(.*\)$/, '')} 키${x.needKey ? '' : ' (선택 사항)'}" autocomplete="off" />${x.keyUrl ? `<a class="small" href="${x.keyUrl}" target="_blank" rel="noopener">발급</a>` : ''}</div>`).join('')}
           <div class="row"><input id="${p}-fbase" placeholder="직접 입력 주소 https://…/v1 (Ollama 등, 선택)" autocomplete="off" /></div>
           <div class="row"><input id="${p}-fk-custom" type="password" placeholder="그 주소의 키(필요하면)" autocomplete="off" /><input id="${p}-fcmodel" placeholder="모델 이름" autocomplete="off" /></div>
         </details>
@@ -177,7 +178,7 @@ export async function startApp(opts: GameOptions) {
     container.addEventListener('input', sync);
     container.addEventListener('change', sync);
     // 무료 AI: 서비스 선택 없이 자동 분배. 내가 넣은 키·직접 입력 주소만 저장한다
-    const FREE_KEYED = FREE_PRESETS.filter((x) => x.id !== 'custom').map((x) => x.id).concat('custom');
+    const FREE_KEYED = FREE_PRESETS.filter((x) => x.id !== 'custom' && x.id !== 'house').map((x) => x.id).concat('custom');
     const pick = (k: string) => ($<HTMLSelectElement>(`${p}-${k}sel`).value === '__custom' ? $<HTMLInputElement>(`${p}-${k}model`).value.trim() : $<HTMLSelectElement>(`${p}-${k}sel`).value);
     const put = (k: string, v: string) => {
       const sel = $<HTMLSelectElement>(`${p}-${k}sel`); const known = [...sel.options].some((o) => o.value === v && v !== '__custom');

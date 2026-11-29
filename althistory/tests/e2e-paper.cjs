@@ -181,6 +181,14 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   for (const c of ['분배 하나', '분배 둘', '분배 셋', '분배 넷']) { await page.fill('#g-cmd', c); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.click('#paper-close'); }
   ok(seq.join('') === 'PLPL' || seq.join('') === 'LPLP', `무료 서비스를 자동으로 번갈아 씀: ${seq.join('')}`);
 
+  // ---- 제공 Gemini(중계 서버): 주소가 있으면 풀에 합류하고 키 없이 호출됨 ----
+  await page.evaluate(() => { window.__game.resetFree(); window.__game.setCfg({ houseUrl: 'https://house.test/v1' }); });
+  const hReq = []; await page.route('https://house.test/v1/chat/completions', (r) => { hReq.push({ auth: r.request().headers()['authorization'], model: JSON.parse(r.request().postData()).model }); seq.push('H'); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
+  seq.length = 0;
+  for (const c of ['제공 하나', '제공 둘', '제공 셋', '제공 넷', '제공 다섯', '제공 여섯']) { await page.fill('#g-cmd', c); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.click('#paper-close'); }
+  ok(new Set(seq).size === 3 && hReq.length === 2 && !hReq[0].auth && (await S()).log.some((l) => l.mode.startsWith('Gemini (gemini-2.5-flash)')), `제공 Gemini가 풀에 합류해 셋이 돌아가며 쓰임: ${seq.join('')}, 키 헤더 없음`);
+  await page.evaluate(() => window.__game.setCfg({ houseUrl: '' }));
+
   // 모델별 프롬프트: 작은 모델(flash-lite)은 간추린 프롬프트 + 지침 + 예시, 큰 모델(pro)은 전체
   await page.evaluate(() => window.__game.setCfg({ provider: 'gemini', geminiKey: 'K', geminiModel: 'gemini-2.5-flash-lite' })); reqs = []; adj = mk({ feasibility: 70 });
   await page.fill('#g-cmd', '일본과 대화한다'); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.keyboard.press('Escape');

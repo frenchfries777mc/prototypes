@@ -466,3 +466,7 @@ althistory/
 ## 25. 무료 AI 자동 분배 (`llm/providers.ts`)
 
 무료 AI는 서비스·모델을 고르는 칸이 없다. `usableFree(cfg)`가 지금 쓸 수 있는 서비스를 모은다: 키 없이 되는 서비스(Pollinations, LLM7) + 사용자가 접이식 칸에 키를 넣은 서비스(Groq·OpenRouter·Cerebras·Mistral·Pollinations/LLM7 키) + 직접 입력한 OpenAI 호환 주소(모델까지 적은 경우). 요청 직전 `pace()`가 그중 **가장 오래 안 쓴 서비스**를 골라 고르게 나눠 쓰고(내가 넣은 키가 앞), 한도(429·"Retry after")나 오류로 실패하면 그 서비스를 `coolUntil`로 쉬게 하고 기다리지 않고 바로 다른 서비스로 넘어간다(붐빔은 서버가 알려 준 시간, 키·모델 오류는 대안이 있을 때 10분). 모두 쉬는 중이면 가장 빨리 풀리는 서비스만 기다린다. 서비스를 바꿀 때마다 프롬프트 길이 한도와 모델 프로필도 다시 맞춘다. 각 서비스는 기본 모델을 쓴다(OpenRouter는 `openrouter/free`). 내 키가 없으면 무료 서비스(남의 서버)는 다른 AI의 대체 수단으로 쓰이지 않는다. LLM7은 키 칸이 비어 있어도 형식상 `Bearer unused`를 보낸다. LLM7의 실제 무료 한도는 확인하지 못했다(조사 시점에 소진 응답을 받음). 테스트·진단용으로 숨은 설정 `freeOnly`가 분배를 한 서비스로 제한한다.
+
+## 26. 제공 Gemini (중계 서버)
+
+게임 제작자의 Gemini 무료 키를 모든 플레이어에게 쓰게 하려면 키를 파일에 넣지 않고 `worker/gemini-proxy.mjs`(Cloudflare Worker) 뒤에 숨긴다. 키는 Worker 비밀값(`GEMINI_KEY`)으로만 있고, Worker 는 OpenAI 호환 요청을 받아 모델을 `gemini-2.5-flash`로 고정하고 요청 6만 자·출력 6,000토큰·IP당 분당 6번으로 제한한 뒤 Gemini 에 대신 보낸다(한도 초과 429 는 그대로 전달, 키 오류는 502 로 바꿔 내용 숨김). 게임은 `src/llm/house.ts`의 `HOUSE_AI_URL`이 채워져 있을 때만 이 서비스(`house`)를 무료 자동 분배 풀에 넣는다(키 없이 호출). 다른 AI의 대체 수단으로 무료 풀이 불릴 때는 사용자가 키를 넣은 서비스만 쓴다. 단위 테스트는 `tests/worker.test.mjs`(실제 키·네트워크 없음), 풀 합류는 e2e-paper.

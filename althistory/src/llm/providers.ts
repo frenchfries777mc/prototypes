@@ -4,6 +4,7 @@ import { normalizeAdjudication } from '../engine/diff';
 import type { GameState } from '../engine/state';
 import { EXAMPLE, PROMPT_LEVELS, fitPrompt } from './prompt';
 import { profileFor } from './profile';
+import { HOUSE_AI_URL } from './house';
 import { localAdjudicate } from './local';
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -13,7 +14,7 @@ import type { Difficulty } from '../engine/difficulty';
 export type ProviderId = 'local' | 'free' | 'gemini' | 'claude' | 'openai' | 'webllm';
 export interface LlmConfig { provider: ProviderId; geminiKey: string; geminiModel: string; claudeKey: string; claudeModel: string; openaiKey: string; openaiModel: string; webllmModel: string;
   /** 무료 AI 카드: 고른 서비스, 서비스별 키·모델, 직접 입력한 주소 */
-  /** (테스트·진단용, 화면에는 없음) 무료 자동 분배를 이 서비스 하나로 제한 */ freeOnly?: string;
+  /** (테스트·진단용, 화면에는 없음) 무료 자동 분배를 이 서비스 하나로 제한 */ freeOnly?: string; /** (테스트용) 제공 서버 주소를 덮어씀 */ houseUrl?: string;
   freePreset: string; freeKeys: Record<string, string>; freeModels: Record<string, string>; freeBase: string;
   /** 난이도(게임에도 저장된다) */
   difficulty: Difficulty }
@@ -25,6 +26,8 @@ export const FREE_PRESETS: FreePreset[] = [
     note: '가입도 키도 필요 없지만 키 없이는 IP당 45초에 한 번만 답하고(그동안은 LLM7로 자동 전환해 기다리지 않습니다) 요청 길이가 16,000자까지입니다(게임이 알아서 간격을 두고 내용을 줄입니다). 명령 내용이 Pollinations 서버로 전송됩니다. Pollinations 키가 있으면 아래에 넣으세요(제한이 풀린다고 안내되는데, 이 게임에서 직접 확인하지는 못했습니다).' },
   { id: 'llm7', name: 'LLM7 (키 없이)', base: 'https://api.llm7.io/v1', needKey: false, keyUrl: 'https://token.llm7.io', defaultModel: 'gpt-oss:20b', freeIntervalMs: 3000, anonKey: 'unused', rotate: true,
     note: '가입도 키도 필요 없습니다. 무료 토큰 한도가 있어서 다 쓰면 한동안(최대 1시간) 막히는데, 그러면 게임이 기다리지 않고 Pollinations로 넘어갑니다. 한도 크기는 제가 직접 확인하지 못했습니다. 모델은 gpt-oss:20b(추론 모델이라 답이 조금 느릴 수 있음). 명령 내용이 LLM7 서버로 전송됩니다. 토큰을 발급받아 아래에 넣으면 한도가 늘어납니다.' },
+  { id: 'house', name: 'Gemini (제공)', base: '', needKey: false, keyUrl: '', defaultModel: 'gemini-2.5-flash', freeIntervalMs: 2000, rotate: true,
+    note: '게임 제작자가 제공하는 Gemini입니다(키는 서버에만 있고 이 파일에는 없습니다). 명령 내용이 제공 서버를 거쳐 Gemini로 전송됩니다. 한도가 다 차면 자동으로 다른 서비스로 넘어갑니다.' },
   { id: 'groq', name: 'Groq (무료 키)', base: 'https://api.groq.com/openai/v1', needKey: true, keyUrl: 'https://console.groq.com/keys', defaultModel: 'llama-3.3-70b-versatile',
     note: '아주 빠릅니다. 무료 키에는 분당·하루 사용 한도가 있습니다(한도는 Groq 정책).' },
   { id: 'openrouter', name: 'OpenRouter (무료 모델)', base: 'https://openrouter.ai/api/v1', needKey: true, keyUrl: 'https://openrouter.ai/keys', defaultModel: 'openrouter/free',
@@ -41,6 +44,7 @@ export function usableFree(cfg: LlmConfig): FreePreset[] {
   const ok = (pr: FreePreset) => {
     const ep = freeEndpoint({ ...cfg, freePreset: pr.id });
     if (pr.id === 'custom') return !!ep.base && !!ep.model;
+    if (pr.id === 'house') return !!ep.base;
     return pr.needKey ? !!ep.key : true;
   };
   const only = cfg.freeOnly ? FREE_PRESETS.find((x) => x.id === cfg.freeOnly) : undefined;
@@ -136,7 +140,7 @@ interface Endpoint { label: string; base: string; key: string; model: string; ne
 const openaiEndpoint = (cfg: LlmConfig): Endpoint => ({ label: 'OpenAI', base: 'https://api.openai.com/v1', key: (cfg.openaiKey ?? '').trim(), model: (cfg.openaiModel ?? '').trim() || DEFAULT_OPENAI_MODEL, needKey: true, openai: true });
 function freeEndpoint(cfg: LlmConfig): Endpoint {
   const pr = freePreset(cfg.freePreset);
-  const base = (pr.id === 'custom' ? (cfg.freeBase ?? '') : pr.base).trim().replace(/\/+$/, '');
+  const base = (pr.id === 'custom' ? (cfg.freeBase ?? '') : pr.id === 'house' ? (cfg.houseUrl ?? HOUSE_AI_URL) : pr.base).trim().replace(/\/+$/, '');
   return { label: pr.name.replace(/ \(.*\)$/, ''), base, key: (cfg.freeKeys?.[pr.id] ?? '').trim(), model: (cfg.freeModels?.[pr.id] ?? '').trim() || pr.defaultModel, needKey: pr.needKey, openai: false, anon: pr.anonKey };
 }
 // 추론 모델(gpt-5 계열, o 계열)은 temperature 를 받지 않고 reasoning_effort 를 받는다. 그 밖의 모델은 반대.
@@ -305,7 +309,7 @@ function fallbackProviders(cfg: LlmConfig, primary: ProviderId): ProviderId[] {
 }
 
 /** 한 AI에게 판정을 시킨다. 붐비면 기다렸다 다시, 형식이 틀리면 오류를 알려 주고 한 번 다시 시도한다. */
-async function tryProvider(cfg0: LlmConfig, provider: ProviderId, s: GameState, w: World, command: string, pass: boolean, hooks: Hooks): Promise<{ adj: Adjudication; mode: string }> {
+async function tryProvider(cfg0: LlmConfig, provider: ProviderId, s: GameState, w: World, command: string, pass: boolean, hooks: Hooks, asFallback = false): Promise<{ adj: Adjudication; mode: string }> {
   const cfg = { ...cfg0, provider };
   // 입력 길이에 한도가 있는 무료 서버(키 없이 쓰는 Pollinations 등)는 한도 안에 들어가는 단계까지 프롬프트를 줄인다.
   // 서버가 그래도 413으로 거절하면 한 단계씩 더 줄여 다시 보낸다.
@@ -329,7 +333,8 @@ async function tryProvider(cfg0: LlmConfig, provider: ProviderId, s: GameState, 
   // 키 없는 무료 서비스들(Pollinations·LLM7)은 번갈아 쓴다: 한쪽이 한도에 걸렸거나 간격을 둬야 하면 기다리지 않고 지금 쓸 수 있는 쪽으로 간다.
   const gapOf = (id: string) => (freeEndpoint({ ...cfg, freePreset: id }).key ? 0 : retryPolicy.paceMs ?? freePreset(id).freeIntervalMs ?? 0);
   const readyAt = (id: string) => Math.max(coolUntil.get(id) ?? 0, (lastFreeCall.get(id) ?? 0) + gapOf(id));
-  const pool: FreePreset[] = provider === 'free' ? usableFree(cfg) : [];
+  // 다른 AI의 대체 수단으로 불릴 때는 내가 키를 넣은 서비스만 쓴다(키 없는 남의 서버로 몰래 넘기지 않는다)
+  const pool: FreePreset[] = provider === 'free' ? usableFree(cfg).filter((x) => !asFallback || x.needKey || x.id === 'custom' || !!freeEndpoint({ ...cfg, freePreset: x.id }).key) : [];
   let fitFor = cfg.freePreset; // 프롬프트 길이·모델 프로필을 맞춰 둔 서비스
   const refit = () => { limit = limitOf(); prof = profOf(); reqTemp = prof.temp; level = Math.max(level, prof.minLevel); rebuild(); };
   // 키 없는 무료 서버는 요청 사이에 일정 간격이 필요하다: 미리 기다려서 한도에 걸리지 않게 한다
@@ -409,7 +414,7 @@ export async function adjudicate(
   if (provider === 'local') return { adj: localAdjudicate(s, w, command, pass), mode: '간이 판정 (AI 키 없음)' };
   const chain = [provider, ...(provider === 'webllm' ? [] : fallbackProviders(cfg, provider))];
   for (let k = 0; k < chain.length; k++) {
-    try { return await tryProvider(cfg, chain[k], s, w, command, pass, hooks); }
+    try { return await tryProvider(cfg, chain[k], s, w, command, pass, hooks, k > 0); }
     catch (e) {
       if (!(e instanceof LlmError) || !e.busy) throw e;
       const next = chain[k + 1];
