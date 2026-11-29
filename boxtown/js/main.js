@@ -406,14 +406,17 @@ async function boot() {
     engine.getDeltaTime = real;
     return { feet: player.feet.asArray().map((v) => +v.toFixed(2)), maxY: +maxY.toFixed(2), grounded: player.grounded };
   };
-  window.__game = { race, events, shops, arcade, pvp, engine, scene, player, assets, height, groundY, env, csm, pipe, sim, input, garage, residents, jobs, town, map, timing, weapons, police, interiors, health, train, traffic, music, wardrobe, lobby, stats, net, dealer, heist, furnish, daynight, bag, base, loop };
+  const game = { race, events, shops, arcade, pvp, engine, scene, player, assets, height, groundY, env, csm, pipe, sim, input, garage, residents, jobs, town, map, timing, weapons, police, interiors, health, train, traffic, music, wardrobe, lobby, stats, net, dealer, heist, furnish, daynight, bag, base, loop };
+  // 개발할 때(로컬 주소나 ?debug=1)만 콘솔에서 게임 안을 만질 수 있게 내놓는다. 배포 주소에서는 안 나온다.
+  if (['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || params.get('debug') === '1') window.__game = game;
+  lobby.game = game;
   mark('map+fx');
   setProgress(0.97, '마무리하는 중'); await pause();
   // 셰이더나 그림 하나가 준비되지 않아도 끝없이 기다리지 않는다.
   await Promise.race([scene.whenReadyAsync(), new Promise((r) => setTimeout(r, 15000))]);
   mark('shaders');
   timing.total = Math.round(performance.now() - t0);
-  loop.run(); window.__game.ready0 = true;
+  loop.run(); game.ready0 = true;
   // 게임이 뜬 뒤에 마저 하는 일: 먼 땅의 충돌 처리를 프레임마다 몇 개씩, 그다음 화면 효과.
   // 그 사이에 먼 곳의 차가 땅 밑으로 떨어지지 않도록, 충돌이 준비될 때까지 붙들어 둔다.
   { const f = player.feet; for (let k = farChunks.length - 1; k >= 0; k--) { const bb = farChunks[k].getBoundingInfo().boundingBox.centerWorld; if (Math.hypot(bb.x - f.x, bb.z - f.z) < 300) solid(farChunks.splice(k, 1)[0]); } } // 내 집 앞에서 시작하는 경우
@@ -428,7 +431,7 @@ async function boot() {
     for (const c of heldCars) if (!c.netHeld) c.body.setMotionType(B.PhysicsMotionType.DYNAMIC);
     for (const d of heldProps) d.agg.body.setMotionType(B.PhysicsMotionType.DYNAMIC);
     setTimeout(addFx, 1500);
-    setTimeout(() => { window.__game.settled = true; }, 2300); // 뒤로 미룬 준비가 끝났다(로비가 이때 화면을 얼린다)
+    setTimeout(() => { game.settled = true; }, 2300); // 뒤로 미룬 준비가 끝났다(로비가 이때 화면을 얼린다)
   }, 30);
   setProgress(1, '준비 완료');
   $('loading').classList.add('done');

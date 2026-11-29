@@ -1,6 +1,7 @@
 // 치장품: 옷가게에서 사고, 옷장(C)에서 갈아입는다. 산 것과 입은 것은 브라우저에 저장된다.
 import { LOOKS } from './character.js';
 import { stats } from './stats.js';
+import { readJSON, isPlain, isStrArr, has } from './util.js';
 
 // [이름표, 값] — 값 0은 처음부터 가진 것
 const ITEMS = {
@@ -37,12 +38,16 @@ export class Wardrobe {
   constructor({ character, player, jobs }) {
     Object.assign(this, { character, player, jobs });
     this.look = { ...DEFAULT }; this.owned = new Set(); this.tab = 'head'; this.shop = false; this.open = false;
-    try {
-      Object.assign(this.look, JSON.parse(localStorage.getItem('boxtown.look') || '{}'));
-      this.owned = new Set(JSON.parse(localStorage.getItem('boxtown.cosmetics') || '[]'));
-    } catch (e) { /* 저장소를 못 쓰는 환경 */ }
+    // 저장된 옷차림은 알려진 항목만, 색은 색 형식일 때만 받는다(깨진 값이나 "constructor" 같은 이름이 들어와도 기본으로 돌아간다).
+    const saved = readJSON('boxtown.look', isPlain, {});
+    for (const k of Object.keys(DEFAULT)) {
+      const v = has(saved, k) ? saved[k] : undefined;
+      if (typeof v !== 'string') continue;
+      if (/^#/.test(DEFAULT[k])) { if (/^#[0-9a-fA-F]{6}$/.test(v)) this.look[k] = v; } else if (v.length < 40) this.look[k] = v;
+    }
+    this.owned = new Set(readJSON('boxtown.cosmetics', isStrArr, []));
     // 저장된 값이 지금 목록에 없으면 기본으로 되돌린다.
-    for (const slot in ITEMS) if (!ITEMS[slot][this.look[slot]]) this.look[slot] = DEFAULT[slot];
+    for (const slot in ITEMS) if (!has(ITEMS[slot], this.look[slot])) this.look[slot] = DEFAULT[slot];
     character.setLook(this.look);
     this.el = document.getElementById('wardrobe');
     this.el.addEventListener('click', (e) => {

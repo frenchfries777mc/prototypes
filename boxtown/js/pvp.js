@@ -7,14 +7,14 @@ import { SITES } from './world.js';
 import { Panel } from './panel.js';
 import { stats } from './stats.js';
 import { WEAPONS } from './weapons.js';
-import { flatMat } from './util.js';
+import { flatMat, readJSON, isPlain } from './util.js';
 const B = window.BABYLON;
 const $ = (id) => document.getElementById(id);
 const won = (n) => Math.round(n).toLocaleString('ko-KR');
 const KEY = 'boxtown.pvp';
 const DAILY_CAP = 1800; // 하루에 PvP로 받을 수 있는 상금 한도
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && d.date === today() ? d : { date: today(), got: 0 }; } catch (e) { return { date: today(), got: 0 }; } };
+const load = () => { const d = readJSON(KEY, (v) => isPlain(v) && typeof v.date === 'string' && Number.isFinite(v.got) && v.got >= 0, null); return d && d.date === today() ? d : { date: today(), got: 0 }; };
 const DMG = 0.8, DMG_CAP = 85; // 친구 사이 피해 비율과 한 번에 받는 최대 피해(저격 한 방에 쓰러지지 않게)
 const MATCH = { time: 300, target: 10 };
 const CRATES = [[-6, 0, 'rifle'], [6, 0, 'shotgun'], [0, 8, 'sniper'], [0, -8, 'smg']];
@@ -25,7 +25,7 @@ const HALF = 24;
 export class Pvp {
   constructor({ scene, player, jobs, health, weapons, net, interiors, groundY, lazyCollider }) {
     Object.assign(this, { scene, player, jobs, health, weapons, net, interiors, groundY });
-    this.shield = 0; this.combatT = 0; this.lastHit = null; this.streak = 0; this.cool = new Map(); this.lobby = null;
+    this.shield = 0; this.combatT = 0; this.lastHit = null; this.streak = 0; this.cool = new Map(); this.dealt = new Map(); this.klAt = new Map(); this.lobby = null;
     this.down = 0; this.match = null; this.joined = false; this.saved = null; this.day = load();
     const S = SITES.arena; this.S = S;
     // 터가 완전히 평평하지는 않아서, 경기장 바닥은 발자국 안에서 가장 높은 땅에 맞추고 아래는 기초로 받친다.
@@ -110,17 +110,27 @@ export class Pvp {
     if (this.joined) { const s = this.pickSpawn(); P.teleport(s.x, s.y + 0.4, s.z); this.loadout(); }
     else { this.interiors.send('hospital', -2.6, 1.2); }
   }
+  // 내가 그 사람에게 준 피해를 적어 둔다(처치를 인정할 근거: 쓰러졌다고 보고한 쪽 말만으로는 상금이 나가지 않는다).
+  noteDealt(victim, d) {
+    const now = performance.now() / 1000, e = this.dealt.get(victim);
+    if (!e || now - e.t > 12) this.dealt.set(victim, { sum: d, t: now }); else { e.sum += d; e.t = now; }
+  }
+  confirmed(victim) { const e = this.dealt.get(victim); return !!e && performance.now() / 1000 - e.t < 12 && e.sum >= 30; }
+  knownId(id) { return id === this.myId() || this.net.remotes.has(id); }
   // 처치 소식(모두에게 간다). 내가 처치했으면 현상금.
   onKill(victim, by, inArena) {
     const mine = this.myId();
     this.pushFeed(by ? `${this.nameOf(by)} ⚔ ${this.nameOf(victim)}` : `${this.nameOf(victim)} 쓰러짐`, by === mine || victim === mine);
+    // 내가 실제로 피해를 준 상대를 쓰러뜨렸을 때만 내 처치로 인정한다(점수판 집계보다 먼저 정한다).
+    const credit = by === mine && victim !== mine && this.confirmed(victim);
+    if (credit) { this.dealt.delete(victim); if (this.match && inArena) this.match.confirmed = (this.match.confirmed || 0) + 1; }
     if (this.match && inArena) {
       const sc = this.match.scores, ent = (id) => sc.get(id) || (sc.set(id, { k: 0, d: 0 }), sc.get(id));
       ent(victim).d++; if (by) ent(by).k++;
       this.paintHud();
       if (by && sc.get(by).k >= this.match.target) this.endMatch();
     }
-    if (by === mine && victim !== mine) {
+    if (credit) {
       stats.bump('pvpKills'); this.streak++;
       if (!inArena) {
         const now = performance.now() / 1000, last = this.cool.get(victim) || -99;
@@ -199,8 +209,10 @@ export class Pvp {
     const me = this.myId(), mine = rows.findIndex((r) => r.id === me), was = this.joined;
     this.leave();
     if (!was || !rows.length) { this.hud.hidden = true; return; }
-    const pay = mine === 0 ? 700 : mine === 1 ? 400 : mine === 2 ? 250 : rows[mine] && rows[mine].k > 0 ? 100 : 0;
-    const got = this.reward(pay + Math.min(10, (rows[mine] || { k: 0 }).k) * 20);
+    // 점수판은 쓰러진 쪽의 보고로 맞추기 때문에, 상금은 내가 직접 피해를 줘서 인정된 처치 수까지만 준다.
+    const myK = (rows[mine] || { k: 0 }).k, conf = Math.min(myK, m.confirmed || 0);
+    const pay = conf <= 0 ? 0 : mine === 0 ? 700 : mine === 1 ? 400 : mine === 2 ? 250 : 100;
+    const got = this.reward(pay + Math.min(10, conf) * 20);
     stats.bump('arenas'); if (mine === 0) stats.bump('arenaWins');
     this.jobs.notice(mine === 0 ? `🏆 투기장 우승! 상금 +${won(got)}원` : `⚔ 투기장 경기 끝 · ${mine + 1}등 · 상금 +${won(got)}원`, mine === 0 ? 'good' : '');
     const big = document.getElementById('raceBig');
@@ -222,7 +234,11 @@ export class Pvp {
 
   onNet(m) {
     if (m.k === 'kl') {
-      const from = m.i, by = typeof m.by === 'string' ? m.by : null;
+      const from = m.i; let by = typeof m.by === 'string' ? m.by : null;
+      const now = performance.now() / 1000;
+      if (now - (this.klAt.get(from) || -99) < 2.4) return; // 쓰러짐 보고는 같은 사람이 짧은 간격으로 여러 번 못 한다
+      this.klAt.set(from, now);
+      if (by && (by === from || !this.knownId(by))) by = null; // 처치자는 방에 있는 다른 사람이어야 한다
       this.onKill(from, by, !!m.ar);
     } else if (m.k === 'ast') {
       const time = Math.max(30, Math.min(900, +m.time || MATCH.time)), tgt = Math.max(3, Math.min(30, +m.tgt || MATCH.target));
