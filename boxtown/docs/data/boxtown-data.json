@@ -1,0 +1,2526 @@
+{
+ "generated": "2026-11-29",
+ "note": "소스(js/*.js)와 실행 중인 게임에서 자동 추출한 값. 단위: 거리 m, 속도 m/s(×3.6=km/h), 시간 초, 돈 원.",
+ "live": {
+  "WEAPONS": [
+   {
+    "id": "fist",
+    "name": "주먹",
+    "melee": true,
+    "range": 2.1,
+    "arc": 0.5,
+    "dmg": 34,
+    "carDmg": 4,
+    "cd": 0.36,
+    "push": 4
+   },
+   {
+    "id": "bat",
+    "name": "방망이",
+    "melee": true,
+    "range": 2.7,
+    "arc": 0.35,
+    "dmg": 60,
+    "carDmg": 14,
+    "cd": 0.55,
+    "push": 9
+   },
+   {
+    "id": "pistol",
+    "name": "권총",
+    "dmg": 50,
+    "carDmg": 14,
+    "cd": 0.3,
+    "spread": 0.004,
+    "range": 170
+   },
+   {
+    "id": "smg",
+    "name": "기관단총",
+    "dmg": 22,
+    "carDmg": 6,
+    "cd": 0.085,
+    "spread": 0.02,
+    "range": 130,
+    "auto": true
+   },
+   {
+    "id": "rifle",
+    "name": "돌격소총",
+    "dmg": 34,
+    "carDmg": 11,
+    "cd": 0.11,
+    "spread": 0.009,
+    "range": 210,
+    "auto": true
+   },
+   {
+    "id": "shotgun",
+    "name": "산탄총",
+    "dmg": 26,
+    "carDmg": 7,
+    "cd": 0.85,
+    "spread": 0.07,
+    "range": 70,
+    "pellets": 8
+   },
+   {
+    "id": "sniper",
+    "name": "저격소총",
+    "dmg": 140,
+    "carDmg": 34,
+    "cd": 1.15,
+    "spread": 0.0006,
+    "range": 420
+   },
+   {
+    "id": "rocket",
+    "name": "로켓 발사기",
+    "cd": 1.3,
+    "rocket": true,
+    "range": 260
+   }
+  ],
+  "SPECS": {
+   "default": {
+    "mass": 900,
+    "engine": 10,
+    "vmax": 26,
+    "grip": 12,
+    "steer": 0.5
+   },
+   "cars/sedan": {
+    "mass": 950,
+    "engine": 10,
+    "vmax": 27,
+    "grip": 12,
+    "steer": 0.5
+   },
+   "cars/taxi": {
+    "mass": 950,
+    "engine": 11,
+    "vmax": 28,
+    "grip": 12,
+    "steer": 0.52
+   },
+   "cars/hatchback-sports": {
+    "mass": 780,
+    "engine": 15,
+    "vmax": 36,
+    "grip": 14,
+    "steer": 0.58
+   },
+   "cars/sedan-sports": {
+    "mass": 820,
+    "engine": 14,
+    "vmax": 34,
+    "grip": 13,
+    "steer": 0.55
+   },
+   "cars/race": {
+    "mass": 650,
+    "engine": 19,
+    "vmax": 46,
+    "grip": 16,
+    "steer": 0.5
+   },
+   "cars/suv": {
+    "mass": 1250,
+    "engine": 10,
+    "vmax": 26,
+    "grip": 12,
+    "steer": 0.46
+   },
+   "cars/suv-luxury": {
+    "mass": 1300,
+    "engine": 12,
+    "vmax": 31,
+    "grip": 13,
+    "steer": 0.48
+   },
+   "cars/kart-oobi": {
+    "mass": 380,
+    "engine": 13,
+    "vmax": 24,
+    "grip": 15,
+    "steer": 0.62
+   },
+   "cars/race-future": {
+    "mass": 620,
+    "engine": 22,
+    "vmax": 52,
+    "grip": 17,
+    "steer": 0.5
+   },
+   "cars/ambulance": {
+    "mass": 1300,
+    "engine": 11,
+    "vmax": 30,
+    "grip": 12,
+    "steer": 0.45
+   },
+   "cars/truck-flat": {
+    "mass": 1450,
+    "engine": 8,
+    "vmax": 22,
+    "grip": 11,
+    "steer": 0.4
+   },
+   "cars/tractor-shovel": {
+    "mass": 1700,
+    "engine": 6,
+    "vmax": 14,
+    "grip": 12,
+    "steer": 0.4
+   },
+   "cars/police": {
+    "mass": 900,
+    "engine": 13,
+    "vmax": 27,
+    "grip": 13,
+    "steer": 0.55
+   },
+   "cars/van": {
+    "mass": 1250,
+    "engine": 8.5,
+    "vmax": 23,
+    "grip": 11,
+    "steer": 0.44
+   },
+   "cars/delivery": {
+    "mass": 1400,
+    "engine": 8,
+    "vmax": 22,
+    "grip": 11,
+    "steer": 0.42
+   },
+   "cars/truck": {
+    "mass": 1500,
+    "engine": 7.5,
+    "vmax": 21,
+    "grip": 11,
+    "steer": 0.4
+   },
+   "cars/garbage-truck": {
+    "mass": 2000,
+    "engine": 6.5,
+    "vmax": 18,
+    "grip": 11,
+    "steer": 0.36
+   },
+   "cars/firetruck": {
+    "mass": 1900,
+    "engine": 8,
+    "vmax": 24,
+    "grip": 11,
+    "steer": 0.38
+   },
+   "cars/tractor": {
+    "mass": 1100,
+    "engine": 7,
+    "vmax": 13,
+    "grip": 15,
+    "steer": 0.62
+   },
+   "bike/bicycle": {
+    "mass": 140,
+    "engine": 3.4,
+    "vmax": 9.5,
+    "grip": 14,
+    "steer": 0.5,
+    "L": 2,
+    "rider": {
+     "y": 0.34,
+     "z": -0.05
+    }
+   },
+   "bike/scooter": {
+    "mass": 210,
+    "engine": 6,
+    "vmax": 17,
+    "grip": 15,
+    "steer": 0.45,
+    "L": 2,
+    "rider": {
+     "y": 0.27,
+     "z": -0.08
+    }
+   }
+  },
+  "CARS": [
+   [
+    "bike/bicycle",
+    "자전거",
+    400
+   ],
+   [
+    "bike/scooter",
+    "전동 킥보드",
+    900
+   ],
+   [
+    "cars/tractor",
+    "트랙터",
+    1500
+   ],
+   [
+    "cars/kart-oobi",
+    "카트",
+    2500
+   ],
+   [
+    "cars/sedan",
+    "승용차",
+    3000
+   ],
+   [
+    "cars/taxi",
+    "택시",
+    3500
+   ],
+   [
+    "cars/van",
+    "승합차",
+    4000
+   ],
+   [
+    "cars/suv",
+    "SUV",
+    5000
+   ],
+   [
+    "cars/truck",
+    "트럭",
+    5000
+   ],
+   [
+    "cars/truck-flat",
+    "짐칸 트럭",
+    5500
+   ],
+   [
+    "cars/tractor-shovel",
+    "삽 트랙터",
+    6000
+   ],
+   [
+    "cars/ambulance",
+    "구급차",
+    7000
+   ],
+   [
+    "cars/sedan-sports",
+    "스포츠 세단",
+    8000
+   ],
+   [
+    "cars/hatchback-sports",
+    "스포츠 해치백",
+    9000
+   ],
+   [
+    "cars/suv-luxury",
+    "고급 SUV",
+    12000
+   ],
+   [
+    "cars/firetruck",
+    "소방차",
+    15000
+   ],
+   [
+    "cars/race",
+    "경주차",
+    25000
+   ],
+   [
+    "cars/race-future",
+    "미래 경주차",
+    40000
+   ]
+  ],
+  "CAR_REQ": {
+   "cars/van": [
+    "pizza",
+    1
+   ],
+   "cars/taxi": [
+    "taxi",
+    2
+   ],
+   "cars/truck": [
+    "cargo",
+    2
+   ],
+   "cars/truck-flat": [
+    "cargo",
+    3
+   ],
+   "cars/tractor": [
+    "farmer",
+    1
+   ],
+   "cars/tractor-shovel": [
+    "farmer",
+    3
+   ],
+   "cars/ambulance": [
+    "nurse",
+    3
+   ],
+   "cars/firetruck": [
+    "fire",
+    3
+   ],
+   "cars/race": [
+    "race",
+    2
+   ],
+   "cars/race-future": [
+    "race",
+    4
+   ]
+  },
+  "ITEMS": {
+   "gum": [
+    "풍선껌",
+    50,
+    "heal",
+    5,
+    "체력 +5"
+   ],
+   "candy": [
+    "사탕",
+    80,
+    "heal",
+    8,
+    "체력 +8"
+   ],
+   "chips": [
+    "감자칩",
+    150,
+    "heal",
+    15,
+    "체력 +15"
+   ],
+   "ramen": [
+    "컵라면",
+    250,
+    "heal",
+    25,
+    "체력 +25"
+   ],
+   "kimbap": [
+    "삼각김밥",
+    200,
+    "heal",
+    20,
+    "체력 +20"
+   ],
+   "water": [
+    "생수",
+    100,
+    "heal",
+    10,
+    "체력 +10"
+   ],
+   "soda": [
+    "탄산음료",
+    180,
+    "speed",
+    30,
+    "30초 동안 빨라져요"
+   ],
+   "energy": [
+    "에너지 음료",
+    400,
+    "speed",
+    90,
+    "90초 동안 빨라져요"
+   ],
+   "coffee": [
+    "커피",
+    300,
+    "speed",
+    60,
+    "60초 동안 빨라져요"
+   ],
+   "latte": [
+    "라테",
+    350,
+    "heal",
+    30,
+    "체력 +30"
+   ],
+   "cake": [
+    "조각 케이크",
+    450,
+    "heal",
+    40,
+    "체력 +40"
+   ],
+   "cookie": [
+    "쿠키",
+    150,
+    "heal",
+    12,
+    "체력 +12"
+   ],
+   "icecream": [
+    "아이스크림",
+    250,
+    "heal",
+    22,
+    "체력 +22"
+   ],
+   "slice": [
+    "피자 한 조각",
+    350,
+    "heal",
+    35,
+    "체력 +35"
+   ],
+   "pizza": [
+    "피자 한 판",
+    900,
+    "heal",
+    100,
+    "체력 가득"
+   ],
+   "pasta": [
+    "스파게티",
+    600,
+    "heal",
+    60,
+    "체력 +60"
+   ],
+   "cola": [
+    "콜라",
+    180,
+    "speed",
+    30,
+    "30초 동안 빨라져요"
+   ],
+   "burger": [
+    "햄버거",
+    500,
+    "heal",
+    50,
+    "체력 +50"
+   ],
+   "cheeseburger": [
+    "치즈버거",
+    650,
+    "heal",
+    65,
+    "체력 +65"
+   ],
+   "fries": [
+    "감자튀김",
+    250,
+    "heal",
+    22,
+    "체력 +22"
+   ],
+   "nuggets": [
+    "너겟",
+    300,
+    "heal",
+    28,
+    "체력 +28"
+   ],
+   "shake": [
+    "밀크셰이크",
+    350,
+    "jump",
+    60,
+    "60초 동안 높이 뛰어요"
+   ],
+   "set": [
+    "버거 세트",
+    1100,
+    "heal",
+    100,
+    "체력 가득"
+   ],
+   "medkit": [
+    "구급상자",
+    800,
+    "heal",
+    100,
+    "체력 가득"
+   ],
+   "bandage": [
+    "붕대",
+    300,
+    "heal",
+    35,
+    "체력 +35"
+   ],
+   "repair": [
+    "수리 키트",
+    1200,
+    "repair",
+    100,
+    "타고 있거나 가까운 차를 고쳐요"
+   ],
+   "spring": [
+    "스프링 신발",
+    900,
+    "jump",
+    120,
+    "2분 동안 높이 뛰어요"
+   ],
+   "skates": [
+    "롤러스케이트",
+    1000,
+    "speed",
+    180,
+    "3분 동안 빨라져요"
+   ],
+   "firework": [
+    "폭죽",
+    500,
+    "firework",
+    1,
+    "하늘에 펑!"
+   ],
+   "donut": [
+    "도넛 상자",
+    1500,
+    "bribe",
+    1,
+    "경찰 별 하나가 줄어요"
+   ],
+   "apple": [
+    "사과",
+    120,
+    "heal",
+    12,
+    "체력 +12"
+   ],
+   "banana": [
+    "바나나",
+    120,
+    "heal",
+    12,
+    "체력 +12"
+   ],
+   "bread": [
+    "식빵",
+    200,
+    "heal",
+    18,
+    "체력 +18"
+   ],
+   "milk": [
+    "우유",
+    180,
+    "heal",
+    15,
+    "체력 +15"
+   ],
+   "watermelon": [
+    "수박",
+    700,
+    "heal",
+    70,
+    "체력 +70"
+   ],
+   "lunchbox": [
+    "도시락",
+    550,
+    "heal",
+    55,
+    "체력 +55"
+   ]
+  },
+  "MENUS": {
+   "store": [
+    "gum",
+    "candy",
+    "chips",
+    "kimbap",
+    "ramen",
+    "water",
+    "soda",
+    "energy",
+    "bandage"
+   ],
+   "cafe": [
+    "coffee",
+    "latte",
+    "cake",
+    "cookie",
+    "icecream"
+   ],
+   "pizza": [
+    "slice",
+    "pizza",
+    "pasta",
+    "cola"
+   ],
+   "burger": [
+    "burger",
+    "cheeseburger",
+    "set",
+    "fries",
+    "nuggets",
+    "shake",
+    "cola"
+   ],
+   "mart": [
+    "apple",
+    "banana",
+    "bread",
+    "milk",
+    "lunchbox",
+    "watermelon",
+    "chips",
+    "ramen",
+    "energy",
+    "medkit",
+    "bandage",
+    "repair",
+    "spring",
+    "skates",
+    "firework",
+    "donut"
+   ]
+  },
+  "COURSES": [
+   {
+    "id": "mid",
+    "name": "도심 스프린트",
+    "laps": 3,
+    "note": "넓은 6차선 도심 길을 도는 짧은 코스",
+    "anchors": [
+     [
+      0,
+      180
+     ],
+     [
+      120,
+      180
+     ],
+     [
+      120,
+      300
+     ],
+     [
+      0,
+      300
+     ]
+    ]
+   },
+   {
+    "id": "north",
+    "name": "북부 순환",
+    "laps": 3,
+    "note": "북쪽 시가지 네 모퉁이를 도는 코스",
+    "anchors": [
+     [
+      110,
+      350
+     ],
+     [
+      230,
+      350
+     ],
+     [
+      230,
+      470
+     ],
+     [
+      110,
+      470
+     ]
+    ]
+   },
+   {
+    "id": "east",
+    "name": "동부 순환",
+    "laps": 3,
+    "note": "동쪽 시가지의 빠른 직선과 급한 모퉁이",
+    "anchors": [
+     [
+      330,
+      260
+     ],
+     [
+      450,
+      260
+     ],
+     [
+      450,
+      380
+     ],
+     [
+      330,
+      380
+     ]
+    ]
+   },
+   {
+    "id": "grand",
+    "name": "대순환 하이웨이",
+    "laps": 2,
+    "note": "도심, 동부, 항구 길을 잇는 긴 순환 도로",
+    "anchors": [
+     [
+      156,
+      240
+     ],
+     [
+      299,
+      320
+     ],
+     [
+      390,
+      320
+     ],
+     [
+      390,
+      229
+     ],
+     [
+      290,
+      222
+     ],
+     [
+      268,
+      76
+     ],
+     [
+      135,
+      48
+     ],
+     [
+      12,
+      99
+     ],
+     [
+      60,
+      144
+     ],
+     [
+      60,
+      240
+     ]
+    ]
+   }
+  ],
+  "LOOKS": {
+   "courier": {
+    "skin": "#ffd3a8",
+    "shirt": "#f2644b",
+    "pants": "#34456f",
+    "shoes": "#f5f1e8",
+    "head": "cap",
+    "hat": "#f2644b",
+    "brim": "#fff7e6"
+   }
+  },
+  "PARTS": {
+   "head": [
+    "hair",
+    "cap",
+    "beanie",
+    "bald",
+    "headband",
+    "capback",
+    "long",
+    "pigtails",
+    "bun",
+    "afro",
+    "mohawk",
+    "spiky",
+    "tophat",
+    "cowboy",
+    "straw",
+    "crown",
+    "helmet",
+    "chef",
+    "wizard",
+    "bunny",
+    "cat",
+    "horns",
+    "headphones",
+    "party",
+    "pirate",
+    "police",
+    "santa",
+    "hardhat",
+    "viking",
+    "halo",
+    "propeller",
+    "flower",
+    "bow",
+    "antenna",
+    "box",
+    "poop",
+    "banana",
+    "chicken",
+    "watermelon",
+    "pot",
+    "cone",
+    "tv",
+    "egg",
+    "plunger",
+    "duck",
+    "cheese",
+    "cactus",
+    "toast",
+    "arrow",
+    "fishhat"
+   ],
+   "face": [
+    "none",
+    "thugA",
+    "thugB",
+    "thugC",
+    "thugD",
+    "glasses",
+    "sunglasses",
+    "eyepatch",
+    "mustache",
+    "beard",
+    "whitebeard",
+    "mask",
+    "ninja",
+    "bandana",
+    "clown",
+    "lollipop",
+    "visor",
+    "robot",
+    "bigeyes",
+    "groucho",
+    "pinocchio",
+    "teeth",
+    "tongue",
+    "snot",
+    "unibrow",
+    "blush"
+   ],
+   "neck": [
+    "none",
+    "leathervest",
+    "thugchain",
+    "skullshirt",
+    "scarf",
+    "scarfblue",
+    "tie",
+    "bowtie",
+    "necklace",
+    "medal",
+    "badge",
+    "belt",
+    "apron",
+    "vest",
+    "suspenders",
+    "armor",
+    "hawaii",
+    "tube",
+    "diaper",
+    "tutu",
+    "sandwich",
+    "barrel"
+   ],
+   "arm": [
+    "none",
+    "wraps",
+    "ripped"
+   ],
+   "back": [
+    "none",
+    "backpack",
+    "schoolbag",
+    "cape",
+    "capeblack",
+    "wings",
+    "batwings",
+    "butterfly",
+    "jetpack",
+    "shell",
+    "guitar",
+    "sword",
+    "surfboard",
+    "balloon",
+    "tail",
+    "tank",
+    "quiver",
+    "fin",
+    "fishback",
+    "pan",
+    "toilet",
+    "drumstick",
+    "rocket",
+    "ladder"
+   ]
+  },
+  "WORLD": {
+   "x0": -1062,
+   "x1": 1242,
+   "z0": -870,
+   "z1": 1434,
+   "cell": 4,
+   "chunk": 48
+  },
+  "SITES": {
+   "prison": {
+    "x": 240,
+    "z": 28,
+    "r": 30,
+    "name": "교도소",
+    "y": 4.779900836685559
+   },
+   "dealer": {
+    "x": 196,
+    "z": 80,
+    "r": 17,
+    "name": "자동차 판매장",
+    "y": 6.927187766071159
+   },
+   "base": {
+    "x": -100,
+    "z": 790,
+    "r": 64,
+    "name": "군사 기지",
+    "y": 10.515896860808576
+   },
+   "plaza": {
+    "x": 186,
+    "z": 30,
+    "r": 25,
+    "name": "마트와 버거 가게",
+    "y": 5.2368177362054915
+   },
+   "arcade": {
+    "x": 170,
+    "z": 160,
+    "r": 26,
+    "name": "오락실·볼링장",
+    "y": 6.80447028736432
+   },
+   "farm": {
+    "x": -320,
+    "z": 172,
+    "r": 76,
+    "name": "서쪽 농장",
+    "y": 9.84626375921967
+   },
+   "wind": {
+    "x": -318,
+    "z": 590,
+    "r": 46,
+    "name": "풍차 언덕",
+    "y": 48.184075643564974
+   },
+   "works": {
+    "x": 300,
+    "z": 262,
+    "r": 84,
+    "name": "공단",
+    "y": 9.845083814880436
+   },
+   "resort": {
+    "x": 470,
+    "z": 142,
+    "r": 44,
+    "name": "동쪽 해변",
+    "y": 8.619584123013375
+   },
+   "camp": {
+    "x": 560,
+    "z": 452,
+    "r": 40,
+    "name": "동해 야영장",
+    "y": 23.695245467227405
+   },
+   "lake": {
+    "x": 168,
+    "z": 548,
+    "r": 46,
+    "name": "호수 마을",
+    "y": 5.400779674393915
+   },
+   "lookout": {
+    "x": 236,
+    "z": 758,
+    "r": 26,
+    "name": "산 전망대",
+    "y": 25.252525188115406
+   },
+   "gull": {
+    "x": 338,
+    "z": -322,
+    "r": 74,
+    "name": "갈매기섬 마을",
+    "y": 11.126728468422902
+   },
+   "fort": {
+    "x": 770,
+    "z": -385,
+    "r": 62,
+    "name": "옛 요새",
+    "y": 10.950226444270156
+   },
+   "woods": {
+    "x": -640,
+    "z": -150,
+    "r": 30,
+    "name": "고요숲 오두막",
+    "y": 5.037398201998149
+   },
+   "ruins": {
+    "x": -770,
+    "z": -60,
+    "r": 30,
+    "name": "돌기둥 터",
+    "y": 1
+   },
+   "mill": {
+    "x": -570,
+    "z": 1010,
+    "r": 80,
+    "name": "풍차섬",
+    "y": 13.667217823517984
+   },
+   "twin": {
+    "x": 985,
+    "z": 290,
+    "r": 34,
+    "name": "쌍둥이섬 선착장",
+    "y": 19.271421950627868
+   },
+   "cabinA": {
+    "x": -80,
+    "z": 300,
+    "r": 22,
+    "y": 11.255132038751853
+   },
+   "cabinB": {
+    "x": 420,
+    "z": 420,
+    "r": 22,
+    "y": 15.354190688298177
+   },
+   "cabinC": {
+    "x": -150,
+    "z": 700,
+    "r": 22,
+    "y": 13.842087590692856
+   },
+   "cabinD": {
+    "x": 330,
+    "z": 520,
+    "r": 20,
+    "y": 42.57610022355448
+   },
+   "park": {
+    "x": -90,
+    "z": 110,
+    "r": 44,
+    "name": "강변 공원",
+    "y": 7.325753736724045
+   },
+   "arena": {
+    "x": 212,
+    "z": 182,
+    "r": 40,
+    "name": "투기장",
+    "y": 7.852507548020132
+   },
+   "midtown": {
+    "x": 60,
+    "z": 240,
+    "r": 106,
+    "name": "중심가",
+    "y": 7.336402163846017
+   },
+   "north": {
+    "x": 170,
+    "z": 410,
+    "r": 101,
+    "name": "북쪽 주택가",
+    "y": 19.651330355496608
+   },
+   "east": {
+    "x": 390,
+    "z": 320,
+    "r": 101,
+    "name": "동쪽 시가지",
+    "y": 23.410645650516603
+   },
+   "west": {
+    "x": -330,
+    "z": 330,
+    "r": 101,
+    "name": "서쪽 마을",
+    "y": 17.673187371431823
+   }
+  },
+  "SEA": -1.6,
+  "TOWN": {
+   "x0": -10,
+   "x1": 142,
+   "z0": -6,
+   "z1": 108,
+   "y": 0.2
+  },
+  "courses": [
+   {
+    "id": "mid",
+    "name": "도심 스프린트",
+    "laps": 3,
+    "lengthM": 481,
+    "distanceM": 1442,
+    "checkpoints": 6,
+    "gold": 69.5,
+    "silver": 88.8,
+    "bronze": 114.9
+   },
+   {
+    "id": "north",
+    "name": "북부 순환",
+    "laps": 3,
+    "lengthM": 475,
+    "distanceM": 1424,
+    "checkpoints": 6,
+    "gold": 68.7,
+    "silver": 87.7,
+    "bronze": 113.5
+   },
+   {
+    "id": "east",
+    "name": "동부 순환",
+    "laps": 3,
+    "lengthM": 478,
+    "distanceM": 1434,
+    "checkpoints": 6,
+    "gold": 69.2,
+    "silver": 88.4,
+    "bronze": 114.3
+   },
+   {
+    "id": "grand",
+    "name": "대순환 하이웨이",
+    "laps": 2,
+    "lengthM": 1194,
+    "distanceM": 2388,
+    "checkpoints": 14,
+    "gold": 112.5,
+    "silver": 144.5,
+    "bronze": 187.7
+   }
+  ],
+  "cars": 4,
+  "trafficCars": 53,
+  "residents": 62,
+  "placedBuildings": 230
+ },
+ "source": {
+  "cosmetics": {
+   "ITEMS": {
+    "head": {
+     "hair": [
+      "짧은 머리",
+      0
+     ],
+     "cap": [
+      "야구 모자",
+      0
+     ],
+     "beanie": [
+      "비니",
+      0
+     ],
+     "bald": [
+      "민머리",
+      0
+     ],
+     "long": [
+      "긴 머리",
+      300
+     ],
+     "pigtails": [
+      "양갈래",
+      300
+     ],
+     "bun": [
+      "똥머리",
+      300
+     ],
+     "spiky": [
+      "삐죽 머리",
+      400
+     ],
+     "afro": [
+      "아프로",
+      500
+     ],
+     "mohawk": [
+      "모히칸",
+      600
+     ],
+     "straw": [
+      "밀짚모자",
+      500
+     ],
+     "flower": [
+      "꽃 머리핀",
+      500
+     ],
+     "bow": [
+      "리본",
+      600
+     ],
+     "headphones": [
+      "헤드폰",
+      800
+     ],
+     "hardhat": [
+      "안전모",
+      800
+     ],
+     "chef": [
+      "요리사 모자",
+      900
+     ],
+     "helmet": [
+      "헬멧",
+      1000
+     ],
+     "party": [
+      "고깔모자",
+      1000
+     ],
+     "propeller": [
+      "프로펠러 모자",
+      1200
+     ],
+     "cowboy": [
+      "카우보이 모자",
+      1500
+     ],
+     "cat": [
+      "고양이 귀",
+      1500
+     ],
+     "bunny": [
+      "토끼 귀",
+      1500
+     ],
+     "police": [
+      "경찰 모자",
+      1800
+     ],
+     "santa": [
+      "산타 모자",
+      2000
+     ],
+     "pirate": [
+      "해적 모자",
+      2500
+     ],
+     "tophat": [
+      "신사 모자",
+      3000
+     ],
+     "antenna": [
+      "외계인 더듬이",
+      3000
+     ],
+     "horns": [
+      "도깨비 뿔",
+      3500
+     ],
+     "viking": [
+      "바이킹 투구",
+      4000
+     ],
+     "wizard": [
+      "마법사 모자",
+      5000
+     ],
+     "halo": [
+      "천사 고리",
+      8000
+     ],
+     "crown": [
+      "왕관",
+      20000
+     ],
+     "egg": [
+      "🤪 계란후라이",
+      700
+     ],
+     "plunger": [
+      "🤪 뚫어뻥",
+      800
+     ],
+     "cone": [
+      "🤪 고깔 콘",
+      900
+     ],
+     "pot": [
+      "🤪 냄비",
+      1000
+     ],
+     "cheese": [
+      "🤪 치즈",
+      1200
+     ],
+     "duck": [
+      "🤪 오리",
+      1500
+     ],
+     "arrow": [
+      "🤪 머리에 화살",
+      1500
+     ],
+     "fishhat": [
+      "🤪 생선",
+      1500
+     ],
+     "cactus": [
+      "🤪 선인장",
+      1800
+     ],
+     "banana": [
+      "🤪 바나나",
+      2000
+     ],
+     "watermelon": [
+      "🤪 수박 헬멧",
+      2000
+     ],
+     "chicken": [
+      "🤪 닭 머리",
+      2500
+     ],
+     "toast": [
+      "🤪 식빵",
+      2500
+     ],
+     "box": [
+      "🤪 상자 머리",
+      3000
+     ],
+     "tv": [
+      "🤪 텔레비전 머리",
+      4000
+     ],
+     "poop": [
+      "🤪 똥 모자",
+      5000
+     ]
+    },
+    "face": {
+     "none": [
+      "없음",
+      0
+     ],
+     "glasses": [
+      "안경",
+      400
+     ],
+     "sunglasses": [
+      "선글라스",
+      800
+     ],
+     "mustache": [
+      "콧수염",
+      500
+     ],
+     "beard": [
+      "턱수염",
+      700
+     ],
+     "whitebeard": [
+      "흰 수염",
+      1500
+     ],
+     "mask": [
+      "마스크",
+      300
+     ],
+     "lollipop": [
+      "막대사탕",
+      400
+     ],
+     "clown": [
+      "빨간 코",
+      600
+     ],
+     "eyepatch": [
+      "안대",
+      900
+     ],
+     "bandana": [
+      "복면 두건",
+      1000
+     ],
+     "ninja": [
+      "닌자 복면",
+      2000
+     ],
+     "visor": [
+      "미래 고글",
+      2500
+     ],
+     "robot": [
+      "로봇 얼굴",
+      4000
+     ],
+     "unibrow": [
+      "🤪 일자 눈썹",
+      500
+     ],
+     "tongue": [
+      "🤪 메롱",
+      600
+     ],
+     "snot": [
+      "🤪 콧물",
+      600
+     ],
+     "teeth": [
+      "🤪 뻐드렁니",
+      700
+     ],
+     "blush": [
+      "🤪 볼 빨간",
+      800
+     ],
+     "bigeyes": [
+      "🤪 왕눈이",
+      1200
+     ],
+     "groucho": [
+      "🤪 코주부 안경",
+      1500
+     ],
+     "pinocchio": [
+      "🤪 거짓말 코",
+      2000
+     ]
+    },
+    "neck": {
+     "none": [
+      "없음",
+      0
+     ],
+     "scarf": [
+      "빨간 목도리",
+      400
+     ],
+     "scarfblue": [
+      "파란 목도리",
+      400
+     ],
+     "tie": [
+      "넥타이",
+      500
+     ],
+     "bowtie": [
+      "나비넥타이",
+      600
+     ],
+     "belt": [
+      "벨트",
+      300
+     ],
+     "suspenders": [
+      "멜빵",
+      500
+     ],
+     "apron": [
+      "앞치마",
+      500
+     ],
+     "badge": [
+      "별 배지",
+      800
+     ],
+     "vest": [
+      "구명조끼",
+      900
+     ],
+     "hawaii": [
+      "꽃목걸이",
+      1000
+     ],
+     "necklace": [
+      "금목걸이",
+      3000
+     ],
+     "medal": [
+      "금메달",
+      4000
+     ],
+     "armor": [
+      "갑옷",
+      6000
+     ],
+     "diaper": [
+      "🤪 기저귀",
+      800
+     ],
+     "tutu": [
+      "🤪 발레 치마",
+      1200
+     ],
+     "tube": [
+      "🤪 오리 튜브",
+      1500
+     ],
+     "sandwich": [
+      "🤪 샌드위치 광고판",
+      2000
+     ],
+     "barrel": [
+      "🤪 나무통",
+      2500
+     ]
+    },
+    "back": {
+     "none": [
+      "없음",
+      0
+     ],
+     "backpack": [
+      "배낭",
+      500
+     ],
+     "schoolbag": [
+      "빨간 가방",
+      500
+     ],
+     "guitar": [
+      "기타",
+      1200
+     ],
+     "tank": [
+      "산소통",
+      1200
+     ],
+     "quiver": [
+      "화살통",
+      1500
+     ],
+     "surfboard": [
+      "서핑보드",
+      1800
+     ],
+     "balloon": [
+      "풍선",
+      800
+     ],
+     "tail": [
+      "여우 꼬리",
+      2000
+     ],
+     "shell": [
+      "거북 등껍질",
+      2500
+     ],
+     "cape": [
+      "빨간 망토",
+      3000
+     ],
+     "capeblack": [
+      "검은 망토",
+      3000
+     ],
+     "sword": [
+      "검",
+      3500
+     ],
+     "butterfly": [
+      "나비 날개",
+      5000
+     ],
+     "batwings": [
+      "박쥐 날개",
+      6000
+     ],
+     "wings": [
+      "천사 날개",
+      8000
+     ],
+     "jetpack": [
+      "제트팩",
+      12000
+     ],
+     "pan": [
+      "🤪 프라이팬",
+      700
+     ],
+     "drumstick": [
+      "🤪 닭다리",
+      900
+     ],
+     "ladder": [
+      "🤪 사다리",
+      1000
+     ],
+     "fin": [
+      "🤪 상어 지느러미",
+      1500
+     ],
+     "fishback": [
+      "🤪 등에 생선",
+      1500
+     ],
+     "toilet": [
+      "🤪 변기 뚜껑",
+      2500
+     ],
+     "rocket": [
+      "🤪 장난감 로켓",
+      4000
+     ]
+    }
+   },
+   "COLORS": {
+    "hat": [
+     "#3a2a22",
+     "#6b4226",
+     "#d8a657",
+     "#1f1f28",
+     "#b5482e",
+     "#8d8d99",
+     "#f2644b",
+     "#4f9bea",
+     "#57c27a",
+     "#f4c542",
+     "#b072e0",
+     "#f08fb0",
+     "#3fc1c9",
+     "#ffffff",
+     "#ff5fa2",
+     "#22d3a5"
+    ],
+    "shirt": [
+     "#f2644b",
+     "#4f9bea",
+     "#57c27a",
+     "#f4c542",
+     "#b072e0",
+     "#f08fb0",
+     "#3fc1c9",
+     "#f28b3c",
+     "#e8e4dc",
+     "#6b7a99",
+     "#d9534f",
+     "#22202b",
+     "#ffffff",
+     "#1f2a4a",
+     "#7a5b45",
+     "#ffd84a"
+    ],
+    "pants": [
+     "#34456f",
+     "#4a4f5e",
+     "#7a5b45",
+     "#2f6b5a",
+     "#8a8fa3",
+     "#3b3b4d",
+     "#22202b",
+     "#e8e4dc",
+     "#b8322a",
+     "#f4c542",
+     "#4f9bea",
+     "#b072e0"
+    ],
+    "shoes": [
+     "#f5f1e8",
+     "#2c2c36",
+     "#b55b3c",
+     "#e5553f",
+     "#4f9bea",
+     "#57c27a",
+     "#ffd84a",
+     "#f08fb0",
+     "#b072e0",
+     "#3fc1c9"
+    ],
+    "skin": [
+     "#ffd3a8",
+     "#ffe0c2",
+     "#f6c193",
+     "#e0a878",
+     "#c68a5c",
+     "#9c6843",
+     "#6b4a32",
+     "#9be08a",
+     "#8fc7f2",
+     "#c9a7f0",
+     "#c9cede",
+     "#ffe66b"
+    ]
+   },
+   "COLOR_PRICE": {
+    "hat": 200,
+    "shirt": 200,
+    "pants": 200,
+    "shoes": 200,
+    "skin": 0
+   },
+   "SPECIAL_SKIN": 1500,
+   "TABS": [
+    [
+     "head",
+     "머리"
+    ],
+    [
+     "face",
+     "얼굴"
+    ],
+    [
+     "neck",
+     "몸"
+    ],
+    [
+     "back",
+     "등"
+    ],
+    [
+     "hat",
+     "머리 색"
+    ],
+    [
+     "shirt",
+     "윗옷"
+    ],
+    [
+     "pants",
+     "바지"
+    ],
+    [
+     "shoes",
+     "신발"
+    ],
+    [
+     "skin",
+     "피부"
+    ]
+   ]
+  },
+  "BOAT_SPECS": {
+   "default": {
+    "mass": 600,
+    "thrust": 12.5,
+    "vmax": 19
+   },
+   "craft/jetski": {
+    "mass": 320,
+    "thrust": 22,
+    "vmax": 27,
+    "lift": 0.42,
+    "rider": {
+     "y": 1.1,
+     "z": -0.5
+    }
+   },
+   "watercraft/boat-tug-a": {
+    "mass": 900,
+    "thrust": 6,
+    "vmax": 11
+   }
+  },
+  "furnish": {
+   "ITEMS": [
+    [
+     "loungeSofa",
+     "소파",
+     900
+    ],
+    [
+     "loungeChair",
+     "안락의자",
+     600
+    ],
+    [
+     "bedDouble",
+     "큰 침대",
+     1500
+    ],
+    [
+     "bedSingle",
+     "침대",
+     900
+    ],
+    [
+     "bedBunk",
+     "이층 침대",
+     1400
+    ],
+    [
+     "table",
+     "식탁",
+     600
+    ],
+    [
+     "tableRound",
+     "둥근 탁자",
+     600
+    ],
+    [
+     "tableCoffee",
+     "낮은 탁자",
+     400
+    ],
+    [
+     "chair",
+     "의자",
+     200
+    ],
+    [
+     "chairCushion",
+     "방석 의자",
+     300
+    ],
+    [
+     "desk",
+     "책상",
+     700
+    ],
+    [
+     "chairDesk",
+     "책상 의자",
+     400
+    ],
+    [
+     "bookcaseOpen",
+     "책장",
+     800
+    ],
+    [
+     "bookcaseClosedWide",
+     "넓은 장식장",
+     1000
+    ],
+    [
+     "cabinetTelevision",
+     "TV 장",
+     700
+    ],
+    [
+     "televisionModern",
+     "텔레비전",
+     1800
+    ],
+    [
+     "televisionVintage",
+     "옛날 텔레비전",
+     900
+    ],
+    [
+     "computerScreen",
+     "컴퓨터",
+     1500
+    ],
+    [
+     "kitchenFridge",
+     "냉장고",
+     1400
+    ],
+    [
+     "kitchenStove",
+     "가스레인지",
+     1000
+    ],
+    [
+     "kitchenSink",
+     "싱크대",
+     800
+    ],
+    [
+     "kitchenBar",
+     "바 탁자",
+     700
+    ],
+    [
+     "stoolBar",
+     "바 의자",
+     300
+    ],
+    [
+     "washer",
+     "세탁기",
+     1100
+    ],
+    [
+     "lampRoundFloor",
+     "스탠드",
+     400
+    ],
+    [
+     "pottedPlant",
+     "화분",
+     300
+    ],
+    [
+     "plantSmall1",
+     "작은 화분",
+     150
+    ],
+    [
+     "rugRectangle",
+     "네모 깔개",
+     400
+    ],
+    [
+     "rugRound",
+     "둥근 깔개",
+     400
+    ],
+    [
+     "bench",
+     "벤치",
+     400
+    ],
+    [
+     "speaker",
+     "스피커",
+     800
+    ],
+    [
+     "radio",
+     "라디오",
+     400
+    ],
+    [
+     "bear",
+     "곰 인형",
+     1200
+    ],
+    [
+     "toilet",
+     "변기",
+     500
+    ],
+    [
+     "bathroomSink",
+     "세면대",
+     500
+    ],
+    [
+     "trashcan",
+     "휴지통",
+     100
+    ],
+    [
+     "coatRackStanding",
+     "옷걸이",
+     300
+    ]
+   ],
+   "MAX": 40
+  },
+  "shops": {
+   "DEF": {
+    "store": {
+     "name": "편의점",
+     "price": 6000,
+     "rate": 50
+    },
+    "cafe": {
+     "name": "카페",
+     "price": 7500,
+     "rate": 63
+    },
+    "pizza": {
+     "name": "피자집",
+     "price": 9000,
+     "rate": 75
+    },
+    "burger": {
+     "name": "버거 가게",
+     "price": 10000,
+     "rate": 83
+    },
+    "mart": {
+     "name": "마트",
+     "price": 14000,
+     "rate": 117
+    }
+   },
+   "MAX_STAFF": 3
+  },
+  "stats": {
+   "POOL": [
+    [
+     "earned",
+     1500,
+     "1,500원 벌기",
+     400
+    ],
+    [
+     "earned",
+     3000,
+     "3,000원 벌기",
+     700
+    ],
+    [
+     "jobs",
+     5,
+     "일 5번 해내기",
+     400
+    ],
+    [
+     "jobs",
+     10,
+     "일 10번 해내기",
+     700
+    ],
+    [
+     "escapes",
+     1,
+     "경찰 따돌리기",
+     500
+    ],
+    [
+     "rides",
+     1,
+     "기차 타 보기",
+     300
+    ],
+    [
+     "bought",
+     1,
+     "치장품 하나 사기",
+     300
+    ],
+    [
+     "kos",
+     3,
+     "불량배 3명 혼내 주기",
+     500
+    ]
+   ]
+  },
+  "events": {
+   "TYPES": {
+    "rescue": {
+     "name": "교통사고 부상자",
+     "icon": "🚑",
+     "dur": 120,
+     "kind": "nurse",
+     "base": 330,
+     "hint": "꾹 눌러 응급처치"
+    },
+    "fire": {
+     "name": "건물 화재",
+     "icon": "🔥",
+     "dur": 140,
+     "kind": "fire",
+     "base": 430,
+     "hint": "꾹 눌러 불 끄기 (소방차를 가까이 대면 두 배 빨라요)"
+    },
+    "cash": {
+     "name": "현금 수송차 사고",
+     "icon": "💰",
+     "dur": 100,
+     "kind": "",
+     "base": 70,
+     "hint": "흩어진 현금 상자를 모두 주우세요"
+    },
+    "fishing": {
+     "name": "낚시 대회",
+     "icon": "🎣",
+     "dur": 210,
+     "kind": "fish",
+     "base": 0,
+     "hint": "잔교 끝에서 낚시 일을 하세요"
+    }
+   }
+  },
+  "npc": {
+   "MAXHP": {
+    "citizen": 160,
+    "thug": 280,
+    "cop": 230,
+    "soldier": 300
+   },
+   "SCALE": {
+    "citizen": 1,
+    "thug": 1.22,
+    "cop": 1.05,
+    "soldier": 1.1
+   }
+  },
+  "police": {
+   "HOLD": [
+    0,
+    15,
+    60,
+    90
+   ],
+   "ESCALATE": [
+    0,
+    50,
+    75
+   ],
+   "LOSE_DIST": 150
+  },
+  "jobs": {
+   "FISH": [
+    {
+     "name": "멸치",
+     "price": 35,
+     "weight": 38
+    },
+    {
+     "name": "고등어",
+     "price": 90,
+     "weight": 28
+    },
+    {
+     "name": "참돔",
+     "price": 210,
+     "weight": 15
+    },
+    {
+     "name": "문어",
+     "price": 320,
+     "weight": 7
+    },
+    {
+     "name": "낡은 장화",
+     "price": 5,
+     "weight": 8
+    },
+    {
+     "name": "황금 물고기",
+     "price": 700,
+     "weight": 4
+    }
+   ],
+   "DEFS_names": null
+  },
+  "player": {
+   "CAP_H": 1.7,
+   "CAP_R": 0.4,
+   "GRAVITY": -24,
+   "WALK": 6.2,
+   "SPRINT": 9.8,
+   "JUMP_V": 9.4
+  },
+  "heist": {
+   "VAULT": [
+    0,
+    4
+   ],
+   "OPEN_TIME": 5,
+   "REFILL": 300
+  },
+  "base": {
+   "CRATES": [
+    [
+     "pistol",
+     "권총",
+     "#8f95a8"
+    ],
+    [
+     "smg",
+     "기관단총",
+     "#4f9bea"
+    ],
+    [
+     "shotgun",
+     "산탄총",
+     "#c9a36a"
+    ],
+    [
+     "rifle",
+     "돌격소총",
+     "#57c27a"
+    ],
+    [
+     "sniper",
+     "저격소총",
+     "#b072e0"
+    ],
+    [
+     "rocket",
+     "로켓 발사기",
+     "#d9473c"
+    ]
+   ]
+  },
+  "vehicles_consts": {
+   "SUS_TOP": 0.45,
+   "SAG": 0.14,
+   "DROOP": 0.3
+  }
+ },
+ "carTable": [
+  {
+   "key": "bike/bicycle",
+   "name": "자전거",
+   "price": 400,
+   "massKg": 140,
+   "engine": 3.4,
+   "vmaxMps": 9.5,
+   "vmaxKmh": 34,
+   "grip": 14,
+   "steer": 0.5,
+   "requires": null,
+   "wheelbaseOverride": 2
+  },
+  {
+   "key": "bike/scooter",
+   "name": "전동 킥보드",
+   "price": 900,
+   "massKg": 210,
+   "engine": 6,
+   "vmaxMps": 17,
+   "vmaxKmh": 61,
+   "grip": 15,
+   "steer": 0.45,
+   "requires": null,
+   "wheelbaseOverride": 2
+  },
+  {
+   "key": "cars/tractor",
+   "name": "트랙터",
+   "price": 1500,
+   "massKg": 1100,
+   "engine": 7,
+   "vmaxMps": 13,
+   "vmaxKmh": 47,
+   "grip": 15,
+   "steer": 0.62,
+   "requires": [
+    "farmer",
+    1
+   ],
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/kart-oobi",
+   "name": "카트",
+   "price": 2500,
+   "massKg": 380,
+   "engine": 13,
+   "vmaxMps": 24,
+   "vmaxKmh": 86,
+   "grip": 15,
+   "steer": 0.62,
+   "requires": null,
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/sedan",
+   "name": "승용차",
+   "price": 3000,
+   "massKg": 950,
+   "engine": 10,
+   "vmaxMps": 27,
+   "vmaxKmh": 97,
+   "grip": 12,
+   "steer": 0.5,
+   "requires": null,
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/taxi",
+   "name": "택시",
+   "price": 3500,
+   "massKg": 950,
+   "engine": 11,
+   "vmaxMps": 28,
+   "vmaxKmh": 101,
+   "grip": 12,
+   "steer": 0.52,
+   "requires": [
+    "taxi",
+    2
+   ],
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/van",
+   "name": "승합차",
+   "price": 4000,
+   "massKg": 1250,
+   "engine": 8.5,
+   "vmaxMps": 23,
+   "vmaxKmh": 83,
+   "grip": 11,
+   "steer": 0.44,
+   "requires": [
+    "pizza",
+    1
+   ],
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/suv",
+   "name": "SUV",
+   "price": 5000,
+   "massKg": 1250,
+   "engine": 10,
+   "vmaxMps": 26,
+   "vmaxKmh": 94,
+   "grip": 12,
+   "steer": 0.46,
+   "requires": null,
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/truck",
+   "name": "트럭",
+   "price": 5000,
+   "massKg": 1500,
+   "engine": 7.5,
+   "vmaxMps": 21,
+   "vmaxKmh": 76,
+   "grip": 11,
+   "steer": 0.4,
+   "requires": [
+    "cargo",
+    2
+   ],
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/truck-flat",
+   "name": "짐칸 트럭",
+   "price": 5500,
+   "massKg": 1450,
+   "engine": 8,
+   "vmaxMps": 22,
+   "vmaxKmh": 79,
+   "grip": 11,
+   "steer": 0.4,
+   "requires": [
+    "cargo",
+    3
+   ],
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/tractor-shovel",
+   "name": "삽 트랙터",
+   "price": 6000,
+   "massKg": 1700,
+   "engine": 6,
+   "vmaxMps": 14,
+   "vmaxKmh": 50,
+   "grip": 12,
+   "steer": 0.4,
+   "requires": [
+    "farmer",
+    3
+   ],
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/ambulance",
+   "name": "구급차",
+   "price": 7000,
+   "massKg": 1300,
+   "engine": 11,
+   "vmaxMps": 30,
+   "vmaxKmh": 108,
+   "grip": 12,
+   "steer": 0.45,
+   "requires": [
+    "nurse",
+    3
+   ],
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/sedan-sports",
+   "name": "스포츠 세단",
+   "price": 8000,
+   "massKg": 820,
+   "engine": 14,
+   "vmaxMps": 34,
+   "vmaxKmh": 122,
+   "grip": 13,
+   "steer": 0.55,
+   "requires": null,
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/hatchback-sports",
+   "name": "스포츠 해치백",
+   "price": 9000,
+   "massKg": 780,
+   "engine": 15,
+   "vmaxMps": 36,
+   "vmaxKmh": 130,
+   "grip": 14,
+   "steer": 0.58,
+   "requires": null,
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/suv-luxury",
+   "name": "고급 SUV",
+   "price": 12000,
+   "massKg": 1300,
+   "engine": 12,
+   "vmaxMps": 31,
+   "vmaxKmh": 112,
+   "grip": 13,
+   "steer": 0.48,
+   "requires": null,
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/firetruck",
+   "name": "소방차",
+   "price": 15000,
+   "massKg": 1900,
+   "engine": 8,
+   "vmaxMps": 24,
+   "vmaxKmh": 86,
+   "grip": 11,
+   "steer": 0.38,
+   "requires": [
+    "fire",
+    3
+   ],
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/race",
+   "name": "경주차",
+   "price": 25000,
+   "massKg": 650,
+   "engine": 19,
+   "vmaxMps": 46,
+   "vmaxKmh": 166,
+   "grip": 16,
+   "steer": 0.5,
+   "requires": [
+    "race",
+    2
+   ],
+   "wheelbaseOverride": null
+  },
+  {
+   "key": "cars/race-future",
+   "name": "미래 경주차",
+   "price": 40000,
+   "massKg": 620,
+   "engine": 22,
+   "vmaxMps": 52,
+   "vmaxKmh": 187,
+   "grip": 17,
+   "steer": 0.5,
+   "requires": [
+    "race",
+    4
+   ],
+   "wheelbaseOverride": null
+  }
+ ]
+}
