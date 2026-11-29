@@ -1,0 +1,14 @@
+name = "althist-gemini-proxy"
+main = "gemini-proxy.mjs"
+compatibility_date = "2026-01-01"
+
+[vars]
+# 게임을 올려 둔 주소만 허용하려면 쉼표로 적는다(예: "https://내아이디.github.io"). 파일로 직접 열어 쓰면 Origin 이 "null" 이라 "*" 를 쓴다.
+ALLOWED_ORIGINS = "*"
+
+# IP당 호출 제한: 60초에 6번(게임은 한 턴에 한 번 부른다)
+[[unsafe.bindings]]
+name = "LIMITER"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 6, period = 60 }
