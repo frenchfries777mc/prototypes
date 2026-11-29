@@ -1,0 +1,979 @@
+{
+ "meta": {
+  "source": "ironline-web/src (main)",
+  "note": "모든 수치는 코드를 실행해 계산. 거리 감쇠는 fall0 이후 선형으로 사거리 끝에서 45%까지."
+ },
+ "constants": {
+  "TICK": 0.03333333333333333,
+  "MATCH_TIME": 480,
+  "START_TICKETS": 250,
+  "POINT_RATE": 0.022,
+  "BLEED_EVERY": 4,
+  "WALK": 4.8,
+  "SPRINT": 5.8,
+  "JUMP": 5.6,
+  "GRAV": 17,
+  "EYE": 1.62,
+  "RADIUS": 0.38,
+  "MAX_BUILDS": 8,
+  "POINT_R": 14,
+  "STEP_H": 0.55
+ },
+ "weapons": [
+  {
+   "id": 0,
+   "name": "볼트액션 소총",
+   "dmg": 70,
+   "pellets": 1,
+   "cd": 1.15,
+   "mag": 5,
+   "reload": 2.9,
+   "spread": 0.0015,
+   "range": 240,
+   "fall0": 150,
+   "auto": false,
+   "botHit": 0.42,
+   "botCd": 2.4,
+   "dpsSustained": 60.9,
+   "magDamage": 350,
+   "magEmptySec": 5.75,
+   "cycleDps": 40.5,
+   "byDist": {
+    "10": {
+     "mult": 1,
+     "perHit": 70,
+     "bodyShotsToKill100": 2,
+     "headShotsToKill100": 1,
+     "ttkBody": 1.15
+    },
+    "25": {
+     "mult": 1,
+     "perHit": 70,
+     "bodyShotsToKill100": 2,
+     "headShotsToKill100": 1,
+     "ttkBody": 1.15
+    },
+    "50": {
+     "mult": 1,
+     "perHit": 70,
+     "bodyShotsToKill100": 2,
+     "headShotsToKill100": 1,
+     "ttkBody": 1.15
+    },
+    "75": {
+     "mult": 1,
+     "perHit": 70,
+     "bodyShotsToKill100": 2,
+     "headShotsToKill100": 1,
+     "ttkBody": 1.15
+    },
+    "100": {
+     "mult": 1,
+     "perHit": 70,
+     "bodyShotsToKill100": 2,
+     "headShotsToKill100": 1,
+     "ttkBody": 1.15
+    },
+    "150": {
+     "mult": 1,
+     "perHit": 70,
+     "bodyShotsToKill100": 2,
+     "headShotsToKill100": 1,
+     "ttkBody": 1.15
+    },
+    "200": {
+     "mult": 0.694,
+     "perHit": 48.6,
+     "bodyShotsToKill100": 3,
+     "headShotsToKill100": 2,
+     "ttkBody": 2.3
+    }
+   }
+  },
+  {
+   "id": 1,
+   "name": "기관단총",
+   "dmg": 17,
+   "pellets": 1,
+   "cd": 0.085,
+   "mag": 32,
+   "reload": 2.3,
+   "spread": 0.022,
+   "range": 90,
+   "fall0": 25,
+   "auto": true,
+   "botHit": 0.24,
+   "botCd": 3.4,
+   "dpsSustained": 200,
+   "magDamage": 544,
+   "magEmptySec": 2.72,
+   "cycleDps": 108.4,
+   "byDist": {
+    "10": {
+     "mult": 1,
+     "perHit": 17,
+     "bodyShotsToKill100": 6,
+     "headShotsToKill100": 3,
+     "ttkBody": 0.43
+    },
+    "25": {
+     "mult": 1,
+     "perHit": 17,
+     "bodyShotsToKill100": 6,
+     "headShotsToKill100": 3,
+     "ttkBody": 0.43
+    },
+    "50": {
+     "mult": 0.788,
+     "perHit": 13.4,
+     "bodyShotsToKill100": 8,
+     "headShotsToKill100": 4,
+     "ttkBody": 0.6
+    },
+    "75": {
+     "mult": 0.577,
+     "perHit": 9.8,
+     "bodyShotsToKill100": 11,
+     "headShotsToKill100": 6,
+     "ttkBody": 0.85
+    },
+    "100": null,
+    "150": null,
+    "200": null
+   }
+  },
+  {
+   "id": 2,
+   "name": "경기관총",
+   "dmg": 24,
+   "pellets": 1,
+   "cd": 0.11,
+   "mag": 50,
+   "reload": 4.2,
+   "spread": 0.014,
+   "range": 160,
+   "fall0": 70,
+   "auto": true,
+   "botHit": 0.22,
+   "botCd": 3.2,
+   "dpsSustained": 218.2,
+   "magDamage": 1200,
+   "magEmptySec": 5.5,
+   "cycleDps": 123.7,
+   "byDist": {
+    "10": {
+     "mult": 1,
+     "perHit": 24,
+     "bodyShotsToKill100": 5,
+     "headShotsToKill100": 3,
+     "ttkBody": 0.44
+    },
+    "25": {
+     "mult": 1,
+     "perHit": 24,
+     "bodyShotsToKill100": 5,
+     "headShotsToKill100": 3,
+     "ttkBody": 0.44
+    },
+    "50": {
+     "mult": 1,
+     "perHit": 24,
+     "bodyShotsToKill100": 5,
+     "headShotsToKill100": 3,
+     "ttkBody": 0.44
+    },
+    "75": {
+     "mult": 0.969,
+     "perHit": 23.3,
+     "bodyShotsToKill100": 5,
+     "headShotsToKill100": 3,
+     "ttkBody": 0.44
+    },
+    "100": {
+     "mult": 0.817,
+     "perHit": 19.6,
+     "bodyShotsToKill100": 6,
+     "headShotsToKill100": 3,
+     "ttkBody": 0.55
+    },
+    "150": {
+     "mult": 0.511,
+     "perHit": 12.3,
+     "bodyShotsToKill100": 9,
+     "headShotsToKill100": 5,
+     "ttkBody": 0.88
+    },
+    "200": null
+   }
+  },
+  {
+   "id": 3,
+   "name": "카빈",
+   "dmg": 34,
+   "pellets": 1,
+   "cd": 0.34,
+   "mag": 12,
+   "reload": 2.4,
+   "spread": 0.006,
+   "range": 150,
+   "fall0": 60,
+   "auto": false,
+   "botHit": 0.3,
+   "botCd": 2.6,
+   "dpsSustained": 100,
+   "magDamage": 408,
+   "magEmptySec": 4.08,
+   "cycleDps": 63,
+   "byDist": {
+    "10": {
+     "mult": 1,
+     "perHit": 34,
+     "bodyShotsToKill100": 3,
+     "headShotsToKill100": 2,
+     "ttkBody": 0.68
+    },
+    "25": {
+     "mult": 1,
+     "perHit": 34,
+     "bodyShotsToKill100": 3,
+     "headShotsToKill100": 2,
+     "ttkBody": 0.68
+    },
+    "50": {
+     "mult": 1,
+     "perHit": 34,
+     "bodyShotsToKill100": 3,
+     "headShotsToKill100": 2,
+     "ttkBody": 0.68
+    },
+    "75": {
+     "mult": 0.908,
+     "perHit": 30.9,
+     "bodyShotsToKill100": 4,
+     "headShotsToKill100": 2,
+     "ttkBody": 1.02
+    },
+    "100": {
+     "mult": 0.756,
+     "perHit": 25.7,
+     "bodyShotsToKill100": 4,
+     "headShotsToKill100": 2,
+     "ttkBody": 1.02
+    },
+    "150": {
+     "mult": 0.45,
+     "perHit": 15.3,
+     "bodyShotsToKill100": 7,
+     "headShotsToKill100": 4,
+     "ttkBody": 2.04
+    },
+    "200": null
+   }
+  },
+  {
+   "id": 4,
+   "name": "산탄총",
+   "dmg": 11,
+   "pellets": 9,
+   "cd": 0.85,
+   "mag": 6,
+   "reload": 3,
+   "spread": 0.05,
+   "range": 45,
+   "fall0": 10,
+   "auto": false,
+   "botHit": 0.34,
+   "botCd": 2.6,
+   "dpsSustained": 116.5,
+   "magDamage": 594,
+   "magEmptySec": 5.1,
+   "cycleDps": 73.3,
+   "byDist": {
+    "10": {
+     "mult": 1,
+     "perHit": 11,
+     "bodyShotsToKill100": 10,
+     "headShotsToKill100": 5,
+     "ttkBody": 7.65
+    },
+    "25": {
+     "mult": 0.764,
+     "perHit": 8.4,
+     "bodyShotsToKill100": 12,
+     "headShotsToKill100": 6,
+     "ttkBody": 9.35
+    },
+    "50": null,
+    "75": null,
+    "100": null,
+    "150": null,
+    "200": null
+   }
+  }
+ ],
+ "classes": [
+  {
+   "id": 0,
+   "name": "돌격병",
+   "weapon": 1,
+   "hp": 100,
+   "speed": 1.06,
+   "ability": null,
+   "desc": "빠른 기동 · 연사",
+   "weaponName": "기관단총",
+   "walk": 5.09,
+   "sprint": 6.15,
+   "ads": 2.8
+  },
+  {
+   "id": 1,
+   "name": "소총수",
+   "weapon": 0,
+   "hp": 100,
+   "speed": 1,
+   "ability": null,
+   "desc": "먼 거리 단발 고화력",
+   "weaponName": "볼트액션 소총",
+   "walk": 4.8,
+   "sprint": 5.8,
+   "ads": 2.64
+  },
+  {
+   "id": 2,
+   "name": "기관총수",
+   "weapon": 2,
+   "hp": 130,
+   "speed": 0.92,
+   "ability": null,
+   "desc": "제압 사격 · 체력 130",
+   "weaponName": "경기관총",
+   "walk": 4.42,
+   "sprint": 5.34,
+   "ads": 2.43
+  },
+  {
+   "id": 3,
+   "name": "의무병",
+   "weapon": 3,
+   "hp": 100,
+   "speed": 1,
+   "ability": "heal",
+   "cd": 16,
+   "abilityName": "치료 팩",
+   "desc": "F · 주변 아군 치료",
+   "weaponName": "카빈",
+   "walk": 4.8,
+   "sprint": 5.8,
+   "ads": 2.64
+  },
+  {
+   "id": 4,
+   "name": "공병",
+   "weapon": 4,
+   "hp": 110,
+   "speed": 1,
+   "ability": "build",
+   "cd": 9,
+   "abilityName": "모래주머니",
+   "desc": "F · 앞에 엄폐물 설치",
+   "weaponName": "산탄총",
+   "walk": 4.8,
+   "sprint": 5.8,
+   "ads": 2.64
+  }
+ ],
+ "shotsToKill": {
+  "볼트액션 소총": {
+   "100": {
+    "bodyShots": 2,
+    "ttkSec": 1.15,
+    "headShots": 1
+   },
+   "110": {
+    "bodyShots": 2,
+    "ttkSec": 1.15,
+    "headShots": 1
+   },
+   "130": {
+    "bodyShots": 2,
+    "ttkSec": 1.15,
+    "headShots": 1
+   }
+  },
+  "기관단총": {
+   "100": {
+    "bodyShots": 6,
+    "ttkSec": 0.43,
+    "headShots": 3
+   },
+   "110": {
+    "bodyShots": 7,
+    "ttkSec": 0.51,
+    "headShots": 4
+   },
+   "130": {
+    "bodyShots": 8,
+    "ttkSec": 0.6,
+    "headShots": 4
+   }
+  },
+  "경기관총": {
+   "100": {
+    "bodyShots": 5,
+    "ttkSec": 0.44,
+    "headShots": 3
+   },
+   "110": {
+    "bodyShots": 5,
+    "ttkSec": 0.44,
+    "headShots": 3
+   },
+   "130": {
+    "bodyShots": 6,
+    "ttkSec": 0.55,
+    "headShots": 3
+   }
+  },
+  "카빈": {
+   "100": {
+    "bodyShots": 3,
+    "ttkSec": 0.68,
+    "headShots": 2
+   },
+   "110": {
+    "bodyShots": 4,
+    "ttkSec": 1.02,
+    "headShots": 2
+   },
+   "130": {
+    "bodyShots": 4,
+    "ttkSec": 1.02,
+    "headShots": 2
+   }
+  },
+  "산탄총": {
+   "100": {
+    "note": "산탄: 근거리(≤10m)에서 알갱이 9발 전부 몸통 적중 시 99 피해, 머리 알갱이가 섞이면 +11"
+   },
+   "110": {
+    "note": "산탄: 근거리(≤10m)에서 알갱이 9발 전부 몸통 적중 시 99 피해, 머리 알갱이가 섞이면 +11"
+   },
+   "130": {
+    "note": "산탄: 근거리(≤10m)에서 알갱이 9발 전부 몸통 적중 시 99 피해, 머리 알갱이가 섞이면 +11"
+   }
+  }
+ },
+ "accuracyMonteCarlo": {
+  "note": "정지 사수, 정지 표적, 가슴 조준, 정조준 아님, 1500회 발사. avgDmg 는 발사 1회당 평균 피해(머리 적중 포함), hitRate 는 1발 이상 적중 확률(%)",
+  "weapons": {
+   "볼트액션 소총": {
+    "10": {
+     "hitRate": 100,
+     "avgDmg": 70,
+     "oneShotKill": 0
+    },
+    "25": {
+     "hitRate": 100,
+     "avgDmg": 70,
+     "oneShotKill": 0
+    },
+    "50": {
+     "hitRate": 100,
+     "avgDmg": 70,
+     "oneShotKill": 0
+    },
+    "75": {
+     "hitRate": 100,
+     "avgDmg": 70,
+     "oneShotKill": 0
+    },
+    "100": {
+     "hitRate": 100,
+     "avgDmg": 70,
+     "oneShotKill": 0
+    },
+    "150": {
+     "hitRate": 100,
+     "avgDmg": 70,
+     "oneShotKill": 0
+    }
+   },
+   "기관단총": {
+    "10": {
+     "hitRate": 100,
+     "avgDmg": 17,
+     "oneShotKill": 0
+    },
+    "25": {
+     "hitRate": 75.3,
+     "avgDmg": 15.9,
+     "oneShotKill": 0
+    },
+    "50": {
+     "hitRate": 26.3,
+     "avgDmg": 4.3,
+     "oneShotKill": 0
+    },
+    "75": {
+     "hitRate": 6.7,
+     "avgDmg": 0.8,
+     "oneShotKill": 0
+    },
+    "100": null,
+    "150": null
+   },
+   "경기관총": {
+    "10": {
+     "hitRate": 100,
+     "avgDmg": 24,
+     "oneShotKill": 0
+    },
+    "25": {
+     "hitRate": 100,
+     "avgDmg": 27.3,
+     "oneShotKill": 0
+    },
+    "50": {
+     "hitRate": 56.2,
+     "avgDmg": 16.6,
+     "oneShotKill": 0
+    },
+    "75": {
+     "hitRate": 20.1,
+     "avgDmg": 6.2,
+     "oneShotKill": 0
+    },
+    "100": {
+     "hitRate": 19.3,
+     "avgDmg": 4.4,
+     "oneShotKill": 0
+    },
+    "150": {
+     "hitRate": 8.7,
+     "avgDmg": 1.2,
+     "oneShotKill": 0
+    }
+   },
+   "카빈": {
+    "10": {
+     "hitRate": 100,
+     "avgDmg": 34,
+     "oneShotKill": 0
+    },
+    "25": {
+     "hitRate": 100,
+     "avgDmg": 34,
+     "oneShotKill": 0
+    },
+    "50": {
+     "hitRate": 100,
+     "avgDmg": 37.1,
+     "oneShotKill": 0
+    },
+    "75": {
+     "hitRate": 92.8,
+     "avgDmg": 35.1,
+     "oneShotKill": 0
+    },
+    "100": {
+     "hitRate": 67.6,
+     "avgDmg": 21.9,
+     "oneShotKill": 0
+    },
+    "150": {
+     "hitRate": 39.1,
+     "avgDmg": 7.4,
+     "oneShotKill": 0
+    }
+   },
+   "산탄총": {
+    "10": {
+     "hitRate": 100,
+     "avgDmg": 94.3,
+     "oneShotKill": 50.9
+    },
+    "25": {
+     "hitRate": 91.1,
+     "avgDmg": 20.9,
+     "oneShotKill": 0
+    },
+    "50": null,
+    "75": null,
+    "100": null,
+    "150": null
+   }
+  }
+ },
+ "botEffectiveDps": {
+  "볼트액션 소총": {
+   "15": {
+    "still": {
+     "hitProb": 0.42,
+     "interval": 2.9,
+     "dps": 10.1
+    },
+    "moving": {
+     "hitProb": 0.294,
+     "interval": 2.9,
+     "dps": 7.1
+    }
+   },
+   "30": {
+    "still": {
+     "hitProb": 0.42,
+     "interval": 2.9,
+     "dps": 10.1
+    },
+    "moving": {
+     "hitProb": 0.294,
+     "interval": 2.9,
+     "dps": 7.1
+    }
+   },
+   "50": {
+    "still": {
+     "hitProb": 0.371,
+     "interval": 2.9,
+     "dps": 9
+    },
+    "moving": {
+     "hitProb": 0.26,
+     "interval": 2.9,
+     "dps": 6.3
+    }
+   },
+   "80": {
+    "still": {
+     "hitProb": 0.266,
+     "interval": 2.9,
+     "dps": 6.4
+    },
+    "moving": {
+     "hitProb": 0.186,
+     "interval": 2.9,
+     "dps": 4.5
+    }
+   },
+   "120": {
+    "still": {
+     "hitProb": 0.126,
+     "interval": 2.9,
+     "dps": 3
+    },
+    "moving": {
+     "hitProb": 0.088,
+     "interval": 2.9,
+     "dps": 2.1
+    }
+   }
+  },
+  "기관단총": {
+   "15": {
+    "still": {
+     "hitProb": 0.232,
+     "interval": 0.3,
+     "dps": 13
+    },
+    "moving": {
+     "hitProb": 0.162,
+     "interval": 0.3,
+     "dps": 9.1
+    }
+   },
+   "30": {
+    "still": {
+     "hitProb": 0.152,
+     "interval": 0.3,
+     "dps": 8.2
+    },
+    "moving": {
+     "hitProb": 0.106,
+     "interval": 0.3,
+     "dps": 5.7
+    }
+   },
+   "50": {
+    "still": {
+     "hitProb": 0.045,
+     "interval": 0.3,
+     "dps": 2
+    },
+    "moving": {
+     "hitProb": 0.032,
+     "interval": 0.3,
+     "dps": 1.4
+    }
+   },
+   "80": {
+    "still": {
+     "hitProb": 0.024,
+     "interval": 0.3,
+     "dps": 0.7
+    },
+    "moving": {
+     "hitProb": 0.017,
+     "interval": 0.3,
+     "dps": 0.5
+    }
+   },
+   "120": null
+  },
+  "경기관총": {
+   "15": {
+    "still": {
+     "hitProb": 0.22,
+     "interval": 0.37,
+     "dps": 14.3
+    },
+    "moving": {
+     "hitProb": 0.154,
+     "interval": 0.37,
+     "dps": 10
+    }
+   },
+   "30": {
+    "still": {
+     "hitProb": 0.204,
+     "interval": 0.37,
+     "dps": 13.2
+    },
+    "moving": {
+     "hitProb": 0.142,
+     "interval": 0.37,
+     "dps": 9.3
+    }
+   },
+   "50": {
+    "still": {
+     "hitProb": 0.149,
+     "interval": 0.37,
+     "dps": 9.6
+    },
+    "moving": {
+     "hitProb": 0.104,
+     "interval": 0.37,
+     "dps": 6.8
+    }
+   },
+   "80": {
+    "still": {
+     "hitProb": 0.066,
+     "interval": 0.37,
+     "dps": 4
+    },
+    "moving": {
+     "hitProb": 0.046,
+     "interval": 0.37,
+     "dps": 2.8
+    }
+   },
+   "120": {
+    "still": {
+     "hitProb": 0.022,
+     "interval": 0.37,
+     "dps": 1
+    },
+    "moving": {
+     "hitProb": 0.015,
+     "interval": 0.37,
+     "dps": 0.7
+    }
+   }
+  },
+  "카빈": {
+   "15": {
+    "still": {
+     "hitProb": 0.3,
+     "interval": 0.93,
+     "dps": 11
+    },
+    "moving": {
+     "hitProb": 0.21,
+     "interval": 0.93,
+     "dps": 7.7
+    }
+   },
+   "30": {
+    "still": {
+     "hitProb": 0.27,
+     "interval": 0.93,
+     "dps": 9.9
+    },
+    "moving": {
+     "hitProb": 0.189,
+     "interval": 0.93,
+     "dps": 6.9
+    }
+   },
+   "50": {
+    "still": {
+     "hitProb": 0.19,
+     "interval": 0.93,
+     "dps": 7
+    },
+    "moving": {
+     "hitProb": 0.133,
+     "interval": 0.93,
+     "dps": 4.9
+    }
+   },
+   "80": {
+    "still": {
+     "hitProb": 0.07,
+     "interval": 0.93,
+     "dps": 2.3
+    },
+    "moving": {
+     "hitProb": 0.049,
+     "interval": 0.93,
+     "dps": 1.6
+    }
+   },
+   "120": {
+    "still": {
+     "hitProb": 0.03,
+     "interval": 0.93,
+     "dps": 0.7
+    },
+    "moving": {
+     "hitProb": 0.021,
+     "interval": 0.93,
+     "dps": 0.5
+    }
+   }
+  },
+  "산탄총": {
+   "15": {
+    "still": {
+     "hitProb": 0.215,
+     "interval": 2.32,
+     "dps": 0.9
+    },
+    "moving": {
+     "hitProb": 0.151,
+     "interval": 2.32,
+     "dps": 0.7
+    }
+   },
+   "30": {
+    "still": {
+     "hitProb": 0.034,
+     "interval": 2.32,
+     "dps": 0.1
+    },
+    "moving": {
+     "hitProb": 0.024,
+     "interval": 2.32,
+     "dps": 0.1
+    }
+   },
+   "50": null,
+   "80": null,
+   "120": null
+  }
+ },
+ "world": {
+  "halfX": 180,
+  "halfZ": 100,
+  "points": [
+   [
+    -140,
+    8
+   ],
+   [
+    -70,
+    -14
+   ],
+   [
+    0,
+    10
+   ],
+   [
+    70,
+    -12
+   ],
+   [
+    140,
+    6
+   ]
+  ],
+  "trenchX": [
+   -105,
+   -35,
+   35,
+   105
+  ],
+  "boxes": 234,
+  "boxKinds": {
+   "0": 22,
+   "1": 99,
+   "2": 21,
+   "5": 6,
+   "6": 7,
+   "7": 2,
+   "8": 75,
+   "10": 2
+  },
+  "houses": 3,
+  "craters": 23
+ },
+ "botSim": {
+  "games": 60,
+  "perTeam": 32,
+  "avgMinutes": 5.18,
+  "endReasons": {
+   "적 병력 소진": 56,
+   "시간 종료 · 거점 우세": 4
+  },
+  "events": {
+   "heal": 92.2,
+   "build": 129.7,
+   "unbuild": 121.7,
+   "cap": 3.4,
+   "shot": 15108.6,
+   "kill": 361.9
+  },
+  "classes": [
+   {
+    "name": "돌격병",
+    "units": 1026,
+    "winRate": 50,
+    "kills": 5.31,
+    "deaths": 5.72,
+    "kd": 0.93
+   },
+   {
+    "name": "소총수",
+    "units": 848,
+    "winRate": 50.4,
+    "kills": 6.32,
+    "deaths": 5.59,
+    "kd": 1.13
+   },
+   {
+    "name": "기관총수",
+    "units": 856,
+    "winRate": 48.8,
+    "kills": 5.88,
+    "deaths": 5.72,
+    "kd": 1.03
+   },
+   {
+    "name": "의무병",
+    "units": 601,
+    "winRate": 51.9,
+    "kills": 5.84,
+    "deaths": 5.56,
+    "kd": 1.05
+   },
+   {
+    "name": "공병",
+    "units": 509,
+    "winRate": 49.1,
+    "kills": 4.62,
+    "deaths": 5.63,
+    "kd": 0.82
+   }
+  ]
+ }
+}
