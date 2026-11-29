@@ -1,12 +1,11 @@
 name: Prototypes site build and deploy
 
-# main 에 반영되면 사이트(site/) + Ironline 웹 빌드 + FF Script + 로드스타 + 잔향의 탑 + 삼원의 등불 + 박스타운 + Althist 를 한 묶음으로 GitHub Pages 에 올린다.
+# main 에 반영되면 시험(Ironline 시뮬레이션) 후 사이트(site/) + Ironline 웹 + FF Script + 로드스타 + 잔향의 탑 + 삼원의 등불 + 박스타운 + Althist 를 한 묶음으로 GitHub Pages 에 올린다.
 # 수동 실행(workflow_dispatch)도 가능. 처음 한 번 Settings → Pages → Source 를 "GitHub Actions" 로 바꿔야 한다.
 on:
   push:
     branches: [main]
     paths:
-      - "ironline/**"
       - "ironline-web/**"
       - "ffscript/**"
       - "lodestar/**"
@@ -21,35 +20,33 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build:
+  # 시뮬레이션과 원격 입력 검증 시험: 실패하면 배포하지 않는다.
+  test:
     runs-on: ubuntu-latest
-    container: barichello/godot-ci:4.3
     steps:
       - uses: actions/checkout@v4
-      - name: Install export templates
-        run: |
-          mkdir -v -p ~/.local/share/godot/export_templates/
-          mv /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/4.3.stable
-      - name: Import and export Web build
-        working-directory: ironline
-        run: |
-          mkdir -p build/web
-          godot --headless --import || true
-          godot --headless --export-release Web build/web/index.html
-          ls -la build/web
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node ironline-web/tools/sim_test.mjs
+      - if: hashFiles('ironline-web/tools/remote_test.mjs') != ''
+        run: node ironline-web/tools/remote_test.mjs
+
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
       - name: Assemble site
         run: |
-          mkdir -p _site/ironline _site/ffscript _site/lodestar/js _site/resonance _site/kitchendefense _site/trilantern
+          mkdir -p _site/ffscript _site/lodestar/js _site/resonance _site/kitchendefense _site/trilantern
           cp -r site/. _site/
-          cp -r ironline/build/web/. _site/ironline/
           mkdir -p _site/ironline-web
           cp -r ironline-web/index.html ironline-web/src ironline-web/vendor ironline-web/assets _site/ironline-web/
           cp ffscript/index.html _site/ffscript/index.html
@@ -79,6 +76,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
