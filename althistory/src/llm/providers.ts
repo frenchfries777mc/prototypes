@@ -26,7 +26,7 @@ export const FREE_PRESETS: FreePreset[] = [
     note: '가입도 키도 필요 없지만 키 없이는 IP당 45초에 한 번만 답하고(그동안은 LLM7로 자동 전환해 기다리지 않습니다) 요청 길이가 16,000자까지입니다(게임이 알아서 간격을 두고 내용을 줄입니다). 명령 내용이 Pollinations 서버로 전송됩니다. Pollinations 키가 있으면 아래에 넣으세요(제한이 풀린다고 안내되는데, 이 게임에서 직접 확인하지는 못했습니다).' },
   { id: 'llm7', name: 'LLM7 (키 없이)', base: 'https://api.llm7.io/v1', needKey: false, keyUrl: 'https://token.llm7.io', defaultModel: 'gpt-oss:20b', freeIntervalMs: 3000, anonKey: 'unused', rotate: true,
     note: '가입도 키도 필요 없습니다. 무료 토큰 한도가 있어서 다 쓰면 한동안(최대 1시간) 막히는데, 그러면 게임이 기다리지 않고 Pollinations로 넘어갑니다. 한도 크기는 제가 직접 확인하지 못했습니다. 모델은 gpt-oss:20b(추론 모델이라 답이 조금 느릴 수 있음). 명령 내용이 LLM7 서버로 전송됩니다. 토큰을 발급받아 아래에 넣으면 한도가 늘어납니다.' },
-  { id: 'house', name: 'Gemini (제공)', base: '', needKey: false, keyUrl: '', defaultModel: 'gemini-2.5-flash', freeIntervalMs: 2000, rotate: true,
+  { id: 'house', name: 'Gemini (제공)', base: '', needKey: false, keyUrl: '', defaultModel: 'gemini-flash-latest', freeIntervalMs: 2000, rotate: true,
     note: '게임 제작자가 제공하는 Gemini입니다(키는 서버에만 있고 이 파일에는 없습니다). 명령 내용이 제공 서버를 거쳐 Gemini로 전송됩니다. 한도가 다 차면 자동으로 다른 서비스로 넘어갑니다.' },
   { id: 'groq', name: 'Groq (무료 키)', base: 'https://api.groq.com/openai/v1', needKey: true, keyUrl: 'https://console.groq.com/keys', defaultModel: 'llama-3.3-70b-versatile',
     note: '아주 빠릅니다. 무료 키에는 분당·하루 사용 한도가 있습니다(한도는 Groq 정책).' },

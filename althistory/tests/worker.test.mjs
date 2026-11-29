@@ -7,8 +7,9 @@ const mkReq = (body, o = {}) => new Request('https://w.test/v1/chat/completions'
 const env = { GEMINI_KEY: 'SECRET-KEY-VALUE' };
 Math.random = () => 0;
 let r = await worker.fetch(mkReq({ model: 'gemini-2.5-pro', messages: [{ role: 'user', content: 'hi' }], max_tokens: 999999, tools: [{ x: 1 }], stream: true }), env);
-ok(r.status === 200 && sent.body.model === 'gemini-2.5-flash' && sent.body.max_tokens === 6000 && !('tools' in sent.body) && !('stream' in sent.body), `모델 고정·출력 한도·허용 필드만 전달 (model=${sent.body.model}, max_tokens=${sent.body.max_tokens})`);
+ok(r.status === 200 && sent.body.model === 'gemini-flash-latest' && sent.body.max_tokens === 6000 && !('tools' in sent.body) && !('stream' in sent.body), `모델 고정·출력 한도·허용 필드만 전달 (model=${sent.body.model}, max_tokens=${sent.body.max_tokens})`);
 ok(sent.init.headers.Authorization === 'Bearer SECRET-KEY-VALUE' && !(await r.clone().text()).includes('SECRET-KEY-VALUE') && r.headers.get('Access-Control-Allow-Origin') === '*', '키는 Gemini 로만 나가고 응답에는 없음, CORS 허용');
+r = await worker.fetch(mkReq({ messages: [{ role: 'user', content: 'a' }] }), { GEMINI_KEY: 'k', GEMINI_MODEL: 'gemini-3.8-flash' }); ok(sent.body.model === 'gemini-3.8-flash', `GEMINI_MODEL 변수로 모델을 바꿀 수 있음 (${sent.body.model})`);
 r = await worker.fetch(mkReq({ messages: [{ role: 'user', content: 'x'.repeat(61000) }] }), env); ok(r.status === 413 && /Prompt too long/.test(await r.text()), '요청이 너무 길면 413(게임이 프롬프트를 줄여 다시 보냄)');
 upStatus = 429; r = await worker.fetch(mkReq({ messages: [{ role: 'user', content: 'a' }] }), env); ok(r.status === 429, 'Gemini 한도(429)는 그대로 전달해 게임이 다른 서비스로 넘어가게 함'); upStatus = 401;
 r = await worker.fetch(mkReq({ messages: [{ role: 'user', content: 'a' }] }), env); const t401 = await r.text(); ok(r.status === 502 && !t401.includes('SECRET'), '키가 틀려도 502로 바꾸고 내용 숨김'); upStatus = 200;

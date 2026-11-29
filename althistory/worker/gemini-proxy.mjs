@@ -3,7 +3,7 @@
 // 하는 일: OpenAI 호환 요청을 받아 ① 모델을 고정하고 ② 크기·출력 한도를 걸고 ③ IP당 호출 수를 제한한 뒤 Gemini 에 대신 보낸다.
 
 const UPSTREAM = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-const MODEL = 'gemini-2.5-flash';
+const MODEL = 'gemini-flash-latest'; // 최신 flash 별칭. 모델이 막히면 Cloudflare 변수 GEMINI_MODEL(예: gemini-3.8-flash)로 코드 수정 없이 바꾼다
 const MAX_BODY_CHARS = 60_000;      // 요청 본문 한도(게임의 가장 긴 프롬프트보다 넉넉하게)
 const MAX_OUT_TOKENS = 6000;        // 출력 한도
 const MAX_TRIES = 4;                // 키가 여러 개일 때 한 요청에서 시도할 키 수의 상한
@@ -36,7 +36,7 @@ export default {
     let body; try { body = JSON.parse(text); } catch { return json(400, { error: { message: 'invalid json' } }, h); }
     if (!Array.isArray(body.messages) || !body.messages.length) return json(400, { error: { message: 'messages required' } }, h);
     const clean = Object.fromEntries(Object.entries(body).filter(([k]) => ALLOWED_FIELDS.includes(k)));
-    clean.model = MODEL;                                                  // 클라이언트가 모델을 못 고른다(비싼 모델 방지)
+    clean.model = env.GEMINI_MODEL || MODEL;                              // 클라이언트가 모델을 못 고른다(비싼 모델 방지)
     clean.max_tokens = Math.min(Number(clean.max_tokens ?? clean.max_completion_tokens ?? MAX_OUT_TOKENS) || MAX_OUT_TOKENS, MAX_OUT_TOKENS);
     delete clean.max_completion_tokens;
     // 키를 무작위 위치부터 돌려 가며 시도한다: 한도 초과(429)나 키 오류(401/403)가 난 키는 건너뛰고 다음 키로 간다.

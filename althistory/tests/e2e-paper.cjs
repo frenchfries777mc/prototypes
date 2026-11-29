@@ -186,7 +186,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   const hReq = []; await page.route('https://house.test/v1/chat/completions', (r) => { hReq.push({ auth: r.request().headers()['authorization'], model: JSON.parse(r.request().postData()).model }); seq.push('H'); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
   seq.length = 0;
   for (const c of ['제공 하나', '제공 둘', '제공 셋', '제공 넷', '제공 다섯', '제공 여섯']) { await page.fill('#g-cmd', c); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.click('#paper-close'); }
-  ok(new Set(seq).size === 3 && hReq.length === 2 && !hReq[0].auth && (await S()).log.some((l) => l.mode.startsWith('Gemini (gemini-2.5-flash)')), `제공 Gemini가 풀에 합류해 셋이 돌아가며 쓰임: ${seq.join('')}, 키 헤더 없음`);
+  ok(new Set(seq).size === 3 && hReq.length === 2 && !hReq[0].auth && (await S()).log.some((l) => l.mode.startsWith('Gemini (gemini-flash-latest)')), `제공 Gemini가 풀에 합류해 셋이 돌아가며 쓰임: ${seq.join('')}, 키 헤더 없음`);
   await page.evaluate(() => window.__game.setCfg({ houseUrl: '' }));
 
   // 모델별 프롬프트: 작은 모델(flash-lite)은 간추린 프롬프트 + 지침 + 예시, 큰 모델(pro)은 전체

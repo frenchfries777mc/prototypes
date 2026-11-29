@@ -3,4 +3,4 @@
  * 예: 'https://althist-gemini-proxy.내이름.workers.dev/v1'
  * 비워 두면 이 서비스는 무료 자동 분배에서 빠진다. ※ API 키는 절대 여기에 적지 않는다(Worker 비밀값으로만 둔다).
  */
-export const HOUSE_AI_URL = '';
+export const HOUSE_AI_URL = 'https://althist-gemini-proxy.frenchfries777mc.workers.dev/v1';
