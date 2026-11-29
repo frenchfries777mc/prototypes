@@ -373,3 +373,5 @@ body.phase-studio #panel, body.phase-studio #game { display: none; }
 .ending-box h2 { margin: 4px 0 10px; font-size: 26px; } .ending-kind { font-size: 12px; letter-spacing: .2em; color: var(--muted); }
 .ending.victory h2 { color: #8fd49a; } .ending.defeat h2 { color: #ff9a9a; }
 .ending-box p { line-height: 1.7; font-size: 14px; margin: 0 0 16px; } .ending-btns { display: flex; justify-content: center; gap: 8px; }
+.free-more { margin-top: 10px; } .free-more summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.free-more .row { margin-top: 6px; align-items: center; } .free-more .row input { flex: 1; min-width: 0; }

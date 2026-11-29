@@ -204,10 +204,9 @@ const ENGLISH = /South Korea|North Korea|Kyonggi|Gyeonggi|Japan|United States|Ta
   const adjTxt = (n) => JSON.stringify({ interpretation: n, feasibility: 100, reasoning: 't', if_success: { narrative: n + ' 서술', headlines: [n] }, if_failure: {}, world_events: {} });
   await page.route('https://text.pollinations.ai/openai/chat/completions', (route) => { const r = route.request(); freeReq.push({ h: r.headers(), body: JSON.parse(r.postData()) }); return route.fulfill({ status: 200, contentType: 'application/json', body: okBody(adjTxt('폴리네이션스')) }); });
   await page.route('https://text.pollinations.ai/openai/models', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ object: 'list', data: [{ id: 'openai-fast' }, { id: 'tts-1' }] }) }));
+  await page.evaluate(() => window.__game.setCfg({ freeOnly: 'pollinations' })); // 서비스 하나로 고정(자동 분배는 e2e-paper 에서 따로 검사)
   await page.click('#btn-menu'); await page.click('#overlay label.ai-card[data-ai=free]');
-  ok(await page.isVisible('#ov-free') && (await page.inputValue('#ov-fp')) === 'pollinations' && /선택 사항/.test(await page.getAttribute('#ov-fkey', 'placeholder')) && /45초/.test(await page.textContent('#ov-fnote')), '무료 AI 카드: 기본은 Pollinations, 키는 선택 사항이고 45초 제한 안내');
-  await page.click('#ov-ftest'); await page.waitForFunction(() => /모델 \d+개/.test(document.getElementById('ov-note').textContent), null, { timeout: 10000 });
-  ok(JSON.stringify(await page.$$eval('#ov-fsel option', (os) => os.map((o) => o.value))) === '["openai-fast","__custom"]', '모델 불러오기: 채팅 모델만 목록에(tts 제외)');
+  ok(await page.isVisible('#ov-free') && (await page.locator('#ov-fp, #ov-fsel, #ov-ftest').count()) === 0 && /자동/.test(await page.textContent('#ov-fnote')) && (await page.locator('#ov-free details.free-more').count()) === 1, '무료 AI 카드: 서비스·모델 고르는 칸이 없고 자동 분배 안내 + 접이식 키 입력');
   await page.click('#ov-apply'); await turn('외교 사절을 보낸다');
   const rp = (await page.evaluate(() => window.__game.state)).log.at(-1);
   ok(freeReq.length === 1 && !freeReq[0].h['authorization'] && freeReq[0].body.model === 'openai-fast' && freeReq[0].body.response_format?.type === 'json_object' && freeReq[0].body.max_tokens > 0 && rp.mode === 'Pollinations (openai-fast)' && rp.narrative.includes('폴리네이션스'), '키 없이 Pollinations로 판정: ' + rp.mode);
@@ -242,18 +241,12 @@ const ENGLISH = /South Korea|North Korea|Kyonggi|Gyeonggi|Japan|United States|Ta
   await page.route('https://openrouter.ai/api/v1/chat/completions', (route) => { const r = route.request(); const body = JSON.parse(r.postData()); orReq.push({ h: r.headers(), body });
     if (body.response_format && first400) { first400 = false; return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":{"message":"response_format is not supported by this model"}}' }); }
     return route.fulfill({ status: 200, contentType: 'application/json', body: okBody(adjTxt('오픈라우터')) }); });
-  await page.click('#btn-menu'); await page.selectOption('#ov-fp', 'openrouter');
-  ok(await page.isVisible('#ov-fkeyrow') && /free|무료/.test(await page.textContent('#ov-fnote')), 'OpenRouter 선택: 키 입력칸과 무료 모델 안내');
-  await page.fill('#ov-fkey', 'sk-or-TEST'); await page.click('#ov-ftest');
-  await page.waitForFunction(() => /모델 \d+개/.test(document.getElementById('ov-note').textContent), null, { timeout: 10000 });
-  const fo = await page.$$eval('#ov-fsel option', (os) => os.map((o) => o.value));
-  ok(fo.includes('google/gemma-4-31b-it:free') && !fo.includes('vendor/paid-model'), '"모델 불러오기": 무료(:free) 모델만: ' + fo.join(','));
-  await page.selectOption('#ov-fsel', 'nvidia/nemotron-3-nano:free');
-  await page.selectOption('#ov-fp', 'pollinations'); await page.selectOption('#ov-fp', 'openrouter');
-  ok((await page.inputValue('#ov-fkey')) === 'sk-or-TEST' && (await page.inputValue('#ov-fsel')) === 'nvidia/nemotron-3-nano:free', '서비스를 바꿨다 돌아와도 그 서비스의 키·모델을 기억');
+  await page.evaluate(() => window.__game.setCfg({ freeOnly: 'openrouter' }));
+  await page.click('#btn-menu'); await page.click('#overlay label.ai-card[data-ai=free]'); await page.click('#ov-free summary');
+  await page.fill('#ov-fk-openrouter', 'sk-or-TEST');
   await page.click('#ov-apply'); await turn('무역 협정을 맺는다');
   const ro = (await page.evaluate(() => window.__game.state)).log.at(-1);
-  ok(orReq.length === 2 && orReq[0].h['authorization'] === 'Bearer sk-or-TEST' && orReq[0].body.model === 'nvidia/nemotron-3-nano:free' && orReq[0].body.response_format && !orReq[1].body.response_format && ro.mode === 'OpenRouter (nvidia/nemotron-3-nano:free)', 'response_format을 모르는 서버(400)는 빼고 다시 요청: ' + ro.mode);
+  ok(orReq.length === 2 && orReq[0].h['authorization'] === 'Bearer sk-or-TEST' && orReq[0].body.model === 'openrouter/free' && orReq[0].body.response_format && !orReq[1].body.response_format && ro.mode === 'OpenRouter (openrouter/free)', 'response_format을 모르는 서버(400)는 빼고 다시 요청: ' + ro.mode);
   await page.route('https://openrouter.ai/api/v1/chat/completions', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":{"message":"No auth"}}' }));
   const t12 = await page.evaluate(() => window.__game.state.turn);
   await page.fill('#g-cmd', '군비를 증강한다'); await page.click('#btn-go'); await idle();

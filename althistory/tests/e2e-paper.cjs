@@ -140,7 +140,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
 
   // ---- 입력 길이 한도: 키 없는 Pollinations는 요청 전체 16,000자까지 ----
   await page.keyboard.press('Escape'); await page.click('#ov-close').catch(() => {});
-  await page.evaluate(() => { window.__game.setRetry([20, 20], 0); window.__game.setCfg({ provider: 'free', freePreset: 'pollinations', freeKeys: {}, freeModels: {} }); window.__game.start('HAB', 'thirty-years-1618'); });
+  await page.evaluate(() => { window.__game.setRetry([20, 20], 0); window.__game.setCfg({ provider: 'free', freeOnly: 'pollinations', freePreset: 'pollinations', freeKeys: {}, freeModels: {} }); window.__game.start('HAB', 'thirty-years-1618'); });
   await page.waitForTimeout(700);
   const sz = (b) => b.messages.reduce((n, m) => n + m.content.length, 0);
   const okBody = (t) => JSON.stringify({ choices: [{ message: { role: 'assistant', content: t }, finish_reason: 'stop' }] });
@@ -161,7 +161,8 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   ok(plReqs.length === 1 && plReqs[0].size > 16000 && plReqs[0].auth === 'Bearer pk-TEST', `Pollinations 키가 있으면 줄이지 않고 전체 프롬프트를 보냄: ${plReqs[0]?.size}자`);
 
   // ---- 키 없는 무료 서비스 번갈아 쓰기: Pollinations 한도에 걸리면 기다리지 않고 LLM7로 ----
-  await page.evaluate(() => window.__game.setCfg({ provider: 'free', freePreset: 'pollinations', freeKeys: {}, freeModels: {} }));
+  await page.evaluate(() => window.__game.setCfg({ provider: 'free', freeOnly: '', freePreset: 'pollinations', freeKeys: {}, freeModels: {} }));
+  await page.evaluate(() => window.__game.resetFree());
   let pl2 = 0, l7 = []; await page.unroute('https://text.pollinations.ai/openai/chat/completions');
   await page.route('https://text.pollinations.ai/openai/chat/completions', (r) => { pl2++; return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":{"message":"Free limit reached: 1 reply every 45 seconds per IP. Retry after 40s"}}' }); });
   await page.route('https://api.llm7.io/v1/chat/completions', (r) => { const b = JSON.parse(r.request().postData()); l7.push({ auth: r.request().headers()['authorization'], model: b.model }); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
@@ -171,6 +172,14 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   ok(pl2 === 1 && l7.length === 1 && rec1.mode.startsWith('LLM7') && l7[0].auth === 'Bearer unused' && l7[0].model === 'gpt-oss:20b' && Date.now() - t0 < 8000, `Pollinations가 한도에 걸리면 기다리지 않고 LLM7로 즉시 전환(${Date.now() - t0}ms, ${rec1.mode})`);
   await page.fill('#g-cmd', '번갈아 둘'); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.click('#paper-close');
   ok(pl2 === 1 && l7.length === 2, `한도에 걸린 서비스는 쉬는 동안 건너뜀(Pollinations ${pl2}번, LLM7 ${l7.length}번)`);
+
+  // ---- 자동 분배: 둘 다 쓸 수 있으면 가장 오래 안 쓴 서비스로 번갈아 간다 ----
+  await page.evaluate(() => window.__game.resetFree()); await page.unroute('https://text.pollinations.ai/openai/chat/completions'); await page.unroute('https://api.llm7.io/v1/chat/completions');
+  const seq = [];
+  await page.route('https://text.pollinations.ai/openai/chat/completions', (r) => { seq.push('P'); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
+  await page.route('https://api.llm7.io/v1/chat/completions', (r) => { seq.push('L'); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
+  for (const c of ['분배 하나', '분배 둘', '분배 셋', '분배 넷']) { await page.fill('#g-cmd', c); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.click('#paper-close'); }
+  ok(seq.join('') === 'PLPL' || seq.join('') === 'LPLP', `무료 서비스를 자동으로 번갈아 씀: ${seq.join('')}`);
 
   // 모델별 프롬프트: 작은 모델(flash-lite)은 간추린 프롬프트 + 지침 + 예시, 큰 모델(pro)은 전체
   await page.evaluate(() => window.__game.setCfg({ provider: 'gemini', geminiKey: 'K', geminiModel: 'gemini-2.5-flash-lite' })); reqs = []; adj = mk({ feasibility: 70 });

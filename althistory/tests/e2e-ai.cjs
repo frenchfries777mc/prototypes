@@ -10,7 +10,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   await page.goto(URL); await page.waitForFunction(() => window.__ready === true, null, { timeout: 40000 });
   await page.evaluate(() => { window.__game.start('KOR', 'modern-2026'); const s = window.__game.state; s.difficulty = 'brutal'; }); await page.waitForTimeout(600);
   const S = () => page.evaluate(() => window.__game.state);
-  const run = async (btn) => { await page.click(btn); await page.waitForSelector('#paper:not([hidden])', { timeout: 30000 }); const t = await page.textContent('#paper-sheet'), h = await page.innerHTML('#paper-sheet'); await page.click('#paper-close'); await page.waitForFunction(() => !document.getElementById('btn-go').disabled); return { t, h }; };
+  const run = async (btn) => { if (await page.isVisible('#ending')) await page.click('#ending-ok'); await page.click(btn); await page.waitForSelector('#paper:not([hidden])', { timeout: 30000 }); const t = await page.textContent('#paper-sheet'), h = await page.innerHTML('#paper-sheet'); await page.click('#paper-close'); await page.waitForFunction(() => !document.getElementById('btn-go').disabled); return { t, h }; };
 
   // (4) 명령 자동 완성
   await page.click('#g-cmd'); await page.keyboard.type('일');

@@ -8,7 +8,7 @@ import type { Army } from '../engine/state';
 import { armiesOf, cloneState, controlledBy, fmtDate, getRel, isAlive, isAtWar, newGame, ownedBy, totalTroops, warsOf } from '../engine/state';
 import { buildArmies, reachWithin } from '../engine/armies';
 import { promptAt, PROMPT_LEVELS } from '../llm/prompt';
-import { DEFAULT_CLAUDE_MODEL, DEFAULT_OPENAI_MODEL, FREE_PRESETS, LlmError, adjudicate, freePreset, listFreeModels, listOpenAiModels, providerLabel, retryPolicy, testClaude, testGemini } from '../llm/providers';
+import { DEFAULT_CLAUDE_MODEL, DEFAULT_OPENAI_MODEL, FREE_PRESETS, LlmError, adjudicate, listOpenAiModels, providerLabel, resetFreeCooldowns, retryPolicy, testClaude, testGemini } from '../llm/providers';
 import { Thumbs } from '../ui/thumbs';
 import { headlineOf, renderPaper } from '../ui/paper';
 import { DIFFICULTIES, diffOf } from '../engine/difficulty';
@@ -132,12 +132,13 @@ export async function startApp(opts: GameOptions) {
     container.innerHTML = `<div class="ai-cards">${AIS.map((a) => `<label class="ai-card" data-ai="${a.id}"><input type="radio" name="${p}-prov" value="${a.id}" />
         <span class="ai-logo ai-${a.id}">${a.id === 'openai' ? 'GPT' : a.name[0]}</span><span class="ai-txt"><b>${a.name}</b><span>${a.maker}</span><small>${a.desc}</small></span></label>`).join('')}</div>
       <div class="ai-key" id="${p}-free">
-        <label for="${p}-fp">무료 AI 서비스 고르기</label>
-        <div class="row"><select id="${p}-fp">${FREE_PRESETS.map((x) => `<option value="${x.id}">${x.name}</option>`).join('')}</select></div>
-        <div class="row" id="${p}-fbaserow"><input id="${p}-fbase" placeholder="https://…/v1 (OpenAI 호환 주소)" autocomplete="off" /></div>
-        <div class="row" id="${p}-fkeyrow"><input id="${p}-fkey" type="password" placeholder="API 키" autocomplete="off" /></div>
-        <div class="row">${picker(`${p}-fsel`, `${p}-fmodel`, [])}<button type="button" id="${p}-ftest" class="ghost small">모델 불러오기</button></div>
-        <div class="hint" id="${p}-fnote"></div>
+        <div class="hint" id="${p}-fnote">서비스를 고를 필요가 없습니다. 게임이 쓸 수 있는 무료 서비스(Pollinations·LLM7 …)를 자동으로 고르게 나눠 쓰고, 한쪽이 한도에 걸리면 기다리지 않고 바로 다른 쪽으로 넘어갑니다. 명령 내용은 그때 쓰는 서비스의 서버로 전송됩니다.</div>
+        <details class="free-more"><summary>내 무료 키 추가 (선택)</summary>
+          <div class="hint">넣은 키는 자동 분배에 함께 쓰이고(한도가 더 넉넉합니다), 이 기기에만 저장됩니다.</div>
+          ${FREE_PRESETS.filter((x) => x.id !== 'custom').map((x) => `<div class="row"><input id="${p}-fk-${x.id}" type="password" placeholder="${x.name.replace(/ \(.*\)$/, '')} 키${x.needKey ? '' : ' (선택 사항)'}" autocomplete="off" />${x.keyUrl ? `<a class="small" href="${x.keyUrl}" target="_blank" rel="noopener">발급</a>` : ''}</div>`).join('')}
+          <div class="row"><input id="${p}-fbase" placeholder="직접 입력 주소 https://…/v1 (Ollama 등, 선택)" autocomplete="off" /></div>
+          <div class="row"><input id="${p}-fk-custom" type="password" placeholder="그 주소의 키(필요하면)" autocomplete="off" /><input id="${p}-fcmodel" placeholder="모델 이름" autocomplete="off" /></div>
+        </details>
       </div>
       <div class="ai-key" id="${p}-gemini">
         <label for="${p}-key">Gemini API 키 · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">무료 발급</a></label>
@@ -165,30 +166,18 @@ export async function startApp(opts: GameOptions) {
       container.querySelectorAll<HTMLElement>('.ai-card').forEach((el) => el.classList.toggle('on', el.dataset.ai === v));
       const dv = (container.querySelector(`input[name=${p}-diff]:checked`) as HTMLInputElement | null)?.value;
       container.querySelectorAll<HTMLElement>('.diff-card').forEach((el) => el.classList.toggle('on', el.dataset.d === dv));
-      for (const k of ['w', 'c', 'o', 'f']) $(`${p}-${k}model`).hidden = $<HTMLSelectElement>(`${p}-${k}sel`).value !== '__custom';
+      for (const k of ['w', 'c', 'o']) $(`${p}-${k}model`).hidden = $<HTMLSelectElement>(`${p}-${k}sel`).value !== '__custom';
       for (const id of ['free', 'gemini', 'claude', 'openai', 'webllm']) $(`${p}-${id}`).hidden = v !== id;
       const keyless = (v === 'gemini' && !$<HTMLInputElement>(`${p}-key`).value.trim()) || (v === 'claude' && !$<HTMLInputElement>(`${p}-ckey`).value.trim()) || (v === 'openai' && !$<HTMLInputElement>(`${p}-okey`).value.trim())
-        || (v === 'free' && freePreset(fp()).needKey && !$<HTMLInputElement>(`${p}-fkey`).value.trim());
-      if (v === 'free' && !keyless) { $(`${p}-note`).textContent = fp() === 'pollinations' ? '키 없이 바로 쓰는 무료 서버입니다. 명령 내용은 Pollinations로 전송됩니다.' : '키는 이 기기에만 저장되고 그 서비스로만 보내집니다.'; return; }
+        ;
+      if (v === 'free') { $(`${p}-note`).textContent = '키 없이 바로 쓰는 무료 서비스들을 자동으로 나눠 씁니다. 명령 내용은 그 서비스 서버로 전송됩니다.'; return; }
       $(`${p}-note`).textContent = keyless ? '키를 넣기 전에는 AI 대신 간이 판정으로 진행됩니다. 키는 이 기기에만 저장되고 그 AI 서비스로만 보내집니다.' : '키는 이 기기에만 저장되고 그 AI 서비스로만 보내집니다.';
     };
     container.querySelectorAll(`input[name=${p}-prov], input[name=${p}-diff]`).forEach((r) => r.addEventListener('change', sync));
     container.addEventListener('input', sync);
     container.addEventListener('change', sync);
-    // 무료 AI: 서비스마다 키·모델을 따로 기억한다
-    const fKeys: Record<string, string> = { ...cfg.freeKeys }, fModels: Record<string, string> = { ...cfg.freeModels };
-    let curFree = cfg.freePreset;
-    const fp = () => $<HTMLSelectElement>(`${p}-fp`).value;
-    const freeOptions = (ids: string[]) => { $<HTMLSelectElement>(`${p}-fsel`).innerHTML = `${ids.length ? `<optgroup label="모델">${ids.map((id) => `<option value="${esc(id)}">${esc(id)}</option>`).join('')}</optgroup>` : ''}<option value="__custom">직접 입력…</option>`; };
-    const fillFree = (id: string) => {
-      const pr = freePreset(id);
-      $(`${p}-fnote`).innerHTML = `${esc(pr.note)}${pr.keyUrl ? ` <a href="${pr.keyUrl}" target="_blank" rel="noopener">키 발급</a>` : ''}`;
-      $(`${p}-fbaserow`).hidden = id !== 'custom'; $(`${p}-fkeyrow`).hidden = false; $<HTMLInputElement>(`${p}-fkey`).placeholder = id === 'pollinations' ? 'Pollinations API 키 (선택 사항)' : 'API 키';
-      $<HTMLInputElement>(`${p}-fkey`).value = fKeys[id] ?? '';
-      const cur = fModels[id] || pr.defaultModel;
-      freeOptions([...new Set([pr.defaultModel, fModels[id]].filter(Boolean))]);
-      put('f', cur);
-    };
+    // 무료 AI: 서비스 선택 없이 자동 분배. 내가 넣은 키·직접 입력 주소만 저장한다
+    const FREE_KEYED = FREE_PRESETS.filter((x) => x.id !== 'custom').map((x) => x.id).concat('custom');
     const pick = (k: string) => ($<HTMLSelectElement>(`${p}-${k}sel`).value === '__custom' ? $<HTMLInputElement>(`${p}-${k}model`).value.trim() : $<HTMLSelectElement>(`${p}-${k}sel`).value);
     const put = (k: string, v: string) => {
       const sel = $<HTMLSelectElement>(`${p}-${k}sel`); const known = [...sel.options].some((o) => o.value === v && v !== '__custom');
@@ -203,8 +192,9 @@ export async function startApp(opts: GameOptions) {
         claudeKey: $<HTMLInputElement>(`${p}-ckey`).value.trim(), claudeModel: pick('c') || DEFAULT_CLAUDE_MODEL,
         openaiKey: $<HTMLInputElement>(`${p}-okey`).value.trim(), openaiModel: pick('o') || DEFAULT_OPENAI_MODEL,
         webllmModel: pick('w') || DEFAULT_QWEN,
-        freePreset: fp(), freeBase: $<HTMLInputElement>(`${p}-fbase`).value.trim(),
-        freeKeys: (fKeys[fp()] = $<HTMLInputElement>(`${p}-fkey`).value.trim(), { ...fKeys }), freeModels: (fModels[fp()] = pick('f'), { ...fModels }),
+        freeOnly: cfg.freeOnly, freePreset: cfg.freePreset || 'pollinations', freeBase: $<HTMLInputElement>(`${p}-fbase`).value.trim(),
+        freeKeys: Object.fromEntries(FREE_KEYED.map((id) => [id, $<HTMLInputElement>(`${p}-fk-${id}`).value.trim()]).filter(([, v]) => v)),
+        freeModels: { ...cfg.freeModels, custom: $<HTMLInputElement>(`${p}-fcmodel`).value.trim() },
       };
       saveJson(CFG_KEY, cfg);
     };
@@ -215,8 +205,9 @@ export async function startApp(opts: GameOptions) {
       $<HTMLInputElement>(`${p}-ckey`).value = cfg.claudeKey; put('c', cfg.claudeModel);
       $<HTMLInputElement>(`${p}-okey`).value = cfg.openaiKey ?? ''; put('o', cfg.openaiModel ?? DEFAULT_OPENAI_MODEL);
       put('w', cfg.webllmModel);
-      $<HTMLSelectElement>(`${p}-fp`).value = cfg.freePreset; curFree = cfg.freePreset; $<HTMLInputElement>(`${p}-fbase`).value = cfg.freeBase ?? '';
-      Object.assign(fKeys, cfg.freeKeys); Object.assign(fModels, cfg.freeModels); fillFree(cfg.freePreset);
+      $<HTMLInputElement>(`${p}-fbase`).value = cfg.freeBase ?? '';
+      for (const id of FREE_KEYED) $<HTMLInputElement>(`${p}-fk-${id}`).value = cfg.freeKeys?.[id] ?? '';
+      $<HTMLInputElement>(`${p}-fcmodel`).value = cfg.freeModels?.custom ?? '';
       sync();
     };
     const test = (btn: string, fn: (c: LlmConfig) => Promise<string>) => $(btn).addEventListener('click', async () => {
@@ -224,21 +215,6 @@ export async function startApp(opts: GameOptions) {
       try { await fn(cfg); out.textContent = '✔ 키가 동작합니다.'; } catch (e) { out.textContent = `✖ ${(e as Error).message}`; }
     });
     test(`${p}-test`, testGemini); test(`${p}-ctest`, testClaude);
-    // 무료 AI: 서비스를 바꾸면 그 서비스의 키·모델을 불러오고, "모델 불러오기"로 지금 쓸 수 있는 모델 목록을 받는다
-    $(`${p}-fp`).addEventListener('change', () => {
-      fKeys[curFree] = $<HTMLInputElement>(`${p}-fkey`).value.trim(); fModels[curFree] = pick('f');
-      curFree = fp(); fillFree(curFree); sync();
-    });
-    $(`${p}-ftest`).addEventListener('click', async () => {
-      read(); const out = $(`${p}-note`); out.textContent = '모델 목록을 불러오는 중…';
-      try {
-        const ids = await listFreeModels(cfg);
-        if (!ids.length) throw new LlmError('지금 쓸 수 있는 모델이 없습니다. 잠시 뒤 다시 시도하거나 다른 서비스를 고르세요.');
-        const pr = freePreset(cfg.freePreset), want = fModels[pr.id] || pr.defaultModel;
-        freeOptions(ids); put('f', ids.includes(want) ? want : ids[0]); read(); sync();
-        out.textContent = `✔ 모델 ${ids.length}개를 불러왔습니다. 마음에 드는 것을 고르세요.`;
-      } catch (e) { out.textContent = `✖ ${(e as Error).message}`; }
-    });
     // ChatGPT: 키 확인 = 이 키로 쓸 수 있는 모델 목록을 받아 선택 창을 채운다
     $(`${p}-otest`).addEventListener('click', async () => {
       read(); const out = $(`${p}-note`); out.textContent = '키 확인 중…';
@@ -817,7 +793,7 @@ export async function startApp(opts: GameOptions) {
 
   // 테스트/디버그용 훅
   (window as unknown as Record<string, unknown>).__game = {
-    world, view, get state() { return state; }, get phase() { return phase; }, get cfg() { return cfg; }, setCfg(c: Partial<LlmConfig>) { cfg = { ...cfg, ...c }; },
+    resetFree: resetFreeCooldowns, world, view, get state() { return state; }, get phase() { return phase; }, get cfg() { return cfg; }, setCfg(c: Partial<LlmConfig>) { cfg = { ...cfg, ...c }; },
     start(cid: string, tpl?: string) { if (tpl) templateId = tpl; selCountry = cid; phase = 'pick'; startNew(); },
     studio, openStudio, importRaw,
     setRetry: (ms: number[], paceMs?: number) => { retryPolicy.delaysMs = ms; if (paceMs !== undefined) retryPolicy.paceMs = paceMs; },

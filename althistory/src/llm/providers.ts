@@ -13,6 +13,7 @@ import type { Difficulty } from '../engine/difficulty';
 export type ProviderId = 'local' | 'free' | 'gemini' | 'claude' | 'openai' | 'webllm';
 export interface LlmConfig { provider: ProviderId; geminiKey: string; geminiModel: string; claudeKey: string; claudeModel: string; openaiKey: string; openaiModel: string; webllmModel: string;
   /** 무료 AI 카드: 고른 서비스, 서비스별 키·모델, 직접 입력한 주소 */
+  /** (테스트·진단용, 화면에는 없음) 무료 자동 분배를 이 서비스 하나로 제한 */ freeOnly?: string;
   freePreset: string; freeKeys: Record<string, string>; freeModels: Record<string, string>; freeBase: string;
   /** 난이도(게임에도 저장된다) */
   difficulty: Difficulty }
@@ -26,7 +27,7 @@ export const FREE_PRESETS: FreePreset[] = [
     note: '가입도 키도 필요 없습니다. 무료 토큰 한도가 있어서 다 쓰면 한동안(최대 1시간) 막히는데, 그러면 게임이 기다리지 않고 Pollinations로 넘어갑니다. 한도 크기는 제가 직접 확인하지 못했습니다. 모델은 gpt-oss:20b(추론 모델이라 답이 조금 느릴 수 있음). 명령 내용이 LLM7 서버로 전송됩니다. 토큰을 발급받아 아래에 넣으면 한도가 늘어납니다.' },
   { id: 'groq', name: 'Groq (무료 키)', base: 'https://api.groq.com/openai/v1', needKey: true, keyUrl: 'https://console.groq.com/keys', defaultModel: 'llama-3.3-70b-versatile',
     note: '아주 빠릅니다. 무료 키에는 분당·하루 사용 한도가 있습니다(한도는 Groq 정책).' },
-  { id: 'openrouter', name: 'OpenRouter (무료 모델)', base: 'https://openrouter.ai/api/v1', needKey: true, keyUrl: 'https://openrouter.ai/keys', defaultModel: '',
+  { id: 'openrouter', name: 'OpenRouter (무료 모델)', base: 'https://openrouter.ai/api/v1', needKey: true, keyUrl: 'https://openrouter.ai/keys', defaultModel: 'openrouter/free',
     note: '이름이 ":free"로 끝나는 모델만 무료입니다. "모델 불러오기"를 누르면 지금 무료인 모델 목록이 나옵니다. 하루 사용 한도가 있습니다.' },
   { id: 'cerebras', name: 'Cerebras (무료 키)', base: 'https://api.cerebras.ai/v1', needKey: true, keyUrl: 'https://cloud.cerebras.ai/', defaultModel: 'llama3.1-8b',
     note: '무료 키로 쓸 수 있는 모델과 한도는 Cerebras 정책을 따릅니다. "모델 불러오기"로 확인하세요.' },
@@ -35,6 +36,19 @@ export const FREE_PRESETS: FreePreset[] = [
   { id: 'custom', name: '직접 입력 (OpenAI 호환 주소)', base: '', needKey: false, keyUrl: '', defaultModel: '',
     note: 'OpenAI 호환 채팅 API 주소(예: https://…/v1)를 넣으세요. 브라우저에서 호출할 수 있게 CORS를 허용하는 서버여야 합니다. 내 컴퓨터의 Ollama나 LM Studio도 됩니다.' },
 ];
+/** 이 설정에서 지금 쓸 수 있는 무료 서비스들(자동 분배 대상): 키 없이 되는 서비스 + 내가 키를 넣은 서비스 + 직접 입력한 주소(모델까지 적은 경우). 내가 넣은 것이 앞. */
+export function usableFree(cfg: LlmConfig): FreePreset[] {
+  const ok = (pr: FreePreset) => {
+    const ep = freeEndpoint({ ...cfg, freePreset: pr.id });
+    if (pr.id === 'custom') return !!ep.base && !!ep.model;
+    return pr.needKey ? !!ep.key : true;
+  };
+  const only = cfg.freeOnly ? FREE_PRESETS.find((x) => x.id === cfg.freeOnly) : undefined;
+  if (only) return ok(only) ? [only] : [];
+  const mine = (pr: FreePreset) => !!freeEndpoint({ ...cfg, freePreset: pr.id }).key || pr.id === 'custom';
+  const all = FREE_PRESETS.filter(ok);
+  return [...all.filter(mine), ...all.filter((x) => !mine(x))];
+}
 export const freePreset = (id: string): FreePreset => FREE_PRESETS.find((x) => x.id === id) ?? FREE_PRESETS[0];
 export const DEFAULT_OPENAI_MODEL = 'gpt-5-mini';
 export const DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5';
@@ -43,12 +57,11 @@ export function effectiveProvider(cfg: LlmConfig): ProviderId {
   if (cfg.provider === 'gemini' && !cfg.geminiKey.trim()) return 'local';
   if (cfg.provider === 'claude' && !cfg.claudeKey.trim()) return 'local';
   if (cfg.provider === 'openai' && !(cfg.openaiKey ?? '').trim()) return 'local';
-  if (cfg.provider === 'free') { const ep = freeEndpoint(cfg); if (!ep.base || (ep.needKey && !ep.key)) return 'local'; }
   return cfg.provider;
 }
-export const providerLabel = (cfg: LlmConfig): string => {
+export const providerLabel = (cfg: LlmConfig, live = false): string => {
   const p = effectiveProvider(cfg);
-  return p === 'gemini' ? 'Gemini' : p === 'claude' ? 'Claude' : p === 'openai' ? 'ChatGPT' : p === 'free' ? freePreset(cfg.freePreset).name.replace(/ \(.*\)$/, '') : p === 'webllm' ? 'Qwen (브라우저)' : '간이 판정 (AI 키 없음)';
+  return p === 'gemini' ? 'Gemini' : p === 'claude' ? 'Claude' : p === 'openai' ? 'ChatGPT' : p === 'free' ? (live ? freePreset(cfg.freePreset).name.replace(/ \(.*\)$/, '') : '무료 AI (자동)') : p === 'webllm' ? 'Qwen (브라우저)' : '간이 판정 (AI 키 없음)';
 };
 export interface Hooks { onProgress?: (msg: string) => void }
 
@@ -286,7 +299,7 @@ const modeOf = (cfg: LlmConfig, p: ProviderId): string => {
 function fallbackProviders(cfg: LlmConfig, primary: ProviderId): ProviderId[] {
   return (['gemini', 'claude', 'openai', 'free'] as ProviderId[]).filter((p) => {
     if (p === primary) return false;
-    if (p === 'free' && !freePreset(cfg.freePreset).needKey) return false;
+    if (p === 'free' && !usableFree(cfg).some((x) => x.needKey || x.id === 'custom' || !!freeEndpoint({ ...cfg, freePreset: x.id }).key)) return false; // 내 키가 없으면 무료 서비스(남의 서버)로 몰래 넘기지 않는다
     return effectiveProvider({ ...cfg, provider: p }) === p;
   });
 }
@@ -314,18 +327,21 @@ async function tryProvider(cfg0: LlmConfig, provider: ProviderId, s: GameState, 
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 90_000 + (retryPolicy.delaysMs.length + 1) * MAX_WAIT_MS);
   // 키 없는 무료 서비스들(Pollinations·LLM7)은 번갈아 쓴다: 한쪽이 한도에 걸렸거나 간격을 둬야 하면 기다리지 않고 지금 쓸 수 있는 쪽으로 간다.
-  const gapOf = (id: string) => retryPolicy.paceMs ?? freePreset(id).freeIntervalMs ?? 0;
+  const gapOf = (id: string) => (freeEndpoint({ ...cfg, freePreset: id }).key ? 0 : retryPolicy.paceMs ?? freePreset(id).freeIntervalMs ?? 0);
   const readyAt = (id: string) => Math.max(coolUntil.get(id) ?? 0, (lastFreeCall.get(id) ?? 0) + gapOf(id));
-  const pool: FreePreset[] = provider === 'free' && freePreset(cfg.freePreset).rotate && !freeEndpoint(cfg).key
-    ? [freePreset(cfg.freePreset), ...FREE_PRESETS.filter((x) => x.rotate && x.id !== cfg.freePreset && !freeEndpoint({ ...cfg, freePreset: x.id }).key)] : [];
+  const pool: FreePreset[] = provider === 'free' ? usableFree(cfg) : [];
+  let fitFor = cfg.freePreset; // 프롬프트 길이·모델 프로필을 맞춰 둔 서비스
   const refit = () => { limit = limitOf(); prof = profOf(); reqTemp = prof.temp; level = Math.max(level, prof.minLevel); rebuild(); };
   // 키 없는 무료 서버는 요청 사이에 일정 간격이 필요하다: 미리 기다려서 한도에 걸리지 않게 한다
   const pace = async () => {
     if (provider !== 'free') return;
     if (pool.length) {
       const now = Date.now();
-      const pick = pool.find((x) => readyAt(x.id) <= now + 300) ?? pool.reduce((m, x) => (readyAt(x.id) < readyAt(m.id) ? x : m));
-      if (pick.id !== cfg.freePreset) { cfg.freePreset = pick.id; refit(); }
+      // 지금 쓸 수 있는 서비스 중 가장 오래 안 쓴 것(고르게 나눠 쓴다). 모두 쉬는 중이면 가장 빨리 풀리는 서비스를 기다린다
+      const ready = pool.filter((x) => readyAt(x.id) <= now + 300);
+      const pick = ready.length ? ready.reduce((m, x) => ((lastFreeCall.get(x.id) ?? 0) < (lastFreeCall.get(m.id) ?? 0) ? x : m)) : pool.reduce((m, x) => (readyAt(x.id) < readyAt(m.id) ? x : m));
+      cfg.freePreset = pick.id;
+      if (pick.id !== fitFor) { fitFor = pick.id; refit(); }
       const wait = readyAt(pick.id) - Date.now();
       if (wait > 300) { hooks.onProgress?.(`${pick.name.replace(/ \(.*\)$/, '')}가 다시 쓸 수 있을 때까지 ${Math.ceil(wait / 1000)}초 기다립니다…`); await sleep(wait, ctl.signal); }
       lastFreeCall.set(pick.id, Date.now());
@@ -346,14 +362,17 @@ async function tryProvider(cfg0: LlmConfig, provider: ProviderId, s: GameState, 
       } catch (e) {
         if (e instanceof LlmError && e.tooLong && level < PROMPT_LEVELS - 1) { level += 1; rebuild(); hooks.onProgress?.('요청이 길어서 내용을 줄여 다시 보냅니다…'); i = -1; continue; }
         // 번갈아 쓰는 무료 서비스가 한도에 걸리면 그 서비스는 쉬게 하고, 지금 쓸 수 있는 다른 서비스로 바로 넘어간다(기다리지 않는다)
-        if (pool.length && e instanceof LlmError && e.busy && i < pool.length * 2) {
-          coolUntil.set(cfg.freePreset, Date.now() + (e.retryAfterMs > 0 ? e.retryAfterMs : 3000)); // 서버가 알려 준 시간, 없으면 3초 쉼
-          const other = pool.find((x) => x.id !== cfg.freePreset && readyAt(x.id) <= Date.now() + 300);
-          if (other) { hooks.onProgress?.(`${providerLabel(cfg)}가 붐벼서 ${other.name.replace(/ \(.*\)$/, '')}로 바꿔 다시 시도합니다…`); continue; }
+        if (pool.length && e instanceof LlmError && !/중단했습니다/.test(e.message) && i < pool.length * 2) {
+          // 붐비면 서버가 알려 준 시간(없으면 3초), 키·모델 오류처럼 기다려도 안 낫는 오류는 10분 쉬게 한다
+          // (바꿀 다른 서비스가 없는데 치명 오류에 10분을 쉬게 하면 다음 요청이 10분을 기다리게 되므로, 치명 오류는 대안이 있을 때만 쉬게 한다)
+          const alt = () => pool.find((x) => x.id !== cfg.freePreset && readyAt(x.id) <= Date.now() + 300);
+          if (e.busy || alt()) coolUntil.set(cfg.freePreset, Date.now() + (e.busy ? (e.retryAfterMs > 0 ? e.retryAfterMs : 3000) : 600_000));
+          const other = alt();
+          if (other) { hooks.onProgress?.(`${providerLabel(cfg, true)}가 ${e.busy ? '붐벼서' : '응답하지 않아'} ${other.name.replace(/ \(.*\)$/, '')}로 바꿔 다시 시도합니다…`); continue; }
         }
         if (!(e instanceof LlmError) || !e.busy || i >= retryPolicy.delaysMs.length) throw e;
         const wait = Math.max(e.retryAfterMs, retryPolicy.delaysMs[i]);
-        hooks.onProgress?.(`${providerLabel(cfg)}가 붐벼서 ${Math.round(wait / 1000)}초 뒤 다시 시도합니다… (${i + 1}/${retryPolicy.delaysMs.length})`);
+        hooks.onProgress?.(`${providerLabel(cfg, true)}가 붐벼서 ${Math.round(wait / 1000)}초 뒤 다시 시도합니다… (${i + 1}/${retryPolicy.delaysMs.length})`);
         await sleep(wait, ctl.signal);
       }
     }
@@ -361,7 +380,7 @@ async function tryProvider(cfg0: LlmConfig, provider: ProviderId, s: GameState, 
   try {
     let lastErr = '';
     for (let attempt = 0; attempt < 2; attempt++) {
-      hooks.onProgress?.(attempt === 0 ? `${providerLabel(cfg)}가 판정하는 중…` : '형식 오류를 고쳐서 다시 요청하는 중…');
+      hooks.onProgress?.(attempt === 0 ? `${providerLabel(cfg, true)}가 판정하는 중…` : '형식 오류를 고쳐서 다시 요청하는 중…');
       const text = await call();
       try {
         const parsed = normalizeAdjudication(extractJson(text));
