@@ -3,6 +3,7 @@ import { NPOINTS, HALF_X, HALF_Z, POINT_R } from './world.js';
 import { WEAPONS, CLASSES, MATCH_TIME } from './sim.js';
 
 const $ = (id) => document.getElementById(id);
+export const esc = (s) => String(s).replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
 const A = '#5a8cff', B = '#ffc83c', N = '#bdbdbd';
 const hexSvg = (fill, stroke) => `<svg viewBox="0 0 52 56"><polygon points="26,2 49,15 49,41 26,54 3,41 3,15" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/></svg>`;
 const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -78,15 +79,15 @@ export class Hud {
     d.classList.toggle('on', on);
     if (!on) return;
     const k = killer, w = WEAPONS[me.killW] || WEAPONS[0];
-    this.set('dcard', 'h', `<div><small>처치한 적</small><b>${k ? k.label : '?'}</b></div><div style="text-align:right"><small>${w.name}</small><b class="num">${Math.round(me.killDist)}m</b></div>`);
-    this.set('dspec', 'h', `${k ? `관전 중 · ${k.label}<br>` : ''}<small>1~5 키로 다음 병과 선택 · 지금: ${CLASSES[me.loadout].name}</small>`);
+    this.set('dcard', 'h', `<div><small>처치한 적</small><b>${k ? esc(k.label) : '?'}</b></div><div style="text-align:right"><small>${w.name}</small><b class="num">${Math.round(me.killDist)}m</b></div>`);
+    this.set('dspec', 'h', `${k ? `관전 중 · ${esc(k.label)}<br>` : ''}<small>1~5 키로 다음 병과 선택 · 지금: ${CLASSES[me.loadout].name}</small>`);
     this.text('dring', Math.max(0, Math.ceil(me.respawnT)));
   }
 
   scoreboard(on, sim, me) {
     const s = this.el.score; s.classList.toggle('on', on);
     if (!on) return;
-    const rows = (t) => sim.units.filter((u) => u.team === t).sort((a, b) => b.kills - a.kills).slice(0, 10).map((u) => `<tr class="${u === me ? 'me' : ''}"><td>${u.label}</td><td>${u.kills}</td><td>${u.deaths}</td></tr>`).join('');
+    const rows = (t) => sim.units.filter((u) => u.team === t).sort((a, b) => b.kills - a.kills).slice(0, 10).map((u) => `<tr class="${u === me ? 'me' : ''}"><td>${esc(u.label)}</td><td>${u.kills}</td><td>${u.deaths}</td></tr>`).join('');
     const html = `<div class="cols"><div class="a"><h3>아군 · 병력 ${sim.tickets[0]}</h3><table><tr><td></td><td>처치</td><td>사망</td></tr>${rows(0)}</table></div><div class="b"><h3>적군 · 병력 ${sim.tickets[1]}</h3><table><tr><td></td><td>처치</td><td>사망</td></tr>${rows(1)}</table></div></div>`;
     this.set('score', 'h', html);
   }
