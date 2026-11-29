@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://frenchfries777.com/ff-themes.css?v=20261126c">
-<script src="https://frenchfries777.com/games/ff-lang.js?v=20261126b"></script>
+<script src="https://frenchfries777.com/games/ff-lang.js?v=20261129a"></script>
 <script src="https://frenchfries777.com/games/ff-auth.js?v=20261126e"></script>
 <style>
   :root{ --bg:#08090d; --panel:#10131b; --line:#222837; --text:#eef0f5; --dim:#8a93a6; --fry:#ffc93c; --fry2:#ff8a3d; }
@@ -567,10 +567,12 @@ body.run{height:100vh;height:100dvh;display:flex;flex-direction:column}#view{dis
   var bg=document.querySelector('.hero-bg'); if(!bg) return;
   try{ if(window.FFLang&&FFLang.get()==='nw') return; }catch(e){}      /* Newspeak: ff-hate.js draws the Two Minutes Hate instead */
   var rm=matchMedia('(prefers-reduced-motion:reduce)').matches, narrow=matchMedia('(max-width:640px)').matches;
-  if(rm) return;
+  var cn=navigator.connection||{}; /* 데이터 절약 모드나 아주 느린 회선에서는 영상을 받지 않는다 */
+  if(rm||cn.saveData||/(^|-)2g$/.test(cn.effectiveType||'')) return;
   var clips=['stk','ce','bf','ip'], vids=[], mp4=document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"');
   bg.querySelectorAll('i').forEach(function(el,k){
-    var v=document.createElement('video'); v.muted=true; v.defaultMuted=true; v.loop=true; v.playsInline=true; v.autoplay=true; v.preload='auto';
+    if(narrow&&k>0) return;   /* 좁은 화면(모바일)에서는 영상 하나만 */
+    var v=document.createElement('video'); v.muted=true; v.defaultMuted=true; v.loop=true; v.playsInline=true; v.autoplay=true; v.preload=narrow?'metadata':'auto';
     ['muted','loop','playsinline','webkit-playsinline','autoplay','disablepictureinpicture','aria-hidden'].forEach(function(n){ v.setAttribute(n,n==='aria-hidden'?'true':''); });
     v.style.opacity=0; v.style.transition='opacity .6s';
     v.src='https://frenchfries777.com/games/hero/'+clips[k]+(mp4?'.mp4':'.webm'); el.appendChild(v); vids.push(v);
@@ -606,7 +608,7 @@ body.run{height:100vh;height:100dvh;display:flex;flex-direction:column}#view{dis
   var join=new URLSearchParams(location.search).get('join');
   if(join&&!location.hash)location.hash='#ironline';
   function route(){
-    var k=location.hash.slice(1),a=APPS[k];
+    var k=location.hash.slice(1),a=Object.prototype.hasOwnProperty.call(APPS,k)?APPS[k]:null;
     if(!a){cur='';frame.removeAttribute('src');document.body.classList.remove('run');document.title='Prototypes - Frenchfries777';return;}
     if(cur!==k){
       cur=k;

@@ -52,7 +52,7 @@
 ## 검증
 
 ```bash
-node tools/sim_test.js 3      # 봇 10명 경기를 끝까지 돌려 예외와 경기 길이를 확인
+node tools/sim_test.js 3      # 봇 10명 경기를 끝까지 돌려 예외와 경기 길이를 확인(틱 길이는 sim.js 의 SIM_STEP = 1/60, 실제 플레이와 같다)
 node tools/player_test.js     # 플레이어 자리에 봇을 앉혀 난이도 셋을 확인
 node tools/build_artifact.js out.html --full   # 한 파일로 묶기
 ```
