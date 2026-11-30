@@ -14,20 +14,17 @@ const TEAM = [
 ];
 const tn = (c) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonGradient() });
 const mats = TEAM.map((t) => ({ coat: tn(t.coat), pants: tn(t.pants), helmet: tn(t.helmet), band: new THREE.MeshBasicMaterial({ color: t.band }) }));
-const skinT = tn(0xe0ac80), inkMat = new THREE.MeshBasicMaterial({ color: 0x14100c, side: THREE.BackSide });
+const skinT = tn(0xe0ac80);
 const skin = std(0xd9a77e, 1), gunMat = std(0x3a2e22, 0.6, 0.1), metal = std(0x6a7078, 0.45, 0.3);
 
-// ---- 병사: 둥근 카툰 체형. 부위별로 지오메트리를 하나로 합쳐 병사 한 명이 8번(윤곽선 포함)만 그려지게 한다. ----
+// ---- 병사: 둥근 카툰 체형. 부위별로 지오메트리를 하나로 합쳐 병사 한 명이 4번만 그려지게 한다. ----
 const SK = 0xe3b08a, DARK = 0x2b2622, WOODC = 0x7a4f2c, STEEL = 0x6c727a, KHAKI = 0x6a6a46, BELT = 0x5a3e22;
 const toonMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
-const inkOutline = new THREE.ShaderMaterial({
-  side: THREE.BackSide, fog: false,
-  vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * 0.022, 1.0); }',
-  fragmentShader: 'void main(){ gl_FragColor = vec4(0.08, 0.06, 0.04, 1.0); }',
-});
 function part(items) {
-  const geos = items.map(({ g, c, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] }) => {
-    g = g.clone(); g.scale(s[0], s[1], s[2]); g.rotateX(r[0]); g.rotateY(r[1]); g.rotateZ(r[2]); g.translate(p[0], p[1], p[2]);
+  const geos = items.map(({ g, c, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], d = null }) => {
+    g = g.clone(); g.scale(s[0], s[1], s[2]); g.rotateX(r[0]); g.rotateY(r[1]); g.rotateZ(r[2]);
+    if (d) g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(d[0], d[1], d[2]).normalize()));   // 캡슐(세로 축)을 d 방향으로 눕힘
+    g.translate(p[0], p[1], p[2]);
     const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
     g.setAttribute('color', new THREE.BufferAttribute(a, 3));
@@ -38,7 +35,8 @@ function part(items) {
 }
 const SPH = new THREE.SphereGeometry(1, 14, 10), CAP = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10), CYL = (r, h) => new THREE.CylinderGeometry(r, r, h, 12), BOX = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const BRASS = 0xc9a24a, RED = 0xd8402e, WHITE = 0xf4f1e8, YELLOW = 0xf2c230;
-const gunItems = (wp) => {
+const gunItems = (wp) => gunRaw(wp).map((it) => ({ ...it, p: [it.p[0] + 0.05, it.p[1] - 0.2, it.p[2]] }));
+const gunRaw = (wp) => {
   const wood = WOODC;
   if (wp === 0) return [{ g: CYL(0.02, 0.62), c: STEEL, p: [0, -0.08, -0.78], r: [Math.PI / 2, 0, 0] }, { g: BOX(0.065, 0.1, 0.5), c: wood, p: [0, -0.1, -0.34] }, { g: BOX(0.05, 0.12, 0.1), c: wood, p: [0, -0.17, -0.12], r: [0.5, 0, 0] }];            // 긴 소총
   if (wp === 1) return [{ g: CYL(0.02, 0.36), c: STEEL, p: [0, -0.08, -0.62], r: [Math.PI / 2, 0, 0] }, { g: BOX(0.07, 0.1, 0.36), c: wood, p: [0, -0.1, -0.3] }, { g: BOX(0.05, 0.2, 0.06), c: DARK, p: [0, -0.22, -0.34] }];                      // 기관단총(탄창)
@@ -46,32 +44,37 @@ const gunItems = (wp) => {
   if (wp === 3) return [{ g: CYL(0.02, 0.44), c: STEEL, p: [0, -0.08, -0.66], r: [Math.PI / 2, 0, 0] }, { g: BOX(0.06, 0.1, 0.42), c: wood, p: [0, -0.1, -0.3] }];                                                                          // 카빈
   return [{ g: CYL(0.03, 0.5), c: STEEL, p: [0, -0.07, -0.72], r: [Math.PI / 2, 0, 0] }, { g: CYL(0.03, 0.5), c: STEEL, p: [0, -0.13, -0.72], r: [Math.PI / 2, 0, 0] }, { g: BOX(0.09, 0.13, 0.44), c: wood, p: [0, -0.11, -0.28] }];             // 산탄총(쌍열)
 };
+const HELM = [null, 0x6b7a4a, null, WHITE, YELLOW];   // 병과별 철모 색(null 이면 팀 철모 색)
 const classExtras = (cl, t) => {
-  if (cl === 2) return [{ g: BOX(0.09, 0.62, 0.05), c: BRASS, p: [0.0, 1.12, -0.17], r: [0, 0, 0.75] }];                                                         // 탄띠
-  if (cl === 3) return [{ g: BOX(0.2, 0.06, 0.03), c: RED, p: [0, 1.18, -0.17] }, { g: BOX(0.06, 0.2, 0.03), c: RED, p: [0, 1.18, -0.17] }, { g: BOX(0.34, 0.07, 0.34), c: WHITE, p: [0, 1.84, 0] }, { g: BOX(0.2, 0.06, 0.03), c: RED, p: [0, 1.84, -0.19] }, { g: BOX(0.06, 0.2, 0.03), c: RED, p: [0.0, 1.45, 0.22] }]; // 적십자
-  if (cl === 4) return [{ g: BOX(0.4, 0.09, 0.4), c: YELLOW, p: [0, 1.86, 0] }, { g: CYL(0.025, 0.6), c: STEEL, p: [0.1, 1.2, 0.29] }, { g: BOX(0.16, 0.2, 0.03), c: STEEL, p: [0.1, 0.86, 0.29] }];   // 안전모와 삽
-  if (cl === 1) return [{ g: BOX(0.2, 0.14, 0.07), c: BELT, p: [0, 0.98, -0.2] }, { g: BOX(0.1, 0.07, 0.3), c: KHAKI, p: [0, 1.88, 0] }];                           // 소총수: 위장 천
-  return [{ g: BOX(0.1, 0.03, 0.31), c: t.band, p: [0, 1.88, 0] }];                                                                                                 // 돌격병
+  if (cl === 2) return [{ g: BOX(0.09, 0.62, 0.05), c: BRASS, p: [0.0, 1.12, -0.17], r: [0, 0, 0.75] }];                                                       // 탄띠
+  if (cl === 3) return [{ g: BOX(0.2, 0.06, 0.03), c: RED, p: [0, 1.18, -0.17] }, { g: BOX(0.06, 0.2, 0.03), c: RED, p: [0, 1.18, -0.17] },                    // 가슴 적십자
+    { g: BOX(0.09, 0.03, 0.02), c: RED, p: [0, 1.73, -0.2] }, { g: BOX(0.03, 0.09, 0.02), c: RED, p: [0, 1.73, -0.2] }];                                      // 철모 적십자
+  if (cl === 4) return [{ g: CYL(0.025, 0.6), c: STEEL, p: [0.1, 1.2, 0.29] }, { g: BOX(0.16, 0.2, 0.03), c: STEEL, p: [0.1, 0.86, 0.29] }];                  // 등의 삽
+  if (cl === 1) return [{ g: BOX(0.2, 0.14, 0.07), c: BELT, p: [0, 0.98, -0.2] }];                                                                          // 소총수: 가슴 주머니
+  return [];
 };
-const bodyItems = (t) => [
+const bodyItems = (t, cl) => [
   { g: CAP(0.2, 0.3), c: t.coat, p: [0, 1.12, 0], s: [1.05, 1, 0.8] },
   { g: CYL(0.215, 0.07), c: BELT, p: [0, 0.86, 0], s: [1.05, 1, 0.8] },
   { g: new THREE.TorusGeometry(0.15, 0.05, 8, 16), c: t.band, p: [0, 1.38, 0], r: [Math.PI / 2, 0, 0] },
-  { g: BOX(0.3, 0.36, 0.14), c: KHAKI, p: [0, 1.15, 0.2] },
+  { g: BOX(0.28, 0.32, 0.12), c: KHAKI, p: [0, 1.15, 0.2] },
   { g: BOX(0.09, 0.1, 0.06), c: BELT, p: [-0.13, 0.9, -0.17] }, { g: BOX(0.09, 0.1, 0.06), c: BELT, p: [0.13, 0.9, -0.17] },
   { g: SPH, c: SK, p: [0, 1.62, 0], s: [0.17, 0.18, 0.17] },
-  { g: SPH, c: DARK, p: [-0.065, 1.63, -0.155], s: [0.022, 0.03, 0.02] }, { g: SPH, c: DARK, p: [0.065, 1.63, -0.155], s: [0.022, 0.03, 0.02] },
-  { g: new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), c: t.helmet, p: [0, 1.64, 0], s: [0.2, 0.19, 0.205] },
-  { g: CYL(0.235, 0.03), c: t.helmet, p: [0, 1.665, 0] },
+  { g: SPH, c: DARK, p: [-0.065, 1.63, -0.155], s: [0.026, 0.036, 0.02] }, { g: SPH, c: DARK, p: [0.065, 1.63, -0.155], s: [0.026, 0.036, 0.02] },
+  { g: new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), c: HELM[cl] ?? t.helmet, p: [0, 1.64, 0], s: [0.2, 0.19, 0.205] },
+  { g: CYL(0.235, 0.03), c: HELM[cl] ?? t.helmet, p: [0, 1.665, 0] },
+  { g: CYL(0.208, 0.035), c: t.band, p: [0, 1.715, 0] },                       // 철모를 두른 팀 색 띠
 ];
+// 팔: 어깨에서 손까지 캡슐을 비스듬히 이어 총을 가슴 앞에 받쳐 든 자세
+const limb = (p0, p1, r, c) => ({ g: CAP(r, Math.max(0.05, Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) - 2 * r)), c, p: [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2], d: [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]] });
+const HR = [0.06, -0.3, -0.2], HL = [0.03, -0.28, -0.42];   // 오른손(방아쇠) / 왼손(받침) 위치
 const armsBase = (t) => [
-  { g: CAP(0.066, 0.34), c: t.coat, p: [0.2, -0.1, -0.2], r: [-Math.PI / 2 + 0.08, 0, 0] },
-  { g: CAP(0.066, 0.4), c: t.coat, p: [-0.2, -0.07, -0.26], r: [-Math.PI / 2 + 0.05, 0, 0] },
-  { g: SPH, c: SK, p: [0.2, -0.1, -0.44], s: [0.075, 0.075, 0.075] }, { g: SPH, c: SK, p: [-0.2, -0.07, -0.5], s: [0.075, 0.075, 0.075] },
+  limb([0.22, -0.02, 0], HR, 0.066, t.coat), limb([-0.22, -0.02, 0], HL, 0.066, t.coat),
+  { g: SPH, c: SK, p: HR, s: [0.07, 0.07, 0.07] }, { g: SPH, c: SK, p: HL, s: [0.07, 0.07, 0.07] },
 ];
 const soldierGeo = TEAM.map((t) => ({
-  leg: part([{ g: CYL(0.1, 0.62), c: t.pants, p: [0, -0.31, 0] }, { g: SPH, c: DARK, p: [0, -0.72, -0.045], s: [0.125, 0.09, 0.19] }]),
-  body: [0, 1, 2, 3, 4].map((cl) => part([...bodyItems(t), ...classExtras(cl, t)])),
+  leg: part([{ g: CYL(0.1, 0.62), c: t.pants, p: [0, -0.31, 0] }, { g: SPH, c: DARK, p: [0, -0.73, -0.04], s: [0.108, 0.075, 0.17] }]),
+  body: [0, 1, 2, 3, 4].map((cl) => part([...bodyItems(t, cl), ...classExtras(cl, t)])),
   arms: [0, 1, 2, 3, 4].map((wp) => part([...armsBase(t), ...gunItems(wp)])),
 }));
 
@@ -79,8 +82,7 @@ export function makeSoldier(team) {
   const G = soldierGeo[team];
   const g = new THREE.Group();
   const mk = (geo) => {
-    const m = new THREE.Mesh(geo, toonMat); m.castShadow = true; m.frustumCulled = false;
-    const o = new THREE.Mesh(geo, inkOutline); o.frustumCulled = false; m.add(o);
+    const m = new THREE.Mesh(geo, toonMat); m.castShadow = true; m.frustumCulled = false;   // 검은 윤곽선은 쓰지 않는다
     return m;
   };
   const body = new THREE.Group(); g.add(body);
@@ -107,8 +109,8 @@ export class UnitViews {
       const hide = (u.id === localId && u.alive && !thirdPerson) || (!u.alive && u.deathAge > 8);
       v.visible = !hide;
       if (hide) continue;
-      if (ud.cls !== u.cls) { const gm = soldierGeo[ud.team].body[u.cls]; ud.bodyMesh.geometry = gm; ud.bodyMesh.children[0].geometry = gm; ud.cls = u.cls; }
-      if (ud.wpn !== u.weapon) { const gm = soldierGeo[ud.team].arms[u.weapon]; ud.armsMesh.geometry = gm; ud.armsMesh.children[0].geometry = gm; ud.wpn = u.weapon; }
+      if (ud.cls !== u.cls) { const gm = soldierGeo[ud.team].body[u.cls]; ud.bodyMesh.geometry = gm; ud.cls = u.cls; }
+      if (ud.wpn !== u.weapon) { const gm = soldierGeo[ud.team].arms[u.weapon]; ud.armsMesh.geometry = gm; ud.wpn = u.weapon; }
       const a = u.alive ? alpha : 1;
       let dy = u.yaw - u.pyaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       v.position.set(u.px + (u.x - u.px) * a, u.py + (u.y - u.py) * a, u.pz + (u.z - u.pz) * a);
