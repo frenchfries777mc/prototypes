@@ -20,12 +20,14 @@ export interface LlmConfig { provider: ProviderId; geminiKey: string; geminiMode
   difficulty: Difficulty }
 
 /** OpenAI 호환 API(채팅 완성)를 쓰는 무료 서비스들. 브라우저에서 직접 호출할 수 있는(CORS 허용) 곳만 넣었다. */
-export interface FreePreset { id: string; name: string; base: string; needKey: boolean; keyUrl: string; defaultModel: string; note: string; /** 키 없이 쓸 때 요청 사이에 둘 최소 간격(ms) */ freeIntervalMs?: number; /** 키 없이 쓸 때 요청 전체(시스템+사용자 글자 수) 한도 */ maxPromptChars?: number; /** 키 입력칸이 비어 있어도 보내는 형식상의 키(LLM7 은 "unused") */ anonKey?: string; /** 키 없는 무료 서비스끼리 번갈아 쓰기에 참여(한도에 걸리면 기다리지 않고 다른 쪽으로 넘어간다) */ rotate?: boolean }
+export interface FreePreset { id: string; name: string; base: string; needKey: boolean; keyUrl: string; defaultModel: string; note: string; /** 키 없이 쓸 때 요청 사이에 둘 최소 간격(ms) */ freeIntervalMs?: number; /** 키 없이 쓸 때 요청 전체(시스템+사용자 글자 수) 한도 */ maxPromptChars?: number; /** 키 입력칸이 비어 있어도 보내는 형식상의 키(LLM7 은 "unused") */ keyFrom?: string; anonKey?: string; /** 키 없는 무료 서비스끼리 번갈아 쓰기에 참여(한도에 걸리면 기다리지 않고 다른 쪽으로 넘어간다) */ rotate?: boolean }
 export const FREE_PRESETS: FreePreset[] = [
   { id: 'pollinations', name: 'Pollinations (키 없이)', base: 'https://text.pollinations.ai/openai', needKey: false, keyUrl: 'https://enter.pollinations.ai', defaultModel: 'openai-fast', freeIntervalMs: 45000, maxPromptChars: 14500, rotate: true,
     note: '가입도 키도 필요 없지만 키 없이는 IP당 45초에 한 번만 답하고(그동안은 LLM7로 자동 전환해 기다리지 않습니다) 요청 길이가 16,000자까지입니다(게임이 알아서 간격을 두고 내용을 줄입니다). 명령 내용이 Pollinations 서버로 전송됩니다. Pollinations 키가 있으면 아래에 넣으세요(제한이 풀린다고 안내되는데, 이 게임에서 직접 확인하지는 못했습니다).' },
   { id: 'llm7', name: 'LLM7 (키 없이)', base: 'https://api.llm7.io/v1', needKey: false, keyUrl: 'https://token.llm7.io', defaultModel: 'gpt-oss:20b', freeIntervalMs: 3000, anonKey: 'unused', rotate: true,
-    note: '가입도 키도 필요 없습니다. 무료 토큰 한도가 있어서 다 쓰면 한동안(최대 1시간) 막히는데, 그러면 게임이 기다리지 않고 Pollinations로 넘어갑니다. 한도 크기는 제가 직접 확인하지 못했습니다. 모델은 gpt-oss:20b(추론 모델이라 답이 조금 느릴 수 있음). 명령 내용이 LLM7 서버로 전송됩니다. 토큰을 발급받아 아래에 넣으면 한도가 늘어납니다.' },
+    note: '가입도 키도 필요 없지만, 키 없이는 무료 토큰 한도가 매우 작아서(제가 확인했을 때 몇 번 호출하면 소진) 금방 막힙니다. 막히면 서버가 알려 준 시간만큼 건너뛰고 다른 서비스로 넘어갑니다. 모델마다 한도가 따로라 3개(gpt-oss:20b, codestral, Nemo)를 각각 번갈아 씁니다. 명령 내용이 LLM7 서버로 전송됩니다. 토큰을 발급받아 넣으면 한도가 늘어난다고 안내되지만 직접 확인하지는 못했습니다.' },
+  { id: 'llm7b', name: 'LLM7 (codestral)', base: 'https://api.llm7.io/v1', needKey: false, keyUrl: '', defaultModel: 'codestral-latest', freeIntervalMs: 3000, anonKey: 'unused', rotate: true, keyFrom: 'llm7', note: '' },
+  { id: 'llm7c', name: 'LLM7 (Nemo)', base: 'https://api.llm7.io/v1', needKey: false, keyUrl: '', defaultModel: 'mistral-Nemo-Instruct-2407', freeIntervalMs: 3000, anonKey: 'unused', rotate: true, keyFrom: 'llm7', note: '' },
   { id: 'house', name: 'Gemini (제공)', base: '', needKey: false, keyUrl: '', defaultModel: 'gemini-flash-latest', freeIntervalMs: 2000, rotate: true,
     note: '게임 제작자가 제공하는 Gemini입니다(키는 서버에만 있고 이 파일에는 없습니다). 명령 내용이 제공 서버를 거쳐 Gemini로 전송됩니다. 한도가 다 차면 자동으로 다른 서비스로 넘어갑니다.' },
   { id: 'groq', name: 'Groq (무료 키)', base: 'https://api.groq.com/openai/v1', needKey: true, keyUrl: 'https://console.groq.com/keys', defaultModel: 'llama-3.3-70b-versatile',
@@ -70,16 +72,16 @@ export const providerLabel = (cfg: LlmConfig, live = false): string => {
 export interface Hooks { onProgress?: (msg: string) => void }
 
 /** busy: 서버가 붐벼서 잠깐 기다리면 될 수 있는 오류(429, 503 …). 키 오류 같은 것과 구분해 자동 재시도·대체에 쓴다. */
-export class LlmError extends Error { busy = false; retryAfterMs = 0; /** 입력이 너무 길어 거절됨(413 등): 프롬프트를 줄여 다시 보내면 된다 */ tooLong = false; }
-const busyError = (msg: string, retryAfterMs = 0): LlmError => { const e = new LlmError(msg); e.busy = true; e.retryAfterMs = retryAfterMs; return e; };
+export class LlmError extends Error { busy = false; retryAfterMs = 0; /** 서버가 알려 준 실제 대기 시간(상한 12시간). 번갈아 쓰기에서 그 서비스를 얼마나 쉬게 할지에 쓴다 */ coolMs = 0; /** 입력이 너무 길어 거절됨(413 등): 프롬프트를 줄여 다시 보내면 된다 */ tooLong = false; }
+const busyError = (msg: string, retryAfterMs = 0, coolMs = retryAfterMs): LlmError => { const e = new LlmError(msg); e.busy = true; e.retryAfterMs = retryAfterMs; e.coolMs = coolMs; return e; };
 const MAX_WAIT_MS = 60_000;
 const retryAfterOf = (res: Response): number => { const v = Number(res.headers.get('retry-after')); return Number.isFinite(v) && v > 0 ? Math.min(v * 1000, MAX_WAIT_MS) : 0; };
 /** 오류 문구에서 "Retry after 14s"·"try again in 2 minutes" 같은 대기 시간을 읽는다. */
-const retryFromText = (t: string): number => {
+const retryFromText = (t: string, cap = MAX_WAIT_MS): number => {
   const m = /(?:retry|try again)[^0-9]{0,12}(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s\b|sec\w*|m\b|min\w*)/i.exec(t);
   if (!m) return 0;
   const n = Number(m[1]), u = m[2].toLowerCase();
-  return Math.min(Math.round(u.startsWith('ms') || u.startsWith('milli') ? n : u.startsWith('m') ? n * 60_000 : n * 1000), MAX_WAIT_MS);
+  return Math.min(Math.round(u.startsWith('ms') || u.startsWith('milli') ? n : u.startsWith('m') ? n * 60_000 : n * 1000), cap);
 };
 /** "한도에 걸렸으니 잠깐 뒤 다시"라는 뜻의 문구(크레딧·결제 문제와 구분한다). */
 const RATE_TEXT = /free limit|rate.?limit|reply every|every \d+ ?(?:sec|min|s\b)|retry after|too many requests|slow down|try again (?:in|later)/i;
@@ -141,7 +143,7 @@ const openaiEndpoint = (cfg: LlmConfig): Endpoint => ({ label: 'OpenAI', base: '
 function freeEndpoint(cfg: LlmConfig): Endpoint {
   const pr = freePreset(cfg.freePreset);
   const base = (pr.id === 'custom' ? (cfg.freeBase ?? '') : pr.id === 'house' ? (cfg.houseUrl ?? HOUSE_AI_URL) : pr.base).trim().replace(/\/+$/, '');
-  return { label: pr.name.replace(/ \(.*\)$/, ''), base, key: (cfg.freeKeys?.[pr.id] ?? '').trim(), model: (cfg.freeModels?.[pr.id] ?? '').trim() || pr.defaultModel, needKey: pr.needKey, openai: false, anon: pr.anonKey };
+  return { label: pr.name.replace(/ \(.*\)$/, ''), base, key: (cfg.freeKeys?.[pr.keyFrom ?? pr.id] ?? '').trim(), model: (cfg.freeModels?.[pr.id] ?? '').trim() || pr.defaultModel, needKey: pr.needKey, openai: false, anon: pr.anonKey };
 }
 // 추론 모델(gpt-5 계열, o 계열)은 temperature 를 받지 않고 reasoning_effort 를 받는다. 그 밖의 모델은 반대.
 const isReasoningModel = (m: string) => /^(gpt-5|o\d)/.test(m);
@@ -160,7 +162,8 @@ async function epFetch(ep: Endpoint, path: string, init: RequestInit): Promise<R
     const wait = Math.max(retryAfterOf(res), retryFromText(detail));
     const rateLimited = RATE_TEXT.test(detail) || wait > 0;
     // 상태 코드가 402·429 어느 쪽이든 "잠깐 기다리면 된다"는 문구가 있으면 붐빔으로 본다(Pollinations 무료 한도 등)
-    if (rateLimited) throw busyError(`${ep.label}: ${detail.slice(0, 140) || '요청이 몰려 잠시 기다려야 합니다'}`, wait);
+    const cool = Math.max(Number(res.headers.get('retry-after')) * 1000 || 0, retryFromText(detail, 12 * 3600_000), wait);
+    if (rateLimited) throw busyError(`${ep.label}: ${detail.slice(0, 140) || '요청이 몰려 잠시 기다려야 합니다'}`, wait, cool);
     if (res.status === 402 || (res.status === 429 && /quota|billing|credit|insufficient/i.test(detail))) throw new LlmError(`${ep.label} 크레딧(사용 한도)이 부족합니다. ${detail.slice(0, 160)}`);
     if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) throw busyError(`${ep.label}가 붐빕니다(${res.status}).`, wait);
     if (res.status === 413 || /prompt too long|too long|context length|max(?:imum)? context|characters max/i.test(detail)) { const e = new LlmError(`입력이 너무 깁니다(${res.status}): ${detail.slice(0, 160)}`); e.tooLong = true; throw e; }
@@ -371,7 +374,7 @@ async function tryProvider(cfg0: LlmConfig, provider: ProviderId, s: GameState, 
           // 붐비면 서버가 알려 준 시간(없으면 3초), 키·모델 오류처럼 기다려도 안 낫는 오류는 10분 쉬게 한다
           // (바꿀 다른 서비스가 없는데 치명 오류에 10분을 쉬게 하면 다음 요청이 10분을 기다리게 되므로, 치명 오류는 대안이 있을 때만 쉬게 한다)
           const alt = () => pool.find((x) => x.id !== cfg.freePreset && readyAt(x.id) <= Date.now() + 300);
-          if (e.busy || alt()) coolUntil.set(cfg.freePreset, Date.now() + (e.busy ? (e.retryAfterMs > 0 ? e.retryAfterMs : 3000) : 600_000));
+          if (e.busy || alt()) coolUntil.set(cfg.freePreset, Date.now() + (e.busy ? (e.coolMs > 0 ? e.coolMs : 3000) : 600_000));
           const other = alt();
           if (other) { hooks.onProgress?.(`${providerLabel(cfg, true)}가 ${e.busy ? '붐벼서' : '응답하지 않아'} ${other.name.replace(/ \(.*\)$/, '')}로 바꿔 다시 시도합니다…`); continue; }
         }

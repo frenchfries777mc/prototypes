@@ -177,16 +177,29 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
   await page.evaluate(() => window.__game.resetFree()); await page.unroute('https://text.pollinations.ai/openai/chat/completions'); await page.unroute('https://api.llm7.io/v1/chat/completions');
   const seq = [];
   await page.route('https://text.pollinations.ai/openai/chat/completions', (r) => { seq.push('P'); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
-  await page.route('https://api.llm7.io/v1/chat/completions', (r) => { seq.push('L'); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
+  const l7m = [];
+  await page.route('https://api.llm7.io/v1/chat/completions', (r) => { seq.push('L'); l7m.push(JSON.parse(r.request().postData()).model); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
   for (const c of ['분배 하나', '분배 둘', '분배 셋', '분배 넷']) { await page.fill('#g-cmd', c); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.click('#paper-close'); }
-  ok(seq.join('') === 'PLPL' || seq.join('') === 'LPLP', `무료 서비스를 자동으로 번갈아 씀: ${seq.join('')}`);
+  ok(seq.join('') === 'PLLL' && new Set(l7m).size === 3, `무료 서비스를 자동으로 번갈아 씀(Pollinations, LLM7 모델 3개): ${seq.join('')} / ${l7m.join(', ')}`);
+
+  // ---- 한도 소진: 서버가 알려 준 실제 시간(3시간)만큼 그 서비스를 쉬게 한다(1분마다 헛호출하지 않음) ----
+  await page.evaluate(() => { window.__game.resetFree(); window.__game.setCfg({ houseUrl: '' }); });
+  await page.unroute('https://api.llm7.io/v1/chat/completions'); await page.unroute('https://text.pollinations.ai/openai/chat/completions');
+  let l7calls = 0, pcalls = 0;
+  await page.route('https://api.llm7.io/v1/chat/completions', (r) => { l7calls++; return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":{"message":"Your free token allowance has been reached. Please retry in 10800 seconds."}}' }); });
+  await page.route('https://text.pollinations.ai/openai/chat/completions', (r) => { pcalls++; return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
+  for (const c of ['소진 하나', '소진 둘', '소진 셋', '소진 넷', '소진 다섯']) { await page.fill('#g-cmd', c); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.click('#paper-close'); }
+  ok(l7calls <= 3 && pcalls >= 5, `LLM7이 한도 소진(3시간)을 알리면 그 모델은 계속 건너뜀: LLM7 ${l7calls}번(모델 3개 한 번씩이 최대), Pollinations ${pcalls}번`);
+  await page.unroute('https://api.llm7.io/v1/chat/completions'); await page.unroute('https://text.pollinations.ai/openai/chat/completions');
+  await page.route('https://text.pollinations.ai/openai/chat/completions', (r) => { seq.push('P'); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
+  await page.route('https://api.llm7.io/v1/chat/completions', (r) => { seq.push('L'); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
 
   // ---- 제공 Gemini(중계 서버): 주소가 있으면 풀에 합류하고 키 없이 호출됨 ----
   await page.evaluate(() => { window.__game.resetFree(); window.__game.setCfg({ houseUrl: 'https://house.test/v1' }); });
   const hReq = []; await page.route('https://house.test/v1/chat/completions', (r) => { hReq.push({ auth: r.request().headers()['authorization'], model: JSON.parse(r.request().postData()).model }); seq.push('H'); return r.fulfill({ status: 200, contentType: 'application/json', body: okBody(JSON.stringify(mk({}))) }); });
   seq.length = 0;
-  for (const c of ['제공 하나', '제공 둘', '제공 셋', '제공 넷', '제공 다섯', '제공 여섯']) { await page.fill('#g-cmd', c); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.click('#paper-close'); }
-  ok(new Set(seq).size === 3 && hReq.length === 2 && !hReq[0].auth && (await S()).log.some((l) => l.mode.startsWith('Gemini (gemini-flash-latest)')), `제공 Gemini가 풀에 합류해 셋이 돌아가며 쓰임: ${seq.join('')}, 키 헤더 없음`);
+  for (const c of ['제공 하나', '제공 둘', '제공 셋', '제공 넷', '제공 다섯']) { await page.fill('#g-cmd', c); await page.click('#btn-go'); await page.waitForSelector('#paper:not([hidden])'); await waitIdle(); await page.click('#paper-close'); }
+  ok(new Set(seq).size === 3 && hReq.length === 1 && !hReq[0].auth && (await S()).log.some((l) => l.mode.startsWith('Gemini (gemini-flash-latest)')), `제공 Gemini가 풀에 합류해 셋이 돌아가며 쓰임: ${seq.join('')}, 키 헤더 없음`);
   await page.evaluate(() => window.__game.setCfg({ houseUrl: '' }));
 
   // 모델별 프롬프트: 작은 모델(flash-lite)은 간추린 프롬프트 + 지침 + 예시, 큰 모델(pro)은 전체
