@@ -234,7 +234,7 @@ export class Sim {
       if (!first) first = { dx, dy, dz, best, who, R };
     }
     const end = { x: ox + first.dx * first.best, y: oy + first.dy * first.best, z: oz + first.dz * first.best };
-    this.events.push({ t: 'shot', id: u.id, team: u.team, a: { x: ox + first.dx * 0.9, y: oy - 0.18 + first.dy * 0.9, z: oz + first.dz * 0.9 }, b: end, hit: !!first.who, weapon: u.weapon, surface: first.who ? 'body' : (first.best >= R - 0.01 ? 'air' : 'world') });
+    this.events.push({ t: 'shot', id: u.id, team: u.team, a: { x: ox + first.dx * 0.9, y: oy - 0.45 + first.dy * 0.9, z: oz + first.dz * 0.9 }, b: end, hit: !!first.who, weapon: u.weapon, surface: first.who ? 'body' : (first.best >= R - 0.01 ? 'air' : 'world') });
     for (const [e, c] of hits) this.damage(e, c.d, u, c.head);
   }
 
@@ -486,7 +486,7 @@ export class Sim {
     let bx = cx, by = cy, bz = cz;
     if (!hit) { bx += this.rng.range(-1.6, 1.6); by += this.rng.range(-1, 0.6); bz += this.rng.range(-1.6, 1.6); }
     const dx = bx - ex, dy = by - ey, dz = bz - ez, dl = Math.hypot(dx, dy, dz);
-    this.events.push({ t: 'shot', id: u.id, team: u.team, a: { x: ex + dx / dl * 0.9, y: ey - 0.15 + dy / dl * 0.9, z: ez + dz / dl * 0.9 }, b: { x: bx, y: by, z: bz }, hit, weapon: u.weapon, surface: hit ? 'body' : 'world' });
+    this.events.push({ t: 'shot', id: u.id, team: u.team, a: { x: ex + dx / dl * 0.9, y: ey - 0.45 + dy / dl * 0.9, z: ez + dz / dl * 0.9 }, b: { x: bx, y: by, z: bz }, hit, weapon: u.weapon, surface: hit ? 'body' : 'world' });
     // 산탄총은 알갱이 수만큼 피해가 들어가되, 거리가 멀수록 맞는 알갱이가 줄어든다(사람이 쏠 때의 평균과 맞춘 값: 10m 95% → 25m 약 20% → 30m 이상 10%)
     const pel = w.pellets ? w.pellets * clamp(0.95 - (dist - 10) * 0.05, 0.1, 0.95) : 1;
     if (hit) this.damage(tgt, w.dmg * pel * this.falloff(w, dist), u, false);
