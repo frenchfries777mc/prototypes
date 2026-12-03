@@ -437,6 +437,9 @@ async function boot() {
   $('loading').classList.add('done');
   $('hud').hidden = false;
   if (params.get('lobby') !== '0') lobby.show();
+  // 챗의 '이 방으로 들어가기' 링크(?join=방코드): 로비가 뜨면 같이 하기 칸에서 바로 그 방에 들어간다.
+  const jq = (params.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  if (jq.length === 6) { lobby.codeDraft = jq; lobby.panel = 'multi'; lobby.thaw(); net.join(jq); lobby.render(); }
   if (isTouch) document.body.classList.add('touch');
   window.__ready = true;
   try { sessionStorage.removeItem('boxtown.retry'); } catch (e) { /* 무시 */ }
