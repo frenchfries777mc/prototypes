@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TIDEFALL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#14576e;color:#f4efe4;font-family:'Noto Sans KR',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#view,#view canvas{position:fixed;inset:0;display:block}
+.hud{position:fixed;pointer-events:none;z-index:5}
+.panel{background:rgba(18,24,32,.86);border:2px solid #0d1117;border-radius:12px}
+h1,h2,.jua{font-family:'Jua','Noto Sans KR',sans-serif;font-weight:400}
+#me{left:20px;top:20px;width:330px;padding:12px 14px}
+#me .row{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+#me .name{font-family:'Jua',sans-serif;font-size:20px}
+#lv{color:#f2c14e;font-weight:700}
+#hp{height:16px;background:#0d1117;border-radius:8px;margin:8px 0 5px;overflow:hidden}
+#hp-fill{height:100%;width:100%;background:#6fdc7a;border-radius:8px}
+#me .sub{display:flex;justify-content:space-between;font-size:12.5px;color:#c9d1d9}
+#gear{display:flex;gap:6px;margin-top:10px}
+#gear div{flex:1;border:2px dashed #8d97a3;border-radius:8px;padding:5px 7px;min-width:0}
+#gear span{display:block;font-size:11px;color:#c9d1d9}
+#gear b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#phase{left:50%;top:20px;transform:translateX(-50%);width:400px;padding:10px 16px;text-align:center}
+#phase .top{display:flex;justify-content:space-between;align-items:center}
+#ph-name{font-family:'Jua',sans-serif;font-size:21px;color:#7fd3ea}
+#ph-time{font-family:'Jua',sans-serif;font-size:26px}
+#ph-next{font-size:12.5px;color:#c9d1d9;text-align:left;margin-top:2px}
+#segs{display:flex;gap:4px;margin-top:8px}
+#segs div{flex:1;height:6px;background:#0d1117;border-radius:3px;overflow:hidden}
+#segs i{display:block;height:100%;width:0;background:#7fd3ea}
+#phase.danger #ph-name,#phase.danger #ph-time{color:#ff6b4a}
+#phase.danger #segs i{background:#ff6b4a}
+#right{right:20px;top:20px;width:200px;padding:10px}
+#minimap{width:180px;height:180px;border-radius:8px;display:block;background:#1f6f8b}
+#right .stat{display:flex;justify-content:space-between;font-size:13.5px;margin-top:8px;color:#c9d1d9}
+#right .stat b{color:#f4efe4}
+#bar{left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px}
+.slot{position:relative;width:74px;height:74px;background:rgba(18,24,32,.88);border:2px solid #0d1117;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.slot kbd{font-family:'Jua',sans-serif;font-size:19px;color:#f2c14e}
+.slot span{font-size:12px;color:#f4efe4;margin-top:3px}
+.slot i{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.62)}
+.slot.wait kbd,.slot.wait span{opacity:.45}
+#dmg,#bars{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.num{position:absolute;font-family:'Jua',sans-serif;font-size:24px;color:#fff;text-shadow:0 2px 0 #0d1117,0 0 6px #0d1117;transform:translate(-50%,-50%);animation:rise .7s ease-out forwards}
+.num.big{font-size:38px;color:#f2c14e}
+.num.hurt{color:#ff6b4a;font-size:28px}
+@keyframes rise{0%{opacity:0;margin-top:8px;scale:.6}15%{opacity:1;scale:1.25}30%{scale:1}100%{opacity:0;margin-top:-58px}}
+.bar{position:absolute;left:0;top:0;width:60px;height:7px;background:#0d1117;border:1px solid #0d1117;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:#ff6b4a}
+#tip{position:fixed;left:0;top:0;z-index:6;display:none;flex-direction:column;gap:2px;padding:8px 12px;pointer-events:none;border-color:#5aa9ff}
+#tip-name{font-family:'Jua',sans-serif;font-size:17px}
+#tip-info{font-size:12.5px;color:#c9d1d9}
+#tip .act{font-size:13px;margin-top:3px}
+#tip kbd{font-family:'Jua',sans-serif;background:#f2c14e;color:#12181f;border-radius:5px;padding:0 6px;margin-right:5px}
+#toast{left:50%;top:132px;transform:translateX(-50%);font-family:'Jua',sans-serif;font-size:24px;color:#f2c14e;text-shadow:0 2px 0 #0d1117,0 0 8px #0d1117;opacity:0}
+#toast.show{animation:toast 1.6s ease-out}
+@keyframes toast{0%{opacity:0;margin-top:10px}12%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0}}
+#seawarn{left:50%;top:176px;transform:translateX(-50%);padding:8px 16px;font-size:15px;font-weight:700;color:#fff;background:rgba(224,72,63,.9);border-radius:10px;display:none}
+#seawarn.show{display:block}
+#vignette{inset:0;box-shadow:inset 0 0 160px 40px rgba(255,60,40,.55);opacity:0}
+#vignette.on{animation:vig .45s ease-out}
+@keyframes vig{0%{opacity:1}100%{opacity:0}}
+.overlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(10,30,40,.72)}
+.overlay.show{display:flex}
+.card{width:min(560px,92vw);padding:28px 32px;text-align:center}
+.card h1{font-size:56px;letter-spacing:3px;color:#f4efe4;text-shadow:0 4px 0 #0d1117}
+.card h2{font-size:34px;color:#ff6b4a}
+.card p{color:#c9d1d9;font-size:15px;margin:10px 0 18px;line-height:1.6}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;text-align:left;font-size:14.5px;margin-bottom:22px}
+.keys b{display:inline-block;min-width:92px;color:#f2c14e;font-family:'Jua',sans-serif;font-weight:400;font-size:16px}
+button{font-family:'Jua',sans-serif;font-size:24px;color:#12181f;background:#f2c14e;border:3px solid #0d1117;border-radius:12px;padding:10px 44px;cursor:pointer;box-shadow:0 5px 0 #0d1117}
+button:hover{background:#ffd76a}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #0d1117}
+.note{font-size:12.5px;color:#8d97a3;margin-top:16px}
+
+body.lobby .hud,body.select .hud,body.lobby #tip,body.select #tip{display:none!important}
+#plates{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.plate{position:absolute;left:0;top:0;padding:3px 8px 5px;background:rgba(18,24,32,.8);border:2px solid #0d1117;border-radius:8px;white-space:nowrap;font-size:12.5px}
+.plate b{font-family:'Jua',sans-serif;font-weight:400;font-size:14px;margin-right:6px}
+.plate em{font-style:normal;color:#f2c14e;font-size:11.5px}
+.plate span{display:block;width:84px;height:6px;background:#0d1117;border-radius:3px;margin-top:3px;overflow:hidden}
+.plate i{display:block;height:100%}
+.num.dim{font-size:17px;color:#c9d1d9;opacity:.8}
+#feed{margin-top:8px;font-size:12.5px;color:#c9d1d9;min-height:0}
+#feed div{padding:3px 0;border-top:1px solid rgba(255,255,255,.08);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity 1s}
+#feed div.old{opacity:.35}
+#feed b{font-weight:700}
+.screen{position:fixed;inset:0;z-index:20;display:none}
+body.lobby #lobby,body.select #select{display:block}
+#lobby{background:linear-gradient(180deg,rgba(10,30,40,.55),rgba(10,30,40,0) 35%,rgba(10,30,40,0) 60%,rgba(10,30,40,.7))}
+#logo{position:absolute;left:56px;top:44px}
+#logo h1{font-size:84px;letter-spacing:5px;line-height:1;text-shadow:0 5px 0 #0d1117,0 0 30px rgba(13,17,23,.6)}
+#logo p{font-size:17px;margin-top:10px;text-shadow:0 2px 0 #0d1117}
+#lobby .cta{position:absolute;left:56px;bottom:52px}
+#lobby .cta button{font-size:32px;padding:14px 64px}
+#lobby .cta p{font-size:13.5px;color:#f4efe4;margin-top:16px;text-shadow:0 1px 0 #0d1117}
+#rec{position:absolute;right:40px;top:40px;width:300px;padding:16px 18px}
+#rec h2{font-size:21px;color:#f2c14e}
+#rec small{display:block;font-size:11.5px;color:#8d97a3;margin:2px 0 10px}
+#rec .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#rec .grid div{background:rgba(255,255,255,.05);border-radius:8px;padding:7px 10px;font-size:12px;color:#c9d1d9}
+#rec .grid b{display:block;font-family:'Jua',sans-serif;font-weight:400;font-size:22px;color:#f4efe4}
+#rec h3{font-size:13px;color:#c9d1d9;margin:14px 0 4px;font-weight:700}
+#rec-list{list-style:none;font-size:13px}
+#rec-list li{display:flex;gap:8px;padding:5px 0;border-top:1px solid rgba(255,255,255,.08);color:#c9d1d9}
+#rec-list b{color:#f4efe4;width:34px}#rec-list em{margin-left:auto;font-style:normal;color:#f2c14e}
+#rec-list .none{color:#8d97a3}
+#select{background:linear-gradient(180deg,rgba(10,30,40,.5),rgba(10,30,40,0) 22%,rgba(10,30,40,0) 48%,rgba(10,30,40,.86) 62%)}
+#select h2{position:absolute;left:0;right:0;top:26px;text-align:center;font-size:34px;text-shadow:0 3px 0 #0d1117}
+#selbox{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(900px,94vw)}
+#cards{display:flex;gap:12px;justify-content:center;margin-bottom:12px}
+.ccard{flex:1;max-width:220px;background:rgba(18,24,32,.86);color:#f4efe4;border:3px solid #0d1117;border-radius:12px;padding:10px 0;box-shadow:none;font-size:22px}
+.ccard:hover{background:rgba(30,40,52,.92)}
+.ccard b{display:block;font-weight:400}.ccard span{display:block;font-family:'Noto Sans KR',sans-serif;font-size:12.5px;color:#c9d1d9;margin-top:2px}
+.ccard.on{border-color:var(--c);background:rgba(30,40,52,.95)}.ccard.on b{color:var(--c)}
+#detail{display:flex;gap:22px;padding:16px 20px;align-items:center}
+#detail .who{width:150px}#sel-name{font-family:'Jua',sans-serif;font-size:30px}#sel-role{font-size:13px;color:#c9d1d9}
+#sel-bars{width:190px}#sel-bars div{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#c9d1d9;margin:5px 0}#sel-bars span{width:42px}
+#sel-bars p{display:flex;gap:3px}#sel-bars i{width:22px;height:9px;border-radius:3px;background:#0d1117}#sel-bars i.f{background:#f2c14e}
+#sel-info{flex:1;list-style:none;font-size:13.5px}#sel-info li{margin:6px 0}
+#sel-info kbd,.keysrow kbd{font-family:'Jua',sans-serif;background:#f2c14e;color:#12181f;border-radius:5px;padding:0 7px;margin-right:8px}
+.keysrow{display:flex;gap:18px;justify-content:center;font-size:12.5px;color:#c9d1d9;margin-top:10px;text-shadow:0 1px 0 #0d1117}
+.selbtns{display:flex;gap:12px;justify-content:center;margin-top:12px}
+button.ghost{background:rgba(18,24,32,.86);color:#f4efe4;font-size:20px;padding:10px 26px}
+button.ghost:hover{background:rgba(40,52,66,.95)}
+#end .card h2{font-size:64px;color:#f4efe4;text-shadow:0 4px 0 #0d1117}#end .card h2.win{color:#f2c14e}
+#end-stats{display:flex;justify-content:center;gap:10px;margin:16px 0 22px}
+#end-stats div{background:rgba(255,255,255,.06);border-radius:8px;padding:8px 12px;font-size:12px;color:#c9d1d9;min-width:76px}
+#end-stats b{display:block;font-family:'Jua',sans-serif;font-weight:400;font-size:22px;color:#f4efe4}
+#end .btns{display:flex;gap:12px;justify-content:center}
+</style>
+</head>
+<body class="lobby">
+<div id="view"></div>
+<div id="bars"></div>
+<div id="plates"></div>
+<div id="dmg"></div>
+<div id="vignette" class="hud"></div>
+
+<div id="me" class="hud panel">
+  <div class="row"><span class="name" id="me-name">대장장이</span><span id="lv">Lv 1</span></div>
+  <div id="hp"><div id="hp-fill"></div></div>
+  <div class="sub"><span id="hp-text">체력 1000 / 1000</span><span id="xp-text">경험치 0%</span></div>
+  <div id="gear">
+    <div id="g-weapon"><span>무기</span><b>비어 있음</b></div>
+    <div id="g-armor"><span>갑옷</span><b>비어 있음</b></div>
+    <div id="g-trinket"><span>장신구</span><b>비어 있음</b></div>
+  </div>
+</div>
+
+<div id="phase" class="hud panel">
+  <div class="top"><span id="ph-name">1단계 · 파밍</span><span id="ph-time">4:00</span></div>
+  <div id="ph-next"></div>
+  <div id="segs"><div><i id="seg0"></i></div><div><i id="seg1"></i></div><div><i id="seg2"></i></div><div><i id="seg3"></i></div></div>
+</div>
+
+<div id="right" class="hud panel">
+  <canvas id="minimap" width="180" height="180"></canvas>
+  <div class="stat"><span>생존</span><b id="alive">6 / 6</b></div>
+  <div class="stat"><span>처치</span><b id="kills">0</b></div>
+  <div id="feed"></div>
+</div>
+
+<div id="toast" class="hud"></div>
+<div id="seawarn" class="hud">바닷물 속입니다. 높은 곳으로 올라가세요</div>
+
+<div id="tip" class="panel">
+  <span id="tip-name"></span><span id="tip-info"></span>
+  <span class="act"><kbd>E</kbd><span id="tip-act">줍기</span></span>
+</div>
+
+<div id="bar" class="hud"></div>
+
+<div id="lobby" class="screen">
+  <div id="logo"><h1>TIDEFALL</h1><p>가라앉는 섬, 여섯 명, 마지막 한 명.</p></div>
+  <div id="rec" class="panel">
+    <h2>내 기록</h2><small>이 기기에만 저장됩니다</small>
+    <div class="grid">
+      <div><b id="rec-best">0</b>이번 주 최고 점수</div><div><b id="rec-wins">0</b>승리</div>
+      <div><b id="rec-games">0</b>경기</div><div><b id="rec-kills">0</b>누적 처치</div>
+    </div>
+    <h3>최근 경기</h3><ul id="rec-list"></ul>
+  </div>
+  <div class="cta"><button id="to-select">게임 시작</button><p>혼자 들어가도 봇 5명이 함께합니다. 한 판에 최대 11분 30초.</p></div>
+</div>
+
+<div id="select" class="screen">
+  <h2>캐릭터 선택</h2>
+  <div id="selbox">
+    <div id="cards"></div>
+    <div id="detail" class="panel">
+      <div class="who"><div id="sel-name"></div><div id="sel-role"></div></div>
+      <div id="sel-bars"></div>
+      <ul id="sel-info"></ul>
+    </div>
+    <div class="keysrow"><span><kbd>W A S D</kbd>이동</span><span><kbd>마우스</kbd>조준</span><span><kbd>Space</kbd>구르기 (무적)</span><span><kbd>E</kbd>상자 열기</span></div>
+    <div class="selbtns"><button id="to-lobby" class="ghost">뒤로</button><button id="go">출전</button></div>
+  </div>
+</div>
+
+<div id="end" class="overlay">
+  <div class="card panel">
+    <h2 id="end-title"></h2>
+    <p id="end-reason"></p>
+    <div id="end-stats"></div>
+    <div class="btns"><button id="back" class="ghost">로비로</button><button id="retry">다시 하기</button></div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
