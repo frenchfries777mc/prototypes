@@ -77,16 +77,73 @@ button{font-family:'Jua',sans-serif;font-size:24px;color:#12181f;background:#f2c
 button:hover{background:#ffd76a}
 button:active{transform:translateY(3px);box-shadow:0 2px 0 #0d1117}
 .note{font-size:12.5px;color:#8d97a3;margin-top:16px}
+
+body.lobby .hud,body.select .hud,body.lobby #tip,body.select #tip{display:none!important}
+#plates{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.plate{position:absolute;left:0;top:0;padding:3px 8px 5px;background:rgba(18,24,32,.8);border:2px solid #0d1117;border-radius:8px;white-space:nowrap;font-size:12.5px}
+.plate b{font-family:'Jua',sans-serif;font-weight:400;font-size:14px;margin-right:6px}
+.plate em{font-style:normal;color:#f2c14e;font-size:11.5px}
+.plate span{display:block;width:84px;height:6px;background:#0d1117;border-radius:3px;margin-top:3px;overflow:hidden}
+.plate i{display:block;height:100%}
+.num.dim{font-size:17px;color:#c9d1d9;opacity:.8}
+#feed{margin-top:8px;font-size:12.5px;color:#c9d1d9;min-height:0}
+#feed div{padding:3px 0;border-top:1px solid rgba(255,255,255,.08);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity 1s}
+#feed div.old{opacity:.35}
+#feed b{font-weight:700}
+.screen{position:fixed;inset:0;z-index:20;display:none}
+body.lobby #lobby,body.select #select{display:block}
+#lobby{background:linear-gradient(180deg,rgba(10,30,40,.55),rgba(10,30,40,0) 35%,rgba(10,30,40,0) 60%,rgba(10,30,40,.7))}
+#logo{position:absolute;left:56px;top:44px}
+#logo h1{font-size:84px;letter-spacing:5px;line-height:1;text-shadow:0 5px 0 #0d1117,0 0 30px rgba(13,17,23,.6)}
+#logo p{font-size:17px;margin-top:10px;text-shadow:0 2px 0 #0d1117}
+#lobby .cta{position:absolute;left:56px;bottom:52px}
+#lobby .cta button{font-size:32px;padding:14px 64px}
+#lobby .cta p{font-size:13.5px;color:#f4efe4;margin-top:16px;text-shadow:0 1px 0 #0d1117}
+#rec{position:absolute;right:40px;top:40px;width:300px;padding:16px 18px}
+#rec h2{font-size:21px;color:#f2c14e}
+#rec small{display:block;font-size:11.5px;color:#8d97a3;margin:2px 0 10px}
+#rec .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#rec .grid div{background:rgba(255,255,255,.05);border-radius:8px;padding:7px 10px;font-size:12px;color:#c9d1d9}
+#rec .grid b{display:block;font-family:'Jua',sans-serif;font-weight:400;font-size:22px;color:#f4efe4}
+#rec h3{font-size:13px;color:#c9d1d9;margin:14px 0 4px;font-weight:700}
+#rec-list{list-style:none;font-size:13px}
+#rec-list li{display:flex;gap:8px;padding:5px 0;border-top:1px solid rgba(255,255,255,.08);color:#c9d1d9}
+#rec-list b{color:#f4efe4;width:34px}#rec-list em{margin-left:auto;font-style:normal;color:#f2c14e}
+#rec-list .none{color:#8d97a3}
+#select{background:linear-gradient(180deg,rgba(10,30,40,.5),rgba(10,30,40,0) 22%,rgba(10,30,40,0) 48%,rgba(10,30,40,.86) 62%)}
+#select h2{position:absolute;left:0;right:0;top:26px;text-align:center;font-size:34px;text-shadow:0 3px 0 #0d1117}
+#selbox{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(900px,94vw)}
+#cards{display:flex;gap:12px;justify-content:center;margin-bottom:12px}
+.ccard{flex:1;max-width:220px;background:rgba(18,24,32,.86);color:#f4efe4;border:3px solid #0d1117;border-radius:12px;padding:10px 0;box-shadow:none;font-size:22px}
+.ccard:hover{background:rgba(30,40,52,.92)}
+.ccard b{display:block;font-weight:400}.ccard span{display:block;font-family:'Noto Sans KR',sans-serif;font-size:12.5px;color:#c9d1d9;margin-top:2px}
+.ccard.on{border-color:var(--c);background:rgba(30,40,52,.95)}.ccard.on b{color:var(--c)}
+#detail{display:flex;gap:22px;padding:16px 20px;align-items:center}
+#detail .who{width:150px}#sel-name{font-family:'Jua',sans-serif;font-size:30px}#sel-role{font-size:13px;color:#c9d1d9}
+#sel-bars{width:190px}#sel-bars div{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#c9d1d9;margin:5px 0}#sel-bars span{width:42px}
+#sel-bars p{display:flex;gap:3px}#sel-bars i{width:22px;height:9px;border-radius:3px;background:#0d1117}#sel-bars i.f{background:#f2c14e}
+#sel-info{flex:1;list-style:none;font-size:13.5px}#sel-info li{margin:6px 0}
+#sel-info kbd,.keysrow kbd{font-family:'Jua',sans-serif;background:#f2c14e;color:#12181f;border-radius:5px;padding:0 7px;margin-right:8px}
+.keysrow{display:flex;gap:18px;justify-content:center;font-size:12.5px;color:#c9d1d9;margin-top:10px;text-shadow:0 1px 0 #0d1117}
+.selbtns{display:flex;gap:12px;justify-content:center;margin-top:12px}
+button.ghost{background:rgba(18,24,32,.86);color:#f4efe4;font-size:20px;padding:10px 26px}
+button.ghost:hover{background:rgba(40,52,66,.95)}
+#end .card h2{font-size:64px;color:#f4efe4;text-shadow:0 4px 0 #0d1117}#end .card h2.win{color:#f2c14e}
+#end-stats{display:flex;justify-content:center;gap:10px;margin:16px 0 22px}
+#end-stats div{background:rgba(255,255,255,.06);border-radius:8px;padding:8px 12px;font-size:12px;color:#c9d1d9;min-width:76px}
+#end-stats b{display:block;font-family:'Jua',sans-serif;font-weight:400;font-size:22px;color:#f4efe4}
+#end .btns{display:flex;gap:12px;justify-content:center}
 </style>
 </head>
-<body>
+<body class="lobby">
 <div id="view"></div>
 <div id="bars"></div>
+<div id="plates"></div>
 <div id="dmg"></div>
 <div id="vignette" class="hud"></div>
 
 <div id="me" class="hud panel">
-  <div class="row"><span class="name">대장장이</span><span id="lv">Lv 1</span></div>
+  <div class="row"><span class="name" id="me-name">대장장이</span><span id="lv">Lv 1</span></div>
   <div id="hp"><div id="hp-fill"></div></div>
   <div class="sub"><span id="hp-text">체력 1000 / 1000</span><span id="xp-text">경험치 0%</span></div>
   <div id="gear">
@@ -104,7 +161,9 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #0d1117}
 
 <div id="right" class="hud panel">
   <canvas id="minimap" width="180" height="180"></canvas>
+  <div class="stat"><span>생존</span><b id="alive">6 / 6</b></div>
   <div class="stat"><span>처치</span><b id="kills">0</b></div>
+  <div id="feed"></div>
 </div>
 
 <div id="toast" class="hud"></div>
@@ -115,33 +174,41 @@ button:active{transform:translateY(3px);box-shadow:0 2px 0 #0d1117}
   <span class="act"><kbd>E</kbd><span id="tip-act">줍기</span></span>
 </div>
 
-<div id="bar" class="hud">
-  <div class="slot"><kbd>좌클릭</kbd><span>망치 3연타</span></div>
-  <div class="slot"><kbd>Q</kbd><span>내려찍기</span><i id="cd-q"></i></div>
-  <div class="slot"><kbd>우클릭</kbd><span>돌진</span><i id="cd-dash"></i></div>
-  <div class="slot"><kbd>Space</kbd><span>구르기</span><i id="cd-roll"></i></div>
+<div id="bar" class="hud"></div>
+
+<div id="lobby" class="screen">
+  <div id="logo"><h1>TIDEFALL</h1><p>가라앉는 섬, 여섯 명, 마지막 한 명.</p></div>
+  <div id="rec" class="panel">
+    <h2>내 기록</h2><small>이 기기에만 저장됩니다</small>
+    <div class="grid">
+      <div><b id="rec-best">0</b>이번 주 최고 점수</div><div><b id="rec-wins">0</b>승리</div>
+      <div><b id="rec-games">0</b>경기</div><div><b id="rec-kills">0</b>누적 처치</div>
+    </div>
+    <h3>최근 경기</h3><ul id="rec-list"></ul>
+  </div>
+  <div class="cta"><button id="to-select">게임 시작</button><p>혼자 들어가도 봇 5명이 함께합니다. 한 판에 최대 11분 30초.</p></div>
 </div>
 
-<div id="start" class="overlay show">
-  <div class="card panel">
-    <h1>TIDEFALL</h1>
-    <p>가라앉는 섬에서 몬스터를 잡아 장비를 모으고,<br>바다가 차오르면 가운데 신전 언덕으로 올라가세요.</p>
-    <div class="keys">
-      <div><b>W A S D</b>이동</div><div><b>마우스</b>조준</div>
-      <div><b>좌클릭</b>망치 3연타</div><div><b>Q</b>내려찍기</div>
-      <div><b>우클릭</b>돌진</div><div><b>Space</b>구르기 (무적)</div>
-      <div><b>E</b>상자 열기</div><div></div>
+<div id="select" class="screen">
+  <h2>캐릭터 선택</h2>
+  <div id="selbox">
+    <div id="cards"></div>
+    <div id="detail" class="panel">
+      <div class="who"><div id="sel-name"></div><div id="sel-role"></div></div>
+      <div id="sel-bars"></div>
+      <ul id="sel-info"></ul>
     </div>
-    <button id="start-btn">시작</button>
-    <div class="note">첫 시험판입니다. 다른 플레이어(봇)는 아직 없습니다.</div>
+    <div class="keysrow"><span><kbd>W A S D</kbd>이동</span><span><kbd>마우스</kbd>조준</span><span><kbd>Space</kbd>구르기 (무적)</span><span><kbd>E</kbd>상자 열기</span></div>
+    <div class="selbtns"><button id="to-lobby" class="ghost">뒤로</button><button id="go">출전</button></div>
   </div>
 </div>
 
 <div id="end" class="overlay">
   <div class="card panel">
     <h2 id="end-title"></h2>
-    <p id="end-stats"></p>
-    <button id="retry">다시 하기</button>
+    <p id="end-reason"></p>
+    <div id="end-stats"></div>
+    <div class="btns"><button id="back" class="ghost">로비로</button><button id="retry">다시 하기</button></div>
   </div>
 </div>
 <script type="module" src="./src/main.js"></script>

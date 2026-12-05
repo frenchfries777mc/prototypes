@@ -58,6 +58,68 @@ export function buildSmith(col = '#3f7df0') {
   return { g, body, torso, head, legL, legR, arm, ring, band, flash: flashList(g) };
 }
 
+// 도굴꾼과 사냥꾼이 함께 쓰는 뼈대. 대장장이와 같은 부위 이름을 돌려준다.
+function heroBase(col, hair) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.setScalar(1.75);
+  const C = (c) => new THREE.Color(c);
+  const mats = { mb: M(col), dark: M(C(col).multiplyScalar(0.55)), lite: M(C(col).lerp(C('#ffffff'), 0.35)), skin: M('#ffd2a6'), lea: M('#6b4526'), metal: M('#dfe5ec', { metalness: 0.5, roughness: 0.35 }), ink: M('#1b1f2a') };
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.12, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; body.add(ring);
+  const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-0.22, 0.62, 0); legR.position.set(0.22, 0.62, 0); body.add(legL, legR);
+  for (const l of [legL, legR]) { part(l, new THREE.BoxGeometry(0.3, 0.3, 0.48), mats.lea, 0, -0.47, 0.05); part(l, new THREE.BoxGeometry(0.27, 0.36, 0.3), mats.dark, 0, -0.16, 0); }
+  const torso = new THREE.Group(); body.add(torso);
+  part(torso, new THREE.CylinderGeometry(0.42, 0.56, 0.8, 7), mats.mb, 0, 1.0, 0);
+  part(torso, new THREE.CylinderGeometry(0.58, 0.58, 0.13, 7), mats.lea, 0, 0.72, 0);
+  part(torso, new THREE.BoxGeometry(0.22, 0.56, 0.24), mats.mb, -0.62, 1.02, 0.18, -0.6);
+  part(torso, new THREE.IcosahedronGeometry(0.2, 0), mats.skin, -0.64, 0.82, 0.44);
+  const head = new THREE.Group(); head.position.set(0, 1.9, 0.05); head.rotation.x = -0.62; torso.add(head);
+  part(head, new THREE.IcosahedronGeometry(0.64, 1), mats.skin, 0, 0, 0);
+  part(head, new THREE.BoxGeometry(0.13, 0.24, 0.08), mats.ink, -0.24, 0.06, 0.58);
+  part(head, new THREE.BoxGeometry(0.13, 0.24, 0.08), mats.ink, 0.24, 0.06, 0.58);
+  if (hair) part(head, new THREE.SphereGeometry(0.68, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.42), M(hair), 0, 0.05, -0.12, -0.35);
+  const arm = new THREE.Group(); arm.position.set(0, 1.05, 0); torso.add(arm);
+  part(arm, new THREE.BoxGeometry(0.22, 0.24, 0.66), mats.mb, 0.56, 0.05, 0.4);
+  part(arm, new THREE.IcosahedronGeometry(0.2, 0), mats.skin, 0.56, 0, 0.78);
+  return { g, body, torso, head, legL, legR, arm, ring, mats };
+}
+
+// 도굴꾼: 두건과 목도리, 단검 두 자루
+export function buildThief(col = '#e0483f') {
+  const h = heroBase(col, null), { mats } = h;
+  part(h.head, new THREE.SphereGeometry(0.72, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.5), mats.dark, 0, 0.04, -0.1, -0.3);
+  part(h.head, new THREE.ConeGeometry(0.3, 0.6, 5), mats.dark, 0, 0.5, -0.5, -1.1);
+  part(h.head, new THREE.BoxGeometry(0.98, 0.3, 0.3), mats.mb, 0, -0.32, 0.42);
+  part(h.torso, new THREE.CylinderGeometry(0.5, 0.56, 0.24, 7), mats.lite, 0, 1.44, 0);
+  part(h.torso, new THREE.BoxGeometry(0.22, 0.7, 0.1), mats.lite, 0.2, 1.1, -0.52, 0.3);
+  const blade = M('#eef2f6', { metalness: 0.6, roughness: 0.3 });
+  const w = new THREE.Group(); w.position.set(0.56, 0, 0.78); w.rotation.x = Math.PI / 2; h.arm.add(w);
+  part(w, new THREE.CylinderGeometry(0.07, 0.07, 0.3, 5), mats.lea, 0, 0.1, 0);
+  part(w, new THREE.BoxGeometry(0.4, 0.08, 0.14), mats.metal, 0, 0.26, 0);
+  part(w, new THREE.ConeGeometry(0.15, 1.0, 4), blade, 0, 0.8, 0);
+  // 왼손 단검은 몸에 붙어 있다
+  const w2 = new THREE.Group(); w2.position.set(-0.64, 0.82, 0.44); w2.rotation.set(Math.PI / 2, 0, 0.5); h.torso.add(w2);
+  part(w2, new THREE.CylinderGeometry(0.07, 0.07, 0.3, 5), mats.lea, 0, 0.1, 0);
+  part(w2, new THREE.ConeGeometry(0.14, 0.85, 4), blade, 0, 0.7, 0);
+  outline(h.g);
+  return { ...h, flash: flashList(h.g) };
+}
+
+// 사냥꾼: 깃털 모자와 화살통, 활
+export function buildHunter(col = '#9a66ea') {
+  const h = heroBase(col, '#c9843b'), { mats } = h;
+  part(h.head, new THREE.CylinderGeometry(0.92, 0.92, 0.1, 8), mats.dark, 0, 0.42, -0.1, -0.2);
+  part(h.head, new THREE.ConeGeometry(0.52, 0.7, 6), mats.mb, 0, 0.78, -0.2, -0.3);
+  part(h.head, new THREE.BoxGeometry(0.1, 0.7, 0.24), M('#f2c14e'), 0.46, 0.86, -0.3, -0.5, 0, -0.3);
+  part(h.torso, new THREE.CylinderGeometry(0.2, 0.2, 0.9, 6), mats.lea, -0.2, 1.2, -0.5, 0, 0, 0.5);
+  part(h.torso, new THREE.BoxGeometry(0.3, 0.14, 0.14), M('#f4efe4'), -0.42, 1.62, -0.5, 0, 0, 0.5);
+  part(h.torso, new THREE.BoxGeometry(0.16, 1.2, 0.08), mats.lea, 0, 1.05, 0.5, 0, 0, 0.7);
+  const bow = new THREE.Group(); bow.position.set(0.56, 0.05, 0.95); h.arm.add(bow);
+  const arc = part(bow, new THREE.TorusGeometry(0.85, 0.07, 4, 8, Math.PI), M('#8a5a2b'), 0, 0, -0.1, 0, 0, 0); arc.rotation.set(0, Math.PI / 2, Math.PI / 2);
+  part(bow, new THREE.CylinderGeometry(0.02, 0.02, 1.7, 3), M('#f4efe4'), 0, 0, -0.1);
+  outline(h.g);
+  return { ...h, flash: flashList(h.g) };
+}
+
 export function buildSlime(color = '#4fd0b5') {
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b); b.scale.setScalar(1.15);
   const m = part(b, new THREE.SphereGeometry(0.95, 8, 6), new THREE.MeshStandardMaterial({ color, flatShading: true, transparent: true, opacity: 0.92, roughness: 0.25 }), 0, 0.62, 0);
