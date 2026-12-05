@@ -16,7 +16,24 @@
     "type": "minecraft:mul",
     "argument1": {
       "type": "minecraft:add",
-      "argument1": 0.55,
+      "argument1": {
+        "type": "minecraft:mul",
+        "argument1": {
+          "type": "minecraft:clamp",
+          "input": {
+            "type": "minecraft:add",
+            "argument1": 1.0,
+            "argument2": {
+              "type": "minecraft:mul",
+              "argument1": "flatlands:river_weight",
+              "argument2": -1.6
+            }
+          },
+          "min": 0.0,
+          "max": 1.0
+        },
+        "argument2": 0.55
+      },
       "argument2": {
         "type": "minecraft:mul",
         "argument1": "flatlands:rock_mask",

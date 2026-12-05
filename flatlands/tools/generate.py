@@ -24,10 +24,13 @@ PARAMS = dict(
     land_min=65.3,       # 육지 높이 하한 (수면 y=63 위에 강둑이 남도록)
     land_max=72.0,       # 육지 높이 상한
     # 강: 큰 규모의 본류 + 가는 지류. 두 노이즈의 "0 근처" 중 가까운 쪽까지의 거리 D 를 쓴다.
+    river_warp=False,         # 강 노이즈에 바닐라 좌표 흔들기(shift_x/z)를 쓸지. 끄면 중심선이 4블록 단위로 잘게 끊기지 않고 부드럽다
+    river_amps=[1.0, 0.8, 0.2],   # 강 노이즈의 옥타브 비중(파장 512/256/128블록 ÷ 배율). 뒤쪽을 줄이면 잔 굽이가 사라진다
+    river_core_protect=1.6,   # 강 단면 가중치 w 가 클수록(강 안쪽) 3D 노이즈 요철을 지운다: 요철 × clamp(1 - 이 값×w). 물이 끊기지 않게 함
     river_main_scale=0.14,    # 본류 노이즈의 xz 배율. 작을수록 강이 길고 크게 굽이친다(바닐라는 0.25)
     river_branch_scale=0.30,  # 지류 노이즈의 xz 배율
     river_branch_k=0.80,      # 지류 거리에 곱하는 값. 작을수록 지류가 넓어진다
-    river_width_scale=0.85,   # 강 단면(RIVER_PROFILE)과 river 바이옴 폭에 곱하는 값. 본류 배율을 낮춘 만큼 줄여서 폭을 유지
+    river_width_scale=0.64,   # 강 단면(RIVER_PROFILE)과 river 바이옴 폭에 곱하는 값. 본류 배율을 낮춘 만큼 줄여서 폭을 유지
     river_bed=58.5,           # 강바닥 높이
     river_biome_width=0.044,  # D 가 (이 값 × river_width_scale) 보다 작으면 river 바이옴
     # 돌산: 평지 위에 드문드문 솟는 바위산
@@ -98,7 +101,9 @@ class Syn:
     def clamp(self, x, lo, hi): return {"type": "minecraft:clamp", "input": x, "min": lo, "max": hi}
     def cache2d(self, x):
         return {"type": "minecraft:cache", "input": x} if self.new else {"type": "minecraft:flat_cache", "argument": {"type": "minecraft:cache_2d", "argument": x}}
-    def noise(self, noise, scale):
+    def noise(self, noise, scale, shifted=True):
+        if not shifted:
+            return {"type": "minecraft:noise", "noise": noise, "xz_scale": scale, "y_scale": 0.0}
         if self.new:
             return {"type": "minecraft:noise", "noise": noise, "shift_x": "minecraft:shift_x", "shift_z": "minecraft:shift_z", "xz_scale": scale, "y_scale": 0.0}
         return {"type": "minecraft:shifted_noise", "noise": noise, "shift_x": "minecraft:shift_x", "shift_y": 0.0, "shift_z": "minecraft:shift_z", "xz_scale": scale, "y_scale": 0.0}
@@ -110,22 +115,25 @@ class Syn:
         return {"type": "minecraft:spline", "spline": {"coordinate": coord, "points": [{"location": x, "value": y, "derivative": d} for (x, y), d in zip(pts, ders)]}}
 
 
-def build_noises(root, vdir):
+def build_noises(root, vdir, P=None):
     """독립된 시드가 필요한 노이즈를 바닐라 노이즈 정의의 복사본으로 만든다(통계는 같고 위치만 달라짐).
     새 노이즈 형식(26.3)의 정규화 값까지 그대로 가져오므로 형식이 틀릴 위험이 없다."""
     for dst, src in (("river_main", "ridge"), ("river_branch", "ridge"), ("rolling", "erosion"), ("mountain", "continentalness")):
-        write(root, f"noise/{dst}", load(vdir, f"noise/{src}"))
+        d = load(vdir, f"noise/{src}")
+        if P and dst.startswith("river_") and "amplitudes" in d:      # 1.21 옛 노이즈 형식: 앞쪽(큰 파장) 옥타브만 남긴다
+            d["amplitudes"] = list(P["river_amps"]) + [0.0] * (len(d["amplitudes"]) - len(P["river_amps"]))
+        write(root, f"noise/{dst}", d)
 
 
 def build_functions(root, vdir, P, ver):
     S = Syn(ver)
     F = lambda n: f"{NS}:{n}"
     V = lambda n: f"minecraft:overworld/{n}"
-    build_noises(root, vdir)
+    build_noises(root, vdir, P)
 
     # 1) 강: 본류(큰 규모)와 지류(작은 규모)의 중심선까지의 거리 중 가까운 쪽 → D. 같은 값이 지형 깎기와 바이옴 선택에 쓰인다.
-    write(root, "density_function/river_main", S.cache2d(S.noise(F("river_main"), P["river_main_scale"])))
-    write(root, "density_function/river_branch", S.cache2d(S.noise(F("river_branch"), P["river_branch_scale"])))
+    write(root, "density_function/river_main", S.cache2d(S.noise(F("river_main"), P["river_main_scale"], P["river_warp"])))
+    write(root, "density_function/river_branch", S.cache2d(S.noise(F("river_branch"), P["river_branch_scale"], P["river_warp"])))
     write(root, "density_function/river_distance",
           S.min(S.un("abs", F("river_main")), S.mul(S.un("abs", F("river_branch")), P["river_branch_k"])))
 
@@ -157,8 +165,9 @@ def build_functions(root, vdir, P, ver):
     write(root, "density_function/factor", P["factor"])
     write(root, "density_function/depth", S.add(S.ygrad(-64, 1.5, 320, -1.5), F("offset")))
 
-    # 7) sloped_cheese: 바닐라에서 jaggedness 를 빼고, 3D 노이즈를 (micro_k + 산 위에서는 rock_extra) 배로 쓴다 → 산에서만 거칠어진다.
-    k = S.add(P["micro_k"], S.mul(F("rock_mask"), P["rock_extra"]))
+    # 7) sloped_cheese: 바닐라에서 jaggedness 를 빼고, 3D 노이즈를 (micro_k × 강 안쪽에서는 0 + 산 위에서는 rock_extra) 배로 쓴다.
+    calm = S.clamp(S.add(1.0, S.mul(F("river_weight"), -P["river_core_protect"])), 0.0, 1.0)     # 강 안쪽일수록 0
+    k = S.add(S.mul(calm, P["micro_k"]), S.mul(F("rock_mask"), P["rock_extra"]))
     core = S.add(S.mul(S.un("quarter_negative", S.mul(F("depth"), F("factor"))), 4.0), S.mul(k, V("base_3d_noise")))
     write(root, "density_function/sloped_cheese", {"type": "minecraft:cache", "input": core} if S.new else core)
 
@@ -168,6 +177,15 @@ def build_functions(root, vdir, P, ver):
         for n in ("final_density", "preliminary_surface_level", "chunk_surface_level"):
             write(root, f"density_function/{n}", sub_refs(load(vdir, f"density_function/overworld/{n}"), mapping))
     return mapping
+
+
+def build_overrides(root, vdir):
+    """용암호수를 없앤다: 바닐라 placed_feature 의 배치 개수를 0 으로 덮어쓴다(이 팩을 켠 월드 전체에 적용).
+    지하 y<-54 의 바닥 용암(대수층 규칙)과 작은 용암 샘(spring_lava)은 그대로다."""
+    for name in ("lake_lava_surface", "lake_lava_underground"):
+        d = load(vdir, f"placed_feature/{name}"); d["placement"] = [{"type": "minecraft:count", "count": 0}]
+        out = os.path.join(root, "data/minecraft/worldgen/placed_feature", name + ".json"); os.makedirs(os.path.dirname(out), exist_ok=True)
+        json.dump(d, open(out, "w"), indent=2); open(out, "a").write("\n")
 
 
 def build_noise_settings(root, vdir, mapping, P, ver):
@@ -295,12 +313,18 @@ def main():
     ap.add_argument("--target", choices=["26.3", "1.21", "1.21-bop"], required=True, help="26.3 / 1.21(=1.21~1.21.1) / 1.21-bop(1.21.1 NeoForge + Biomes O' Plenty)")
     ap.add_argument("--vanilla", required=True, help="해당 버전의 data/minecraft/worldgen 이 들어 있는 폴더")
     ap.add_argument("--out", help="기본값: datapack-<target>")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=JSON", help="PARAMS 값을 덮어쓴다(실험용). 예: --set river_warp=true --set river_amps=[1,2,1]")
     a = ap.parse_args()
+    for kv in a.set:
+        k, v = kv.split("=", 1)
+        if k not in PARAMS: raise SystemExit(f"알 수 없는 값: {k}")
+        PARAMS[k] = json.loads(v)
     root = os.path.abspath(a.out or os.path.join(os.path.dirname(__file__), "..", f"datapack-{a.target}"))
     shutil.rmtree(os.path.join(root, "data"), ignore_errors=True)
     base = "1.21" if a.target == "1.21-bop" else a.target      # 지형 함수·노이즈 설정은 1.21 과 같다
     mapping = build_functions(root, a.vanilla, PARAMS, base)
     build_noise_settings(root, a.vanilla, mapping, PARAMS, base)
+    build_overrides(root, a.vanilla)
     build_presets(root, a.vanilla, PARAMS, a.target)
     mc = os.path.join(root, "pack.mcmeta")
     if not os.path.exists(mc):

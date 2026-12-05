@@ -94,6 +94,11 @@ def main():
                 vs = v if isinstance(v, list) else [v, v]
                 if len(vs) != 2 or vs[0] > vs[1] or not all(-2.0 <= t <= 2.0 for t in vs): errors.append(f"{name}: {e['biome']} {k}={v}")
         print(f"{name}: 바이옴 {len(used)}종 {sorted(b.split(':')[1] for b in used)}")
+    for f in ("lake_lava_surface", "lake_lava_underground"):
+        pth = os.path.join(pack, "data/minecraft/worldgen/placed_feature", f + ".json")
+        if not os.path.exists(pth): errors.append(f"{f} 덮어쓰기 파일이 없음"); continue
+        if json.load(open(pth))["placement"] != [{"type": "minecraft:count", "count": 0}]: errors.append(f"{f} 배치가 0개가 아님")
+    else: print("용암호수 제거(placed_feature 배치 0개) 확인됨")
     tag = json.load(open(os.path.join(pack, "data/minecraft/tags/worldgen/world_preset/normal.json")))
     for v in tag["values"]:
         if not exists(v, "world_preset"): errors.append(f"world_preset 태그가 없는 프리셋을 가리킴: {v}")
