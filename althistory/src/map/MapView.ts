@@ -19,6 +19,8 @@ export interface MapViewOptions { container: string; workerUrl: string; data: Wo
 export class MapView {
   readonly map: MapLibreMap;
   onProvinceClick: (id: ProvinceId) => void = () => {};
+  /** 드래그 칠하기(스튜디오): active() 가 참이면 왼쪽 버튼 드래그가 지도 이동 대신 지나간 주를 칠한다. Space 를 누른 채 끌면 지도를 움직인다. */
+  paintStroke: { active: () => boolean; add: (ids: ProvinceId[]) => void } = { active: () => false, add: () => {} };
   onArmyClick: (id: string) => void = () => {};
   private markers = new Map<string, { m: Marker; el: HTMLButtonElement }>();
   padding = { top: 40, bottom: 40, left: 360, right: 40 };
@@ -125,7 +127,31 @@ export class MapView {
       map.getCanvas().style.cursor = f ? 'pointer' : '';
     });
     map.on('mouseout', () => { setHover(''); map.getCanvas().style.cursor = ''; });
+    // ---- 드래그 칠하기: 누른 채 끌면 지나간 주를 한꺼번에 칠한다(빠르게 끌어도 빈 주가 없도록 이동 경로를 촘촘히 훑는다) ----
+    let space = false, stroke: { last: { x: number; y: number }; seen: Set<string> } | null = null, strokeEnd = 0;
+    window.addEventListener('keydown', (ev) => { if (ev.code === 'Space') space = true; });
+    window.addEventListener('keyup', (ev) => { if (ev.code === 'Space') space = false; });
+    window.addEventListener('blur', () => { space = false; });
+    const idAt = (x: number, y: number): string | undefined => { const f = map.queryRenderedFeatures([x, y], { layers: ['prov-fill'] })[0]; return f ? (f.properties as Props).id : undefined; };
+    const sweep = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+      if (!stroke) return;
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 5)), fresh: string[] = [];
+      for (let k = n === 1 && a === b ? 0 : 1; k <= n; k++) {
+        const id = idAt(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n);
+        if (id && !stroke.seen.has(id)) { stroke.seen.add(id); fresh.push(id); }
+      }
+      if (fresh.length) this.paintStroke.add(fresh);
+    };
+    map.on('mousedown', (e: MapMouseEvent) => {
+      if (e.originalEvent.button !== 0 || space || !this.paintStroke.active()) return;
+      e.preventDefault(); // 지도 끌기(이동)를 막는다
+      stroke = { last: e.point, seen: new Set() };
+      sweep(e.point, e.point);
+    });
+    map.on('mousemove', (e: MapMouseEvent) => { if (stroke) { sweep(stroke.last, e.point); stroke.last = e.point; } });
+    window.addEventListener('mouseup', () => { if (stroke) { stroke = null; strokeEnd = performance.now(); } });
     map.on('click', (e: MapMouseEvent) => {
+      if (performance.now() - strokeEnd < 80) return; // 드래그로 이미 칠했으면 클릭으로 한 번 더 칠하지 않는다
       const f = map.queryRenderedFeatures(e.point, { layers: ['micro-dots'] })[0] ?? map.queryRenderedFeatures(e.point, { layers: ['prov-fill'] })[0];
       if (f) this.onProvinceClick((f.properties as Props).id);
     });

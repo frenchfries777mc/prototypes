@@ -465,6 +465,7 @@ export async function startApp(opts: GameOptions) {
   });
 
   // ---------- 지도 클릭 ----------
+  view.paintStroke = { active: () => phase === 'studio' && studio.canStroke(), add: (ids) => studio.paintIds(ids) };
   view.onProvinceClick = (id) => {
     if (phase === 'intro') return;
     if (phase === 'studio') { studio.onProvinceClick(id); return; }

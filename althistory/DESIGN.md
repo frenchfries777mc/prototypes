@@ -470,3 +470,7 @@ althistory/
 ## 26. 제공 Gemini (중계 서버)
 
 게임 제작자의 Gemini 무료 키를 모든 플레이어에게 쓰게 하려면 키를 파일에 넣지 않고 `worker/gemini-proxy.mjs`(Cloudflare Worker) 뒤에 숨긴다. 키는 Worker 비밀값(`GEMINI_KEY`)으로만 있고, Worker 는 OpenAI 호환 요청을 받아 모델을 `gemini-flash-latest`(변수 `GEMINI_MODEL`로 변경 가능)로 고정하고 요청 6만 자·출력 6,000토큰·IP당 분당 6번으로 제한한 뒤 Gemini 에 대신 보낸다(한도 초과 429 는 그대로 전달, 키 오류는 502 로 바꿔 내용 숨김). 게임은 `src/llm/house.ts`의 `HOUSE_AI_URL`이 채워져 있을 때만 이 서비스(`house`)를 무료 자동 분배 풀에 넣는다(키 없이 호출). 다른 AI의 대체 수단으로 무료 풀이 불릴 때는 사용자가 키를 넣은 서비스만 쓴다. 단위 테스트는 `tests/worker.test.mjs`(실제 키·네트워크 없음), 풀 합류는 e2e-paper.
+
+## 27. 스튜디오 드래그 칠하기
+
+'주 하나씩' 도구에서 국가를 고른 채 왼쪽 버튼을 누르고 끌면(`MapView`의 mousedown→mousemove→mouseup) 지나간 주를 한꺼번에 그 국가로 칠한다. mousedown 에서 `preventDefault()`로 지도 이동을 막고, 이동 경로를 5px 간격으로 훑어 빠르게 끌어도 빈 주가 없게 한다. Space 를 누른 채 끌면 지도를 이동하고, 패널의 "끌어서 칠하기"를 끄면 예전처럼 끌기가 지도 이동이다. 화면 갱신은 프레임당 한 번(`Studio.paintIds`). 군대 위치를 고르는 중이거나 '현대 국가 전체' 도구일 때는 꺼진다. 터치 화면은 아직 지원하지 않는다(한 손가락 끌기는 지도 이동).

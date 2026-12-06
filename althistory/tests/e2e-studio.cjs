@@ -44,6 +44,26 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await page.waitForTimeout(300);
   ok(parseInt(await page.locator('[data-count="2"]').textContent()) === 1, '주 하나씩 칠하기(제주 → 세 번째 나라)');
 
+  // 드래그로 칠하기: 나라를 고른 채 누르고 끌면 지나간 주가 한 번에 칠해짐 / Space+드래그는 지도 이동 / 체크를 끄면 지도 이동
+  const px = (lon, lat) => page.evaluate(([x, y]) => { const p = window.__map.project([x, y]); return [p.x, p.y]; }, [lon, lat]);
+  const drag = async (a, b, steps = 25) => { const [x1, y1] = await px(...a), [x2, y2] = await px(...b); await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x2, y2, { steps }); await page.mouse.up(); await page.waitForTimeout(500); };
+  const own = async () => parseInt(await page.locator('[data-count="2"]').textContent());
+  const ctr = () => page.evaluate(() => window.__map.getCenter().lng);
+  const n0 = await own();
+  await drag([126.4, 37.3], [129.2, 35.4]);
+  const n1 = await own();
+  ok(n1 - n0 >= 3, `나라를 고른 채 끌면 지나간 주가 한 번에 칠해짐: ${n0}주 → ${n1}주`);
+  const c0 = await ctr();
+  ok(Math.abs(c0 - 127.5) < 0.05, '칠하는 동안 지도가 움직이지 않음');
+  await page.keyboard.down('Space'); await drag([127.0, 37.0], [128.5, 37.0]); await page.keyboard.up('Space');
+  ok((await own()) === n1 && Math.abs((await ctr()) - c0) > 0.2, `Space를 누른 채 끌면 칠하지 않고 지도를 이동: 중심 경도 ${c0.toFixed(2)} → ${(await ctr()).toFixed(2)}`);
+  await page.evaluate(() => window.__map.jumpTo({ center: [127.5, 37.5], zoom: 5.2, padding: { left: 420 } })); await settle();
+  await page.uncheck('input[name=dragpaint]'); const c1 = await ctr(); await drag([127.0, 37.0], [128.5, 37.0]);
+  ok((await own()) === n1 && Math.abs((await ctr()) - c1) > 0.2, '"끌어서 칠하기"를 끄면 끌기는 지도 이동');
+  await page.check('input[name=dragpaint]');
+  await page.evaluate(() => window.__map.jumpTo({ center: [127.5, 37.5], zoom: 5.2, padding: { left: 420 } })); await settle();
+  await page.check('input[name=brush][value="1"]');
+
   // 군대 추가
   await page.click('summary:has-text("5. 군대와 장군")').catch(() => {});
   await page.click('button[data-act=add-army]');

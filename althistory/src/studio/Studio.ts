@@ -29,6 +29,8 @@ export class Studio {
   private brush = 0;
   private tool: 'province' | 'country' = 'province';
   private pickArmy: number | null = null;
+  private dragPaint = true;
+  private dirty = false;
   private open = new Set<string>(['base', 'pols']);
   private borderTimer = 0;
   private msg = '';
@@ -122,6 +124,14 @@ export class Studio {
     }));
     this.h.view.setArmies(list);
   }
+  /** 드래그 칠하기를 쓸 수 있는 상태: '주 하나씩' 도구이고 군대 위치를 고르는 중이 아닐 때 */
+  canStroke(): boolean { return this.dragPaint && this.tool === 'province' && this.pickArmy === null; }
+  /** 드래그로 지나간 주들을 지금 고른 국가로 칠한다(화면 갱신은 프레임당 한 번). */
+  paintIds(ids: string[]): void {
+    const w = this.h.world;
+    for (const id of ids) { const i = w.index.get(id); if (i !== undefined) this.d.owners[i] = this.brush; }
+    if (!this.dirty) { this.dirty = true; requestAnimationFrame(() => { this.dirty = false; this.repaint(false); }); }
+  }
   /** 지도 클릭: 군대 위치 지정 중이면 위치를, 아니면 칠하기. */
   onProvinceClick(id: string): void {
     const w = this.h.world, i = w.index.get(id);
@@ -156,6 +166,7 @@ export class Studio {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
     if (t.name === 'brush') { this.brush = Number(t.value); this.render(); return; }
     if (t.name === 'tool') { this.tool = t.value as 'province' | 'country'; return; }
+    if (t.name === 'dragpaint') { this.dragPaint = (t as HTMLInputElement).checked; return; }
     if ((t.dataset.f === 'name' && t.dataset.p !== undefined) || (t.dataset.f === 'c' && t.dataset.a !== undefined)) this.render();
   }
 
@@ -259,7 +270,8 @@ export class Studio {
         <label>제작자</label><input data-f="author" value="${E(d.author)}" maxlength="40" />`)}
       ${sec('pols', '3. 국가와 영토 칠하기', `
         <div class="row"><label class="inl"><input type="radio" name="tool" value="province" ${this.tool === 'province' ? 'checked' : ''}/> 주 하나씩</label><label class="inl"><input type="radio" name="tool" value="country" ${this.tool === 'country' ? 'checked' : ''}/> 현대 국가 전체</label></div>
-        <div class="hint">아래에서 칠할 국가를 고른 뒤 지도를 클릭하세요.</div>
+        <div class="hint">아래에서 칠할 국가를 고른 뒤 지도를 클릭하거나, <b>누른 채 끌어서</b> 지나가는 주를 한꺼번에 칠하세요(‘주 하나씩’ 도구).</div>
+        <label class="inl"><input type="checkbox" name="dragpaint" ${this.dragPaint ? 'checked' : ''}/> 끌어서 칠하기 <span class="hint">(지도를 옮기려면 Space를 누른 채 끌기, 휠로 확대·축소)</span></label>
         <label class="prow"><input type="radio" name="brush" value="-1" ${this.brush === -1 ? 'checked' : ''}/> <i class="swatch" style="background:#5b6577"></i> 지우기 (기타 세력)</label>
         ${d.pols.map((p, i) => `<div class="prow ${this.brush === i ? 'cur' : ''}"><input type="radio" name="brush" value="${i}" ${this.brush === i ? 'checked' : ''}/>
           <input type="color" data-p="${i}" data-f="color" value="${E(p.color)}" /><input class="pn" data-p="${i}" data-f="name" value="${E(p.name)}" maxlength="30" />
