@@ -90,14 +90,15 @@ const alive = () => fighters.reduce((n, f) => n + (f.dead ? 0 : 1), 0);
 const vol = (x, z) => P ? Math.max(0, 1 - Math.hypot(x - P.pos.x, z - P.pos.z) / 34) : 0;
 
 function swoosh(arm, rad, a0) { const g = new THREE.TorusGeometry(rad, 0.13, 4, 14, 1.5); g.rotateX(Math.PI / 2); g.rotateY(-a0); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff7d6', transparent: true, opacity: 0, depthWrite: false })); arm.add(m); return m; }
-function makeFighter(cls, name, isPlayer, x, z) {
+function makeFighter(cls, name, isPlayer, x, z, demo) {
   const C = CLS[cls], model = C.build(C.col); scene.add(model.g);
-  const F = { isFighter: true, cls, C, name, isPlayer, model, pos: new THREE.Vector3(x, hgt(x, z), z), rad: 0.9, face: Math.atan2(-x, -z), hp: C.hp, level: 1, xp: 0,
+  const F = { isFighter: true, demo: !!demo, sq: 0, cls, C, name, isPlayer, model, pos: new THREE.Vector3(x, hgt(x, z), z), rad: 0.9, face: Math.atan2(-x, -z), hp: C.hp, level: 1, xp: 0,
     state: 'idle', t: 0, dur: 0, combo: -1, comboT: 0, hitDone: false, kx: 0, kz: 0, inv: 0, cdQ: 0, cdR: 0, cdRoll: 0, dir: new THREE.Vector3(0, 0, 1), dspd: 0, dmult: 1, dashId: 0,
     gear: { weapon: null, armor: null, trinket: null }, kills: 0, hunts: 0, walk: 0, hurtT: 0, dead: false, deadT: 0, lastHitBy: null, lastHitT: -99, lastHurt: -99,
     in: { mx: 0, mz: 0, face: null, atk: false, q: false, r: false, roll: false, pick: false },
     ai: isPlayer ? null : { think: Math.random() * 0.2, aggro: Math.random(), strafe: 1, strafeT: 0, react: 0, tgt: null, wx: x, wz: z, wT: 0, err: cls === 'hunter' ? 0.16 : 0.1 }, plate: null, swA: null, swB: null };
   if (cls !== 'hunter') { const rad = cls === 'smith' ? 2.15 : 1.7, th = cls === 'smith' ? Math.atan2(2.1, 0.62) : Math.atan2(1.6, 0.56); F.swA = swoosh(model.arm, rad, th - 1.5); F.swB = swoosh(model.arm, rad, th); }
+  if (demo) return F;
   if (!isPlayer) { const e = document.createElement('div'); e.className = 'plate'; e.innerHTML = '<b></b><em></em><span><i></i></span>'; e.firstChild.textContent = name; e.querySelector('i').style.background = C.col; $('plates').appendChild(e); F.plate = e; }
   fighters.push(F); return F;
 }
@@ -110,6 +111,30 @@ function burst(x, y, z, n, col = '#ffd35a') {
 }
 const ringGeo = new THREE.RingGeometry(0.86, 1, 32);
 function ringFx(x, y, z, r, col, dur) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.15, z); scene.add(m); rings.push({ m, r, t: 0, dur }); }
+// 잠깐 나타났다 사라지는 효과들. upd(k)는 0에서 1까지 진행도를 받는다.
+const fxs = [];
+function addFx(m, dur, upd, own) { scene.add(m); fxs.push({ m, t: 0, dur, upd, own }); return m; }
+const addMat = (col, op) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+// 베는 궤적: 바라보는 방향으로 펼쳐지는 부채꼴 빛
+function slashFx(F, arc, rad, big) {
+  arc = Math.min(Math.PI, arc);
+  const mk = (r0, r1, col, op, add) => { const g = new THREE.RingGeometry(r0, r1, 36, 1, Math.PI / 2 - arc, arc * 2); g.rotateX(Math.PI / 2); const mat = add ? addMat(col, op) : new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }); const m = new THREE.Mesh(g, mat); m.position.set(F.pos.x, F.pos.y + 1.9, F.pos.z); m.rotation.y = F.face; return m; };
+  const a = mk(rad * 0.35, rad, big ? '#ffe9a8' : '#ffffff', 0.7, true), b = mk(rad * 0.9, rad * 1.04, F.C.col, 0.95, false), dur = big ? 0.3 : 0.2;
+  addFx(a, dur, (k) => { a.material.opacity = 0.7 * (1 - k) * (1 - k); a.scale.setScalar(0.8 + k * 0.3); }, true);
+  addFx(b, dur, (k) => { b.material.opacity = 0.95 * (1 - k); b.scale.setScalar(0.8 + k * 0.3); }, true);
+}
+const flashGeo = new THREE.SphereGeometry(1, 14, 10), unitBox = new THREE.BoxGeometry(1, 1, 1);
+function impactFx(x, y, z, big, col = '#ffffff') { const m = new THREE.Mesh(flashGeo, addMat(col, 0.9)), sc = big ? 2.8 : 1.6; m.position.set(x, y, z); addFx(m, big ? 0.17 : 0.11, (k) => { m.scale.setScalar(sc * (0.35 + k * 0.85)); m.material.opacity = 0.9 * (1 - k); }); }
+// 땅에 남는 균열 자국
+function crackFx(x, y, z, r) { const g = new THREE.CircleGeometry(r, 9); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#1b1f2a', transparent: true, opacity: 0.4, depthWrite: false })); m.position.set(x, y + 0.14, z); m.rotation.y = Math.random() * 6; addFx(m, 1.8, (k) => { m.material.opacity = 0.4 * (1 - k * k); }, true); }
+// 빠르게 움직일 때 남는 잔상
+function trailFx(x0, z0, x1, z1, y, col) { const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); if (l < 0.05) return; const m = new THREE.Mesh(unitBox, addMat(col, 0.4)); m.position.set((x0 + x1) / 2, y + 1.6, (z0 + z1) / 2); m.rotation.y = Math.atan2(dx, dz); m.scale.set(1.5, 2.4, l); addFx(m, 0.28, (k) => { m.material.opacity = 0.4 * (1 - k); m.scale.x = 1.5 * (1 - k); }); }
+function updateFx(dt) {
+  for (let i = fxs.length - 1; i >= 0; i--) { const f = fxs[i]; f.t += dt; const k = f.t / f.dur; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); if (f.own) f.m.geometry.dispose(); fxs.splice(i, 1); } else f.upd(k); }
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t -= dt; s.vy -= 30 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; s.m.rotation.x += dt * 9; if (s.t <= 0) { scene.remove(s.m); sparks.splice(i, 1); } }
+  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = r.t / r.dur; r.m.scale.setScalar(0.5 + k * r.r); r.m.material.opacity = 0.9 * (1 - k); if (k >= 1) { scene.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); } }
+}
+let punch = 0; const kick = new THREE.Vector3();
 const dmgLayer = $('dmg'), v3 = new THREE.Vector3();
 function toScreen(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight, v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.15]; }
 function dmgText(x, y, z, txt, cls) { const [sx, sy, vis] = toScreen(x, y, z); if (!vis) return; const e = document.createElement('div'); e.className = 'num ' + (cls || ''); e.textContent = txt; e.style.left = sx + (Math.random() - 0.5) * 30 + 'px'; e.style.top = sy + 'px'; dmgLayer.appendChild(e); setTimeout(() => e.remove(), 700); }
@@ -126,6 +151,8 @@ function shoot(F, ang, kind) {
   if (star) m.scale.y = 0.3;
   const sp = big ? 62 : star ? 40 : 46, dx = Math.sin(ang), dz = Math.cos(ang);
   m.rotation.y = ang; scene.add(m);
+  if (!star) { const t = new THREE.Mesh(unitBox, addMat(big ? '#c9a2ff' : '#ffe9a8', 0.55)); t.scale.set(big ? 0.5 : 0.22, big ? 0.5 : 0.22, big ? 9 : 5); t.position.z = big ? -5 : -3; m.add(t); }
+  impactFx(F.pos.x + dx * 1.6, F.pos.y + 1.8, F.pos.z + dz * 1.6, big, big ? '#d6b3ff' : '#fff3c4');
   shots.push({ m, owner: F, x: F.pos.x + dx * 1.4, z: F.pos.z + dz * 1.4, vx: dx * sp, vz: dz * sp, life: (big ? 36 : star ? 16 : 27) / sp, dmg: atk(F) * (big ? 2.4 : star ? 0.8 : 1.25), kb: big ? 10 : 3, pierce: big, big, star, seen: new Set() });
 }
 const probe = new THREE.Vector3();
@@ -183,7 +210,8 @@ function hit(T, dmg, kb, dx, dz, big, src) {
     if (src && src.isFighter) { T.lastHitBy = src; T.lastHitT = time; }
     if (T.isPlayer) { sfx('hurt'); shake = Math.max(shake, 0.5); dmgText(T.pos.x, T.pos.y + 4.5, T.pos.z, '-' + Math.round(dmg), 'hurt'); $('vignette').classList.remove('on'); void $('vignette').offsetWidth; $('vignette').classList.add('on'); }
     else dmgText(T.pos.x, T.pos.y + 4.5, T.pos.z, Math.round(dmg), src && src.isPlayer ? (big ? 'big' : '') : 'dim');
-    burst(T.pos.x, T.pos.y + 2, T.pos.z, big ? 9 : 4, T.C.col);
+    burst(T.pos.x, T.pos.y + 2, T.pos.z, big ? 12 : 6, T.C.col); impactFx(T.pos.x, T.pos.y + 2, T.pos.z, big); T.sq = 1;
+    if ((src && src.isPlayer) || T.isPlayer) { punch = Math.max(punch, big ? 1 : 0.5); kick.x += dx * (big ? 1.1 : 0.45); kick.z += dz * (big ? 1.1 : 0.45); }
     if (T.hp <= 0) killFighter(T, src);
     return true;
   }
@@ -191,7 +219,8 @@ function hit(T, dmg, kb, dx, dz, big, src) {
   const k = T.golem ? 0.35 : 1; T.kx += dx * kb * k; T.kz += dz * kb * k;
   if (src && src.isFighter) T.aggro = src;
   dmgText(T.pos.x, T.pos.y + (T.golem ? 5 : 2.4), T.pos.z, Math.round(dmg), src && src.isPlayer ? (big ? 'big' : '') : 'dim');
-  burst(T.pos.x, T.pos.y + (T.golem ? 2.6 : 1), T.pos.z, big ? 10 : 5);
+  burst(T.pos.x, T.pos.y + (T.golem ? 2.6 : 1), T.pos.z, big ? 14 : 7); impactFx(T.pos.x, T.pos.y + (T.golem ? 2.6 : 1), T.pos.z, big); T.sq = 1;
+  if (src && src.isPlayer) { punch = Math.max(punch, big ? 1 : 0.45); kick.x += dx * (big ? 1.1 : 0.4); kick.z += dz * (big ? 1.1 : 0.4); }
   if (T.hp <= 0) killMob(T, src);
   return true;
 }
@@ -258,7 +287,7 @@ function meleeHit(F, range, arc, mult, kb, big) {
     if (Math.abs(da) > arc && d > T.rad + 0.6) return;
     if (hit(T, atk(F) * mult * (0.92 + Math.random() * 0.16), kb, dx / (d || 1), dz / (d || 1), big, F)) any = true;
   });
-  if (any) { if (F.isPlayer) { freeze = big ? 0.11 : 0.055; shake = Math.max(shake, big ? 0.9 : 0.35); } sfx(big ? 'big' : 'hit', F.isPlayer ? 1 : vol(F.pos.x, F.pos.z) * 0.6); }
+  if (any) { if (F.isPlayer) { freeze = big ? 0.15 : 0.07; shake = Math.max(shake, big ? 1.0 : 0.4); } sfx(big ? 'big' : 'hit', F.isPlayer ? 1 : vol(F.pos.x, F.pos.z) * 0.6); }
   return any;
 }
 function stepFighter(F, dt, sea) {
@@ -276,7 +305,7 @@ function stepFighter(F, dt, sea) {
   if (F.state === 'idle') {
     vx = mx * sp; vz = mz * sp;
     if (I.roll && F.cdRoll <= 0) { F.state = 'roll'; F.t = 0; F.dur = 0.36; F.cdRoll = 0.85; F.inv = 0.36; F.dir.set(ml ? mx : fx, 0, ml ? mz : fz); sfx('roll', snd); }
-    else if (I.q && F.cdQ <= 0) { F.state = cls === 'smith' ? 'slam' : cls === 'thief' ? 'fan' : 'pierce'; F.t = 0; F.dur = cls === 'smith' ? 0.62 : cls === 'thief' ? 0.3 : 0.6; F.cdQ = F.C.cdQ; F.hitDone = false; sfx('swing', snd); }
+    else if (I.q && F.cdQ <= 0) { if (cls === 'smith' && !F.isPlayer && !F.demo) ringFx(F.pos.x + fx * 2.8, F.pos.y, F.pos.z + fz * 2.8, 6.4, '#ff6b4a', 0.36); F.state = cls === 'smith' ? 'slam' : cls === 'thief' ? 'fan' : 'pierce'; F.t = 0; F.dur = cls === 'smith' ? 0.62 : cls === 'thief' ? 0.3 : 0.6; F.cdQ = F.C.cdQ; F.hitDone = false; sfx('swing', snd); }
     else if (I.r && F.cdR <= 0) {
       F.t = 0; F.cdR = F.C.cdR; F.dashId++;
       if (cls === 'hunter') { F.state = 'leap'; F.dur = 0.28; F.inv = 0.3; F.dir.set(-fx, 0, -fz); }
@@ -295,7 +324,7 @@ function stepFighter(F, dt, sea) {
       if (!F.hitDone && k >= 0.35) { F.hitDone = true; shoot(F, F.face, 'arrow'); sfx('shoot', snd); }
     } else {
       const lunge = k < 0.4 ? (cls === 'thief' ? 8 : 6) : 0; vx = mx * sp * 0.3 + fx * lunge; vz = mz * sp * 0.3 + fz * lunge;
-      if (!F.hitDone && k >= 0.42) { F.hitDone = true; if (cls === 'smith') { if (F.combo === 2) meleeHit(F, 4.6, 4, 1.7, 13, true); else meleeHit(F, 4.3, 1.25, 1, 5, false); } else if (F.combo === 2) meleeHit(F, 3.9, 1.5, 1.6, 9, true); else meleeHit(F, 3.7, 1.2, 1, 3, false); }
+      if (!F.hitDone && k >= 0.42) { F.hitDone = true; if (cls === 'smith') { if (F.combo === 2) { slashFx(F, 3.14, 5.4, true); meleeHit(F, 4.6, 4, 1.7, 13, true); } else { slashFx(F, 1.25, 5.1, false); meleeHit(F, 4.3, 1.25, 1, 5, false); } } else if (F.combo === 2) { slashFx(F, 1.5, 4.7, true); meleeHit(F, 3.9, 1.5, 1.6, 9, true); } else { slashFx(F, 1.2, 4.5, false); meleeHit(F, 3.7, 1.2, 1, 3, false); } }
     }
     if (k >= 1) { F.state = 'idle'; F.comboT = 0.45; }
   } else if (F.state === 'roll') { vx = F.dir.x * 21; vz = F.dir.z * 21; if (F.t >= F.dur) F.state = 'idle'; }
@@ -309,7 +338,7 @@ function stepFighter(F, dt, sea) {
     if (!F.hitDone && k >= 0.55) {
       F.hitDone = true; let any = false;
       targetsNear(F, (T) => { const dx = T.pos.x - F.pos.x, dz = T.pos.z - F.pos.z, d = Math.hypot(dx, dz); if (d - T.rad < 6 && hit(T, atk(F) * 1.9, 9, dx / (d || 1), dz / (d || 1), true, F)) { if (T.isMob) T.stun = 1.1; any = true; } });
-      ringFx(F.pos.x, F.pos.y, F.pos.z, 6.2, '#fff7d6', 0.35); burst(F.pos.x, F.pos.y + 0.4, F.pos.z, 14, '#d9c38a');
+      ringFx(F.pos.x, F.pos.y, F.pos.z, 6.2, '#fff7d6', 0.35); ringFx(F.pos.x, F.pos.y, F.pos.z, 3.6, F.C.col, 0.5); crackFx(F.pos.x, F.pos.y, F.pos.z, 5.6); impactFx(F.pos.x, F.pos.y + 0.6, F.pos.z, true, '#fff1b8'); burst(F.pos.x, F.pos.y + 0.4, F.pos.z, 26, '#d9c38a'); burst(F.pos.x, F.pos.y + 0.4, F.pos.z, 10, '#8d97a3');
       if (F.isPlayer) { shake = 1.1; freeze = any ? 0.12 : 0.04; } else shake = Math.max(shake, snd * 0.8);
       sfx('big', snd);
     }
@@ -323,8 +352,10 @@ function stepFighter(F, dt, sea) {
     if (!F.hitDone && F.t / F.dur >= 0.7) { F.hitDone = true; shoot(F, F.face, 'pierce'); sfx('shoot', snd); sfx('swing', snd); F.kx -= fx * 6; F.kz -= fz * 6; if (F.isPlayer) shake = Math.max(shake, 0.45); }
     if (F.t >= F.dur) F.state = 'idle';
   }
+  const ox = F.pos.x, oz = F.pos.z;
   F.pos.x += (vx + F.kx) * dt; F.pos.z += (vz + F.kz) * dt; F.kx *= Math.pow(0.002, dt); F.kz *= Math.pow(0.002, dt);
   world.pushOut(F.pos, 0.9);
+  if (F.state === 'dash' || F.state === 'leap') trailFx(ox, oz, F.pos.x, F.pos.z, F.pos.y, F.C.col);
   const dd = Math.hypot(F.pos.x, F.pos.z); if (dd > R + 14) { F.pos.x *= (R + 14) / dd; F.pos.z *= (R + 14) / dd; }
   F.pos.y = Math.max(hgt(F.pos.x, F.pos.z), sea - 1.7);
   // 바닷물 피해
@@ -334,7 +365,8 @@ function stepFighter(F, dt, sea) {
   const g = M.g; g.position.copy(F.pos); g.rotation.y = F.face;
   const moving = (vx * vx + vz * vz) > 4 && F.state === 'idle'; F.walk += dt * (moving ? 13 : 0);
   M.legL.rotation.x = moving ? Math.sin(F.walk) * 0.8 : 0; M.legR.rotation.x = moving ? -Math.sin(F.walk) * 0.8 : 0;
-  M.body.position.y = moving ? Math.abs(Math.sin(F.walk)) * 0.18 : 0; M.body.rotation.x = 0; M.torso.rotation.x = 0; M.arm.rotation.set(0, F.C.rest, 0);
+  if (F.sq > 0) F.sq = Math.max(0, F.sq - dt * 7); { const q = (F.sq || 0) * 0.16; M.body.scale.set(1.75 * (1 + q), 1.75 * (1 - q), 1.75 * (1 + q)); }
+  M.body.position.y = moving ? Math.abs(Math.sin(F.walk)) * 0.18 : 0; M.body.rotation.x = 0; M.torso.rotation.set(0, 0, 0); M.arm.rotation.set(0, F.C.rest, 0);
   if (F.swA) { F.swA.material.opacity = 0; F.swB.material.opacity = 0; }
   if (F.state === 'attack') {
     const k = Math.min(1, F.t / F.dur), e = 1 - Math.pow(1 - k, 2.2), fade = Math.sin(Math.min(1, k * 1.15) * Math.PI);
@@ -343,7 +375,7 @@ function stepFighter(F, dt, sea) {
       if (F.combo === 0) { M.arm.rotation.y = 1.6 - e * 3.2; F.swA.material.opacity = fade; }
       else if (F.combo === 1) { M.arm.rotation.y = -1.6 + e * 3.2; F.swB.material.opacity = fade; }
       else { M.arm.rotation.y = 1.6 - e * 6.6; F.swA.material.opacity = fade; M.body.position.y = Math.sin(k * Math.PI) * 0.5; }
-      M.torso.rotation.x = 0.12;
+      M.torso.rotation.x = k < 0.25 ? -0.18 : 0.22; M.torso.rotation.y = (F.combo === 1 ? -1 : 1) * (0.5 - e) * 0.7;
     }
   } else if (F.state === 'roll') { M.body.rotation.x = (F.t / F.dur) * 6.283; M.body.position.y = 1.2 * Math.sin((F.t / F.dur) * Math.PI) + 0.6; g.rotation.y = Math.atan2(F.dir.x, F.dir.z); }
   else if (F.state === 'leap') { M.body.rotation.x = -(F.t / F.dur) * 6.283; M.body.position.y = 1.6 * Math.sin((F.t / F.dur) * Math.PI) + 0.6; }
@@ -461,6 +493,7 @@ function updateMobs(dt, sea) {
     if (m.pos.y < sea - 0.2) { burst(m.pos.x, sea, m.pos.z, 6, '#bfeaf2'); killMob(m, null); continue; }
     if (m.pos.y < sea + 0.8 && m.air <= 0 && m.state === 'idle') { const dc = Math.hypot(m.pos.x, m.pos.z) || 1; m.pos.x -= m.pos.x / dc * 3 * dt; m.pos.z -= m.pos.z / dc * 3 * dt; }
     g.position.copy(m.pos); g.rotation.y = m.face;
+    if (m.sq > 0) { m.sq = Math.max(0, m.sq - dt * 6); const q = m.sq * 0.25; g.scale.set(1 + q, 1 - q, 1 + q); }
     if (m.hp < m.maxHp) {
       if (!m.bar) { m.bar = document.createElement('div'); m.bar.className = 'bar'; m.bar.innerHTML = '<i></i>'; HPBARS.appendChild(m.bar); }
       const [sx, sy, vis] = toScreen(m.pos.x, m.pos.y + (m.golem ? 6.2 : 2.6), m.pos.z);
@@ -503,7 +536,28 @@ function updatePlates() {
 
 // ---------- 한 틀
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), aim = new THREE.Vector3();
-let mmT = 0, spawnT = 0;
+let mmT = 0, spawnT = 0, ind = null; const hold = { q: false, r: false }, buf = { q: 0, r: 0 };
+// 조준 미리보기: 기본 공격 범위는 늘 옅게, 기술은 누르고 있는 동안 진하게 보인다
+function buildInd(F) {
+  const grp = new THREE.Group(); grp.rotation.order = 'YXZ'; scene.add(grp);
+  const mat = (op) => new THREE.MeshBasicMaterial({ color: F.C.col, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 });
+  const sector = (r, arc) => { const g = new THREE.RingGeometry(1, r, 36, 1, Math.PI / 2 - arc, arc * 2); g.rotateX(Math.PI / 2); return g; };
+  const rect = (w, len, z0, rot = 0) => { const g = new THREE.PlaneGeometry(w, len); g.rotateX(-Math.PI / 2); g.translate(0, 0, z0 + len / 2); g.rotateY(rot); return g; };
+  const mk = (geos, op) => { const o = new THREE.Group(); for (const g of geos) o.add(new THREE.Mesh(g, mat(op))); grp.add(o); return o; };
+  const cls = F.cls, circ = new THREE.CircleGeometry(6.9, 40); circ.rotateX(-Math.PI / 2); circ.translate(0, 0, 2.8);
+  const a = mk(cls === 'smith' ? [sector(5.2, 1.25)] : cls === 'thief' ? [sector(4.6, 1.2)] : [rect(0.45, 26, 1.4)], 0.16);
+  const q = mk(cls === 'smith' ? [circ] : cls === 'thief' ? [-0.22, 0, 0.22].map((r) => rect(0.7, 16, 1.4, r)) : [rect(1.3, 35, 1.4)], 0.38);
+  const r = mk(cls === 'smith' ? [rect(2.8, 8.9, 0)] : cls === 'thief' ? [rect(2.8, 12.1, 0)] : [rect(1.8, 9, 0, Math.PI)], 0.38);
+  return { grp, a, q, r };
+}
+function showInd(face, which) {
+  if (!ind) ind = buildInd(P);
+  const g = ind.grp, fx = Math.sin(face), fz = Math.cos(face), L = 6, back = which === 'r' && P.cls === 'hunter' ? -1 : 1;
+  g.visible = !over; g.position.set(P.pos.x, P.pos.y + 0.3, P.pos.z); g.rotation.y = face;
+  // 비탈에서는 땅의 기울기에 맞춰 눕힌다
+  g.rotation.x = -Math.atan2(hgt(P.pos.x + fx * L * back, P.pos.z + fz * L * back) - hgt(P.pos.x, P.pos.z), L) * back;
+  ind.a.visible = which === 'a'; ind.q.visible = which === 'q'; ind.r.visible = which === 'r';
+}
 function update(dt) {
   time += dt;
   const sea = seaAt(time), ph = phaseAt(time);
@@ -513,8 +567,12 @@ function update(dt) {
     const I = P.in; I.mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); I.mz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
     ndc.set(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); plane.constant = -P.pos.y;
     I.face = null; if (ray.ray.intersectPlane(plane, aim)) { const ax = aim.x - P.pos.x, az = aim.z - P.pos.z; if (ax * ax + az * az > 0.3) I.face = Math.atan2(ax, az); }
-    I.atk = mouse.l; I.r = mouse.r; I.q = !!keys.KeyQ; I.roll = !!keys.Space;
-  }
+    const qd = !!keys.KeyQ, rd = mouse.r;
+    if (!qd && hold.q) buf.q = 0.3; if (!rd && hold.r) buf.r = 0.3; hold.q = qd; hold.r = rd; buf.q -= dt; buf.r -= dt;
+    I.atk = mouse.l && !qd && !rd; I.q = buf.q > 0; I.r = buf.r > 0; I.roll = !!keys.Space;
+    if (I.q && P.cdQ <= 0 && P.state === 'idle') buf.q = 0; if (I.r && P.cdR <= 0 && P.state === 'idle') buf.r = 0;
+    showInd(I.face === null ? P.face : I.face, qd && P.cdQ <= 0 ? 'q' : rd && P.cdR <= 0 ? 'r' : 'a');
+  } else if (ind) ind.grp.visible = false;
   for (const F of fighters) {
     if (F.dead) { F.deadT += dt; const M = F.model; M.body.rotation.x = -1.5 * Math.min(1, F.deadT * 5); M.body.position.y = 0.6; if (F.deadT > 1.4) M.g.scale.setScalar(Math.max(0.001, 1 - (F.deadT - 1.4) * 3)); if (F.deadT > 1.75) M.g.visible = false; continue; }
     if (F.ai) { F.ai.think -= dt; if (F.ai.think <= 0) { F.ai.think = THINK; botThink(F, sea, ph); } }
@@ -539,8 +597,7 @@ function update(dt) {
     if (once('KeyE')) openChest(P, c);
   } else tip.style.display = 'none';
   // 효과
-  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t -= dt; s.vy -= 30 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; s.m.rotation.x += dt * 9; if (s.t <= 0) { scene.remove(s.m); sparks.splice(i, 1); } }
-  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = r.t / r.dur; r.m.scale.setScalar(0.5 + k * r.r); r.m.material.opacity = 0.9 * (1 - k); if (k >= 1) { scene.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); } }
+  updateFx(dt);
   // HUD
   const mh = maxHp(P);
   $('hp-fill').style.width = Math.max(0, P.hp / mh * 100) + '%'; $('hp-fill').style.background = P.hp / mh < 0.35 ? '#ff6b4a' : P.hp / mh < 0.6 ? '#f2c14e' : '#6fdc7a';
@@ -555,10 +612,11 @@ function update(dt) {
 
 // ---------- 로비와 캐릭터 선택
 const preview = {}; let picked = 'smith';
-{ let i = 0; for (const k in CLS) { const m = CLS[k].build(CLS[k].col); m.g.position.set((i - 1) * 5, hgt((i - 1) * 5, 13), 13); m.g.visible = false; scene.add(m.g); preview[k] = m; i++; } }
+let demoT = 0;
+{ let i = 0; for (const k in CLS) { const F = makeFighter(k, '', false, (i - 1) * 5.5, 13, true); F.home = (i - 1) * 5.5; F.face = 0; F.model.g.visible = false; preview[k] = F; i++; } }
 function showScreen(name) {
   mode = name; document.body.className = name;
-  for (const k in preview) preview[k].g.visible = name === 'select';
+  for (const k in preview) preview[k].model.g.visible = name === 'select';
   if (name === 'lobby') drawRec();
   if (name === 'select') drawSelect();
 }
@@ -569,10 +627,11 @@ function drawSelect() {
   $('sel-bars').innerHTML = labels.map((l, i) => `<div><span>${l}</span><p>${[1, 2, 3, 4, 5].map((n) => `<i${n <= C.bars[i] ? ' class="f"' : ''}></i>`).join('')}</p></div>`).join('');
   $('sel-info').innerHTML = C.info.map((t, i) => `<li><kbd>${C.keys[i][0]}</kbd>${t}</li>`).join('');
 }
-$('cards').addEventListener('click', (e) => { const b = e.target.closest('.ccard'); if (b) { picked = b.dataset.k; drawSelect(); } });
+$('cards').addEventListener('click', (e) => { const b = e.target.closest('.ccard'); if (b) { picked = b.dataset.k; demoT = 0; drawSelect(); } });
 function startMatch(cls) {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; }
-  for (const k in preview) scene.remove(preview[k].g);
+  for (const k in preview) scene.remove(preview[k].model.g);
+  for (const sh of shots) scene.remove(sh.m); shots.length = 0;
   const a0 = Math.random() * 6.283, names = BOT_NAMES.slice().sort(() => Math.random() - 0.5), kinds = ['smith', 'thief', 'hunter', 'smith', 'thief', 'hunter'].sort(() => Math.random() - 0.5);
   for (let i = 0; i < 6; i++) { const a = a0 + i * 6.283 / 6, d = 88, x = Math.cos(a) * d, z = Math.sin(a) * d; if (i === 0) P = makeFighter(cls, '나', true, x, z); else makeFighter(kinds[i], names[i], false, x, z); }
   for (let i = 0; i < 80; i++) spawnMob(0, 14);
@@ -596,13 +655,27 @@ function frame(now) {
     camPos.lerp(P.pos, 1 - Math.pow(0.0008, dt));
     shake = Math.max(0, shake - dt * 3.2); const sh = shake * shake * 0.9;
     cam.position.set(camPos.x + CAM_OFF.x + (Math.random() - 0.5) * sh, camPos.y + CAM_OFF.y + (Math.random() - 0.5) * sh, camPos.z + CAM_OFF.z);
-    cam.lookAt(camPos.x, camPos.y + 0.5, camPos.z); cam.updateMatrixWorld();
+    cam.position.x += kick.x; cam.position.z += kick.z; kick.multiplyScalar(Math.pow(0.0005, dt)); punch = Math.max(0, punch - dt * 5);
+    cam.lookAt(camPos.x + kick.x, camPos.y + 0.5, camPos.z + kick.z); cam.fov = 30 - punch * 1.8; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     updatePlates();
     sun.position.set(camPos.x - 34, camPos.y + 48, camPos.z - 12); sun.target.position.copy(camPos);
   } else {
     world.crystal.rotation.y += dt;
     if (mode === 'lobby') { const a = now * 0.00006; cam.position.set(Math.sin(a) * 62, TOP + 30, Math.cos(a) * 62); cam.lookAt(0, TOP - 2, 0); }
-    else { cam.position.set(0, TOP + 17, 39); cam.lookAt(0, TOP - 3.2, 13); let i = 0; for (const k in preview) { const m = preview[k]; m.g.rotation.y = Math.sin(now * 0.001 + i) * 0.25; m.g.scale.setScalar(k === picked ? 1.18 : 0.9); m.body.position.y = k === picked ? Math.abs(Math.sin(now * 0.004)) * 0.25 : 0; i++; } }
+    else {
+      cam.position.set(0, TOP + 19, 43); cam.lookAt(0, TOP - 2.6, 14.5);
+      // 시연 순서: 기본 공격 → Q → 우클릭, 끝나면 제자리로
+      demoT += dt; if (demoT > 6.2) demoT = 0;
+      for (const k in preview) {
+        const F = preview[k], I = F.in, on = k === picked; I.atk = I.q = I.r = false; I.face = 0;
+        if (on) { I.atk = demoT > 0.4 && demoT < 1.8; I.q = demoT > 2.5 && demoT < 2.6; I.r = demoT > 4.1 && demoT < 4.2; }
+        if (!on || demoT < 0.05 || demoT > 5.6) { F.pos.x = F.home; F.pos.z = 13; F.face = 0; F.kx = F.kz = 0; if (demoT < 0.05) { F.cdQ = F.cdR = 0; F.state = 'idle'; } }
+        stepFighter(F, dt, -9); F.model.g.scale.setScalar(on ? 1.12 : 0.88);
+      }
+      const C = CLS[picked], di = demoT < 2.3 ? 0 : demoT < 3.9 ? 1 : 2;
+      if ($('demo').dataset.i !== picked + di) { $('demo').dataset.i = picked + di; $('demo').innerHTML = `<kbd>${C.keys[di][0]}</kbd>${C.keys[di][1]}`; }
+      updateShots(dt); updateFx(dt);
+    }
     sun.position.set(-34, TOP + 48, -12); sun.target.position.set(0, TOP, 0);
   }
   renderer.render(scene, cam);

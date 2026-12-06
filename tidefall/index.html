@@ -133,6 +133,9 @@ button.ghost:hover{background:rgba(40,52,66,.95)}
 #end-stats div{background:rgba(255,255,255,.06);border-radius:8px;padding:8px 12px;font-size:12px;color:#c9d1d9;min-width:76px}
 #end-stats b{display:block;font-family:'Jua',sans-serif;font-weight:400;font-size:22px;color:#f4efe4}
 #end .btns{display:flex;gap:12px;justify-content:center}
+#demo{text-align:center;font-family:'Jua',sans-serif;font-size:20px;margin-bottom:10px;text-shadow:0 2px 0 #0d1117;min-height:28px}
+#demo kbd{font-family:'Jua',sans-serif;background:#f2c14e;color:#12181f;border-radius:5px;padding:0 8px;margin-right:8px;text-shadow:none}
+.num{font-size:28px}.num.big{font-size:46px}
 </style>
 </head>
 <body class="lobby">
@@ -192,6 +195,7 @@ button.ghost:hover{background:rgba(40,52,66,.95)}
 <div id="select" class="screen">
   <h2>캐릭터 선택</h2>
   <div id="selbox">
+    <div id="demo"></div>
     <div id="cards"></div>
     <div id="detail" class="panel">
       <div class="who"><div id="sel-name"></div><div id="sel-role"></div></div>
@@ -199,6 +203,7 @@ button.ghost:hover{background:rgba(40,52,66,.95)}
       <ul id="sel-info"></ul>
     </div>
     <div class="keysrow"><span><kbd>W A S D</kbd>이동</span><span><kbd>마우스</kbd>조준</span><span><kbd>Space</kbd>구르기 (무적)</span><span><kbd>E</kbd>상자 열기</span></div>
+    <div class="keysrow">Q와 우클릭은 누르고 있으면 범위가 보이고, 떼면 나갑니다</div>
     <div class="selbtns"><button id="to-lobby" class="ghost">뒤로</button><button id="go">출전</button></div>
   </div>
 </div>
