@@ -3,7 +3,7 @@
 :root{
   color-scheme:dark;
   --bg:#0b1417; --panel:rgba(11,20,23,.9); --panel2:#13262a; --line:#2b4046; --ink:#e8f1ee; --dim:#8ea4a3;
-  --ally:#4fe0d2; --enemy:#ff6b5e; --gold:#ffd76a; --hp:#7fe07a; --mp:#5aa8ff; --xp:#b79cff; --me:#f4f7c8;
+  --ally:#4fe0d2; --enemy:#ff6b5e; --gold:#ffd54a; --hp:#7fe07a; --mp:#5aa8ff; --xp:#b79cff; --me:#f4f7c8;
   --display:"Black Han Sans","IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
   --cut:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
