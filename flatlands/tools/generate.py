@@ -24,6 +24,13 @@ PARAMS = dict(
     land_min=67.8,       # 육지 높이 하한 (수면 y=63 위에 강둑이 남도록)
     land_max=74.5,       # 육지 높이 상한
     # 강: 큰 규모의 본류 + 가는 지류. 두 노이즈의 "0 근처" 중 가까운 쪽까지의 거리 D 를 쓴다.
+    # 동굴: "safe"=지하 동굴·협곡은 남기되 지표를 뚫는 것(동굴 입구, 지표까지 닿는 카버)만 없앰 / "none"=동굴 전부 제거 / "vanilla"=그대로
+    cave_mode="safe",
+    noodle_mode="deep",       # safe 모드에서 가는 터널(noodle): "deep"=지표 가까이에서만 막고 깊은 곳은 그대로(기본) / "off"=전부 끔 / "vanilla"=그대로
+    cave_roof=None,           # (선택) 노이즈 동굴이 시작되는 sloped_cheese 문턱(바닐라 1.5625 ≈ 지표 아래 8블록). 실험상 올려도 지표 평탄도는 거의 달라지지 않아 바닐라 그대로 둔다
+    cave_carver_ymax=36,      # safe 모드에서 동굴·협곡 카버가 닿을 수 있는 최대 y (지표 y≈60 아래로 가둔다)
+    lava_lakes_off=True,      # 지표·지하 용암호수(lake_lava_*) 배치 개수를 0 으로
+    lava_springs_off=True,    # 작은 용암 샘(spring_lava, spring_lava_frozen)도 0 으로. 절벽·산 옆면에서 용암이 흘러나오는 것을 막는다
     river_warp=False,         # 강 노이즈에 바닐라 좌표 흔들기(shift_x/z)를 쓸지. 끄면 중심선이 4블록 단위로 잘게 끊기지 않고 부드럽다
     river_amps=[1.0, 0.8, 0.2],   # 강 노이즈의 옥타브 비중(파장 512/256/128블록 ÷ 배율). 뒤쪽을 줄이면 잔 굽이가 사라진다
     river_core_protect=1.6,   # 강 단면 가중치 w 가 클수록(강 안쪽) 3D 노이즈 요철을 지운다: 요철 × clamp(1 - 이 값×w). 물이 끊기지 않게 함
@@ -206,13 +213,90 @@ def build_functions(root, vdir, P, ver):
     return mapping
 
 
-def build_overrides(root, vdir):
-    """용암호수를 없앤다: 바닐라 placed_feature 의 배치 개수를 0 으로 덮어쓴다(이 팩을 켠 월드 전체에 적용).
+def drop_min_term(node, is_term):
+    """min(x, term) 에서 term 쪽을 아예 없애고 x 만 남긴다. (term 을 큰 상수로 바꾸면 엔진이 'min 의 두 입력 범위가 겹치지 않는다'는
+    경고를 청크마다 수천 번 남기므로, 식에서 항 자체를 제거한다.) is_term(노드) 가 참인 항이 제거 대상이다."""
+    if isinstance(node, dict):
+        if node.get("type") == "minecraft:min":
+            a1, a2 = node.get("argument1"), node.get("argument2")
+            if is_term(a1): return drop_min_term(a2, is_term)
+            if is_term(a2): return drop_min_term(a1, is_term)
+        return {k: drop_min_term(v, is_term) for k, v in node.items()}
+    if isinstance(node, list): return [drop_min_term(v, is_term) for v in node]
+    return node
+
+
+ENTRANCES = "minecraft:overworld/caves/entrances"
+NOODLE = "minecraft:overworld/caves/noodle"
+def _is_entrance(x):
+    """entrances 그대로이거나 5.0 * entrances 형태."""
+    if x == ENTRANCES: return True
+    return isinstance(x, dict) and x.get("type") == "minecraft:mul" and ENTRANCES in (x.get("argument1"), x.get("argument2"))
+
+
+def strip_caves(node, sloped_ref):
+    """final_density 에서 동굴을 모두 걷어낸다: sloped_cheese 로 분기하는 range_choice(치즈·스파게티·입구·기둥 동굴)를
+    sloped_cheese 자체로 바꾸고, 가는 터널(noodle) 항을 제거한다."""
+    def swap(n):
+        if isinstance(n, dict):
+            if n.get("type") == "minecraft:range_choice" and n.get("input") == sloped_ref: return sloped_ref
+            return {k: swap(v) for k, v in n.items()}
+        if isinstance(n, list): return [swap(v) for v in n]
+        return n
+    return drop_min_term(swap(node), lambda x: x == NOODLE)
+
+
+def raise_cave_roof(node, sloped_ref, gate):
+    """sloped_cheese 로 분기하는 range_choice 의 문턱(max_exclusive)을 gate 로 올려, 동굴이 지표에서 더 깊은 곳에서 시작하게 한다."""
+    if isinstance(node, dict):
+        out = {k: raise_cave_roof(v, sloped_ref, gate) for k, v in node.items()}
+        if node.get("type") == "minecraft:range_choice" and node.get("input") == sloped_ref: out["max_exclusive"] = gate
+        return out
+    if isinstance(node, list): return [raise_cave_roof(v, sloped_ref, gate) for v in node]
+    return node
+
+
+def tame_noodle(node, sloped_ref, mode, gate=2.34):
+    """가는 터널(noodle)은 sloped_cheese 문턱과 무관하게 지표 근처까지 작용해 지표를 뚫을 수 있다(실험으로 확인).
+    off: 항 제거 / deep: 지표 가까이(sloped_cheese 가 gate 보다 낮은 쪽)에서는 큰 양수(=고체)로 막고 깊은 곳에서는 그대로 둔다."""
+    if mode == "off": return drop_min_term(node, lambda x: x == NOODLE)
+    if isinstance(node, dict): return {k: tame_noodle(v, sloped_ref, mode, gate) for k, v in node.items()}
+    if isinstance(node, list): return [tame_noodle(v, sloped_ref, mode, gate) for v in node]
+    if node == NOODLE:
+        ramp = {"type": "minecraft:clamp", "input": {"type": "minecraft:mul", "argument1": {"type": "minecraft:add", "argument1": gate, "argument2": {"type": "minecraft:mul", "argument1": -1.0, "argument2": sloped_ref}}, "argument2": 1.0/(gate - 1.5625)}, "min": 0.0, "max": 1.0}
+        guard = {"type": "minecraft:add", "argument1": -64.0, "argument2": {"type": "minecraft:mul", "argument1": 128.0, "argument2": ramp}}
+        return {"type": "minecraft:max", "argument1": node, "argument2": guard}
+    return node
+
+
+def drop_entrances(node):
+    """동굴 입구 항(minecraft:overworld/caves/entrances, 5×entrances 포함)을 min() 에서 제거한다(지표를 뚫는 입구 구멍이 사라짐)."""
+    return drop_min_term(node, _is_entrance)
+
+
+def build_overrides(root, vdir, P):
+    """바닐라 데이터 중 월드 전체에 적용되는 것을 덮어쓴다(이 팩을 켠 월드의 오버월드 전체에 적용).
+      · 카버(cave, cave_extra_underground, canyon): none=확률 0 / safe=y 상한을 cave_carver_ymax 로 내려 지하에 가둠
+      · 용암호수(lake_lava_surface, lake_lava_underground): 배치 개수 0
     지하 y<-54 의 바닥 용암(대수층 규칙)과 작은 용암 샘(spring_lava)은 그대로다."""
-    for name in ("lake_lava_surface", "lake_lava_underground"):
-        d = load(vdir, f"placed_feature/{name}"); d["placement"] = [{"type": "minecraft:count", "count": 0}]
-        out = os.path.join(root, "data/minecraft/worldgen/placed_feature", name + ".json"); os.makedirs(os.path.dirname(out), exist_ok=True)
+    base = os.path.join(root, "data/minecraft/worldgen")
+    def put(rel, d):
+        out = os.path.join(base, rel + ".json"); os.makedirs(os.path.dirname(out), exist_ok=True)
         json.dump(d, open(out, "w"), indent=2); open(out, "a").write("\n")
+    if P["cave_mode"] in ("safe", "none"):
+        for name in ("cave", "cave_extra_underground", "canyon"):
+            d = load(vdir, f"configured_carver/{name}")
+            if P["cave_mode"] == "none": d["config"]["probability"] = 0.0
+            else:
+                y = d["config"]["y"]
+                if y["max_inclusive"].get("absolute", 0) > P["cave_carver_ymax"]: y["max_inclusive"] = {"absolute": P["cave_carver_ymax"]}
+            put(f"configured_carver/{name}", d)
+    if P["lava_springs_off"]:
+        for name in ("spring_lava", "spring_lava_frozen"):
+            d = load(vdir, f"placed_feature/{name}"); d["placement"] = [{"type": "minecraft:count", "count": 0}]; put(f"placed_feature/{name}", d)
+    if P["lava_lakes_off"]:
+        for name in ("lake_lava_surface", "lake_lava_underground"):
+            d = load(vdir, f"placed_feature/{name}"); d["placement"] = [{"type": "minecraft:count", "count": 0}]; put(f"placed_feature/{name}", d)
 
 
 def build_noise_settings(root, vdir, mapping, P, ver):
@@ -230,6 +314,12 @@ def build_noise_settings(root, vdir, mapping, P, ver):
         ns["spawn_target"] = [{f"{NS}:mountain_height": low, V("erosion"): full, f"{NS}:river_distance": far, V("temperature"): full, V("vegetation"): full}]
     else:
         ns = sub_refs(ns, m)
+        if P["cave_mode"] == "none": ns["noise_router"]["final_density"] = strip_caves(ns["noise_router"]["final_density"], f"{NS}:sloped_cheese")
+        elif P["cave_mode"] == "safe":
+            fd = drop_entrances(ns["noise_router"]["final_density"])
+            if P["cave_roof"] is not None: fd = raise_cave_roof(fd, f"{NS}:sloped_cheese", P["cave_roof"])
+            if P["noodle_mode"] != "vanilla": fd = tame_noodle(fd, f"{NS}:sloped_cheese", P["noodle_mode"], P["cave_roof"] or 2.34)
+            ns["noise_router"]["final_density"] = fd
         ns["spawn_target"] = [{"continentalness": low, "depth": 0.0, "erosion": full, "humidity": full, "offset": 0.0, "temperature": full, "weirdness": far}]
     write(root, "noise_settings/overworld", ns)
 
@@ -354,7 +444,7 @@ def main():
     base = "1.21" if a.target == "1.21-bop" else a.target      # 지형 함수·노이즈 설정은 1.21 과 같다
     mapping = build_functions(root, a.vanilla, PARAMS, base)
     build_noise_settings(root, a.vanilla, mapping, PARAMS, base)
-    build_overrides(root, a.vanilla)
+    build_overrides(root, a.vanilla, PARAMS)
     build_presets(root, a.vanilla, PARAMS, a.target)
     mc = os.path.join(root, "pack.mcmeta")
     if not os.path.exists(mc):

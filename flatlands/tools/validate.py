@@ -94,11 +94,20 @@ def main():
                 vs = v if isinstance(v, list) else [v, v]
                 if len(vs) != 2 or vs[0] > vs[1] or not all(-2.0 <= t <= 2.0 for t in vs): errors.append(f"{name}: {e['biome']} {k}={v}")
         print(f"{name}: 바이옴 {len(used)}종 {sorted(b.split(':')[1] for b in used)}")
-    for f in ("lake_lava_surface", "lake_lava_underground"):
+    for f in ("lake_lava_surface", "lake_lava_underground", "spring_lava", "spring_lava_frozen"):
         pth = os.path.join(pack, "data/minecraft/worldgen/placed_feature", f + ".json")
         if not os.path.exists(pth): errors.append(f"{f} 덮어쓰기 파일이 없음"); continue
         if json.load(open(pth))["placement"] != [{"type": "minecraft:count", "count": 0}]: errors.append(f"{f} 배치가 0개가 아님")
-    else: print("용암호수 제거(placed_feature 배치 0개) 확인됨")
+    else: print("용암호수·용암 샘 제거(placed_feature 배치 0개) 확인됨")
+    # 지표 안전 동굴: 입구 항 제거, 카버는 지하에 가둠(y 상한 ≤ 40) 또는 확률 0
+    fdj = json.dumps(json.load(open(os.path.join(pack, "data/flatlands/worldgen/noise_settings/overworld.json")))["noise_router"]["final_density"])
+    if "caves/entrances" in fdj: errors.append("final_density 에 동굴 입구 항이 남아 있음")
+    for c in ("cave", "cave_extra_underground", "canyon"):
+        pth = os.path.join(pack, "data/minecraft/worldgen/configured_carver", c + ".json")
+        if not os.path.exists(pth): errors.append(f"카버 {c} 덮어쓰기 파일이 없음"); continue
+        cf = json.load(open(pth))["config"]
+        if cf["probability"] != 0.0 and cf["y"]["max_inclusive"].get("absolute", 999) > 40: errors.append(f"카버 {c} 가 지표까지 닿을 수 있음: {cf['y']}")
+    else: print("동굴 입구 제거·카버 지하 고정 확인됨")
     # 셀 보간 보정표(surface_input): 보정을 통과한 높이를 밀도 보간 모델에 넣으면 원래 높이가 나와야 한다
     try:
         fn = json.load(open(os.path.join(pack, "data/flatlands/worldgen/density_function/surface_input.json")))
