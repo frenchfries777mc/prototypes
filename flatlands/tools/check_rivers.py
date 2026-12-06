@@ -32,14 +32,20 @@ def main():
     ap.add_argument("--vanilla", required=True); ap.add_argument("--pack", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "datapack-1.21"))
     ap.add_argument("--seed", type=int, default=12345); ap.add_argument("--size", type=int, default=3072, help="한 변 길이(블록)"); ap.add_argument("--step", type=int, default=4)
     a = ap.parse_args()
-    n = a.size // a.step; ax = (np.arange(n) - n/2)*a.step + 0.5
+    if a.step % 4: raise SystemExit("--step 은 셀 너비(4)의 배수여야 합니다")
+    n = a.size // a.step; ax = (np.arange(n) - n/2)*a.step          # 셀 꼭짓점(4의 배수) 위의 열
     X, Z = np.meshgrid(ax, ax, indexing="ij"); X = X.ravel(); Z = Z.ravel()
     w = S.World(a.vanilla, os.path.abspath(a.pack), a.seed)
     D = w.ev("flatlands:river_distance", {"x": X, "z": Z, "y": np.zeros(X.size)}, {})
     idx = np.where(D < 0.12)[0]                         # 강 주변 열만 정밀 평가
     cc = {"x": X[idx], "z": Z[idx], "y": np.zeros(idx.size)}; top = np.full(idx.size, 53.0)
+    # 마인크래프트처럼 밀도를 8블록 간격 꼭짓점(y=48,56,64,72,80)에서만 구하고 셀 안은 선형 보간한다
+    yc = [48, 56, 64, 72, 80]; corner = []
+    for y in yc:
+        cc["y"] = np.full(idx.size, float(y)); corner.append(w.ev("flatlands:sloped_cheese", cc, {}))
     for y in range(54, 72):
-        cc["y"] = np.full(idx.size, float(y)); top = np.where(w.ev("flatlands:sloped_cheese", cc, {}) > 0, float(y), top)
+        j = (y - yc[0]) // 8; t = (y - yc[j]) / 8.0
+        top = np.where((1 - t)*corner[j] + t*corner[j + 1] > 0, float(y), top)
     wet = np.zeros(X.size, bool); wet[idx] = top <= 61          # 해수면 63 → 지표 61 이하면 위에 물
     cen = D < 0.008
     sz = components(wet.reshape(n, n)); tot = sum(sz)

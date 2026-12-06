@@ -6,7 +6,7 @@
       "type": "minecraft:add",
       "argument1": {
         "type": "minecraft:mul",
-        "argument1": "flatlands:surface_height",
+        "argument1": "flatlands:surface_input",
         "argument2": 0.0078125
       },
       "argument2": -1.0

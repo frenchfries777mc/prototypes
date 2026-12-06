@@ -18,11 +18,11 @@ NS = "flatlands"
 # ───────────────────────── 튜닝 값 ─────────────────────────
 PARAMS = dict(
     # 육지 높이(블록). 바다 수면(y=63)보다 항상 위에 있도록 하한을 둔다.
-    land_base=66.5,      # 평균 육지 높이의 기준값
-    land_amp=3.0,        # 완만한 기복의 세기(블록). 클수록 언덕이 커진다
+    land_base=69.0,      # 평균 육지 높이의 기준값
+    land_amp=2.8,        # 완만한 기복의 세기(블록). 클수록 언덕이 커진다
     land_scale=1.0,      # 기복 노이즈의 xz 배율. 클수록 기복의 주기가 짧아진다
-    land_min=65.3,       # 육지 높이 하한 (수면 y=63 위에 강둑이 남도록)
-    land_max=72.0,       # 육지 높이 상한
+    land_min=67.8,       # 육지 높이 하한 (수면 y=63 위에 강둑이 남도록)
+    land_max=74.5,       # 육지 높이 상한
     # 강: 큰 규모의 본류 + 가는 지류. 두 노이즈의 "0 근처" 중 가까운 쪽까지의 거리 D 를 쓴다.
     river_warp=False,         # 강 노이즈에 바닐라 좌표 흔들기(shift_x/z)를 쓸지. 끄면 중심선이 4블록 단위로 잘게 끊기지 않고 부드럽다
     river_amps=[1.0, 0.8, 0.2],   # 강 노이즈의 옥타브 비중(파장 512/256/128블록 ÷ 배율). 뒤쪽을 줄이면 잔 굽이가 사라진다
@@ -30,16 +30,16 @@ PARAMS = dict(
     river_main_scale=0.14,    # 본류 노이즈의 xz 배율. 작을수록 강이 길고 크게 굽이친다(바닐라는 0.25)
     river_branch_scale=0.30,  # 지류 노이즈의 xz 배율
     river_branch_k=0.80,      # 지류 거리에 곱하는 값. 작을수록 지류가 넓어진다
-    river_width_scale=0.64,   # 강 단면(RIVER_PROFILE)과 river 바이옴 폭에 곱하는 값. 본류 배율을 낮춘 만큼 줄여서 폭을 유지
+    river_width_scale=0.76,   # 강 단면(RIVER_PROFILE)과 river 바이옴 폭에 곱하는 값. 본류 배율을 낮춘 만큼 줄여서 폭을 유지
     river_bed=58.5,           # 강바닥 높이
-    river_biome_width=0.044,  # D 가 (이 값 × river_width_scale) 보다 작으면 river 바이옴
+    river_biome_width=0.038,  # D 가 (이 값 × river_width_scale) 보다 작으면 river 바이옴
     # 돌산: 평지 위에 드문드문 솟는 바위산
     mountain_scale=1.0,       # 산 노이즈의 xz 배율. 작을수록 산이 넓고 드물다
     mountain_foot_biome=0.08, # 산 높이 신호(0~1=0~40블록) 가 이 값을 넘으면 산기슭 바이옴
     mountain_peak_biome=0.30, # 이 값을 넘으면 봉우리 바이옴 (≈12블록 이상)
     rock_extra=0.8,           # 산 위에서 3D 노이즈에 더하는 세기. 클수록 거칠고 삐죽함
     # 미세 기복
-    micro_k=0.55,        # 바닐라 3D 노이즈(base_3d_noise)를 곱하는 비율. 0이면 완전 평탄
+    micro_k=0.49,        # 바닐라 3D 노이즈(base_3d_noise)를 곱하는 비율. 0이면 완전 평탄
     factor=6.25,         # 바닐라 평지와 같은 값. 높일수록 표면이 매끈해진다
 )
 
@@ -110,9 +110,34 @@ class Syn:
     def ygrad(self, y0, v0, y1, v1):
         if self.new: return {"type": "minecraft:gradient", "axis": "y", "from_coordinate": y0, "from_value": v0, "to_coordinate": y1, "to_value": v1}
         return {"type": "minecraft:y_clamped_gradient", "from_y": y0, "from_value": v0, "to_y": y1, "to_value": v1}
+    def spline_d(self, coord, pts_d):
+        """(location, value, derivative) 를 그대로 쓰는 스플라인."""
+        return {"type": "minecraft:spline", "spline": {"coordinate": coord, "points": [{"location": x, "value": y, "derivative": d} for x, y, d in pts_d]}}
     def spline(self, coord, pts):
         ders = pchip_derivs(pts)
         return {"type": "minecraft:spline", "spline": {"coordinate": coord, "points": [{"location": x, "value": y, "derivative": d} for (x, y), d in zip(pts, ders)]}}
+
+
+def interp_correction(y_lo=40, y_hi=152, step=1.0, eps=1e-3):
+    """마인크래프트는 밀도를 8블록 높이 셀의 꼭짓점(y 는 8의 배수)에서만 계산하고 셀 안을 선형 보간한다.
+    표면 아래 밀도 기울기가 위보다 4배 가파르므로(quarter_negative × 4), 밀도식상 표면이 S 일 때 실제 표면은
+        y* = Y0 + 32u/(3u+8)   (Y0 = 표면이 든 셀의 아래 꼭짓점, u = S - Y0)
+    로 위쪽 꼭짓점 쪽으로 밀린다(최대 +2.7블록). 이 함수는 그 역함수 g 로, 원하는 실제 표면 Y 를 주면
+    밀도식에 넣을 S 를 돌려준다:  v = Y - Y0,  S = Y0 + 8v/(32 - 3v).
+    셀 경계에서 기울기가 4 → 0.25 로 꺾이므로 경계마다 점을 두 개(eps 간격) 둔다.
+    꼭짓점 밀도 비 d0/(d0-d1) 에서 밀도 기울기(factor/128)가 상쇄되므로 이 보정은 factor 값과 무관하다.
+    다만 (1) 표면 아래가 위보다 정확히 4배 가파르다는 것, (2) 셀 높이 8 과 y=8 의 배수 정렬, (3) 3D 노이즈가 없다는 가정에 의존한다.
+    노이즈(micro_k × base_3d_noise)는 꼭짓점 값을 조금 흔들 뿐이라 평균적으로는 무시할 만하다."""
+    pts = []; Y0 = y_lo
+    while Y0 < y_hi:
+        v = 0.0
+        while v < 8.0 - 1e-9:
+            pts.append((round(Y0 + v, 4), round(Y0 + 8*v/(32 - 3*v), 5), round(256.0/(32 - 3*v)**2, 5))); v += step
+        v_end = 8.0 - eps    # 이 셀의 끝(기울기 4)
+        pts.append((round(Y0 + v_end, 4), round(Y0 + 8*v_end/(32 - 3*v_end), 5), round(256.0/(32 - 3*v_end)**2, 5)))
+        Y0 += 8
+    pts.append((round(float(y_hi), 4), float(y_hi), 0.25))
+    return pts
 
 
 def build_noises(root, vdir, P=None):
@@ -160,8 +185,10 @@ def build_functions(root, vdir, P, ver):
     surface = S.add(S.add(F("land_height"), S.mul(F("river_weight"), S.sub(P["river_bed"], F("land_height")))), F("mountain_rise"))
     write(root, "density_function/surface_height", S.cache2d(surface))
 
-    # 6) offset: 바닐라 depth = (1 - y/128) + offset 이므로 표면이 y=S 이려면 offset = S/128 - 1
-    write(root, "density_function/offset", S.cache2d(S.add(S.mul(F("surface_height"), 0.0078125), -1.0)))
+    # 6) offset: 바닐라 depth = (1 - y/128) + offset 이므로 밀도식의 표면이 y=S 이려면 offset = S/128 - 1
+    #    밀도식의 표면 S 와 실제 표면 y* 가 다르므로(셀 보간), 설계한 표면 높이 → 밀도식에 넣을 값으로 보정한다.
+    write(root, "density_function/surface_input", S.cache2d(S.spline_d(F("surface_height"), interp_correction())))
+    write(root, "density_function/offset", S.cache2d(S.add(S.mul(F("surface_input"), 0.0078125), -1.0)))
     write(root, "density_function/factor", P["factor"])
     write(root, "density_function/depth", S.add(S.ygrad(-64, 1.5, 320, -1.5), F("offset")))
 
@@ -229,13 +256,16 @@ def rivers(P, cold_frozen=True):
     return surface("minecraft:river", W=river)
 
 def mountains(P, simple=False):
-    """산 높이 신호(C)가 문턱을 넘으면 돌산 바이옴. 추운 곳은 눈 덮인 쪽. 강 근처는 높이가 0 이라 자동으로 빠진다."""
+    """산 높이 신호(C)가 문턱을 넘으면 돌산 바이옴. 추운 곳은 눈 덮인 쪽.
+    강 거리 W 는 river 구간을 비켜 간다: 산기슭이 강 가장자리에 걸칠 때 river 와 산 바이옴이 동점이 되는 것을 막는다."""
     foot, peak = P["mountain_foot_biome"], P["mountain_peak_biome"]
     cold = rng(-1.0, -0.45); warm = rng(-0.45, 1.0)
+    W = rng(P["river_biome_width"]*P["river_width_scale"], 1.0)
     if simple:
-        return surface("minecraft:stony_peaks", C=rng(foot, 1.0))
-    return (surface("minecraft:snowy_slopes", T=cold, C=rng(foot, peak)) + surface("minecraft:windswept_hills", T=warm, C=rng(foot, peak)) +
-            surface("minecraft:frozen_peaks", T=cold, C=rng(peak, 1.0)) + surface("minecraft:stony_peaks", T=warm, C=rng(peak, 1.0)))
+        return surface("minecraft:stony_peaks", C=rng(foot, 1.0), W=W)
+    return (surface("minecraft:snowy_slopes", T=cold, C=rng(foot, peak), W=W) + surface("minecraft:windswept_hills", T=warm, C=rng(foot, peak), W=W) +
+            surface("minecraft:frozen_peaks", T=cold, C=rng(peak, 1.0), W=W) + surface("minecraft:stony_peaks", T=warm, C=rng(peak, 1.0), W=W))
+
 
 def biomes_mixed(P):
     rw = P["river_biome_width"]*P["river_width_scale"]

@@ -99,6 +99,23 @@ def main():
         if not os.path.exists(pth): errors.append(f"{f} 덮어쓰기 파일이 없음"); continue
         if json.load(open(pth))["placement"] != [{"type": "minecraft:count", "count": 0}]: errors.append(f"{f} 배치가 0개가 아님")
     else: print("용암호수 제거(placed_feature 배치 0개) 확인됨")
+    # 셀 보간 보정표(surface_input): 보정을 통과한 높이를 밀도 보간 모델에 넣으면 원래 높이가 나와야 한다
+    try:
+        fn = json.load(open(os.path.join(pack, "data/flatlands/worldgen/density_function/surface_input.json")))
+        pts = fn["argument"]["argument"]["spline"]["points"] if "argument" in fn else fn["spline"]["points"]
+        xs = [q["location"] for q in pts]; ys = [q["value"] for q in pts]; ds = [q["derivative"] for q in pts]
+        def g(x):
+            i = max(min(sum(1 for u in xs if u <= x) - 1, len(xs) - 2), 0); h = xs[i+1] - xs[i]; u = (x - xs[i]) / h
+            return (2*u**3 - 3*u**2 + 1)*ys[i] + (u**3 - 2*u**2 + u)*h*ds[i] + (-2*u**3 + 3*u**2)*ys[i+1] + (u**3 - u**2)*h*ds[i+1]
+        def real(S):                                    # 8블록 셀 선형 보간, 표면 아래 기울기 4배
+            Y0 = 8*int((S + 64)//8) - 64
+            d0 = 4*(S - Y0) if Y0 < S else 0.0; d1 = (S - Y0 - 8)
+            return Y0 + 8*d0/(d0 - d1) if d0 > 0 >= d1 else Y0
+        worst = max(abs(real(g(y/10.0)) - y/10.0) for y in range(520, 1400, 3))
+        print(f"셀 보간 보정표: 보정 후 실제 표면 오차 최대 {worst:.3f}블록")
+        if worst > 0.05: errors.append(f"셀 보간 보정표 오차가 큼: {worst:.3f}")
+    except FileNotFoundError:
+        errors.append("surface_input.json 이 없음(셀 보간 보정 누락)")
     tag = json.load(open(os.path.join(pack, "data/minecraft/tags/worldgen/world_preset/normal.json")))
     for v in tag["values"]:
         if not exists(v, "world_preset"): errors.append(f"world_preset 태그가 없는 프리셋을 가리킴: {v}")

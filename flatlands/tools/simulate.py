@@ -223,11 +223,13 @@ def main():
     ap.add_argument("--size", type=int, default=1536, help="한 변 길이(블록)"); ap.add_argument("--step", type=int, default=8)
     ap.add_argument("--preset", default="flatlands"); ap.add_argument("--seed", type=int, default=12345)
     ap.add_argument("--ymin", type=int, default=52); ap.add_argument("--ymax", type=int, default=140)
+    ap.add_argument("--no-interp", dest="interp", action="store_false", help="셀 보간을 끄고 블록마다 정확한 밀도로 표면을 구한다(실제 게임과 달라짐, 비교용)")
     ap.add_argument("--png", help="지형 창을 위에서 본 그림으로 저장할 경로(PNG)")
     ap.add_argument("--climate-size", dest="climate_size", type=int, default=40960); ap.add_argument("--climate-step", dest="climate_step", type=int, default=64)
     a = ap.parse_args()
     pack = os.path.abspath(a.pack or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", f"datapack-{a.target}")); w = World(a.vanilla, pack, a.seed)
-    n = a.size//a.step; ax = (np.arange(n) - n/2)*a.step + 0.5
+    if a.interp and a.step % 4: raise SystemExit("--step 은 셀 너비(4)의 배수여야 합니다")
+    n = a.size//a.step; ax = (np.arange(n) - n/2)*a.step + (0.0 if a.interp else 0.5)     # 보간 모드: 셀 꼭짓점(4의 배수) 위의 열
     X, Z = np.meshgrid(ax, ax, indexing="ij"); X = X.ravel(); Z = Z.ravel()
     def ctx(y): return {"x": X, "z": Z, "y": np.full_like(X, float(y))}
     memo = {}
@@ -237,9 +239,19 @@ def main():
     print(f"[지형 창] 격자 {n}x{n} (간격 {a.step}블록, 한 변 {a.size}블록)")
 
     # 각 열의 지표 = 밀도 > 0 인 가장 높은 y (동굴 무시)
+    #  마인크래프트는 밀도를 4×8×4 셀의 꼭짓점(y 는 8의 배수, min_y=-64 정렬)에서만 계산하고 셀 안은 선형 보간한다.
+    #  표면 아래 기울기가 위보다 4배 가파른 비대칭 밀도식이라, 보간하면 실제 표면이 설계보다 최대 +2.7블록 올라온다.
+    ys = list(range(a.ymin, 92)) + list(range(92, a.ymax + 1, 2))        # 높은 곳은 2블록 간격(산 통계용)
+    if a.interp:
+        yc = list(range((a.ymin // 8)*8, (a.ymax // 8)*8 + 17, 8))
+        corner = np.stack([w.ev("flatlands:sloped_cheese", ctx(y), {}) for y in yc])
     top = np.full(X.shape, a.ymin - 1.0)
-    for y in list(range(a.ymin, 92)) + list(range(92, a.ymax + 1, 2)):    # 높은 곳은 2블록 간격(산 통계용)
-        dens = w.ev("flatlands:sloped_cheese", ctx(y), {})
+    for y in ys:
+        if a.interp:
+            j = min(max((y - yc[0]) // 8, 0), len(yc) - 2); t = (y - yc[j]) / 8.0
+            dens = (1 - t)*corner[j] + t*corner[j + 1]
+        else:
+            dens = w.ev("flatlands:sloped_cheese", ctx(y), {})
         top = np.where(dens > 0, float(y), top)
     solid_top = top
     print(f"  밀도 평가 y={a.ymin}..{a.ymax} 완료")

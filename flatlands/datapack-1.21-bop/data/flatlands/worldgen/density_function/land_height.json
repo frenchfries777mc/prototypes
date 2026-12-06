@@ -6,7 +6,7 @@
       "type": "minecraft:clamp",
       "input": {
         "type": "minecraft:add",
-        "argument1": 66.5,
+        "argument1": 69.0,
         "argument2": {
           "type": "minecraft:mul",
           "argument1": {
@@ -18,11 +18,11 @@
             "xz_scale": 1.0,
             "y_scale": 0.0
           },
-          "argument2": 3.0
+          "argument2": 2.8
         }
       },
-      "min": 65.3,
-      "max": 72.0
+      "min": 67.8,
+      "max": 74.5
     }
   }
 }
