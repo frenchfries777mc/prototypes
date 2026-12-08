@@ -188,6 +188,12 @@ async function boot() {
   weapons.toast = (text, good) => jobs.toast(text, good);
   weapons.onCrime = (amount) => police.report(amount);
   health = new Health({ player, jobs, garage, residents, police, interiors, weapons });
+  // 판 실시간 알림(ff-live.js): 「내 활동」을 켠 사람의 Taloric 에게만 이번에 번 돈·한 일·쓰러진 횟수를 알려요. 꺼져 있으면 읽기 함수는 불리지도 않아요.
+  { let b0 = null, n = 0; (function w() { if (window.FFLive) { try { FFLive.watch({ game: 'boxtown', read() {
+    if (!health || !jobs) return null;
+    const k = stats.get('kos'), d = stats.get('downs'), j = stats.get('jobs');
+    if (!b0) b0 = { j, d, k, m: jobs.money };
+    return { state: { 돈: jobs.money | 0, 체력: Math.max(0, Math.round(health.hp)) + '%', 일: j - b0.j, 쓰러짐: d - b0.d }, ev: { kill: k, death: d, level: j }, label: { kill: '물리침', death: '쓰러짐', level: '일 완료' }, over: null }; } }); } catch (e) { /* 알림 실패가 게임을 막지 않게 */ } } else if (++n < 80) setTimeout(w, 500); })(); }
   const train = new Train({ scene, player, jobs, assets, garage, sfx: weapons.sfx, lazyCollider: town.lazyCollider, addShadow: (ms) => ms.forEach((m) => { fixedCasters.push(m); rl.push(m); }) });
   train0 = train;
   const traffic = new Traffic({ scene, assets, player, garage, residents, police, jobs, weapons, health, count: lite ? 20 : 53, addShadow: (ms) => ms.forEach((m) => { fixedCasters.push(m); rl.push(m); }) });

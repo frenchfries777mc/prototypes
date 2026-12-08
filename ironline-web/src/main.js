@@ -542,6 +542,13 @@ function demoView(t, dt) {
 setQuality(1);
 $('go').disabled = false; loadBar('출격');
 window.__game = { net: () => ({ role, humans: role === 'hub' ? net.humans : hubHumans, me: me && me.id, alive: me && me.alive, tickN, time: sim.time, units: sim.units.filter((u) => !u.isBot).map((u) => [u.id, u.label, u.remote ? 1 : 0]) }), sim, scene, camera, renderer, S, hud, fx, keys, get me() { return me; }, start, setView(x, z, yaw = 0, pitch = 0) { me.x = x; me.z = z; me.y = world.heightAt(x, z); me.yaw = yaw; me.pitch = pitch; S.prev = null; } };
+// 판 실시간 알림(ff-live.js): 「내 활동」을 켠 사람의 Taloric 에게만 내 킬·죽음·체력과 티켓, 판 결과를 알려요. 꺼져 있으면 읽기 함수는 불리지도 않아요.
+{ let n = 0; (function w() { if (window.FFLive) { try { FFLive.watch({ game: 'ironline', read() {
+  if (!me || !sim || sim.time <= 0) return null;
+  const t = me.team | 0, hp = Math.max(0, Math.round(me.hp | 0));
+  const r = { state: { 킬: me.kills | 0, 죽음: me.deaths | 0, 체력: hp, 티켓: (sim.tickets[t] | 0) + ':' + (sim.tickets[1 - t] | 0) }, ev: { kill: me.kills | 0, death: me.deaths | 0 }, over: null };
+  if (sim.winner >= 0) r.over = sim.winner === t ? 'win' : 'lose';
+  return r; } }); } catch (e) { /* 알림 실패가 게임을 막지 않게 */ } } else if (++n < 80) setTimeout(w, 500); })(); }
 window.__ready = true;
 requestAnimationFrame(frame);
 show('menu');
