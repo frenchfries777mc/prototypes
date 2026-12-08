@@ -34,10 +34,11 @@ PARAMS = dict(
     river_warp=False,         # 강 노이즈에 바닐라 좌표 흔들기(shift_x/z)를 쓸지. 끄면 중심선이 4블록 단위로 잘게 끊기지 않고 부드럽다
     river_amps=[1.0, 0.8, 0.2],   # 강 노이즈의 옥타브 비중(파장 512/256/128블록 ÷ 배율). 뒤쪽을 줄이면 잔 굽이가 사라진다
     river_core_protect=1.6,   # 강 단면 가중치 w 가 클수록(강 안쪽) 3D 노이즈 요철을 지운다: 요철 × clamp(1 - 이 값×w). 물이 끊기지 않게 함
-    river_main_scale=0.14,    # 본류 노이즈의 xz 배율. 작을수록 강이 길고 크게 굽이친다(바닐라는 0.25)
+    river_main_scale=0.10,    # 본류 노이즈의 xz 배율. 작을수록 강이 길고 크게 굽이친다(바닐라는 0.25)
+    river_branches=False,     # 지류(작은 규모 노이즈)를 둘지. 끄면 길고 일관된 본류만 남는다(지류가 본류를 가로지르며 얽히는 것이 "중구난방"의 원인이었다)
     river_branch_scale=0.30,  # 지류 노이즈의 xz 배율
     river_branch_k=0.80,      # 지류 거리에 곱하는 값. 작을수록 지류가 넓어진다
-    river_width_scale=0.76,   # 강 단면(RIVER_PROFILE)과 river 바이옴 폭에 곱하는 값. 본류 배율을 낮춘 만큼 줄여서 폭을 유지
+    river_width_scale=0.54,   # 강 단면(RIVER_PROFILE)과 river 바이옴 폭에 곱하는 값. 본류 배율을 낮춘 만큼 줄여서 폭을 유지
     river_bed=58.5,           # 강바닥 높이
     river_biome_width=0.038,  # D 가 (이 값 × river_width_scale) 보다 작으면 river 바이옴
     # 돌산: 평지 위에 드문드문 솟는 바위산
@@ -151,6 +152,7 @@ def build_noises(root, vdir, P=None):
     """독립된 시드가 필요한 노이즈를 바닐라 노이즈 정의의 복사본으로 만든다(통계는 같고 위치만 달라짐).
     새 노이즈 형식(26.3)의 정규화 값까지 그대로 가져오므로 형식이 틀릴 위험이 없다."""
     for dst, src in (("river_main", "ridge"), ("river_branch", "ridge"), ("rolling", "erosion"), ("mountain", "continentalness")):
+        if dst == "river_branch" and P is not None and not P.get("river_branches"): continue
         d = load(vdir, f"noise/{src}")
         if P and dst.startswith("river_") and "amplitudes" in d:      # 1.21 옛 노이즈 형식: 앞쪽(큰 파장) 옥타브만 남긴다
             d["amplitudes"] = list(P["river_amps"]) + [0.0] * (len(d["amplitudes"]) - len(P["river_amps"]))
@@ -165,9 +167,12 @@ def build_functions(root, vdir, P, ver):
 
     # 1) 강: 본류(큰 규모)와 지류(작은 규모)의 중심선까지의 거리 중 가까운 쪽 → D. 같은 값이 지형 깎기와 바이옴 선택에 쓰인다.
     write(root, "density_function/river_main", S.cache2d(S.noise(F("river_main"), P["river_main_scale"], P["river_warp"])))
-    write(root, "density_function/river_branch", S.cache2d(S.noise(F("river_branch"), P["river_branch_scale"], P["river_warp"])))
-    write(root, "density_function/river_distance",
-          S.min(S.un("abs", F("river_main")), S.mul(S.un("abs", F("river_branch")), P["river_branch_k"])))
+    main_d = S.un("abs", F("river_main"))
+    if P["river_branches"]:
+        write(root, "density_function/river_branch", S.cache2d(S.noise(F("river_branch"), P["river_branch_scale"], P["river_warp"])))
+        write(root, "density_function/river_distance", S.min(main_d, S.mul(S.un("abs", F("river_branch")), P["river_branch_k"])))
+    else:
+        write(root, "density_function/river_distance", main_d)
 
     # 2) 강 단면 가중치 w(D): 1 = 강 한가운데, 0 = 강에서 충분히 먼 곳
     ws = P["river_width_scale"]

@@ -5,7 +5,7 @@
     "argument": {
       "type": "minecraft:noise",
       "noise": "flatlands:river_main",
-      "xz_scale": 0.14,
+      "xz_scale": 0.1,
       "y_scale": 0.0
     }
   }

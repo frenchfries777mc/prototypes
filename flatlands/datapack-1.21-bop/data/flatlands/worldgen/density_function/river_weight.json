@@ -13,27 +13,27 @@
             "derivative": 0.0
           },
           {
-            "location": 0.0114,
+            "location": 0.0081,
             "value": 0.93,
-            "derivative": -9.892788
+            "derivative": -13.923182
           },
           {
-            "location": 0.0228,
+            "location": 0.0162,
             "value": 0.64,
-            "derivative": -23.877946
+            "derivative": -33.605999
           },
           {
-            "location": 0.038,
+            "location": 0.027,
             "value": 0.3,
-            "derivative": -12.979741
+            "derivative": -18.267784
           },
           {
-            "location": 0.0608,
+            "location": 0.0432,
             "value": 0.1,
-            "derivative": -5.847953
+            "derivative": -8.230453
           },
           {
-            "location": 0.0836,
+            "location": 0.0594,
             "value": 0.0,
             "derivative": 0.0
           }
