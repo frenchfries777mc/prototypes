@@ -89,5 +89,15 @@
 <script src="js/sprites.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
+<!-- 판 실시간 알림(ff-live.js): 「내 활동」을 켠 사람의 Taloric 에게만 내 킬·죽음·성석 점수와 판 결과를 알려요. 꺼져 있으면 읽기 함수는 불리지도 않고, 로그인하지 않았으면 아무것도 하지 않아요. -->
+<script src="https://frenchfries777.com/games/ff-live.js?v=20261208a" async></script>
+<script>
+(function () { var n = 0; (function w() { if (window.FFLive) { try { FFLive.watch({ game: 'lodestar', read: function () {
+  var p = G && G.player; if (!p) return null;
+  var t = p.team | 0, hp = p.maxHp > 0 ? Math.max(0, Math.round(p.hp / p.maxHp * 100)) : 0;
+  var r = { state: { 킬: p.kills | 0, 죽음: p.deaths | 0, 체력: hp + '%', 성석: (G.score[t] | 0) + ':' + (G.score[1 - t] | 0) }, ev: { kill: p.kills | 0, death: p.deaths | 0, level: (G.score[t] | 0) }, label: { level: '성석 점수' }, over: null };
+  if (G.over) r.over = G.over.winner === t ? 'win' : G.over.winner === 1 - t ? 'lose' : 'end';
+  return r; } }); } catch (e) { /* 알림 실패가 게임을 막지 않게 */ } } else if (++n < 80) setTimeout(w, 500); })(); })();
+</script>
 </body>
 </html>
