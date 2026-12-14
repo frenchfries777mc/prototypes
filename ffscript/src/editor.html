@@ -91,12 +91,9 @@ button,select{white-space:nowrap}
   </section>
   <section class="right"><canvas id="game" width="960" height="540"></canvas></section>
 </main>
-<script type="text/plain" id="rt-src">/*@RUNTIME_TEXT*/</script>
-<script type="text/plain" id="cv-src">/*@COMPILER_TEXT*/
-;/*@CONVERTER_TEXT*/</script>
-<script>/*@RUNTIME*/</script>
-<script>/*@COMPILER*/</script>
-<script>/*@CONVERTER*/</script>
+<script id="rt-js">/*@RUNTIME*/</script>
+<script id="cp-js">/*@COMPILER*/</script>
+<script id="cv-js">/*@CONVERTER*/</script>
 <script>/*@EXAMPLES*/</script>
 <script>/*@TUTORIAL*/</script>
 <script>
@@ -444,7 +441,7 @@ button,select{white-space:nowrap}
       convJob = { cancel: () => fin({ cancelled: true }) };
       const sync = () => setTimeout(() => { try { fin(FFConvert.convert(text, { budgetMs: 4000 })); } catch (e) { fin({ ok: false, error: '바꾸는 중에 문제가 생겼어요.' }); } }, 30);
       try {
-        const body = $('cv-src').textContent + '\nonmessage=function(e){var r;try{r=FFConvert.convert(e.data.src,{budgetMs:e.data.budget,onProgress:function(p){postMessage({p:p})}});}catch(err){r={ok:false,error:"바꾸는 중에 문제가 생겼어요.",code:"",js:0};}postMessage({r:r});};';
+        const body = ($('cp-js').textContent + '\n;' + $('cv-js').textContent) + '\nonmessage=function(e){var r;try{r=FFConvert.convert(e.data.src,{budgetMs:e.data.budget,onProgress:function(p){postMessage({p:p})}});}catch(err){r={ok:false,error:"바꾸는 중에 문제가 생겼어요.",code:"",js:0};}postMessage({r:r});};';
         url = URL.createObjectURL(new Blob([body], { type: 'text/javascript' }));
         w = new Worker(url);
         w.onmessage = e => { if (e.data.p) onP(e.data.p); else fin(e.data.r); };
@@ -476,7 +473,7 @@ button,select{white-space:nowrap}
     const r = FFScript.compileSafe(code.value);
     if (!r.ok) { showError(r.line, r.message); return; }
     const m = code.value.match(/^\s*title\s+["'](.+?)["']/m), title = m ? m[1] : 'FF Script Game';
-    const rt = $('rt-src').textContent;
+    const rt = $('rt-js').textContent;
     const prog = JSON.stringify(r.code).replace(/</g, '\\u003c');
     const esc = title.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const html = '<!doctype html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc + '</title>' +

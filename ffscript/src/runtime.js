@@ -1663,7 +1663,16 @@ function Engine(canvas) {
     }
     if (G.objs.length > 400 || G.objs.some(o => !o.alive)) {
       const before = G.objs; G.objs = before.filter(o => o.alive);
-      if (G.objs.length !== before.length) G.contacts = new Set();
+      if (G.objs.length !== before.length) {
+        const map = new Map(); let k = 0;
+        before.forEach((o, i) => { if (o.alive) map.set(i, k++); });
+        const nc = new Set();
+        for (const key of G.contacts) {
+          const p = key.split('|'), a = map.get(+p[2]), b = map.get(+p[3]);
+          if (a !== undefined && b !== undefined) nc.add(p[0] + '|' + p[1] + '|' + a + '|' + b);
+        }
+        G.contacts = nc;
+      }
     }
   }
 

@@ -243,6 +243,7 @@ function compile(src) {
       if (/^["']/.test(t) || /^[\d.]/.test(t)) { out.push(t); continue; }
       if (';{}`\\'.includes(t)) fail(n, `'${t}' 기호는 FF Script에서 쓰지 않아요. 한 줄에 한 가지 일만 적어 주세요.`);
       if (t === '=') fail(n, "여기서는 '='로 비교할 수 없어요. 같은지 물어볼 땐 '==' 또는 'is'를 써요. (예: if score == 10)");
+      if (t === '^') fail(n, "'^'는 거듭제곱이 아니에요. 거듭제곱은 pow(2, 3) 처럼 써요.");
       if (!reID.test(t)) { out.push(t); continue; }
       if (prev === '.') {
         if (t === 'score') usesPScore = true;
@@ -565,7 +566,7 @@ function compile(src) {
         }
         const cnt = rest.replace(/\s+times?$/i, '');
         need(cnt, n, `${w} 뒤에 횟수가 필요해요. (예: ${w} 5 times, 목록은 ${w} each item in items)`);
-        return `G.ln=${n};for(let i=0;i<${ex(cnt, n, ctx)};i++){${body(nd, ctx, ['i'], w)}}`;
+        return `G.ln=${n};for(let i=0,c_=0;i<${ex(cnt, n, ctx)}&&c_++<100000;i++){${body(nd, ctx, ['i'], w)}}`;
       }
       case 'confetti': if (rest) fail(n, 'confetti 뒤에는 아무것도 쓰지 않아요.'); return `G.ln=${n};G.confetti();`;
       case 'flash': return `G.ln=${n};G.flashScreen(${rest ? colorArg(rest, n, ctx) : ''});`;
