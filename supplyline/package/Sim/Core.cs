@@ -1,0 +1,116 @@
+using System;
+
+namespace Supplyline.Sim
+{
+    /// <summary>2D 평면 벡터. 엔진 타입에 의존하지 않기 위해 직접 둔다.</summary>
+    public struct Vec2
+    {
+        public float X, Y;
+        public Vec2(float x, float y) { X = x; Y = y; }
+        public static Vec2 operator +(Vec2 a, Vec2 b) { return new Vec2(a.X + b.X, a.Y + b.Y); }
+        public static Vec2 operator -(Vec2 a, Vec2 b) { return new Vec2(a.X - b.X, a.Y - b.Y); }
+        public static Vec2 operator *(Vec2 a, float s) { return new Vec2(a.X * s, a.Y * s); }
+        public float Length { get { return MathF.Sqrt(X * X + Y * Y); } }
+        public float LengthSq { get { return X * X + Y * Y; } }
+        public Vec2 Normalized
+        {
+            get
+            {
+                float l = Length;
+                return l > 1e-5f ? new Vec2(X / l, Y / l) : new Vec2(0, 0);
+            }
+        }
+        public static float Dist(Vec2 a, Vec2 b) { return (a - b).Length; }
+        public static float DistSq(Vec2 a, Vec2 b) { return (a - b).LengthSq; }
+    }
+
+    /// <summary>결정적 난수(xorshift32). 같은 시드면 같은 판이 나온다.</summary>
+    public sealed class Rng
+    {
+        uint s;
+        public Rng(uint seed) { s = seed == 0 ? 0x9E3779B9u : seed; Next(); Next(); }
+        public uint Next()
+        {
+            s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+            return s;
+        }
+        /// <summary>[0,1)</summary>
+        public float Float() { return (Next() >> 8) * (1f / 16777216f); }
+        public float Range(float a, float b) { return a + (b - a) * Float(); }
+        public int Int(int n) { return n <= 0 ? 0 : (int)(Next() % (uint)n); }
+        public float Gauss()
+        {
+            // 세 균등분포의 합으로 근사한 정규분포(표준편차 약 1)
+            return (Float() + Float() + Float() - 1.5f) * 2f;
+        }
+    }
+
+    /// <summary>
+    /// 조정 가능한 수치. 기획서 1.4 의 "초기 수치"에 해당하며, 무인 시뮬레이션으로 맞춘다.
+    /// </summary>
+    public sealed class SimConfig
+    {
+        public int UnitsPerTeam = 250;
+        public float Dt = 0.1f;
+
+        // 병력·자원
+        public int StartTickets = 400;
+        public float StartMaterials = 300;
+        public float HqStartStock = 600;
+        public float FobStartStock = 80;
+        public float TicketCost = 3;          // 증원권 1장에 드는 자원
+        public float HomeReserve0 = 600;      // 본영 열 광맥 매장량(구역당)
+        public float HomeReserve1 = 500;      // 둘째 열
+        public float CenterReserve = 1500;    // 중앙 열
+        public float HomeRate = 0.5f;         // 초당 채취량(구역당)
+        public float CenterRate = 1.0f;
+        public float Tech2At = 1200;          // 누적 소비 자원 기준
+        public float Tech3At = 3000;
+
+        // 보급 비용(상자)
+        public float RespawnCrates = 2;
+        public float TruckCrates = 10;
+        public float RifleRefill = 1;
+        public float MgRefill = 2;
+        public float MortarRefill = 4;
+        public float SiegeRefill = 8;
+        public float BridgeRepairCrates = 10;
+        public float TruckCapacity = 60;
+
+        // 전투
+        public float RifleRange = 110;
+        public float MgRange = 140;
+        public float HitNear = 0.40f, HitFar = 0.08f;   // 거리별 명중률
+        public float RifleDamage = 55;
+        public float MgDamage = 40;
+        public float DownedChance = 0.7f;
+        public float BleedOutSeconds = 70;
+        public float RespawnDelay = 10;
+        public float MortarMin = 60, MortarMax = 230;
+        public float SiegeRange = 250;
+        public float SiegeHqDamage = 70;
+        public float StormDamagePerSecond = 60;
+        public float HqHp = 5000;
+        public float HqDefenseRange = 110;
+
+        // 이동(m/s)
+        public float InfantrySpeed = 4.5f;
+        public float CarrySpeed = 2.5f;
+        public float MortarSpeed = 3.2f;
+        public float SiegeSpeed = 2.0f;
+        public float TruckSpeed = 13f;
+
+        // 점령
+        public float CaptureRadius = 30;
+        public float CaptureRate = 0.012f;    // 인원 우세 1명당 초당 진행도
+        public int CaptureMaxAdvantage = 8;
+
+        // 봇 편성(250명 기준 비율)
+        public int Trucks = 14;
+        public int Medics = 24;
+        public int Engineers = 12;
+        public int Mgs = 20;
+        public int Mortars = 12;
+        public int SiegeGuns = 8;
+    }
+}

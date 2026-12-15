@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unity 6 과 같은 조건(.NET Standard 2.1, C# 9)으로 빌드해 Unity 에서 그대로 컴파일되게 한다. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>Supplyline.Sim</RootNamespace>
+    <AssemblyName>Supplyline.Sim</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../package/Sim/**/*.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+{
+  "name": "com.frenchfries.supplyline",
+  "version": "0.1.0",
+  "displayName": "Supplyline",
+  "description": "Top-down large-scale war game: engine-independent match simulation (Sim) and its Unity view (View).",
+  "unity": "6000.0",
+  "dependencies": {
+    "com.unity.ugui": "2.0.0",
+    "com.unity.inputsystem": "1.11.2"
+  }
+}

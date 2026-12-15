@@ -1,0 +1,46 @@
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace Supplyline.View
+{
+    /// <summary>입력 한곳 모음. 프로젝트 설정이 새 Input System 이든 예전 방식이든 동작한다.</summary>
+    public static class GameInput
+    {
+#if ENABLE_INPUT_SYSTEM
+        static bool Key(Key k) { return Keyboard.current != null && Keyboard.current[k].isPressed; }
+        static bool Down(Key k) { return Keyboard.current != null && Keyboard.current[k].wasPressedThisFrame; }
+
+        public static Vector2 Move()
+        {
+            float x = (Key(UnityEngine.InputSystem.Key.D) ? 1 : 0) - (Key(UnityEngine.InputSystem.Key.A) ? 1 : 0);
+            float y = (Key(UnityEngine.InputSystem.Key.W) ? 1 : 0) - (Key(UnityEngine.InputSystem.Key.S) ? 1 : 0);
+            return new Vector2(x, y);
+        }
+        public static bool Fire() { return Mouse.current != null && Mouse.current.leftButton.isPressed; }
+        public static Vector2 Pointer() { return Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero; }
+        public static float Scroll() { return Mouse.current != null ? Mathf.Clamp(Mouse.current.scroll.ReadValue().y, -1f, 1f) : 0f; }
+        public static bool ToggleSpectate() { return Down(UnityEngine.InputSystem.Key.Tab); }
+        public static bool NextUnit() { return Down(UnityEngine.InputSystem.Key.F); }
+        public static bool Restart() { return Down(UnityEngine.InputSystem.Key.R); }
+        public static bool Faster() { return Down(UnityEngine.InputSystem.Key.Equals); }
+        public static bool Slower() { return Down(UnityEngine.InputSystem.Key.Minus); }
+#else
+        public static Vector2 Move()
+        {
+            float x = (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0);
+            float y = (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0);
+            return new Vector2(x, y);
+        }
+        public static bool Fire() { return Input.GetMouseButton(0); }
+        public static Vector2 Pointer() { return Input.mousePosition; }
+        public static float Scroll() { return Mathf.Clamp(Input.mouseScrollDelta.y, -1f, 1f); }
+        public static bool ToggleSpectate() { return Input.GetKeyDown(KeyCode.Tab); }
+        public static bool NextUnit() { return Input.GetKeyDown(KeyCode.F); }
+        public static bool Restart() { return Input.GetKeyDown(KeyCode.R); }
+        public static bool Faster() { return Input.GetKeyDown(KeyCode.Equals); }
+        public static bool Slower() { return Input.GetKeyDown(KeyCode.Minus); }
+#endif
+    }
+}

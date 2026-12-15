@@ -1,0 +1,119 @@
+using System.Linq;
+using Supplyline.Sim;
+using Xunit;
+
+public class SimTests
+{
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(7u)]
+    [InlineData(42u)]
+    public void 전장은_180도_회전_대칭이다(uint seed)
+    {
+        var map = MapGen.Generate(seed);
+        var t = map.Terrain;
+        int n = t.W * t.H;
+        for (int i = 0; i < n; i++)
+        {
+            Assert.Equal(t.Material[i], t.Material[n - 1 - i]);
+            Assert.Equal(t.Height[i], t.Height[n - 1 - i]);
+        }
+        for (int k = 0; k < MapData.SectorCount; k++)
+        {
+            Assert.Equal(MapData.SizeX - map.Points[k].X, map.Points[14 - k].X, 2);
+            Assert.Equal(MapData.SizeY - map.Points[k].Y, map.Points[14 - k].Y, 2);
+        }
+    }
+
+    [Fact]
+    public void 모든_거점은_본영에서_보병과_차량으로_갈_수_있다()
+    {
+        for (uint seed = 1; seed <= 6; seed++)
+        {
+            var sim = new Simulation(seed);
+            for (int team = 0; team < 2; team++)
+            {
+                var hq = sim.Point(Simulation.HqSector(team));
+                for (int s = 0; s < MapData.SectorCount; s++)
+                {
+                    Assert.True(sim.Nav.Reachable(sim.Nav.Field(s, Nav.Inf, 0), hq), $"seed {seed} 보병 {s}");
+                    Assert.True(sim.Nav.Reachable(sim.Nav.Field(s, Nav.Veh, 0), hq), $"seed {seed} 차량 {s}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void 같은_시드는_같은_판을_만든다()
+    {
+        var a = new Simulation(5); var b = new Simulation(5);
+        for (int i = 0; i < 3000; i++) { a.Tick(); b.Tick(); }
+        Assert.Equal(a.Teams[0].Deaths, b.Teams[0].Deaths);
+        Assert.Equal(a.Teams[1].Tickets, b.Teams[1].Tickets);
+        for (int i = 0; i < a.Units.Length; i++)
+        {
+            Assert.Equal(a.Units[i].Pos.X, b.Units[i].Pos.X);
+            Assert.Equal(a.Units[i].Pos.Y, b.Units[i].Pos.Y);
+        }
+    }
+
+    [Fact]
+    public void 포격은_구덩이를_만들어_차량을_막고_공병이_복구한다()
+    {
+        var map = MapGen.Generate(3);
+        var t = map.Terrain;
+        var rng = new Rng(1);
+        // 본영 근처 도로 칸을 찾는다
+        int road = Enumerable.Range(0, t.W * t.H).First(i => t.Material[i] == (byte)Mat.Road);
+        var p = t.CellCenter(road);
+        Assert.Equal(1f, t.VehFactor(road));
+        int before = t.VehVersion;
+        for (int k = 0; k < 3; k++) t.Explode(p, 6, 7, rng);
+        Assert.True(t.Crater[road] >= Terrain.CraterBlocksVehicle);
+        Assert.True(t.VehFactor(road) < 0.2f);
+        Assert.True(t.CoverAt(road) < 1f);          // 구덩이는 보병에게 엄폐가 된다
+        Assert.True(t.VehVersion > before);          // 길찾기가 다시 계산된다
+        t.Repair(p, 8);
+        Assert.Equal(0, t.Crater[road]);
+        Assert.Equal((byte)Mat.Road, t.Material[road]);
+        Assert.Equal(1f, t.VehFactor(road));
+    }
+
+    [Fact]
+    public void 다리가_끊기면_차량_길이_사라지고_복구하면_돌아온다()
+    {
+        var sim = new Simulation(2);
+        var t = sim.Terrain;
+        Assert.NotEmpty(t.Bridges);
+        int far = MapData.Sector(2, 1);   // 중앙 거점은 강 건너에 있다
+        var hq = sim.Point(Simulation.HqSector(0));
+        Assert.True(sim.Nav.Reachable(sim.Nav.Field(far, Nav.Veh, 0), hq));
+        foreach (var b in t.Bridges) t.SetBridge(b, false);
+        Assert.False(sim.Nav.Reachable(sim.Nav.Field(far, Nav.Veh, 100), hq));
+        foreach (var b in t.Bridges) t.SetBridge(b, true);
+        Assert.True(sim.Nav.Reachable(sim.Nav.Field(far, Nav.Veh, 200), hq));
+    }
+
+    [Fact]
+    public void 사람이_봇의_몸을_넘겨받아_움직일_수_있다()
+    {
+        var sim = new Simulation(4);
+        var u = sim.Units.First(x => x.Role == Role.Rifle && x.Team == 0);
+        sim.Possess(u.Id);
+        var start = u.Pos;
+        sim.SetInput(u.Id, new PlayerInput { Move = new Vec2(0, 1) });
+        for (int i = 0; i < 20; i++) sim.Tick();
+        Assert.True(u.Pos.Y > start.Y + 3);
+        Assert.Equal(start.X, u.Pos.X, 1);
+    }
+
+    [Fact]
+    public void 제한시간_없이도_판은_끝난다()
+    {
+        var sim = new Simulation(9);
+        int guard = 90 * 60 * 10;
+        while (sim.Winner < 0 && guard-- > 0) sim.Tick();
+        Assert.True(sim.Winner >= 0, "판이 끝나지 않았다");
+        Assert.InRange(sim.Time / 60f, 15f, 45f);
+    }
+}
