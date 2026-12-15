@@ -20,6 +20,9 @@ Shader "Supplyline/VertexColorLit"
             float _Detail;
         CBUFFER_END
 
+        // 내 병사의 위치(xyz)와 시야 반경(w). 반경 밖은 어둡고 흐리게 가라앉는다(전장의 안개).
+        float4 _SlEye;
+
         float SlHash(float2 p)
         {
             p = frac(p * float2(0.1031, 0.1030));
@@ -105,6 +108,15 @@ Shader "Supplyline/VertexColorLit"
                 float3 h = normalize(l.direction + v);
                 c += water * l.color * pow(saturate(dot(n, h)), 70.0) * 0.7 * l.shadowAttenuation;
 
+                // 색 보정: 채도를 낮추고 차갑게 눌러 진흙과 강철의 분위기를 낸다
+                float lum = dot(c, float3(0.30, 0.59, 0.11));
+                c = lerp(float3(lum, lum, lum), c, 0.72) * float3(0.93, 0.96, 1.0);
+                float3 cs = saturate(c);
+                c = lerp(c, cs * cs * (3.0 - 2.0 * cs), 0.6);
+                // 시야 밖
+                float outside = saturate((distance(i.positionWS.xz, _SlEye.xz) - _SlEye.w) / max(_SlEye.w * 0.35, 1.0));
+                float lum2 = dot(c, float3(0.30, 0.59, 0.11));
+                c = lerp(c, float3(lum2, lum2, lum2) * float3(0.42, 0.46, 0.52), outside * 0.88);
                 c = MixFog(c, i.fogFactor);
                 return half4(c, 1);
             }

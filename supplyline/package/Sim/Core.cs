@@ -50,6 +50,8 @@ namespace Supplyline.Sim
     /// </summary>
     public sealed class SimConfig
     {
+        /// <summary>판의 계절. -1 이면 씨앗으로 정한다(0 건기, 1 우기, 2 혹한, 3 안개).</summary>
+        public int Season = -1;
         public int UnitsPerTeam = 250;
         public float Dt = 0.1f;
 

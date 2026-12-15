@@ -20,6 +20,9 @@ namespace Supplyline.View
         readonly List<int> work = new List<int>();
         readonly float[] hc = new float[(C + 3) * (C + 3)];
 
+        /// <summary>혹한 판에서는 땅에 눈이 덮인다.</summary>
+        public bool Snow;
+
         static readonly Color[] MatColor =
         {
             new Color(0.36f, 0.48f, 0.25f), // 풀
@@ -34,10 +37,12 @@ namespace Supplyline.View
             new Color(0.50f, 0.40f, 0.28f), // 다리
             new Color(0.60f, 0.33f, 0.26f), // 건물 지붕
             new Color(0.50f, 0.47f, 0.44f), // 잔해
+            new Color(0.78f, 0.86f, 0.90f), // 얼음
         };
 
-        public TerrainView(SimTerrain terrain, Transform parent, Material material)
+        public TerrainView(SimTerrain terrain, Transform parent, Material material, bool snow = false)
         {
+            Snow = snow;
             t = terrain;
             cw = (t.W + C - 1) / C; ch = (t.H + C - 1) / C;
             meshes = new Mesh[cw * ch];
@@ -88,7 +93,7 @@ namespace Supplyline.View
         float CellHeight(int i)
         {
             Mat m = (Mat)t.Material[i];
-            if (m == Mat.Deep || m == Mat.Shallow) return 1.5f;
+            if (m == Mat.Deep || m == Mat.Shallow || m == Mat.Ice) return m == Mat.Ice ? 1.6f : 1.5f;
             if (m == Mat.Bridge) return 3.2f;
             float h = t.Height[i];
             if (t.Trench[i] > 0) h -= 1.2f;
@@ -128,6 +133,9 @@ namespace Supplyline.View
                 Mat mat = (Mat)t.Material[i];
                 if (mat == Mat.Deep || mat == Mat.Shallow) wet++;
                 Color m = mat == Mat.Building ? MatColor[(int)Mat.Dirt] : MatColor[t.Material[i]];
+                if (Snow && (mat == Mat.Grass || mat == Mat.Dirt || mat == Mat.Forest || mat == Mat.Marsh || mat == Mat.Road))
+                    m = Color.Lerp(m, new Color(0.86f, 0.88f, 0.90f), mat == Mat.Road ? 0.35f : 0.7f);
+                if (t.Fire[i] > 0) m = new Color(0.55f, 0.16f, 0.04f);
                 if (t.Crater[i] > 0) m = Color.Lerp(m, new Color(0.25f, 0.20f, 0.15f), Mathf.Min(1f, t.Crater[i] / 10f));
                 if (t.Trench[i] > 0) m = new Color(0.30f, 0.24f, 0.17f);
                 c += m; n++;

@@ -4,6 +4,7 @@ namespace Supplyline.Sim
 {
     /// <summary>병과는 없다. 역할은 지금 들고 있는 장비일 뿐이고, 재투입 때마다 바뀔 수 있다.</summary>
     public enum Role : byte { Rifle, Mg, Medic, Engineer, Truck, Mortar, Siege }
+    public enum Season : byte { Dry, Rain, Frost, Fog }
     public enum UState : byte { Alive, Downed, Dead }
 
     /// <summary>사람이 조종하는 병사의 입력.</summary>

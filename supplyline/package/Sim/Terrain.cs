@@ -5,7 +5,7 @@ namespace Supplyline.Sim
 {
     public enum Mat : byte
     {
-        Grass, Dirt, Mud, Forest, Burnt, Marsh, Road, Shallow, Deep, Bridge, Building, Rubble
+        Grass, Dirt, Mud, Forest, Burnt, Marsh, Road, Shallow, Deep, Bridge, Building, Rubble, Ice
     }
 
     public sealed class Bridge
@@ -43,8 +43,18 @@ namespace Supplyline.Sim
         public readonly List<Bridge> Bridges = new List<Bridge>();
         public int CraterCount;
 
-        static readonly float[] InfSpeed = { 1f, 1f, 0.55f, 0.75f, 0.9f, 0.4f, 1.1f, 0.45f, 0f, 1.1f, 0f, 0.6f };
-        static readonly float[] VehSpeed = { 0.6f, 0.6f, 0.25f, 0f, 0.55f, 0f, 1f, 0f, 0f, 1f, 0f, 0f };
+        // ── 불과 날씨 ──
+        /// <summary>칸마다 남은 연소 시간(불 연산 걸음 수). 0 이면 불이 없다.</summary>
+        public readonly byte[] Fire;
+        public readonly List<int> Burning = new List<int>();
+        /// <summary>폭발이 불을 붙일 확률, 불이 옮겨붙는 정도, 노면이 닳는 속도. 판의 계절이 정한다.</summary>
+        public float IgniteChance = 0.25f, SpreadGrass = 0.03f, SpreadForest = 0.02f, WearScale = 1f;
+        public int WindX = 1, WindY = 0;
+        public int BurntCells, IceBroken;
+        public bool Frozen;
+
+        static readonly float[] InfSpeed = { 1f, 1f, 0.55f, 0.75f, 0.9f, 0.4f, 1.1f, 0.45f, 0f, 1.1f, 0f, 0.6f, 0.85f };
+        static readonly float[] VehSpeed = { 0.6f, 0.6f, 0.25f, 0f, 0.55f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 0.7f };
 
         public Terrain(float sizeX, float sizeY)
         {
@@ -52,7 +62,7 @@ namespace Supplyline.Sim
             W = (int)(sizeX / Cell); H = (int)(sizeY / Cell);
             int n = W * H;
             Height = new float[n]; Material = new byte[n]; Crater = new byte[n];
-            Trench = new byte[n]; Flags = new byte[n]; Wear = new ushort[n];
+            Trench = new byte[n]; Flags = new byte[n]; Wear = new ushort[n]; Fire = new byte[n];
         }
 
         public int CellX(float x) { int c = (int)(x / Cell); return c < 0 ? 0 : (c >= W ? W - 1 : c); }
@@ -66,6 +76,7 @@ namespace Supplyline.Sim
             float f = InfSpeed[Material[i]];
             if (Trench[i] > 0) f *= 0.8f;
             if (Crater[i] >= 6) f *= 0.8f;
+            if (Fire[i] > 0) f *= 0.6f;
             return f;
         }
 
@@ -103,7 +114,8 @@ namespace Supplyline.Sim
                 int i = IndexAt(new Vec2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t));
                 float g = Height[i];
                 byte m = Material[i];
-                if (m == (byte)Mat.Forest) g += 6f;
+                if (Fire[i] > 0) g += 9f;            // 연기가 시야를 가린다
+                else if (m == (byte)Mat.Forest) g += 6f;
                 else if (m == (byte)Mat.Building) g += 7f;
                 if (g > ha + (hb - ha) * t) return false;
             }
@@ -126,6 +138,9 @@ namespace Supplyline.Sim
                 Mat m = (Mat)Material[i];
                 if (m == Mat.Deep || m == Mat.Shallow || m == Mat.Bridge) continue;
                 float k = 1f - d / radius;
+                // 얼음은 포격에 깨져 다시 강이 된다
+                if (m == Mat.Ice) { if (k > 0.25f) { Material[i] = (byte)Mat.Deep; IceBroken++; inf = veh = true; Touch(i); } continue; }
+                if (rng.Float() < IgniteChance * k) Ignite(i);
                 if (m == Mat.Building) { Material[i] = (byte)Mat.Rubble; inf = veh = true; Touch(i); continue; }
                 int add = (int)(depthDm * k + 0.5f);
                 if (add > 0)
@@ -145,6 +160,58 @@ namespace Supplyline.Sim
             CraterCount++;
             if (inf) InfVersion++;
             if (veh) VehVersion++;
+        }
+
+        /// <summary>풀밭과 숲에 불을 붙인다. 참호와 구덩이는 방화대 구실을 한다.</summary>
+        public bool Ignite(int i)
+        {
+            Mat m = (Mat)Material[i];
+            if (Fire[i] > 0 || Trench[i] > 0 || Crater[i] >= 4 || (m != Mat.Grass && m != Mat.Forest)) return false;
+            Fire[i] = (byte)(m == Mat.Forest ? 60 : 20);
+            Burning.Add(i); Touch(i);
+            return true;
+        }
+
+        /// <summary>불 한 걸음(0.5초). 타는 칸은 바람 쪽으로 옮겨붙고, 다 타면 은폐가 사라진 불탄 땅이 된다.</summary>
+        public void StepFire(Rng rng)
+        {
+            bool changed = false;
+            for (int k = Burning.Count - 1; k >= 0; k--)
+            {
+                int i = Burning[k];
+                Mat m = (Mat)Material[i];
+                if (m != Mat.Grass && m != Mat.Forest) { Fire[i] = 0; }
+                else
+                {
+                    float p = m == Mat.Forest ? SpreadForest : SpreadGrass;
+                    if (rng.Float() < p)
+                    {
+                        // 절반은 바람 방향, 나머지는 사방
+                        int dx, dy;
+                        if (rng.Float() < 0.5f) { dx = WindX; dy = WindY; }
+                        else { int d = rng.Int(4); dx = d == 0 ? 1 : (d == 1 ? -1 : 0); dy = d == 2 ? 1 : (d == 3 ? -1 : 0); }
+                        int x = i % W + dx, y = i / W + dy;
+                        if (x >= 0 && y >= 0 && x < W && y < H) Ignite(y * W + x);
+                    }
+                    Fire[i]--;
+                }
+                if (Fire[i] == 0)
+                {
+                    if (m == Mat.Grass || m == Mat.Forest) { Material[i] = (byte)Mat.Burnt; BurntCells++; changed = true; }
+                    Burning[k] = Burning[Burning.Count - 1]; Burning.RemoveAt(Burning.Count - 1);
+                    Touch(i);
+                }
+            }
+            if (changed) { InfVersion++; VehVersion++; }
+        }
+
+        /// <summary>혹한: 강과 여울이 얼어 건널 수 있게 된다(다리는 그대로).</summary>
+        public void Freeze()
+        {
+            for (int i = 0; i < Material.Length; i++)
+                if (Material[i] == (byte)Mat.Deep || Material[i] == (byte)Mat.Shallow) { Material[i] = (byte)Mat.Ice; Touch(i); }
+            Frozen = true;
+            InfVersion++; VehVersion++;
         }
 
         public void DigTrench(int i)
@@ -181,7 +248,7 @@ namespace Supplyline.Sim
             if (m != Mat.Grass && m != Mat.Dirt && m != Mat.Burnt && m != Mat.Road) return;
             int w = Wear[i] + 1;
             Wear[i] = (ushort)Math.Min(60000, w);
-            int limit = m == Mat.Road ? 400 : 120;
+            int limit = (int)((m == Mat.Road ? 400 : 120) * WearScale);
             if (w >= limit)
             {
                 Material[i] = (byte)Mat.Mud; Wear[i] = 0;

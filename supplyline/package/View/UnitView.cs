@@ -51,9 +51,22 @@ namespace Supplyline.View
         }
 
         public float Zoom = 70f;
+        /// <summary>내 병사의 눈. Vision 이 0 이하면 전부 보인다(관전).</summary>
+        public Vec2 Eye; public float Vision;
+        public int EyeTeam;
+
+        bool Visible(Unit u)
+        {
+            if (Vision <= 0 || u.Team == EyeTeam) return true;
+            // 적은 시야 반경 안에서 시야선이 닿을 때만 보인다. 방금 총을 쏜 적은 조금 더 멀리서도 드러난다.
+            float d = Vec2.Dist(u.Pos, Eye);
+            float reach = sim.Time - u.LastFired < 1.5f ? Vision * 1.5f : Vision;
+            return d <= reach && sim.Terrain.Los(Eye, u.Pos);
+        }
 
         static readonly Color32 UniformA = Lin(0.31f, 0.37f, 0.45f), UniformB = Lin(0.50f, 0.42f, 0.27f);
         static readonly Color32 Skin = Lin(0.82f, 0.64f, 0.50f), Boots = Lin(0.12f, 0.10f, 0.09f), Canvas = Lin(0.40f, 0.42f, 0.30f);
+        static readonly Color32 FlameA = Lin(1f, 0.45f, 0.05f), FlameB = Lin(1f, 0.85f, 0.25f), Smoke = Lin(0.16f, 0.15f, 0.15f);
         static readonly Color32 Tyre = Lin(0.07f, 0.07f, 0.07f), Sandbag = Lin(0.60f, 0.54f, 0.40f), Crate = Lin(0.50f, 0.38f, 0.22f);
 
         void Soldier(Unit u, int id, Vector3 p, Vector3 r, Vector3 f, bool moving, float time)
@@ -107,7 +120,7 @@ namespace Supplyline.View
             for (int i = 0; i < sim.Units.Length; i++)
             {
                 var u = sim.Units[i];
-                if (u.State == UState.Dead || u.CarriedBy >= 0) continue;
+                if (u.State == UState.Dead || u.CarriedBy >= 0 || !Visible(u)) continue;
                 Vector3 p = WorldPos(i, alpha);
                 Color32 team = u.Team == 0 ? Blue : Orange, cloth = u.Team == 0 ? UniformA : UniformB;
                 Vector3 f = new Vector3(u.Facing.X, 0, u.Facing.Y);
@@ -159,6 +172,23 @@ namespace Supplyline.View
                     default:
                         Soldier(u, i, p, r, f, moving, time);
                         break;
+                }
+            }
+
+            // 불: 타는 칸마다 일렁이는 불꽃과 연기 기둥
+            if (!far)
+            {
+                var burning = sim.Terrain.Burning;
+                float fr = Zoom * 4f + 60f;
+                for (int k = 0; k < burning.Count; k++)
+                {
+                    var c = sim.Terrain.CellCenter(burning[k]);
+                    if (Mathf.Abs(c.X - Eye.X) > fr || Mathf.Abs(c.Y - Eye.Y) > fr) continue;
+                    float fl = 0.6f + 0.4f * Mathf.Sin(time * 9f + burning[k] * 1.7f);
+                    Vector3 fp = new Vector3(c.X, terrain.HeightAt(c), c.Y);
+                    mb.Cone(fp, 0.9f, 1.6f + 1.6f * fl, 4, FlameA);
+                    mb.Cone(fp + Vector3.up * 0.4f, 0.5f, 1.2f + 1.2f * fl, 4, FlameB);
+                    if ((burning[k] & 3) == 0) mb.Box(fp + Vector3.up * (5f + 2f * fl), Vector3.right, Vector3.forward, 1.6f, 1.6f, 3.5f, Smoke);
                 }
             }
 

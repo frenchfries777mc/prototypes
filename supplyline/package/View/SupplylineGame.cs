@@ -28,7 +28,7 @@ namespace Supplyline.View
         Material lit, units, fx;
         float shadowZoom = -1f;
 
-        float acc, speed = 1f, zoom = 70f;
+        float acc, speed = 1f, zoom = 20f;
         int unitId;
         bool spectate;
         Vector3 focus;
@@ -71,7 +71,7 @@ namespace Supplyline.View
             if (world != null) Destroy(world);
             world = new GameObject("World (seed " + seed + ")");
             sim = new Simulation(seed);
-            terrainView = new TerrainView(sim.Terrain, world.transform, lit);
+            terrainView = new TerrainView(sim.Terrain, world.transform, lit, sim.Season == Season.Frost);
             unitView = new UnitView(sim, terrainView, world.transform, units);
             fxView = new FxView(terrainView, world.transform, fx);
             acc = 0; spectate = false;
@@ -93,7 +93,7 @@ namespace Supplyline.View
                 if (spectate) sim.Release(unitId); else sim.Possess(unitId);
             }
             if (GameInput.NextUnit() && !spectate) SwitchUnit();
-            zoom = Mathf.Clamp(zoom * (1f - GameInput.Scroll() * 0.12f), 25f, 900f);
+            zoom = Mathf.Clamp(zoom * (1f - GameInput.Scroll() * 0.12f), 10f, 900f);
 
             Vector2 mv = GameInput.Move();
             Vec2 aim = AimPoint();
@@ -144,13 +144,21 @@ namespace Supplyline.View
                 focus = Vector3.Lerp(focus, target + lead, 1f - Mathf.Exp(-8f * Time.deltaTime));
             }
             // 수직에서 30도 기울인 고정 사선 시점. 회전하지 않으므로 모두가 같은 방위로 본다.
-            Quaternion rot = Quaternion.Euler(60f, 0f, 0f);
+            Quaternion rot = Quaternion.Euler(64f, 0f, 0f);
             cam.transform.SetPositionAndRotation(focus - rot * Vector3.forward * (zoom * 2.2f), rot);
 
             // 카메라가 멀어지면 그림자와 안개 범위도 따라 넓힌다
             float camDist = zoom * 2.2f;
-            RenderSettings.fogStartDistance = camDist * 1.15f;
-            RenderSettings.fogEndDistance = camDist * 4.5f;
+            bool foggy = sim.Season == Season.Fog;
+            RenderSettings.fogStartDistance = camDist * (foggy ? 0.9f : 1.15f);
+            RenderSettings.fogEndDistance = camDist * (foggy ? 1.9f : 4.5f);
+            RenderSettings.fogColor = sim.Season == Season.Frost ? new Color(0.78f, 0.82f, 0.86f) : (foggy ? new Color(0.62f, 0.65f, 0.66f) : new Color(0.55f, 0.60f, 0.64f));
+
+            // 전장의 안개: 내 병사가 볼 수 있는 범위만 또렷하다
+            float vision = spectate ? 0f : (foggy ? 55f : 90f);
+            Vector3 eye = spectate ? focus : unitView.WorldPos(unitId, alpha);
+            Shader.SetGlobalVector("_SlEye", new Vector4(eye.x, eye.y, eye.z, spectate ? 100000f : vision));
+            unitView.Eye = new Vec2(eye.x, eye.z); unitView.Vision = vision; unitView.EyeTeam = 0;
             if (Mathf.Abs(zoom - shadowZoom) > zoom * 0.1f)
             {
                 shadowZoom = zoom;
@@ -167,6 +175,7 @@ namespace Supplyline.View
             unitView.Highlight = spectate ? -1 : unitId;
             unitView.Render(alpha);
             fxView.Render(Time.time, cam.transform.right);
+            hud.Season = sim.Season == Season.Dry ? "건기 — 불이 잘 번진다" : sim.Season == Season.Rain ? "우기 — 길이 빨리 진창이 된다" : sim.Season == Season.Frost ? "혹한 — 강이 얼었다. 포격으로 깰 수 있다" : "안개 — 시야와 사거리가 짧다";
             hud.Render(sim, unitId, spectate, speed, Time.time < noticeUntil ? notice : null);
         }
 

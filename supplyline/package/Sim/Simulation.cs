@@ -19,6 +19,7 @@ namespace Supplyline.Sim
         public readonly List<SimEvent> Events = new List<SimEvent>();
 
         public float Time;
+        public Season Season;
         public int Winner = -1;
         public string WinCause = "";
 
@@ -27,7 +28,7 @@ namespace Supplyline.Sim
         const float HashCell = 40f;
         readonly int gw, gh;
         readonly List<int>[][] grid = new List<int>[2][];
-        float nextStaff, nextCapture, nextSecond, nextHqFire;
+        float nextStaff, nextCapture, nextSecond, nextHqFire, nextFire;
         int tick;
 
         public static int Dir(int team) { return team == 0 ? 1 : -1; }
@@ -41,6 +42,17 @@ namespace Supplyline.Sim
             rng = new Rng(seed);
             Map = MapGen.Generate(seed);
             Terrain = Map.Terrain;
+            // 판마다 계절 하나: 같은 지형이라도 다른 전략을 요구한다
+            Season = (Season)(Cfg.Season >= 0 ? Cfg.Season : (int)((seed * 2654435761u) >> 30));
+            Terrain.WindX = (seed & 1) == 0 ? 1 : -1; Terrain.WindY = (seed & 2) == 0 ? 0 : ((seed & 4) == 0 ? 1 : -1);
+            if (Terrain.WindY != 0 && (seed & 8) == 0) Terrain.WindX = 0;
+            switch (Season)
+            {
+                case Season.Dry: Terrain.IgniteChance = 0.5f; Terrain.SpreadGrass = 0.075f; Terrain.SpreadForest = 0.04f; break;
+                case Season.Rain: Terrain.IgniteChance = 0.05f; Terrain.SpreadGrass = 0.01f; Terrain.SpreadForest = 0.007f; Terrain.WearScale = 0.5f; break;
+                case Season.Frost: Terrain.IgniteChance = 0.1f; Terrain.SpreadGrass = 0.015f; Terrain.SpreadForest = 0.01f; Terrain.Freeze(); break;
+                case Season.Fog: Cfg.RifleRange *= 0.6f; Cfg.MgRange *= 0.6f; break;
+            }
             Nav = new Nav(Terrain, Map.Points);
             gw = (int)(MapData.SizeX / HashCell) + 1; gh = (int)(MapData.SizeY / HashCell) + 1;
             for (int t = 0; t < 2; t++)
@@ -141,6 +153,19 @@ namespace Supplyline.Sim
 
             UpdateShells();
             if (Time >= nextHqFire) { nextHqFire = Time + 0.4f; HqDefense(0); HqDefense(1); }
+            if (Time >= nextFire)
+            {
+                nextFire = Time + 0.5f;
+                if (Terrain.Burning.Count > 0)
+                {
+                    Terrain.StepFire(rng);
+                    for (int i = 0; i < Units.Length; i++)
+                    {
+                        var u = Units[i];
+                        if (u.State == UState.Alive && u.CarriedBy < 0 && Terrain.Fire[Terrain.IndexAt(u.Pos)] > 0) Damage(u, 5f);
+                    }
+                }
+            }
             if (Time >= nextCapture) { nextCapture = Time + 0.5f; UpdateCapture(0.5f); }
             if (Time >= nextSecond) { nextSecond = Time + 1f; StormHq(0); StormHq(1); CheckWin(); }
         }
@@ -459,7 +484,16 @@ namespace Supplyline.Sim
                 if (Time < sh.LandAt) continue;
                 shells.RemoveAt(k);
                 Events.Add(new SimEvent { Kind = EventKind.Explosion, A = sh.Pos, B = new Vec2(sh.Radius, 0), Team = sh.Team });
+                int broken = Terrain.IceBroken;
                 Terrain.Explode(sh.Pos, sh.Radius * 0.6f, sh.Depth, rng);
+                if (Terrain.IceBroken != broken)
+                    for (int i = 0; i < Units.Length; i++)
+                    {
+                        // 얼음이 깨진 자리에 서 있던 병력과 차량은 강에 빠진다
+                        var d = Units[i];
+                        if (d.State == UState.Dead || d.CarriedBy >= 0) continue;
+                        if (Vec2.DistSq(d.Pos, sh.Pos) < sh.Radius * sh.Radius && Terrain.Material[Terrain.IndexAt(d.Pos)] == (byte)Mat.Deep) Kill(d);
+                    }
                 if (sh.AtHq)
                 {
                     var hq = Sectors[HqSector(1 - sh.Team)];

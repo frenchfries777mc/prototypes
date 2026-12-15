@@ -13,6 +13,7 @@ namespace Supplyline.View
     {
         readonly Text top, bottom, center, help;
         readonly StringBuilder sb = new StringBuilder();
+        public string Season = "";
 
         public Hud()
         {
@@ -101,6 +102,7 @@ namespace Supplyline.View
                 }
                 sb.Append(r < MapData.Rows - 1 ? "   " : "");
             }
+            sb.Append("\n<size=20>").Append(Season).Append("</size>");
             top.text = sb.ToString();
 
             sb.Length = 0;
