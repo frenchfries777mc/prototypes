@@ -12,11 +12,9 @@ namespace Supplyline.View
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            if (instance != null) return;
-            instance = new GameObject("Supplyline").AddComponent<SupplylineGame>();
+            if (GameObject.Find("Supplyline") != null) return;
+            new GameObject("Supplyline").AddComponent<SupplylineGame>();
         }
-
-        static SupplylineGame instance;
 
         Simulation sim;
         TerrainView terrainView;
