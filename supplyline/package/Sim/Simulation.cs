@@ -92,7 +92,7 @@ namespace Supplyline.Sim
         // ───────── 사람 조종 ─────────
         /// <summary>봇의 몸을 넘겨받는다(난입). 놓으면 다시 봇이 이어받는다.</summary>
         public void Possess(int unitId) { Units[unitId].Controlled = true; }
-        public void Release(int unitId) { Units[unitId].Controlled = false; }
+        public void Release(int unitId) { DropCarried(Units[unitId]); Units[unitId].Controlled = false; }
         public void SetInput(int unitId, PlayerInput input) { Units[unitId].Input = input; }
 
         // ───────── 한 틱 ─────────
@@ -311,33 +311,6 @@ namespace Supplyline.Sim
             {
                 u.Stuck = u.WantMove && Vec2.DistSq(u.Pos, u.ProgressPos) < 2.25f;
                 u.ProgressPos = u.Pos; u.ProgressAt = Time;
-            }
-        }
-
-        void UpdatePlayer(Unit u, float dt)
-        {
-            var mv = u.Input.Move;
-            if (mv.LengthSq > 1) mv = mv.Normalized;
-            if (mv.LengthSq > 0.01f) Step(u, mv.Normalized, dt * MathF.Min(1, mv.Length));
-            int maxAmmo = MaxAmmo(u.Role);
-            if (u.Ammo < maxAmmo / 2) TryRefill(u);
-            if (!u.Input.Fire || u.Ammo <= 0 || Time < u.NextShot) return;
-            // 조준점 가까이에 있는 적을 맞힌다
-            int best = -1; float bd = 9f;
-            var g = grid[1 - u.Team][GridIndex(u.Input.Aim)];
-            for (int k = 0; k < g.Count; k++)
-            {
-                float d = Vec2.DistSq(Units[g[k]].Pos, u.Input.Aim);
-                if (d < bd) { bd = d; best = g[k]; }
-            }
-            if (best >= 0 && Vec2.Dist(u.Pos, Units[best].Pos) <= WeaponRange(u) && Terrain.Los(u.Pos, Units[best].Pos))
-            {
-                u.Target = best; Fire(u, Units[best]);
-            }
-            else
-            {
-                u.Ammo--; u.NextShot = Time + 1.3f; u.LastFired = Time;
-                Events.Add(new SimEvent { Kind = EventKind.Shot, A = u.Pos, B = u.Input.Aim, Team = u.Team });
             }
         }
 

@@ -26,6 +26,16 @@ namespace Supplyline.View
         public static bool Restart() { return Down(UnityEngine.InputSystem.Key.R); }
         public static bool Faster() { return Down(UnityEngine.InputSystem.Key.Equals); }
         public static bool Slower() { return Down(UnityEngine.InputSystem.Key.Minus); }
+        public static bool Use() { return Down(UnityEngine.InputSystem.Key.E); }
+        public static bool Work() { return Key(UnityEngine.InputSystem.Key.Q); }
+        public static int Equip()
+        {
+            if (Down(UnityEngine.InputSystem.Key.Digit1)) return 1;
+            if (Down(UnityEngine.InputSystem.Key.Digit2)) return 2;
+            if (Down(UnityEngine.InputSystem.Key.Digit3)) return 3;
+            if (Down(UnityEngine.InputSystem.Key.Digit4)) return 4;
+            return 0;
+        }
 #else
         public static Vector2 Move()
         {
@@ -41,6 +51,16 @@ namespace Supplyline.View
         public static bool Restart() { return Input.GetKeyDown(KeyCode.R); }
         public static bool Faster() { return Input.GetKeyDown(KeyCode.Equals); }
         public static bool Slower() { return Input.GetKeyDown(KeyCode.Minus); }
+        public static bool Use() { return Input.GetKeyDown(KeyCode.E); }
+        public static bool Work() { return Input.GetKey(KeyCode.Q); }
+        public static int Equip()
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha1)) return 1;
+            if (Input.GetKeyDown(KeyCode.Alpha2)) return 2;
+            if (Input.GetKeyDown(KeyCode.Alpha3)) return 3;
+            if (Input.GetKeyDown(KeyCode.Alpha4)) return 4;
+            return 0;
+        }
 #endif
     }
 }

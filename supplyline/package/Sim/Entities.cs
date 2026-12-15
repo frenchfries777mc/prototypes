@@ -12,6 +12,7 @@ namespace Supplyline.Sim
         public Vec2 Move;   // 길이 0~1
         public Vec2 Aim;    // 조준한 지점(월드 좌표)
         public bool Fire;
+        public bool Work;   // 누르고 있는 동안 작업(참호 파기)
     }
 
     public sealed class Unit

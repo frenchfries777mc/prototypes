@@ -98,7 +98,22 @@ namespace Supplyline.View
             Vector2 mv = GameInput.Move();
             Vec2 aim = AimPoint();
             if (!spectate)
-                sim.SetInput(unitId, new PlayerInput { Move = new Vec2(mv.x, mv.y), Aim = aim, Fire = GameInput.Fire() });
+            {
+                // E: 상황에 맞는 행동(업기·후송·탈것 넘겨받기·싣기·내리기·복구), 1~4: 거점에서 장비 교체
+                if (GameInput.Use())
+                {
+                    PlayerAction done;
+                    unitId = sim.Use(unitId, out done);
+                    if (done != PlayerAction.None) Notice(Hud.Done(done));
+                }
+                int eq = GameInput.Equip();
+                if (eq > 0)
+                {
+                    Role r = eq == 1 ? Role.Rifle : eq == 2 ? Role.Mg : eq == 3 ? Role.Medic : Role.Engineer;
+                    Notice(sim.Equip(unitId, r) ? "장비를 바꿔 들었다" : "장비는 아군 거점 깃발 옆에서만 바꿀 수 있다");
+                }
+                sim.SetInput(unitId, new PlayerInput { Move = new Vec2(mv.x, mv.y), Aim = aim, Fire = GameInput.Fire(), Work = GameInput.Work() });
+            }
 
             acc += Time.deltaTime * speed;
             float dt = sim.Cfg.Dt;
@@ -152,8 +167,11 @@ namespace Supplyline.View
             unitView.Highlight = spectate ? -1 : unitId;
             unitView.Render(alpha);
             fxView.Render(Time.time, cam.transform.right);
-            hud.Render(sim, unitId, spectate, speed);
+            hud.Render(sim, unitId, spectate, speed, Time.time < noticeUntil ? notice : null);
         }
+
+        string notice; float noticeUntil;
+        void Notice(string text) { notice = text; noticeUntil = Time.time + 2.5f; }
 
         Vec2 AimPoint()
         {
@@ -172,7 +190,7 @@ namespace Supplyline.View
             for (int i = 0; i < sim.Cfg.UnitsPerTeam; i++)
             {
                 var u = sim.Units[i];
-                if (i == unitId || u.State != UState.Alive || (u.Role != Role.Rifle && u.Role != Role.Mg)) continue;
+                if (i == unitId || u.State != UState.Alive) continue;
                 float d = Vec2.DistSq(u.Pos, cur.Pos);
                 if (d < bd) { bd = d; best = i; }
             }

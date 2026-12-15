@@ -116,4 +116,60 @@ public class SimTests
         Assert.True(sim.Winner >= 0, "판이 끝나지 않았다");
         Assert.InRange(sim.Time / 60f, 15f, 45f);
     }
+
+    [Fact]
+    public void PlayerCanDoEveryJob()
+    {
+        var sim = new Simulation(3);
+        int hq = Simulation.HqSector(0);
+        // 걸어 다니는 병사 하나를 본영에 세운다
+        Unit u = null;
+        foreach (var x in sim.Units) if (x.Team == 0 && x.Role == Role.Rifle) { u = x; break; }
+        sim.Possess(u.Id);
+        u.Pos = sim.Point(hq);
+
+        // 장비 교체: 삽을 들고 참호를 판다
+        Assert.True(sim.Equip(u.Id, Role.Engineer));
+        u.Pos = sim.Point(hq) + new Vec2(12, 12);
+        int cell = sim.Terrain.IndexAt(u.Pos);
+        sim.Terrain.Material[cell] = (byte)Mat.Grass;
+        sim.SetInput(u.Id, new PlayerInput { Work = true });
+        sim.Tick();
+        Assert.True(sim.Terrain.Trench[cell] > 0);
+        sim.SetInput(u.Id, new PlayerInput());
+
+        // 부상자를 업어 거점에서 후송한다
+        Unit w = null;
+        foreach (var x in sim.Units) if (x.Team == 0 && x.Id != u.Id && x.Role == Role.Rifle) { w = x; break; }
+        w.State = UState.Downed; w.BleedAt = sim.Time + 60; w.Pos = u.Pos;
+        PlayerAction done;
+        sim.Use(u.Id, out done);
+        Assert.Equal(PlayerAction.PickUp, done);
+        u.Pos = sim.Point(hq);
+        int evac = sim.Teams[0].Evacuated;
+        sim.Use(u.Id, out done);
+        Assert.Equal(PlayerAction.Evacuate, done);
+        Assert.Equal(UState.Alive, w.State);
+        Assert.Equal(evac + 1, sim.Teams[0].Evacuated);
+
+        // 트럭을 넘겨받아 싣고, 전선 거점에 내린다
+        Unit truck = null;
+        foreach (var x in sim.Units) if (x.Team == 0 && x.Role == Role.Truck) { truck = x; break; }
+        truck.Pos = u.Pos + new Vec2(3, 0); truck.Cargo = 0;
+        int id = sim.Use(u.Id, out done);
+        Assert.Equal(PlayerAction.Board, done);
+        Assert.Equal(truck.Id, id);
+        Assert.False(u.Controlled);
+        sim.Use(id, out done);
+        Assert.Equal(PlayerAction.Load, done);
+        Assert.True(truck.Cargo > 0);
+        int fob = -1;
+        for (int s2 = 0; s2 < sim.Sectors.Length; s2++) if (s2 != hq && sim.Sectors[s2].Owner == 0) { fob = s2; break; }
+        Assert.True(fob >= 0);
+        truck.Pos = sim.Point(fob);
+        float before = sim.Sectors[fob].Stock, cargo = truck.Cargo;
+        sim.Use(id, out done);
+        Assert.Equal(PlayerAction.Unload, done);
+        Assert.Equal(before + cargo, sim.Sectors[fob].Stock, 3);
+    }
 }
