@@ -50,69 +50,158 @@ namespace Supplyline.View
             return new Vector3(p.x, terrain.HeightAt(new Vec2(p.x, p.y)), p.y);
         }
 
+        public float Zoom = 70f;
+
+        static readonly Color32 UniformA = Lin(0.31f, 0.37f, 0.45f), UniformB = Lin(0.50f, 0.42f, 0.27f);
+        static readonly Color32 Skin = Lin(0.82f, 0.64f, 0.50f), Boots = Lin(0.12f, 0.10f, 0.09f), Canvas = Lin(0.40f, 0.42f, 0.30f);
+        static readonly Color32 Tyre = Lin(0.07f, 0.07f, 0.07f), Sandbag = Lin(0.60f, 0.54f, 0.40f), Crate = Lin(0.50f, 0.38f, 0.22f);
+
+        void Soldier(Unit u, int id, Vector3 p, Vector3 r, Vector3 f, bool moving, float time)
+        {
+            Color32 team = u.Team == 0 ? Blue : Orange, cloth = u.Team == 0 ? UniformA : UniformB;
+            const float k = 1.3f;   // 멀리서도 읽히도록 실제보다 조금 크게
+            float swing = moving ? Mathf.Sin(time * 11f + id) * 0.24f * k : 0f;
+            // 다리(걸을 때 앞뒤로 엇갈린다)
+            mb.Box(p + r * 0.15f * k + f * swing, r, f, 0.12f * k, 0.13f * k, 0.82f * k, Boots);
+            mb.Box(p - r * 0.15f * k - f * swing, r, f, 0.12f * k, 0.13f * k, 0.82f * k, Boots);
+            // 몸통, 어깨띠(진영색), 머리, 철모(진영색)
+            mb.Box(p + Vector3.up * 0.78f * k, r, f, 0.30f * k, 0.17f * k, 0.52f * k, cloth);
+            mb.Box(p + Vector3.up * 1.30f * k, r, f, 0.34f * k, 0.19f * k, 0.14f * k, team);
+            mb.Box(p + Vector3.up * 1.44f * k, r, f, 0.12f * k, 0.12f * k, 0.20f * k, Skin);
+            Color32 helm = u.Role == Role.Medic ? White : (u.Role == Role.Engineer ? Yellow : team);
+            mb.Box(p + Vector3.up * 1.62f * k, r, f, 0.19f * k, 0.20f * k, 0.13f * k, helm);
+            // 들고 있는 것이 곧 역할
+            switch (u.Role)
+            {
+                case Role.Mg:
+                    mb.Box(p + f * 0.55f * k + Vector3.up * 0.95f * k, r, f, 0.07f * k, 0.75f * k, 0.13f * k, Steel);
+                    mb.Box(p - f * 0.28f * k + Vector3.up * 0.80f * k, r, f, 0.22f * k, 0.12f * k, 0.36f * k, Steel);
+                    break;
+                case Role.Medic:
+                    mb.Box(p - f * 0.28f * k + Vector3.up * 0.82f * k, r, f, 0.20f * k, 0.10f * k, 0.32f * k, White);
+                    break;
+                case Role.Engineer:
+                    mb.Box(p - f * 0.26f * k + Vector3.up * 0.70f * k, r, f, 0.05f * k, 0.05f * k, 0.95f * k, Wood);
+                    break;
+                default:
+                    mb.Box(p + r * 0.30f * k + f * 0.32f * k + Vector3.up * 1.02f * k, r, f, 0.04f * k, 0.52f * k, 0.07f * k, Wood);
+                    break;
+            }
+            if (u.Carrying >= 0) mb.Box(p - f * 1.1f * k + Vector3.up * 0.7f, r, f, 0.35f, 0.9f, 0.3f, White);
+            if (id == Highlight)
+            {
+                // 내 병사 표시: 발밑의 흰 테두리와 머리 위 표식
+                float w = 0.9f * k, th = 0.08f * k;
+                mb.Box(p + f * w, r, f, w, th, 0.06f, White); mb.Box(p - f * w, r, f, w, th, 0.06f, White);
+                mb.Box(p + r * w, r, f, th, w, 0.06f, White); mb.Box(p - r * w, r, f, th, w, 0.06f, White);
+                mb.Box(p + Vector3.up * 2.5f * k, r, f, 0.12f * k, 0.12f * k, 0.3f * k, White);
+            }
+        }
+
         public void Render(float alpha)
         {
             mb.Clear();
+            float time = Time.time;
+            bool far = Zoom > 260f;                 // 멀리서는 기호처럼 단순하게, 대신 크게
+            float mark = Mathf.Clamp(Zoom / 110f, 1f, 6f);
             for (int i = 0; i < sim.Units.Length; i++)
             {
                 var u = sim.Units[i];
                 if (u.State == UState.Dead || u.CarriedBy >= 0) continue;
                 Vector3 p = WorldPos(i, alpha);
-                Color32 team = u.Team == 0 ? Blue : Orange, body = u.Team == 0 ? BodyA : BodyB;
+                Color32 team = u.Team == 0 ? Blue : Orange, cloth = u.Team == 0 ? UniformA : UniformB;
                 Vector3 f = new Vector3(u.Facing.X, 0, u.Facing.Y);
                 if (f.sqrMagnitude < 0.01f) f = new Vector3(Simulation.Dir(u.Team), 0, 0);
                 f.Normalize();
                 Vector3 r = new Vector3(f.z, 0, -f.x);
+                bool moving = (new Vector2(u.Pos.X, u.Pos.Y) - prev[i]).sqrMagnitude > 0.0004f;
 
+                if (far)
+                {
+                    float w = (u.Role == Role.Truck ? 1.4f : 0.8f) * mark;
+                    mb.Box(p, Vector3.right, Vector3.forward, w, w, u.State == UState.Downed ? 0.4f : 1.6f * mark, u.State == UState.Downed ? White : team);
+                    continue;
+                }
                 if (u.State == UState.Downed)
                 {
-                    mb.Box(p, r, f, 0.45f, 0.95f, 0.4f, body);
-                    mb.Box(p + f * 0.8f + Vector3.up * 0.1f, r, f, 0.3f, 0.3f, 0.45f, White);
+                    mb.Box(p, r, f, 0.36f, 1.05f, 0.34f, cloth);
+                    mb.Box(p + f * 1.2f, r, f, 0.2f, 0.2f, 0.3f, Skin);
+                    mb.Box(p + Vector3.up * 0.34f, r, f, 0.38f, 0.25f, 0.06f, White);
                     continue;
                 }
                 switch (u.Role)
                 {
                     case Role.Truck:
-                        mb.Box(p, r, f, 1.3f, 3.0f, 1.3f, Steel);
-                        mb.Box(p + Vector3.up * 1.3f - f * 0.7f, r, f, 1.25f, 2.1f, 1.1f, u.Cargo > 0 ? Wood : body);
-                        mb.Box(p + Vector3.up * 1.3f + f * 2.1f, r, f, 1.2f, 0.8f, 0.9f, team);
+                        mb.Box(p + Vector3.up * 0.55f, r, f, 1.05f, 2.9f, 0.4f, Steel);
+                        for (int wx = -1; wx <= 1; wx += 2)
+                        for (int wz = -1; wz <= 1; wz += 2)
+                            mb.Box(p + r * wx * 1.05f + f * wz * 1.9f, r, f, 0.22f, 0.5f, 1.0f, Tyre);
+                        mb.Box(p + Vector3.up * 0.95f + f * 2.0f, r, f, 1.0f, 0.85f, 1.35f, cloth);
+                        mb.Box(p + Vector3.up * 2.30f + f * 2.0f, r, f, 0.6f, 0.5f, 0.08f, team);
+                        if (u.Cargo > 0) mb.Box(p + Vector3.up * 0.95f - f * 0.95f, r, f, 1.08f, 1.9f, 1.55f, Canvas);
+                        else
+                        {
+                            mb.Box(p + Vector3.up * 0.95f - f * 0.95f + r * 1.0f, r, f, 0.07f, 1.9f, 0.55f, Wood);
+                            mb.Box(p + Vector3.up * 0.95f - f * 0.95f - r * 1.0f, r, f, 0.07f, 1.9f, 0.55f, Wood);
+                            mb.Box(p + Vector3.up * 0.95f - f * 2.8f, r, f, 1.0f, 0.07f, 0.55f, Wood);
+                        }
                         break;
                     case Role.Mortar:
                     case Role.Siege:
                         float k = u.Role == Role.Siege ? 1.7f : 1f;
-                        mb.Box(p, r, f, 0.7f * k, 1.2f * k, 0.6f * k, Steel);
-                        mb.Box(p + Vector3.up * 0.6f * k + f * 0.6f * k, r, f, 0.18f * k, 1.1f * k, 0.3f * k, Steel);
-                        mb.Box(p - f * 1.4f * k, r, f, 0.45f, 0.45f, 1.5f, body);
-                        mb.Box(p - f * 1.4f * k + Vector3.up * 1.5f, r, f, 0.5f, 0.5f, 0.45f, team);
+                        mb.Box(p + r * 0.75f * k, r, f, 0.12f * k, 0.5f * k, 1.0f * k, Tyre);
+                        mb.Box(p - r * 0.75f * k, r, f, 0.12f * k, 0.5f * k, 1.0f * k, Tyre);
+                        mb.Box(p + Vector3.up * 0.45f * k, r, f, 0.6f * k, 0.9f * k, 0.3f * k, Steel);
+                        mb.Box(p + Vector3.up * 0.75f * k + f * 0.9f * k, r, f, 0.14f * k, 1.3f * k, 0.26f * k, Steel);
+                        mb.Box(p + Vector3.up * 0.3f * k + f * 0.25f * k, r, f, 0.85f * k, 0.05f * k, 0.95f * k, cloth);
+                        Soldier(u, i, p - f * 1.7f * k, r, f, moving, time);
                         break;
                     default:
-                        float w = i == Highlight ? 0.6f : 0.48f;
-                        mb.Box(p, r, f, w, w, 1.5f, body);
-                        Color32 helm = u.Role == Role.Medic ? White : (u.Role == Role.Engineer ? Yellow : team);
-                        mb.Box(p + Vector3.up * 1.5f, r, f, w + 0.08f, w + 0.08f, 0.5f, team);
-                        if (u.Role == Role.Medic || u.Role == Role.Engineer)
-                            mb.Box(p + Vector3.up * 2.0f, r, f, 0.25f, 0.25f, 0.15f, helm);
-                        if (u.Role == Role.Mg) mb.Box(p + f * 0.6f + Vector3.up * 0.9f, r, f, 0.12f, 0.9f, 0.2f, Steel);
-                        else if (u.Role == Role.Rifle) mb.Box(p + f * 0.5f + r * 0.4f + Vector3.up * 1.0f, r, f, 0.07f, 0.7f, 0.12f, Steel);
-                        if (u.Carrying >= 0) mb.Box(p - f * 1.2f + Vector3.up * 0.6f, r, f, 0.4f, 0.9f, 0.35f, White);
-                        if (i == Highlight) mb.Box(p + Vector3.up * 2.6f, r, f, 0.2f, 0.2f, 0.5f, White);
+                        Soldier(u, i, p, r, f, moving, time);
                         break;
                 }
             }
 
-            // 거점 깃발: 점령 진행도만큼 깃발이 오르내린다
+            // 거점: 깃대와 깃발(점령 진행도만큼 오르내린다), 천막, 모래주머니, 쌓인 보급 상자
             for (int s = 0; s < sim.Sectors.Length; s++)
             {
                 var ss = sim.Sectors[s];
                 var sp = sim.Point(s);
                 Vector3 p = new Vector3(sp.X, terrain.HeightAt(sp), sp.Y);
-                float poleH = ss.IsHq ? 16f : 11f;
+                float poleH = (ss.IsHq ? 16f : 11f) * (far ? mark * 0.6f : 1f);
                 Color32 col = ss.Owner == 0 ? Blue : (ss.Owner == 1 ? Orange : Neutral);
-                mb.Box(p, Vector3.right, Vector3.forward, 0.25f, 0.25f, poleH, Steel);
+                mb.Box(p, Vector3.right, Vector3.forward, 0.2f, 0.2f, poleH, Steel);
                 float raise = ss.IsHq ? Mathf.Clamp01(ss.HqHp / sim.Cfg.HqHp) : Mathf.Abs(ss.Capture);
-                mb.Box(p + Vector3.up * (2f + (poleH - 5f) * raise) + Vector3.right * 2f, Vector3.right, Vector3.forward, 2f, 0.12f, 2.4f, col);
-                if (ss.IsHq) mb.Box(p + Vector3.forward * 6f, Vector3.right, Vector3.forward, 7f, 4f, 4f, Wood);
-                else if (ss.Owner >= 0) mb.Box(p + Vector3.forward * 5f, Vector3.right, Vector3.forward, 3f, 2f, Mathf.Clamp(ss.Stock / 60f, 0.2f, 4f), Wood);
+                float fw = far ? 2f * mark : 2f;
+                mb.Box(p + Vector3.up * (2f + (poleH - 5f) * raise) + Vector3.right * fw, Vector3.right, Vector3.forward, fw, 0.1f, far ? 2.4f * mark * 0.6f : 2.4f, col);
+                if (far) continue;
+                if (ss.IsHq)
+                {
+                    mb.Box(p + Vector3.forward * 7f, Vector3.right, Vector3.forward, 7f, 4f, 3.6f, Sandbag);
+                    mb.Box(p + Vector3.forward * 7f + Vector3.up * 3.6f, Vector3.right, Vector3.forward, 7.4f, 4.4f, 0.5f, Canvas);
+                }
+                else if (ss.Owner >= 0)
+                {
+                    mb.Cone(p + new Vector3(-6f, 0, 4f), 3.2f, 3.0f, 4, Canvas);
+                }
+                if (ss.Owner >= 0)
+                {
+                    // 모래주머니 반원(적 방향)
+                    float baseAng = ss.Owner == 0 ? 0f : Mathf.PI;
+                    for (int kk = -3; kk <= 3; kk++)
+                    {
+                        float a = baseAng + kk * 0.33f;
+                        Vector3 d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                        mb.Box(p + d * 9f, new Vector3(d.z, 0, -d.x), d, 1.5f, 0.45f, 0.9f, Sandbag);
+                    }
+                    // 비축 상자: 거점에 쌓인 양이 그대로 보인다
+                    int crates = Mathf.Clamp((int)(ss.Stock / 25f), 0, 24);
+                    for (int c = 0; c < crates; c++)
+                    {
+                        int layer = c / 8, slot = c % 8;
+                        mb.Box(p + new Vector3(3f + (slot % 4) * 1.3f, layer * 1.0f, -6f + (slot / 4) * 1.3f), Vector3.right, Vector3.forward, 0.55f, 0.55f, 0.95f, Crate);
+                    }
+                }
             }
 
             mb.Apply(mesh);

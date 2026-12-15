@@ -1,7 +1,7 @@
 {
   "name": "Supplyline.View",
   "rootNamespace": "Supplyline.View",
-  "references": ["Supplyline.Sim", "Unity.InputSystem", "UnityEngine.UI"],
+  "references": ["Supplyline.Sim", "Unity.InputSystem", "UnityEngine.UI", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

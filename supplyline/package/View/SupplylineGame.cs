@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Supplyline.Sim;
 
 namespace Supplyline.View
@@ -23,7 +25,8 @@ namespace Supplyline.View
         Hud hud;
         GameObject world;
         Camera cam;
-        Material lit, fx;
+        Material lit, units, fx;
+        float shadowZoom = -1f;
 
         float acc, speed = 1f, zoom = 70f;
         int unitId;
@@ -35,7 +38,13 @@ namespace Supplyline.View
         {
             Application.targetFrameRate = 120;
             lit = new Material(Shader.Find("Supplyline/VertexColorLit"));
+            units = new Material(Shader.Find("Supplyline/VertexColorLit"));
+            units.SetFloat("_Detail", 0f);   // 병사·차량에는 지면 잔무늬를 입히지 않는다
             fx = new Material(Shader.Find("Supplyline/VertexColorFx"));
+            // 멀리 볼수록 옅어지는 대기 안개
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.68f, 0.74f, 0.80f);
             cam = Camera.main;
             if (cam == null) cam = new GameObject("Camera").AddComponent<Camera>();
             cam.orthographic = false; cam.fieldOfView = 30f; cam.nearClipPlane = 1f; cam.farClipPlane = 4000f;
@@ -43,7 +52,14 @@ namespace Supplyline.View
             {
                 var sun = new GameObject("Sun").AddComponent<Light>();
                 sun.type = LightType.Directional;
-                sun.transform.rotation = Quaternion.Euler(48f, 35f, 0f);
+                sun.transform.rotation = Quaternion.Euler(42f, 35f, 0f);
+                sun.shadows = LightShadows.Soft;
+            }
+            else
+            {
+                // 낮은 해가 긴 그림자를 드리워 높낮이가 읽히게 한다
+                RenderSettings.sun.transform.rotation = Quaternion.Euler(42f, 35f, 0f);
+                RenderSettings.sun.shadows = LightShadows.Soft;
             }
             hud = new Hud();
             NewMatch((uint)Random.Range(1, 1000000));
@@ -56,7 +72,7 @@ namespace Supplyline.View
             world = new GameObject("World (seed " + seed + ")");
             sim = new Simulation(seed);
             terrainView = new TerrainView(sim.Terrain, world.transform, lit);
-            unitView = new UnitView(sim, terrainView, world.transform, lit);
+            unitView = new UnitView(sim, terrainView, world.transform, units);
             fxView = new FxView(terrainView, world.transform, fx);
             acc = 0; spectate = false;
             // 청군 소총수 한 명의 몸을 넘겨받아 시작한다
@@ -116,7 +132,23 @@ namespace Supplyline.View
             Quaternion rot = Quaternion.Euler(60f, 0f, 0f);
             cam.transform.SetPositionAndRotation(focus - rot * Vector3.forward * (zoom * 2.2f), rot);
 
+            // 카메라가 멀어지면 그림자와 안개 범위도 따라 넓힌다
+            float camDist = zoom * 2.2f;
+            RenderSettings.fogStartDistance = camDist * 1.15f;
+            RenderSettings.fogEndDistance = camDist * 4.5f;
+            if (Mathf.Abs(zoom - shadowZoom) > zoom * 0.1f)
+            {
+                shadowZoom = zoom;
+                var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                if (urp != null)
+                {
+                    urp.shadowDistance = Mathf.Min(camDist * 1.9f, 700f);   // 너무 넓히면 그림자가 뭉개진다
+                    urp.shadowCascadeCount = 4;
+                }
+            }
+
             terrainView.Update(8);
+            unitView.Zoom = zoom;
             unitView.Highlight = spectate ? -1 : unitId;
             unitView.Render(alpha);
             fxView.Render(Time.time, cam.transform.right);
