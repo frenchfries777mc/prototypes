@@ -11,6 +11,9 @@ namespace Supplyline.View
     /// 화면 후처리(빛 번짐, ACES 색 곡선, 위아래가 흐린 틸트시프트, 가장자리 어둡게)를 한곳에서 정한다.
     /// 값을 바꿔 보고 싶으면 이 파일의 숫자만 고치면 된다.
     /// </summary>
+    /// <summary>판마다 다른 시간대. 낮은 늦은 오후, 해 질 녘은 아주 낮은 주황 해, 밤은 푸른 달빛과 조명탄.</summary>
+    public enum DayTime { Day, Dusk, Night }
+
     public sealed class Look
     {
         // 해: 화면 왼쪽 위에서 비춰 그림자가 오른쪽 아래로 길게 눕는다(카메라는 +Z 를 본다)
@@ -37,6 +40,19 @@ namespace Supplyline.View
         readonly Camera cam;
         readonly Transform tiltQuad;
         float bloomThreshold = 1.1f;
+        /// <summary>지금 철과 시간대의 안개·배경 색. SupplylineGame 이 매 프레임 RenderSettings.fogColor 에 넣는다.</summary>
+        public Color FogColor = FogClear;
+        public DayTime Daytime { get; private set; }
+
+        /// <summary>시드로 시간대를 고른다: 낮 반, 해 질 녘 3할, 밤 2할.</summary>
+        public static DayTime PickTime(uint seed)
+        {
+            uint h = seed * 0x9E3779B1u; h ^= h >> 15; h *= 0x85EBCA77u; h ^= h >> 13;
+            float r = (h & 0xFFFF) / 65536f;
+            return r < 0.50f ? DayTime.Day : r < 0.80f ? DayTime.Dusk : DayTime.Night;
+        }
+
+        public static string TimeName(DayTime t) { return t == DayTime.Dusk ? "해 질 녘" : t == DayTime.Night ? "밤" : "낮"; }
 
         public Look(Camera cam)
         {
@@ -136,8 +152,9 @@ namespace Supplyline.View
         /// 철마다 빛을 바꾼다. 우기: 구름 낀 하늘이라 해가 약하고 그림자가 옅으며 빛이 차고 축축하다.
         /// 혹한: 희고 차가운 해, 푸른 하늘빛. 안개: 해가 흐릿하고 그림자가 거의 없으며 색이 바랜다. 건기는 처음 값 그대로.
         /// </summary>
-        public void SetSeason(Season season)
+        public void SetSeason(Season season, DayTime time = DayTime.Day)
         {
+            Daytime = time;
             Color sunC = SunColor; float sunI = SunIntensity, shadow = 0.82f, sat = 8f, contrast = 6f, exposure = 0f;
             Vector4 sky = Sky, ground = Ground, tint = Tint; Color filter = new Color(1.00f, 0.98f, 0.95f), bloomT = new Color(1.00f, 0.86f, 0.66f), vigC = new Color(0.30f, 0.15f, 0.04f);
             float wet = 0f;
@@ -162,7 +179,38 @@ namespace Supplyline.View
                     sat = -10f; contrast = 2f; filter = new Color(0.98f, 0.98f, 0.97f); vigC = new Color(0.20f, 0.18f, 0.15f);
                     break;
             }
+            Color fog = season == Season.Frost ? FogFrost : season == Season.Fog ? FogMist : FogClear;
+            Quaternion rot = SunRot;
+            float night = 0f, bloomI = 1.05f, bloomTh = season == Season.Frost ? 1.45f : bloomThreshold, vigI = 0.30f;
+            switch (time)
+            {
+                case DayTime.Dusk:
+                    // 해 질 녘: 지평선 가까운 해가 주황으로 비춰 그림자가 아주 길고, 하늘빛은 보랏빛, 그늘은 푸르다
+                    rot = Quaternion.Euler(17f, 122f, 0f);
+                    sunC = new Color(sunC.r * 1.00f, sunC.g * 0.80f, sunC.b * 0.60f); sunI *= 1.85f; shadow = Mathf.Min(0.90f, shadow + 0.06f);
+                    sky = new Vector4(sky.x * 0.80f + 0.01f, sky.y * 0.72f, sky.z * 0.90f + 0.03f, 0f);
+                    ground = new Vector4(ground.x * 1.10f, ground.y * 0.85f, ground.z * 0.70f, 0f);
+                    filter = new Color(filter.r * 1.02f, filter.g * 0.98f, filter.b * 0.95f); sat += 2f; contrast += 4f;
+                    bloomT = new Color(1.00f, 0.78f, 0.56f); vigC = new Color(0.22f, 0.10f, 0.10f); vigI = 0.36f;
+                    fog = new Color(fog.r * 0.95f, fog.g * 0.74f, fog.b * 0.66f);
+                    night = 0.35f; bloomTh = Mathf.Min(bloomTh, 1.0f); bloomI = 1.15f;
+                    break;
+                case DayTime.Night:
+                    // 밤: 높이 뜬 달의 차고 푸른 빛. 그림자는 옅고, 불·예광탄·조명탄·창문 불빛이 크게 번진다
+                    rot = Quaternion.Euler(55f, 150f, 0f);
+                    sunC = new Color(0.58f, 0.72f, 1.00f); sunI = season == Season.Rain || season == Season.Fog ? 0.24f : 0.34f; shadow = 0.55f;
+                    sky = new Vector4(0.035f, 0.050f, 0.100f, 0f); ground = new Vector4(0.015f, 0.016f, 0.024f, 0f);
+                    tint = new Vector4(0.90f, 0.98f, 1.14f, 0f); filter = new Color(0.72f, 0.86f, 1.15f);
+                    sat = -24f; contrast += 8f; exposure += 0.35f;
+                    bloomT = new Color(1.00f, 0.80f, 0.60f); vigC = new Color(0.02f, 0.03f, 0.07f); vigI = 0.44f;
+                    fog = season == Season.Frost ? new Color(0.16f, 0.19f, 0.26f) : new Color(0.08f, 0.10f, 0.16f);
+                    night = 1f; bloomTh = 0.85f; bloomI = 1.45f;
+                    break;
+            }
+            sun.transform.rotation = rot;
+            FogColor = fog;
             sun.color = sunC; sun.intensity = sunI; sun.shadowStrength = shadow;
+            Shader.SetGlobalFloat("_SlNight", night);   // 밤엔 창문 몇 곳에 불이 켜진다
             Shader.SetGlobalVector("_SlSky", sky);
             Shader.SetGlobalVector("_SlGround", ground);
             Shader.SetGlobalVector("_SlTint", tint);
@@ -170,8 +218,9 @@ namespace Supplyline.View
             Shader.SetGlobalFloat("_SlSnow", season == Season.Frost ? 1f : 0f);   // 혹한: 눈이 하얗게 덮인다
             color.saturation.Override(sat); color.contrast.Override(contrast); color.postExposure.Override(exposure); color.colorFilter.Override(filter);
             bloom.tint.Override(bloomT);
-            bloom.threshold.Override(season == Season.Frost ? 1.45f : bloomThreshold);   // 햇빛 받은 눈밭이 번져 뿌옇게 되지 않게
-            vig.color.Override(vigC);
+            bloom.threshold.Override(bloomTh);   // 혹한 낮엔 햇빛 받은 눈밭이 번져 뿌옇게 되지 않게 높이고, 밤엔 낮춰 불빛이 번지게
+            bloom.intensity.Override(bloomI);
+            vig.color.Override(vigC); vig.intensity.Override(vigI);
         }
 
         /// <summary>매 프레임: 초점을 카메라에서 화면 가운데 땅까지의 거리에 맞춘다. 멀리 볼수록 흐림이 저절로 줄어든다.</summary>

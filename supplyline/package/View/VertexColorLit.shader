@@ -29,6 +29,7 @@ Shader "Supplyline/VertexColorLit"
         float _SlSat;
         // 비 오는 철(0~1): 땅 전체가 젖고, 웅덩이와 물 위에 빗방울 동그라미가 퍼진다
         float _SlRain;
+        float _SlNight;   // 0 낮, 0.35 해 질 녘, 1 밤: 창문 불빛
         // 혹한(0~1): 평평한 땅·지붕·나뭇잎 위에 눈이 덮인다. 길과 많이 밟힌 땅은 질척한 눈.
         float _SlSnow;
 
@@ -520,7 +521,9 @@ Shader "Supplyline/VertexColorLit"
                 SlLeafClip(i.positionWS, i.normalWS, i.layer);
                 float3 n = normalize(i.normalWS);
                 float ny0 = n.y;
-                float water = saturate(1.0 - i.color.a);
+                // 건물 창유리는 꼭짓점 알파를 0.5 로 표시한다(물은 땅에만 있으므로 물체의 알파는 원래 1)
+                float lampK = (1.0 - step(0.5, i.layer.x)) * step(abs(i.color.a - 0.5), 0.2);
+                float water = saturate(1.0 - i.color.a) * (1.0 - lampK);
                 float2 uv = i.positionWS.xz;
                 float t = _Time.y;
                 float ground = step(0.5, i.layer.x);
@@ -723,6 +726,15 @@ Shader "Supplyline/VertexColorLit"
                     c += float3(1.0, 0.34, 0.06) * glow * 1.8;
                 }
 
+                // 밤: 몇몇 창에 노란 불이 켜져 은은히 일렁인다(블룸이 번지게 HDR 로)
+                if (_SlNight > 0.001 && lampK > 0.5)
+                {
+                    float2 cell = floor(i.positionWS.xz / 3.0) + floor(i.positionWS.y / 2.6) * 17.0;
+                    float on = step(0.42, SlHash(cell));
+                    float flickW = 0.90 + 0.10 * sin(t * 2.7 + SlHash(cell + 3.1) * 40.0);
+                    float3 lampC = lerp(float3(1.00, 0.32, 0.06), float3(1.00, 0.50, 0.16), SlHash(cell + 7.7));
+                    c = lerp(c, lampC * 3.0 * flickW, on * _SlNight);
+                }
                 // 색 보정: 장난감 모형처럼 선명하고 따뜻하게(명암 곡선은 후처리의 ACES 가 맡는다)
                 float lum = dot(c, float3(0.30, 0.59, 0.11));
                 float sat = _SlSat > 0 ? _SlSat : 1.0;

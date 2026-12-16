@@ -23,6 +23,7 @@ namespace Supplyline.View
         public static float Scroll() { return Mouse.current != null ? Mathf.Clamp(Mouse.current.scroll.ReadValue().y, -1f, 1f) : 0f; }
         public static bool ToggleSpectate() { return Down(UnityEngine.InputSystem.Key.Tab); }
         public static bool NextUnit() { return Down(UnityEngine.InputSystem.Key.F); }
+        public static bool CycleTime() { return Down(UnityEngine.InputSystem.Key.F2); }
         public static bool Restart() { return Down(UnityEngine.InputSystem.Key.R); }
         public static bool Faster() { return Down(UnityEngine.InputSystem.Key.Equals); }
         public static bool Slower() { return Down(UnityEngine.InputSystem.Key.Minus); }
@@ -64,6 +65,7 @@ namespace Supplyline.View
         public static bool Work() { return Input.GetKey(KeyCode.Q); }
         public static bool Redeploy() { return Input.GetKeyDown(KeyCode.Space); }
         public static bool ToggleFeel() { return Input.GetKeyDown(KeyCode.F1); }
+        public static bool CycleTime() { return Input.GetKeyDown(KeyCode.F2); }
         public static bool SquadGo() { return Input.GetKeyDown(KeyCode.G); }
         public static bool SquadFollow() { return Input.GetKeyDown(KeyCode.H); }
         public static bool Pause() { return Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P); }

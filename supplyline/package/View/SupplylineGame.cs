@@ -40,6 +40,7 @@ namespace Supplyline.View
         string screen = "menu";    // menu → play ⇄ pause
         Vector3 focus;
         uint seed;
+        DayTime dayTime;
 
         void Start()
         {
@@ -78,7 +79,9 @@ namespace Supplyline.View
             fxView.Contacts = unitView.Contacts;
             fxView.Movers = unitView.Movers;
             fxView.Rainy = sim.Season == Season.Rain; fxView.Snowy = sim.Season == Season.Frost; fxView.Foggy = sim.Season == Season.Fog;
-            look.SetSeason(sim.Season);   // 철마다 해·하늘빛·색감이 바뀐다
+            dayTime = Look.PickTime(seed);
+            look.SetSeason(sim.Season, dayTime);   // 철과 시간대(낮·해 질 녘·밤)마다 해·하늘빛·색감이 바뀐다
+            fxView.Night = dayTime == DayTime.Night; fxView.Dusk = dayTime == DayTime.Dusk;
             acc = 0; spectate = false; downSince = -1f;
             myDowns = myKills = myCaps = myEvac = 0;
             // 가운데 전선에서 적에게 가장 가까운 청군 병사의 몸을 넘겨받아 시작한다
@@ -118,6 +121,14 @@ namespace Supplyline.View
                 if (spectate) sim.Release(unitId); else { sim.Possess(unitId); sim.FormSquad(unitId); }
             }
             if (playing && GameInput.NextUnit() && !spectate) SwitchUnit();
+            if (GameInput.CycleTime() && sim != null)
+            {
+                // F2: 시간대를 낮 → 해 질 녘 → 밤으로 바꿔 본다(그래픽 확인용)
+                dayTime = (DayTime)(((int)dayTime + 1) % 3);
+                look.SetSeason(sim.Season, dayTime);
+                fxView.Night = dayTime == DayTime.Night; fxView.Dusk = dayTime == DayTime.Dusk;
+                Notice("시간대: " + Look.TimeName(dayTime) + " — F2 로 바꾸기");
+            }
             if (GameInput.ToggleFeel())
             {
                 feel.On = !feel.On;
@@ -223,7 +234,7 @@ namespace Supplyline.View
             bool foggy = sim.Season == Season.Fog;
             RenderSettings.fogStartDistance = camDist * (foggy ? 0.9f : 1.15f);
             RenderSettings.fogEndDistance = camDist * (foggy ? 1.9f : 4.5f);
-            RenderSettings.fogColor = sim.Season == Season.Frost ? Look.FogFrost : (foggy ? Look.FogMist : Look.FogClear);
+            RenderSettings.fogColor = look.FogColor;
             cam.backgroundColor = RenderSettings.fogColor;
             look.Update(camDist);
 
@@ -269,6 +280,7 @@ namespace Supplyline.View
             fxView.Render(Time.time, cam.transform.position, cam.transform.rotation, focus);
             feel.Update(GameInput.Pointer(), meU.State == UState.Alive ? meU.Hp : 0f);
             hud.Season = sim.Season == Season.Dry ? "건기 — 불이 잘 번진다" : sim.Season == Season.Rain ? "우기 — 길이 빨리 진창이 된다" : sim.Season == Season.Frost ? "혹한 — 강이 얼었다. 포격으로 깰 수 있다" : "안개 — 시야와 사거리가 짧다";
+            hud.Season += " · " + Look.TimeName(dayTime);
             hud.Redeploy = downSince >= 0 ? Mathf.Max(0f, 3f - (sim.Time - downSince)) : -1f;
             hud.Tally = "내 전과  쓰러뜨림 " + myDowns + " · 사살 " + myKills + " · 점령 " + myCaps + " · 후송 " + myEvac;
             hud.FeelOn = feel.On;

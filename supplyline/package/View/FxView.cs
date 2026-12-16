@@ -287,6 +287,8 @@ namespace Supplyline.View
         public List<UnitView.Mover> Movers;
         /// <summary>계절: 비 오는 철이면 먼지 대신 흙탕이 튀고, 혹한이면 눈가루가 날린다.</summary>
         public bool Rainy, Snowy, Foggy;
+        /// <summary>시간대: 밤엔 조명탄이 뜨고 트럭이 전조등을 켠다. 해 질 녘엔 트럭 전조등만.</summary>
+        public bool Night, Dusk;
         public bool ShowOrder; public Vector3 OrderPoint; public float OrderRadius = 9f;
         /// <summary>지금 살아 있는 입자 수(확인용).</summary>
         public int ParticleCount => parts.Count;
@@ -303,10 +305,74 @@ namespace Supplyline.View
             MoverFx(now, dt);
             BirdStep(now, dt);
             WeatherStep(now, dt);
+            NightStep(now, dt);
             Step(now, dt);
             RenderParticles(now, cr, cu, cf);
             UpdateLights(now);
             RenderFlat(now);
+        }
+
+        // ───── 밤: 조명탄, 트럭 전조등 ─────
+        struct Flare { public Vector3 P; public float Born, Life, Seed; }
+        readonly List<Flare> flares = new List<Flare>();
+        readonly List<Flash> steady = new List<Flash>();   // 이번 프레임에만 켜지는 고른 빛(조명탄, 전조등)
+        float nextFlare;
+
+        /// <summary>
+        /// 밤엔 몇 초마다 전장 위로 낙하산 조명탄이 터져 하얗게 땅을 비추며 천천히 내려온다.
+        /// 트럭은 밤과 해 질 녘에 전조등을 켜서 앞길을 비춘다.
+        /// </summary>
+        void NightStep(float now, float dt)
+        {
+            steady.Clear();
+            if (!Night) flares.Clear();
+            else
+            {
+                if (now >= nextFlare && flares.Count < 3)
+                {
+                    nextFlare = now + Rnd(7f, 13f);
+                    var g = focus + new Vector3(Rnd(-50f, 50f), 0f, Rnd(-15f, 40f));
+                    var p = new Vector3(g.x, GroundY(g) + Rnd(30f, 38f), g.z);
+                    flares.Add(new Flare { P = p, Born = now, Life = Rnd(15f, 19f), Seed = Rnd() * 50f });
+                    Add(new Part { P = p, Born = now, Life = 0.3f, S0 = 2.2f, S1 = 4.5f, Heat = 1f, Add = 1f, Hard = 0.3f, Edge = 0.5f, SoftD = 0.5f, FadeIn = 0.01f, Seed = Rnd() * 50f, C0 = new Color(1f, 0.95f, 0.80f, 1f), C1 = new Color(1f, 0.75f, 0.45f, 0.3f) });
+                }
+                float one = Mathf.Max(dt, 0.008f) * 0.9f;   // 한 프레임만 사는 입자
+                for (int i = flares.Count - 1; i >= 0; i--)
+                {
+                    var f = flares[i];
+                    float age = now - f.Born;
+                    if (age > f.Life || f.P.y < GroundY(f.P) + 3f) { flares.RemoveAt(i); continue; }
+                    // 낙하산에 매달려 바람에 흔들리며 내려온다
+                    f.P += new Vector3(0.9f + Mathf.Sin(age * 0.45f + f.Seed) * 0.6f, -1.5f, Mathf.Cos(age * 0.33f + f.Seed) * 0.5f) * dt;
+                    flares[i] = f;
+                    float k = Mathf.Clamp01(age / 0.5f) * Mathf.Clamp01((f.Life - age) / 2.5f);
+                    float flick = 0.86f + 0.14f * Mathf.Sin(now * 29f + f.Seed) * Mathf.Sin(now * 17.3f + f.Seed * 2f);
+                    steady.Add(new Flash { P = f.P, Col = new Vector3(1f, 0.90f, 0.74f) * 2.0f * k * flick, R = 36f });
+                    Add(new Part { P = f.P, Born = now, Life = one, S0 = 1.3f, S1 = 1.3f, Heat = 1f, Add = 1f, Hard = 0.45f, Edge = 0.5f, SoftD = 0.2f, FadeIn = 0.0005f, Seed = f.Seed, C0 = new Color(1f, 0.97f, 0.88f, k), C1 = new Color(1f, 0.92f, 0.75f, k) });
+                    Add(new Part { P = f.P, Born = now, Life = one, S0 = 5.5f, S1 = 5.5f, Heat = 0.6f, Add = 1f, Hard = 0f, Edge = 0.3f, SoftD = 0.2f, FadeIn = 0.0005f, Seed = f.Seed, C0 = new Color(1f, 0.85f, 0.60f, 0.16f * k * flick), C1 = new Color(1f, 0.85f, 0.60f, 0.16f * k * flick) });
+                    // 하얀 연기 꼬리가 타고 남는다
+                    if (Rnd() < dt * 16f)
+                        Add(new Part { P = f.P + Vector3.up * 0.4f, V = Vector3.up * 0.4f, Born = now, Life = Rnd(3.5f, 5.5f), S0 = 0.6f, S1 = Rnd(2.2f, 3.2f), Drag = 1f, Wind = 1f, Edge = 0.55f, Hard = 0.1f, SoftD = 1f, Seed = Rnd() * 50f, C0 = new Color(0.78f, 0.79f, 0.82f, 0.40f * k), C1 = new Color(0.62f, 0.63f, 0.66f, 0f) });
+                }
+            }
+            if ((Night || Dusk) && Movers != null)
+            {
+                float one = Mathf.Max(dt, 0.008f) * 0.9f;
+                for (int m = 0; m < Movers.Count; m++)
+                {
+                    var v = Movers[m];
+                    if (v.Kind != 1 || Flat2(v.P, focus) > 130f * 130f) continue;
+                    Vector3 f = v.F, r = new Vector3(f.z, 0, -f.x);
+                    float b = Night ? 1f : 0.55f;
+                    for (int sgn = -1; sgn <= 1; sgn += 2)
+                    {
+                        var lamp = v.P + f * 2.75f + r * (0.72f * sgn) + Vector3.up * 1.05f;
+                        Add(new Part { P = lamp, Born = now, Life = one, S0 = 0.32f, S1 = 0.32f, Heat = 1f, Add = 1f, Hard = 0.5f, Edge = 0.5f, SoftD = 0.1f, FadeIn = 0.0005f, Seed = m + sgn, C0 = new Color(1f, 0.93f, 0.75f, b), C1 = new Color(1f, 0.93f, 0.75f, b) });
+                        Add(new Part { P = lamp + f * 0.3f, Born = now, Life = one, S0 = 1.6f, S1 = 1.6f, Heat = 0.5f, Add = 1f, Hard = 0f, Edge = 0.3f, SoftD = 0.1f, FadeIn = 0.0005f, Seed = m - sgn, C0 = new Color(1f, 0.88f, 0.62f, 0.14f * b), C1 = new Color(1f, 0.88f, 0.62f, 0.14f * b) });
+                    }
+                    steady.Add(new Flash { P = v.P + f * 8f + Vector3.up * 1.6f, Col = new Vector3(1f, 0.90f, 0.70f) * 1.7f * b, R = 11f });
+                }
+            }
         }
 
         // ───── 날씨: 빗줄기, 눈송이, 낮게 깔리는 안개 ─────
@@ -803,6 +869,17 @@ namespace Supplyline.View
                 flashScore[slot] = score;
                 flashPos[slot] = new Vector4(f.P.x, f.P.y, f.P.z, f.R);
                 flashCol[slot] = new Vector4(f.Col.x * inten, f.Col.y * inten, f.Col.z * inten, 0);
+            }
+            for (int i = 0; i < steady.Count; i++)
+            {
+                var f = steady[i];
+                float score = f.Col.magnitude * f.R / (1f + Mathf.Sqrt(Flat2(f.P, focus)) / 40f);
+                int slot = -1; float worst = float.MaxValue;
+                for (int k = 0; k < Lights; k++) if (flashScore[k] < worst) { worst = flashScore[k]; slot = k; }
+                if (score <= worst) continue;
+                flashScore[slot] = score;
+                flashPos[slot] = new Vector4(f.P.x, f.P.y, f.P.z, f.R);
+                flashCol[slot] = new Vector4(f.Col.x, f.Col.y, f.Col.z, 0);
             }
             Shader.SetGlobalVectorArray("_SlFlashPos", flashPos);
             Shader.SetGlobalVectorArray("_SlFlashCol", flashCol);

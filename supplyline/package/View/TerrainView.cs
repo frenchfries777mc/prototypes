@@ -1859,6 +1859,7 @@ namespace Supplyline.View
             Color32 ridgeC = Tone(roof, 0.70f).linear, ridgeJ = Tone(roof, 0.55f).linear;
             Color32 wood = new Color(0.30f, 0.21f, 0.14f).linear, woodD = new Color(0.20f, 0.14f, 0.10f).linear;
             Color32 metal = new Color(0.36f, 0.37f, 0.38f).linear, frame = Tone(wall, 1.15f).linear, glass = new Color(0.14f, 0.19f, 0.24f).linear;
+            glass.a = 128;   // 창유리 표시: 밤에 불이 켜진다(VertexColorLit lampK)
             // 우진각이면 용마루가 짧고(양 끝이 처마 폭만큼 들어간다) 끝도 기와 비탈이다
             float rl2 = hip ? Mathf.Max(0.25f, hl - hw) : hl;
             // 지붕 두 면(구멍은 넓은 면에만)
@@ -2257,6 +2258,7 @@ namespace Supplyline.View
             int count = Mathf.Max(1, Mathf.FloorToInt((len - 0.8f) / 2.4f));
             float step = len / count;
             Color32 glass = new Color(0.16f, 0.22f, 0.28f).linear, frame = Tone(wall, 1.12f).linear;
+            glass.a = 128;   // 창유리 표시: 밤에 불이 켜진다(VertexColorLit lampK)
             Color32 shutter = (Hash(seed, 3) > 0.5f ? new Color(0.24f, 0.42f, 0.30f) : new Color(0.46f, 0.30f, 0.18f)).linear;
             bool shutters = Hash(seed, 5) > 0.45f;
             int doorAt = door ? Mathf.Min(count - 1, (int)(Hash(seed, 9) * count)) : -1;
@@ -2298,6 +2300,7 @@ namespace Supplyline.View
             var mid = (a + b) * 0.5f; mid.y = 0;
             Color32 plinth = Tone(wall, 0.58f).linear, band = Tone(wall, 0.80f).linear, light = Tone(wall, 1.08f).linear, pilaster = Tone(wall, 0.74f).linear;
             Color32 glass = new Color(0.14f, 0.19f, 0.24f).linear, frame = Tone(wall, 1.15f).linear, sill = Tone(wall, 0.70f).linear;
+            glass.a = 128;   // 창유리 표시: 밤에 불이 켜진다(VertexColorLit lampK)
             // 굽도리(아래쪽 짙은 띠)
             var o = n * 0.04f;
             mb.Quad(new Vector3(a.x, b0, a.z) + o, new Vector3(a.x, g + 0.55f, a.z) + o, new Vector3(b.x, g + 0.55f, b.z) + o, new Vector3(b.x, b0, b.z) + o, n, plinth);
