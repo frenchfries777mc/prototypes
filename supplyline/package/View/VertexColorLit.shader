@@ -551,6 +551,11 @@ Shader "Supplyline/VertexColorLit"
                 float3 v = normalize(_WorldSpaceCameraPos - i.positionWS);
                 float3 h = normalize(l.direction + v);
                 float nh = saturate(dot(n, h));
+                // 물체(땅·물·잎이 아닌 면): 가장자리에 하늘빛 테두리, 해를 받는 쪽에 은은한 반사광 → 모형이 바닥에서 떠 보인다
+                float objK = (1.0 - ground) * (1.0 - leafK) * (1.0 - wk);
+                float rimF = pow(1.0 - saturate(dot(n, v)), 3.0);
+                c += objK * albedo * _SlSky.rgb * rimF * 1.2 * saturate(n.y * 0.5 + 0.6);
+                c += objK * l.color * pow(nh, 40.0) * 0.08 * sh;
                 c += wk * l.color * (pow(nh, 700.0) * 2.0 + pow(nh, 60.0) * 0.05) * sh;   // 잔물결에 작게 반짝이는 햇빛
                 c += wet * m * l.color * pow(nh, 24.0) * 0.25 * sh;
                 // 물에 비친 하늘

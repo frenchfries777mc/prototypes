@@ -1160,6 +1160,40 @@ namespace Supplyline.View
             mb.Tube(ant + up * 4.5f, ant + new Vector3(1.6f, -0.4f, 1.6f), 0.01f, 0.01f, 3, Lin(0.3f, 0.3f, 0.3f), Lin(0.3f, 0.3f, 0.3f), false);
         }
 
+        /// <summary>
+        /// 거점 소품 자리 찾기: want(거점 기준 위치)에서 시작해 거점을 중심으로 조금씩 돌리고 멀리 밀어 보며,
+        /// 반지름 r 안에 길·물·건물·다리 칸이 없는 첫 자리를 고른다(병사가 다니는 길 위에 천막이 서지 않게).
+        /// 못 찾으면 원래 자리. y 는 그 자리 땅 높이.
+        /// </summary>
+        Vector3 PropSpot(Vector3 p, Vector3 want, float r)
+        {
+            var T = sim.Terrain;
+            bool Clear(Vector3 q)
+            {
+                for (float dz = -r; dz <= r + 0.01f; dz += 1f)
+                    for (float dx = -r; dx <= r + 0.01f; dx += 1f)
+                    {
+                        if (dx * dx + dz * dz > r * r + 0.5f) continue;
+                        var m = (Mat)T.Material[T.CellY(q.z + dz) * T.W + T.CellX(q.x + dx)];
+                        if (m == Mat.Road || m == Mat.Deep || m == Mat.Shallow || m == Mat.Building || m == Mat.Bridge) return false;
+                    }
+                return true;
+            }
+            float[] turns = { 0f, 0.5f, -0.5f, 1.0f, -1.0f, 1.5f, -1.5f, 2.1f, -2.1f, 2.7f, -2.7f };
+            float[] pushes = { 1f, 1.35f, 1.7f };
+            foreach (float k in pushes)
+                foreach (float a in turns)
+                {
+                    var o = Quaternion.AngleAxis(a * Mathf.Rad2Deg, Vector3.up) * new Vector3(want.x, 0, want.z) * k;
+                    var q = p + o;
+                    if (!Clear(q)) continue;
+                    q.y = terrain.HeightAt(new Vec2(q.x, q.z));
+                    return q;
+                }
+            var d = p + new Vector3(want.x, 0, want.z); d.y = terrain.HeightAt(new Vec2(d.x, d.z));
+            return d;
+        }
+
         public void Render(float alpha)
         {
             mb.Clear();
@@ -1231,11 +1265,11 @@ namespace Supplyline.View
                 if (ss.IsHq)
                 {
                     HqBunker(p + Vector3.forward * 7f, s * 17);
-                    Tent(p + new Vector3(ss.Owner == 1 ? -13.5f : -9f, 0, -5f), 2.6f, 2.1f, 2.4f);
+                    Tent(PropSpot(p, new Vector3(ss.Owner == 1 ? -13.5f : -9f, 0, -5f), 3.6f), 2.6f, 2.1f, 2.4f);
                 }
                 else if (ss.Owner >= 0)
                 {
-                    Tent(p + new Vector3(ss.Owner == 1 ? -4.4f : -6f, 0, 4.6f), 2.4f, 2.0f, 2.2f);
+                    Tent(PropSpot(p, new Vector3(ss.Owner == 1 ? -4.4f : -6f, 0, 4.6f), 3.4f), 2.4f, 2.0f, 2.2f);
                 }
                 else AbandonedPost(p, s * 11);
                 if (ss.Owner >= 0)
@@ -1245,9 +1279,11 @@ namespace Supplyline.View
                     // 비축 상자: 거점에 쌓인 양이 그대로 보인다
                     int crates = Mathf.Clamp((int)(ss.Stock / 25f), 0, 24);
                     // 팔레트 하나에 2×2×2 단으로 쌓고, 팔레트는 한 줄로 놓는다. 가득 찬 팔레트 하나는 방수포를 덮었다.
-                    for (int pal = 0; pal * 8 < crates; pal++)
+                    int npal = (crates + 7) / 8;
+                    var stack = npal > 0 ? PropSpot(p, new Vector3(3.4f + (npal - 1) * 1.3f, 0, -6.2f), npal * 1.3f + 0.6f) : p;
+                    for (int pal = 0; pal < npal; pal++)
                     {
-                        var g = p + new Vector3(3.4f + pal * 2.6f, 0, -6.2f + (pal & 1) * 0.3f);
+                        var g = stack + new Vector3((pal - (npal - 1) * 0.5f) * 2.6f, 0, (pal & 1) * 0.3f);
                         g.y = terrain.HeightAt(new Vec2(g.x, g.z));
                         Pallet(g, 1.1f);
                         int here = Mathf.Min(8, crates - pal * 8);

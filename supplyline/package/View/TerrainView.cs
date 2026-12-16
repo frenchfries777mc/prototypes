@@ -28,13 +28,13 @@ namespace Supplyline.View
         // 화면 모양 B: 장난감 모형 같은 선명한 색(시안 B 의 풀·흙길·물·지붕 색에 맞췄다)
         static readonly Color[] MatColor =
         {
-            new Color(0.46f, 0.68f, 0.27f), // 풀
-            new Color(0.70f, 0.55f, 0.34f), // 흙
+            new Color(0.43f, 0.63f, 0.25f), // 풀
+            new Color(0.67f, 0.54f, 0.36f), // 흙
             new Color(0.47f, 0.34f, 0.20f), // 진창
             new Color(0.33f, 0.52f, 0.18f), // 숲 바닥
             new Color(0.20f, 0.16f, 0.13f), // 불탄 땅
             new Color(0.42f, 0.56f, 0.30f), // 습지
-            new Color(0.85f, 0.71f, 0.48f), // 도로
+            new Color(0.80f, 0.69f, 0.50f), // 도로
             new Color(0.38f, 0.76f, 0.84f), // 얕은 물
             new Color(0.15f, 0.55f, 0.76f), // 깊은 물
             new Color(0.72f, 0.47f, 0.25f), // 다리
@@ -162,7 +162,7 @@ namespace Supplyline.View
             {
                 int gx = x0 + x, gy = y0 + y, i = gy * t.W + gx;
                 Mat m = (Mat)t.Material[i];
-                int n = m == Mat.Grass ? 6 : (m == Mat.Forest ? 3 : (m == Mat.Marsh ? 2 : 0));
+                int n = m == Mat.Grass ? 9 : (m == Mat.Forest ? 4 : (m == Mat.Marsh ? 2 : 0));
                 if (n == 0 || t.Fire[i] > 0 || t.Crater[i] > 0 || t.Trench[i] > 0) continue;
                 float h00 = CornerHeight(gx, gy), h10 = CornerHeight(gx + 1, gy), h01 = CornerHeight(gx, gy + 1), h11 = CornerHeight(gx + 1, gy + 1);
                 // 칸의 네 모서리 땅 정보를 한 번만 구해 두고 다발마다 가까운 모서리 것을 쓴다
@@ -184,8 +184,12 @@ namespace Supplyline.View
         /// <summary>풀잎 다섯 장 남짓의 다발. 뿌리는 짙고 끝은 밝고 누렇게.</summary>
         void Tuft(Vector3 root, Color veg, int seed, float scale)
         {
-            int blades = 4 + (int)(Hash(seed, 3) * 3f);
-            Color baseC = (veg * 0.68f), dry = new Color(0.82f, 0.80f, 0.45f);
+            int blades = 5 + (int)(Hash(seed, 3) * 4f);
+            // 풀밭마다 키가 다르다: 큰 얼룩 단위로 웃자란 곳과 짧게 뜯긴 곳
+            float meadow = Mathf.PerlinNoise(root.x * 0.06f + 3.7f, root.z * 0.06f + 1.3f);
+            scale *= 0.65f + 0.75f * meadow;
+            // 뿌리는 땅색에 가깝게(땅에서 자라 나온 듯), 끝은 볕을 받아 밝고 누렇다
+            Color baseC = (veg * 0.82f), dry = new Color(0.86f, 0.82f, 0.48f);
             for (int b = 0; b < blades; b++)
             {
                 float r1 = Hash(seed * 7 + b, 11), r2 = Hash(seed * 3 + b * 5, 23), r3 = Hash(seed + b * 13, 37), r4 = Hash(seed * 11 + b, b + 41);
@@ -196,7 +200,7 @@ namespace Supplyline.View
                 var off = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la)) * 0.22f * r3;
                 var lean = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la)) * h * (0.15f + 0.35f * r1);
                 Vector3 a = root + off - side * w, c0 = root + off + side * w, tip = root + off + lean + Vector3.up * h;
-                Color tipC = Color.Lerp(veg * (1.10f + 0.22f * r2), dry, r3 * r3 * 0.45f); tipC.a = 1f;
+                Color tipC = Color.Lerp(veg * (1.20f + 0.28f * r2), dry, r3 * r3 * 0.45f + meadow * 0.15f); tipC.a = 1f;
                 Color bc = baseC; bc.a = 1f;
                 var geo = Vector3.Cross(c0 - a, tip - a);
                 if (Vector3.Dot(geo, ToCam) < 0) { var tmp = a; a = c0; c0 = tmp; geo = -geo; }
