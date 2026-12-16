@@ -912,6 +912,17 @@ Shader "Supplyline/VertexColorLit"
                         float id = floor(along * 1.1);
                         float3 wood = i.bare.rgb * (0.82 + 0.30 * SlHash(float2(id, 3.0))) * (0.92 + 0.08 * SlNoise(float2(id * 7.0, across * 2.0)));
                         wood *= 1.0 - 0.55 * smoothstep(0.86, 0.97, plank);
+                        if (_SlPbr > 0.001)
+                        {
+                            // 사진 판자: 사진 가로가 널판을 건너는 방향, 세로가 결. 널판마다 밝기는 조금씩 다르게 둔다.
+                            float2 duv = float2(along * 1.1 / 6.5, across / 1.9);
+                            float3 dp = SlPbrTint(SAMPLE_TEXTURE2D(_SlWoodAlb, sampler_SlGrassAlb, duv).rgb, _SlMeanWood.rgb, i.bare.rgb) * (0.88 + 0.24 * SlHash(float2(id, 3.0)));
+                            wood = lerp(wood, dp, _SlPbr);
+                            float2 dn = UnpackNormal(SAMPLE_TEXTURE2D(_SlWoodNrm, sampler_SlGrassAlb, duv)).xy;
+                            float3 tA = i.layer.z < -1.5 ? float3(0, 0, 1) : float3(1, 0, 0);
+                            float3 tC = i.layer.z < -1.5 ? float3(1, 0, 0) : float3(0, 0, 1);
+                            n = normalize(n + (tA * dn.x + tC * dn.y) * 0.7 * _SlPbr);
+                        }
                         albedo = wood; m = 1;
                     }
                     // 잔무늬 높이로 법선을 살짝 흔든다(흙덩이, 자갈, 풀 결)
