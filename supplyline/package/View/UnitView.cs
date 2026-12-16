@@ -63,11 +63,11 @@ namespace Supplyline.View
         readonly Vector2[] sep, sepGoal;
         readonly Dictionary<long, int> cellHead = new Dictionary<long, int>();
         int[] cellNext;
-        const float SepR = 0.95f, SepMax = 0.7f;
+        const float SepR = 0.95f, SepMax = 0.7f, SepDown = 1.55f, SepCell = 1.6f;
 
         static bool Spreads(Unit u)
         {
-            return u.State == UState.Alive && u.CarriedBy < 0 && (u.Role != Role.Truck && u.Role != Role.Mortar && u.Role != Role.Siege);
+            return u.State != UState.Dead && u.CarriedBy < 0 && (u.Role != Role.Truck && u.Role != Role.Mortar && u.Role != Role.Siege);
         }
 
         void Spread(float alpha, float dt)
@@ -80,7 +80,7 @@ namespace Supplyline.View
                 sepGoal[i] = Vector2.zero;
                 var u = sim.Units[i];
                 if (!Spreads(u)) { cellNext[i] = -1; continue; }
-                long key = ((long)Mathf.FloorToInt(u.Pos.X / SepR) << 32) ^ (uint)Mathf.FloorToInt(u.Pos.Y / SepR);
+                long key = ((long)Mathf.FloorToInt(u.Pos.X / SepCell) << 32) ^ (uint)Mathf.FloorToInt(u.Pos.Y / SepCell);
                 cellNext[i] = cellHead.TryGetValue(key, out int h) ? h : -1;
                 cellHead[key] = i;
             }
@@ -88,7 +88,7 @@ namespace Supplyline.View
             {
                 var u = sim.Units[i];
                 if (!Spreads(u)) continue;
-                int cx = Mathf.FloorToInt(u.Pos.X / SepR), cy = Mathf.FloorToInt(u.Pos.Y / SepR);
+                int cx = Mathf.FloorToInt(u.Pos.X / SepCell), cy = Mathf.FloorToInt(u.Pos.Y / SepCell);
                 for (int dx = -1; dx <= 1; dx++)
                 for (int dy = -1; dy <= 1; dy++)
                 {
@@ -100,10 +100,12 @@ namespace Supplyline.View
                         var v = sim.Units[j];
                         var d = new Vector2(u.Pos.X - v.Pos.X, u.Pos.Y - v.Pos.Y);
                         float m = d.magnitude;
-                        if (m >= SepR) continue;
+                        // 쓰러진 병사는 몸이 길게 누우므로 더 넓게 떼어 놓는다
+                        float rad = (u.State == UState.Downed || v.State == UState.Downed) ? SepDown : SepR;
+                        if (m >= rad) continue;
                         // 완전히 겹친 둘은 번호로 정한 방향으로 갈라 놓는다
                         if (m < 1e-3f) { float a = (i * 2.39996f + j * 0.7f); d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); m = 1e-3f; }
-                        var push = d / m * (SepR - m) * 0.5f;
+                        var push = d / m * (rad - m) * 0.5f;
                         sepGoal[i] += push; sepGoal[j] -= push;
                     }
                 }
@@ -111,7 +113,7 @@ namespace Supplyline.View
             float k = 1f - Mathf.Exp(-dt * 6f);
             for (int i = 0; i < n; i++)
             {
-                var g = Vector2.ClampMagnitude(sepGoal[i], SepMax);
+                var g = Vector2.ClampMagnitude(sepGoal[i], sim.Units[i].State == UState.Downed ? 1.6f : SepMax);
                 sep[i] = Spreads(sim.Units[i]) ? Vector2.Lerp(sep[i], g, k) : Vector2.zero;
             }
         }
@@ -190,12 +192,61 @@ namespace Supplyline.View
             float half = Vector3.Distance(shoulder, hand) * 0.5f;
             float bend = Mathf.Sqrt(Mathf.Max(0f, l * l - half * half));   // 팔 길이가 남는 만큼 팔꿈치가 아래·바깥으로 굽는다
             var elbow = mid + (-Vector3.up * 0.8f + outward * 0.6f).normalized * bend;
+            ArmJ(shoulder, elbow, hand, k, sleeve, cloth);
+        }
+
+        /// <summary>팔꿈치 자리를 직접 정한 팔(누운 병사·업힌 병사).</summary>
+        void ArmJ(Vector3 shoulder, Vector3 elbow, Vector3 hand, float k, Color32 sleeve, Color32 cloth)
+        {
             mb.Tube(shoulder, elbow, 0.070f * k, 0.062f * k, 7, sleeve, Mul(sleeve, 0.86f), false);
             mb.Ellipsoid(elbow, Vector3.right * 0.066f * k, Vector3.up * 0.066f * k, Vector3.forward * 0.066f * k, 6, 3, cloth, Mul(cloth, 0.8f));
             mb.Tube(elbow, hand, 0.062f * k, 0.052f * k, 7, cloth, Mul(cloth, 0.9f), false);
             // 걷어 접은 소맷부리
             mb.Tube(Vector3.Lerp(elbow, hand, 0.74f), Vector3.Lerp(elbow, hand, 0.86f), 0.060f * k, 0.058f * k, 7, Mul(cloth, 0.78f), Mul(cloth, 0.95f), false);
             mb.Blob(hand, new Vector3(0.055f, 0.05f, 0.055f) * k, 6, 3, SkinG, SkinG * 0.75f, 3, 0f);
+        }
+
+        /// <summary>a 에서 c 까지 길이 l1, l2 인 두 마디. 꺾이는 관절이 hint 쪽으로 나간다.</summary>
+        static Vector3 Joint(Vector3 a, Vector3 c, float l1, float l2, Vector3 hint)
+        {
+            var d = c - a; float L = d.magnitude;
+            if (L < 1e-4f) return a + hint.normalized * l1;
+            var dn = d / L;
+            L = Mathf.Min(L, l1 + l2 - 1e-3f);
+            float x = (l1 * l1 - l2 * l2 + L * L) / (2f * L);
+            float h = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - x * x));
+            var hp = hint - dn * Vector3.Dot(hint, dn);
+            hp = hp.sqrMagnitude < 1e-6f ? Vector3.up : hp.normalized;
+            return a + dn * x + hp * h;
+        }
+
+        /// <summary>
+        /// 누운 다리 하나: 엉덩이·무릎·발목을 직접 정한다. toe 는 발끝이 향하는 쪽(정강이와 수직이 되게 맞춘다).
+        /// </summary>
+        void LegJ(Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, float k, Color32 trouser, Color32 puttee)
+        {
+            Color32 low = Color32.Lerp(trouser, Mud, 0.22f);
+            mb.Tube(hip, knee, 0.095f * k, 0.078f * k, 8, trouser, low, false);
+            mb.Ellipsoid(knee, Vector3.right * 0.080f * k, Vector3.up * 0.078f * k, Vector3.forward * 0.080f * k, 7, 3, low, Mul(low, 0.85f));
+            var shinDir = (ankle - knee).normalized;
+            var pt = knee + shinDir * 0.09f * k;
+            mb.Tube(knee, pt, 0.080f * k, 0.074f * k, 8, low, low, false);
+            Color32 pm = Color32.Lerp(puttee, Mud, 0.5f);
+            mb.Tube(pt, ankle, 0.066f * k, 0.058f * k, 8, puttee, pm, false);
+            for (int w = 1; w <= 3; w++)
+            {
+                float t = w / 4f;
+                var q = Vector3.Lerp(pt, ankle, t);
+                float rr = Mathf.Lerp(0.066f, 0.058f, t) * k + 0.005f * k;
+                Color32 band = Mul(Color32.Lerp(puttee, Mud, t * 0.5f), 0.78f);
+                mb.Tube(q - shinDir * 0.014f * k, q + shinDir * 0.014f * k, rr, rr, 8, band, band, false);
+            }
+            var fu = -shinDir;   // 밑창에서 발목 쪽
+            var ff = toe - fu * Vector3.Dot(toe, fu); ff = ff.sqrMagnitude < 1e-5f ? Vector3.Cross(fu, Vector3.right).normalized : ff.normalized;
+            var fr = Vector3.Cross(fu, ff);
+            var bc = ankle - fu * 0.075f * k + ff * 0.05f * k;
+            mb.Ellipsoid(bc, fr * 0.074f * k, fu * 0.072f * k, ff * 0.150f * k, 8, 4, BootTop, Boots);
+            mb.Ellipsoid(bc - fu * 0.07f * k + ff * 0.01f * k, fr * 0.070f * k, fu * 0.022f * k, ff * 0.152f * k, 8, 2, Sole, Sole);
         }
 
         /// <summary>
@@ -436,8 +487,7 @@ namespace Supplyline.View
             }
             if (u.Carrying >= 0)
             {
-                // 업고 가는 부상병
-                mb.Frustum(shoulders - f * 0.25f * k - up * 0.25f * k, shoulders - f * 0.25f * k + up * 0.25f * k, r, f, 0.18f * k, 0.12f * k, 0.18f * k, 0.12f * k, Mul(White, 0.8f), White);
+                Carried(sim.Units[u.Carrying], u.Carrying, shoulders, r, f, k, time);
             }
             if (id == Highlight) Mark(p, k, time);
         }
@@ -475,46 +525,292 @@ namespace Supplyline.View
         static readonly Color SandbagG = new Color(0.74f, 0.67f, 0.50f), CanvasG = new Color(0.40f, 0.42f, 0.30f);
 
         /// <summary>쓰러진 병사: 등을 대고 누워 있고, 머리 위에 빨간 십자가 숨 쉬듯 깜빡인다(살릴 수 있다는 표시).</summary>
-        void Downed(Unit u, int id, Vector3 p, Vector3 r, Vector3 f, float time, Color32 cloth, bool detail)
+        static readonly Color32 BloodT = Lin(0.34f, 0.025f, 0.02f), BloodE = Lin(0.20f, 0.02f, 0.015f), Hair = Lin(0.17f, 0.11f, 0.07f), Liner = Lin(0.10f, 0.09f, 0.07f);
+
+        /// <summary>
+        /// 쓰러진 병사. 병사마다 셋 중 한 자세로 눕는다(반듯이 누워 배를 움켜쥠, 옆으로 웅크림, 엎어져 손을 뻗음).
+        /// 철모와 총이 곁에 떨어져 있고, 몸 아래로 피가 번진다. 숨을 가쁘게 쉬고, 도와줄 의무병이 오지 않으면 손을 들어 부른다.
+        /// 피를 흘린 시간이 길수록 얼굴이 창백해진다. 머리 위 표시는 둥근 판의 적십자와 남은 시간을 보여 주는 고리.
+        /// </summary>
+        void Downed(Unit u, int id, Vector3 p, Vector3 r0, Vector3 f0, float time, Color32 cloth, bool detail)
         {
             const float k = 1.25f;
             var up = Vector3.up;
-            if (detail)
+            Color32 team = u.Team == 0 ? ShoulderA : ShoulderB;
+            Color32 trouser = Mul(cloth, 0.62f), shirt = Mul(cloth, 0.85f), puttee = Color32.Lerp(Mul(cloth, 0.5f), PutteeK, 0.6f);
+            // 쓰러진 방향은 병사마다 흩는다(줄지어 가다 쓰러져도 나란히 눕지 않게)
+            float ang = (Hash01(id * 13 + 5) - 0.5f) * 2.6f;
+            var b = (f0 * Mathf.Cos(ang) + r0 * Mathf.Sin(ang)).normalized;   // 엉덩이 → 머리
+            var r = new Vector3(b.z, 0, -b.x);
+            float bleed = Mathf.Max(1f, sim.Cfg.BleedOutSeconds);
+            float left = Mathf.Clamp01((u.BleedAt - sim.Time) / bleed);   // 1 = 막 쓰러짐, 0 = 숨이 넘어가기 직전
+            bool help = u.ReservedBy >= 0;
+            int pose = Mathf.Min(2, (int)(Hash01(id * 31 + 9) * 3f));
+            float side = Hash01(id * 5 + 1) < 0.5f ? -1f : 1f;
+
+            // 몸 아래로 번지는 피(쓰러진 뒤 시간이 갈수록 넓어진다): 땅에 납작하게 스민 얼룩 둘
             {
-                var hip = p + up * 0.14f * k - f * 0.2f * k;
-                var sh = hip + f * 0.58f * k + up * 0.03f * k;
-                {
-                    var ta = (sh - hip).normalized;
-                    mb.Ellipsoid(hip, r * 0.165f * k, ta * 0.13f * k, up * 0.10f * k, 10, 5, Mul(cloth, 0.62f), Mul(cloth, 0.5f));
-                    mb.Ellipsoid(Vector3.Lerp(hip, sh, 0.55f), r * 0.195f * k, ta * 0.36f * k, up * 0.115f * k, 12, 6, cloth, Mul(cloth, 0.75f));
-                    mb.Ellipsoid(Vector3.Lerp(hip, sh, 0.08f), r * 0.18f * k, ta * 0.035f * k, up * 0.118f * k, 10, 3, Belt, Mul(Belt, 0.7f));
-                }
+                float pool = Mathf.Lerp(0.20f, 0.50f, Mathf.Sqrt(1f - left)) * k;
+                var pc = p - b * 0.05f * k + r * side * 0.08f * k;
+                Splat(pc + Vector3.up * 0.014f, b, r, pool, id, BloodE, BloodE);
+                Splat(pc + Vector3.up * 0.017f + b * 0.06f * k, b, r, pool * 0.72f, id + 7, BloodT, Mul(BloodT, 0.8f));
+            }
+
+            if (!detail)
+            {
+                mb.Box(p - b * 0.2f, r, b, 0.30f, 0.55f, 0.26f, cloth);
+                mb.Box(p + b * 0.55f, r, b, 0.14f, 0.14f, 0.24f, Skin);
+                DownedMark(u, id, p, time, left, help);
+                return;
+            }
+
+            // 피가 빠질수록 핏기 없는 얼굴
+            Color skin = Color.Lerp(SkinG, new Color(0.66f, 0.64f, 0.60f), (1f - left) * 0.8f);
+            float breath = Mathf.Sin(time * (2.4f + 2.2f * (1f - left)) + id) * 0.014f * k * (0.3f + 0.7f * left);
+            // 의무병이 오지 않으면 가끔 손을 들어 부른다
+            float call = (!help && left > 0.15f) ? Mathf.Pow(Mathf.Max(0f, Mathf.Sin(time * 1.1f + id * 1.7f)), 3f) : 0f;
+            bool gun = u.Role == Role.Rifle || u.Role == Role.Mg;
+            Vector3 headP, hipP;
+
+            if (pose == 0)
+            {
+                // 반듯이 누워 한 무릎을 세우고, 한 손으로 배를 움켜쥔다
+                var hip = p - b * 0.30f * k + up * 0.13f * k;
+                var sh = hip + b * 0.56f * k + up * (0.05f * k + breath);
+                hipP = hip;
+                Torso(hip, sh, r, up, k, shirt, cloth, team, trouser);
+                var neck = sh + b * 0.04f * k;
+                var head = sh + b * 0.21f * k - up * 0.02f * k + r * side * 0.03f * k;
+                headP = head;
+                mb.Tube(neck, head, 0.06f * k, 0.06f * k, 6, SkinD, (Color32)skin.linear, false);
+                DownedHead(head, up * 0.85f + r * side * 0.5f, b, k, skin, id, false);
+                // 다리: 한쪽은 뻗고 한쪽은 무릎을 세운다
                 for (int s = -1; s <= 1; s += 2)
                 {
-                    var h = hip + r * s * 0.1f * k;
-                    var knee = h - f * 0.42f * k + r * s * 0.10f * k + up * (s > 0 ? 0.18f : 0.02f) * k;
-                    var foot = knee - f * 0.38f * k + r * s * 0.06f * k - up * (s > 0 ? 0.12f : 0f) * k;
-                    mb.Tube(h, knee, 0.09f * k, 0.075f * k, 6, Mul(cloth, 0.62f), Mul(cloth, 0.62f), false);
-                    Color32 pu = Color32.Lerp(Mul(cloth, 0.5f), PutteeK, 0.6f);
-                    mb.Tube(knee, foot, 0.070f * k, 0.058f * k, 8, pu, Color32.Lerp(pu, Mud, 0.5f), false);
-                    mb.Ellipsoid(foot - f * 0.04f * k, r * 0.072f * k, f * 0.06f * k, up * 0.14f * k, 8, 4, BootTop, Boots);
-                    mb.Tube(sh + r * s * 0.2f * k, sh + r * s * 0.55f * k + f * (s > 0 ? 0.25f : -0.15f) * k, 0.07f * k, 0.05f * k, 6, cloth, cloth, false);
+                    var h = hip + r * s * 0.10f * k - b * 0.02f * k;
+                    if (s == (int)side)
+                    {
+                        var ankle = h - b * 0.62f * k + r * s * 0.06f * k + up * 0.0f;
+                        ankle.y = p.y + 0.15f * k;
+                        var knee = Joint(h, ankle, 0.44f * k, 0.38f * k, up + r * s * 0.15f);
+                        LegJ(h, knee, ankle, -b, k, trouser, puttee);
+                    }
+                    else
+                    {
+                        var ankle = h - b * 0.80f * k + r * s * 0.12f * k; ankle.y = p.y + 0.09f * k;
+                        var knee = Joint(h, ankle, 0.44f * k, 0.38f * k, up);
+                        LegJ(h, knee, ankle, up * 0.8f + r * s * 0.6f, k, trouser, puttee);
+                    }
                 }
-                var head = sh + f * 0.2f * k + up * 0.02f * k;
-                mb.Blob(head, new Vector3(0.11f, 0.11f, 0.12f) * k, 8, 5, SkinG, SkinG * 0.7f, id, 0f);
-                mb.Blob(head + r * 0.22f * k - up * 0.04f * k, new Vector3(0.15f, 0.08f, 0.16f) * k, 10, 4, HelmetG, HelmetG * 0.55f, id, 0f);   // 굴러떨어진 철모
+                // 팔: 한 손은 배 위 상처를 누르고, 다른 팔은 옆으로 떨어져 있다가 가끔 들어 올린다
+                var shA = sh + r * side * 0.21f * k - up * 0.03f * k;
+                var wound = hip + b * 0.22f * k + up * 0.13f * k + r * side * 0.03f * k;
+                mb.Ellipsoid(wound - up * 0.005f * k, r * 0.10f * k, up * 0.012f * k, b * 0.12f * k, 8, 2, BloodT, BloodE);
+                ArmJ(shA, Joint(shA, wound + up * 0.04f * k, 0.30f * k, 0.30f * k, r * side + up * 0.3f), wound + up * 0.04f * k, k, team, cloth);
+                var shB = sh - r * side * 0.21f * k - up * 0.03f * k;
+                var rest = shB - r * side * 0.50f * k - b * 0.10f * k; rest.y = p.y + 0.06f * k;
+                var lift = shB - r * side * 0.20f * k + b * 0.10f * k + up * 0.50f * k;
+                var hand = Vector3.Lerp(rest, lift, call);
+                ArmJ(shB, Joint(shB, hand, 0.30f * k, 0.30f * k, -r * side - up * 0.2f), hand, k, team, cloth);
+            }
+            else if (pose == 1)
+            {
+                // 옆으로 누워 웅크린다: 무릎을 끌어당기고 두 손으로 가슴을 감싼다
+                var fs = r * side;   // 몸 앞이 향한 쪽
+                var hip = p - b * 0.28f * k + up * 0.16f * k;
+                var sh = hip + b * 0.54f * k + up * 0.03f * k + fs * (0.03f * k + breath);
+                hipP = hip;
+                // 등짐은 땅 반대쪽 등에
+                mb.Ellipsoid(Vector3.Lerp(hip, sh, 0.55f) - fs * 0.17f * k + up * 0.02f * k, b * 0.20f * k, up * 0.14f * k, fs * 0.09f * k, 8, 4, (Color32)(CanvasG * 1.05f).linear, (Color32)(CanvasG * 0.7f).linear);
+                Torso(hip, sh, up, fs, k, shirt, cloth, team, trouser);
+                var head = sh + b * 0.20f * k + fs * 0.06f * k - up * 0.01f * k;
+                headP = head;
+                mb.Tube(sh + b * 0.04f * k, head, 0.06f * k, 0.06f * k, 6, SkinD, (Color32)skin.linear, false);
+                DownedHead(head, fs * 0.9f + up * 0.35f, b, k, skin, id, false);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var h = hip + up * s * 0.08f * k;
+                    var knee = h - b * (0.20f + 0.04f * s) * k + fs * 0.36f * k; knee.y = Mathf.Max(knee.y, p.y + 0.10f * k);
+                    var ankle = knee - b * 0.36f * k - fs * 0.06f * k + up * (s > 0 ? 0.02f : -0.02f) * k; ankle.y = Mathf.Max(ankle.y, p.y + 0.08f * k);
+                    LegJ(h, knee, ankle, fs * 0.7f - b * 0.3f, k, trouser, puttee);
+                }
+                var chest = Vector3.Lerp(hip, sh, 0.72f) + fs * 0.16f * k;
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var shs = sh + up * s * 0.17f * k;
+                    var hand = chest + up * s * 0.05f * k + b * 0.04f * k * s;
+                    if (s < 0 && call > 0f) hand = Vector3.Lerp(hand, shs + fs * 0.25f * k + b * 0.45f * k, call);
+                    ArmJ(shs, Joint(shs, hand, 0.30f * k, 0.30f * k, fs + b * 0.3f), hand, k, team, cloth);
+                }
             }
             else
             {
-                mb.Box(p, r, f, 0.36f, 1.05f, 0.34f, cloth);
-                mb.Box(p + f * 1.2f, r, f, 0.2f, 0.2f, 0.3f, Skin);
+                // 엎어져 쓰러졌다: 고개를 옆으로 돌리고 한 팔을 앞으로 뻗는다
+                var hip = p - b * 0.30f * k + up * 0.15f * k;
+                var sh = hip + b * 0.58f * k + up * (0.04f * k + breath);
+                hipP = hip;
+                Torso(hip, sh, r, -up, k, shirt, cloth, team, trouser);
+                mb.Pillow(hip + b * 0.26f * k + up * 0.16f * k, -r, b, 0.14f * k, 0.17f * k, 0.13f * k, CanvasG * 0.72f, CanvasG * 1.05f, 8, 4);   // 등짐
+                var head = sh + b * 0.20f * k + up * 0.0f;
+                headP = head;
+                mb.Tube(sh + b * 0.03f * k, head, 0.06f * k, 0.06f * k, 6, SkinD, (Color32)skin.linear, false);
+                DownedHead(head, r * side * 0.9f - up * 0.2f, b, k, skin, id, true);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var h = hip + r * s * 0.10f * k;
+                    bool bent = s == (int)side;
+                    var ankle = h - b * (bent ? 0.55f : 0.80f) * k + r * s * (bent ? 0.38f : 0.08f) * k; ankle.y = p.y + 0.10f * k;
+                    var knee = Joint(h, ankle, 0.44f * k, 0.38f * k, bent ? r * s : -up * 0.2f + r * s * 0.2f);
+                    knee.y = Mathf.Max(knee.y, p.y + 0.09f * k);
+                    LegJ(h, knee, ankle, -up, k, trouser, puttee);
+                }
+                // 한 팔은 앞으로 뻗어 땅을 짚고(가끔 끌어당기려 움찔한다), 다른 팔은 몸 곁에
+                float claw = Mathf.Max(0f, Mathf.Sin(time * 0.9f + id)) * left;
+                var shA = sh + r * side * 0.21f * k;
+                var reach = shA + b * (0.52f - 0.10f * claw) * k + r * side * 0.10f * k; reach.y = p.y + 0.07f * k + call * 0.30f * k;
+                ArmJ(shA, Joint(shA, reach, 0.30f * k, 0.30f * k, r * side + up * 0.5f), reach, k, team, cloth);
+                var shB = sh - r * side * 0.21f * k;
+                var hb = shB - b * 0.42f * k - r * side * 0.12f * k; hb.y = p.y + 0.07f * k;
+                ArmJ(shB, Joint(shB, hb, 0.30f * k, 0.30f * k, -r * side + up * 0.3f), hb, k, team, cloth);
+            }
+
+            // 곁에 떨어진 것: 철모(엎어진 자세는 아직 쓰고 있다)와 총(또는 의무 가방·삽)
+            if (pose != 2)
+            {
+                var hc = headP + r * side * 0.42f * k + b * (0.10f + 0.2f * Hash01(id * 3)) * k; hc.y = p.y;
+                float hv = 0.90f + 0.18f * Hash01(id * 7 + 3);
+                Color hg = (u.Role == Role.Medic ? new Color(0.92f, 0.92f, 0.90f) : u.Role == Role.Engineer ? new Color(0.92f, 0.78f, 0.20f) : HelmetG) * hv; hg.a = 1f;
+                mb.Blob(hc + up * 0.07f * k, new Vector3(0.15f, 0.075f, 0.16f) * k, 12, 4, hg * 0.6f, hg * 0.45f, id + 5, 0f);   // 뒤집힌 철모
+                HelmetBrim(hc + up * 0.115f * k, k, hg);
+                mb.Tube(hc + up * 0.118f * k, hc + up * 0.124f * k, 0.135f * k, 0.135f * k, 12, Liner, Liner, true);
+                mb.Tube(hc + up * 0.124f * k - r * 0.13f * k, hc + up * 0.124f * k + r * 0.13f * k, 0.008f * k, 0.008f * k, 3, Strap, Strap, false);
+            }
+            var gp = hipP + r * -side * 0.45f * k + b * 0.05f * k; gp.y = p.y + 0.05f * k;
+            float ga = Hash01(id * 11 + 2) * 0.9f - 0.45f;
+            var gd = (b * Mathf.Cos(ga) - r * side * Mathf.Sin(ga)).normalized;
+            if (gun) Gun(gp - gd * 0.3f * k, gd, k, u.Role == Role.Mg);
+            else if (u.Role == Role.Medic)
+            {
+                mb.BevelBox(gp, r, b, 0.15f * k, 0.11f * k, 0.16f * k, 0.03f * k, Mul(White, 0.8f), White);
+                mb.Box(gp + up * 0.16f * k, r, b, 0.09f * k, 0.025f * k, 0.008f * k, Red);
+                mb.Box(gp + up * 0.16f * k, r, b, 0.025f * k, 0.09f * k, 0.008f * k, Red);
+            }
+            else if (u.Role == Role.Engineer)
+            {
+                mb.Tube(gp - gd * 0.30f * k, gp + gd * 0.25f * k, 0.025f * k, 0.025f * k, 4, Wood, Wood, false);
+                mb.Box(gp + gd * 0.36f * k - up * 0.03f * k, r, gd, 0.11f * k, 0.13f * k, 0.03f * k, Metal);
             }
             if (id == Highlight) Mark(p, k, time);
-            float pulse = 0.5f + 0.5f * Mathf.Sin(time * 4f + id);
-            var c = p + up * (2.0f + 0.1f * pulse);
-            Color32 cc = Color32.Lerp(Red, Lin(1f, 0.6f, 0.55f), pulse);
-            mb.Box(c, Vector3.right, Vector3.forward, 0.42f, 0.13f, 0.12f, cc);
-            mb.Box(c, Vector3.right, Vector3.forward, 0.13f, 0.42f, 0.12f, cc);
+            DownedMark(u, id, p, time, left, help);
+        }
+
+        /// <summary>
+        /// 어깨에 둘러멘 부상병(소방관 들쳐업기): 배를 어깨에 걸치고 상체와 팔은 왼쪽 등 뒤로, 다리는 오른쪽 앞으로 늘어진다.
+        /// 걸음에 맞춰 팔다리가 흔들린다.
+        /// </summary>
+        void Carried(Unit c, int id, Vector3 shoulders, Vector3 r, Vector3 f, float k, float time)
+        {
+            var up = Vector3.up;
+            Color32 cloth = c.Team == 0 ? UniformA : UniformB, team = c.Team == 0 ? ShoulderA : ShoulderB;
+            Color32 trouser = Mul(cloth, 0.62f), shirt = Mul(cloth, 0.85f), puttee = Color32.Lerp(Mul(cloth, 0.5f), PutteeK, 0.6f);
+            float sway = Mathf.Sin(time * 9f + id) * 0.05f * k;
+            var hip = shoulders + up * 0.16f * k + r * 0.16f * k - f * 0.02f * k;
+            var sh = hip - r * 0.50f * k - up * 0.20f * k - f * 0.08f * k;
+            Torso(hip, sh, f, -up, k, shirt, cloth, team, trouser);
+            var dn = (sh - hip).normalized;
+            var head = sh + dn * 0.20f * k - up * 0.05f * k + f * sway;
+            mb.Tube(sh + dn * 0.03f * k, head, 0.06f * k, 0.06f * k, 6, SkinD, Skin, false);
+            DownedHead(head, -f * 0.6f - up * 0.6f, dn, k, Color.Lerp(SkinG, new Color(0.66f, 0.64f, 0.60f), 0.4f), id, false);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var shs = sh + f * s * 0.18f * k;
+                var hand = shs - up * 0.50f * k - r * 0.06f * k + f * (s * 0.06f * k + sway);
+                ArmJ(shs, Joint(shs, hand, 0.30f * k, 0.30f * k, -r + f * s * 0.3f), hand, k, team, cloth);
+                var h = hip + f * s * 0.09f * k;
+                var knee = h + r * 0.22f * k + f * 0.22f * k - up * 0.08f * k;
+                var ankle = knee - up * 0.36f * k + f * (0.06f * k - sway) + r * 0.04f * k;
+                LegJ(h, knee, ankle, -r * 0.3f - up * 0.5f + f * 0.3f, k, trouser, puttee);
+            }
+        }
+
+        /// <summary>쓰러진 병사의 머리: 얼굴이 face 쪽을 본다. 철모가 벗겨졌으면 머리카락, 엎어졌으면 비뚤어진 철모.</summary>
+        void DownedHead(Vector3 head, Vector3 face, Vector3 b, float k, Color skin, int id, bool helmet)
+        {
+            face.Normalize();
+            mb.Blob(head, new Vector3(0.11f, 0.12f, 0.12f) * k, 10, 6, skin, skin * 0.72f, id, 0f);
+            Color32 sk = (Color32)skin.linear, skd = (Color32)(skin * 0.8f).linear;
+            mb.Ellipsoid(head + face * 0.105f * k, Vector3.Cross(face, b).normalized * 0.020f * k, b * 0.032f * k, face * 0.026f * k, 6, 3, sk, skd);   // 코
+            if (helmet)
+            {
+                var hc = head - face * 0.05f * k + b * 0.06f * k;
+                Color hg = HelmetG * (0.90f + 0.18f * Hash01(id * 7 + 3)); hg.a = 1f;
+                mb.Ellipsoid(hc, Vector3.Cross(face, b).normalized * 0.150f * k, -face * 0.10f * k, b * 0.16f * k, 12, 5, (Color32)hg.linear, (Color32)(hg * 0.55f).linear);
+            }
+            else
+            {
+                // 짧게 깎은 머리카락이 뒤통수를 덮는다
+                mb.Ellipsoid(head - face * 0.03f * k + b * 0.025f * k, Vector3.Cross(face, b).normalized * 0.118f * k, -face * 0.10f * k, b * 0.118f * k, 10, 5, Hair, Mul(Hair, 0.7f));
+            }
+        }
+
+        /// <summary>
+        /// 쓰러진 병사 머리 위 표시: 흰 둥근 판의 적십자(의무병이 오는 중이면 초록 십자)와
+        /// 숨이 넘어가기까지 남은 시간을 보여 주는 고리. 시간이 얼마 남지 않으면 붉게 빨리 깜박인다.
+        /// </summary>
+        void DownedMark(Unit u, int id, Vector3 p, float time, float left, bool help)
+        {
+            var up = Vector3.up;
+            float urgent = left < 0.3f ? 1f : 0f;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(time * (urgent > 0f ? 9f : 3f) + id);
+            var c = p + up * (1.85f + 0.06f * Mathf.Sin(time * 2.5f + id));
+            Color32 plate = Lin(0.94f, 0.94f, 0.92f), rim = Lin(0.55f, 0.55f, 0.53f);
+            mb.Tube(c, c + up * 0.05f, 0.27f, 0.25f, 18, rim, plate, true);
+            Color32 cross = help ? Color32.Lerp(Lin(0.12f, 0.62f, 0.25f), Lin(0.30f, 0.85f, 0.40f), pulse)
+                                 : Color32.Lerp(Lin(0.80f, 0.06f, 0.05f), Lin(1.00f, 0.32f, 0.26f), pulse * (0.4f + 0.6f * urgent));
+            mb.Box(c + up * 0.05f, Vector3.right, Vector3.forward, 0.17f, 0.055f, 0.015f, cross);
+            mb.Box(c + up * 0.05f, Vector3.right, Vector3.forward, 0.055f, 0.17f, 0.015f, cross);
+            // 남은 시간 고리: 어두운 바탕 고리 위에 남은 만큼 밝은 호
+            var rc = c + up * 0.02f;
+            mb.Ring(rc, 0.31f, 0.38f, 28, Lin(0.12f, 0.12f, 0.12f));
+            Color32 arc = urgent > 0f ? Color32.Lerp(Lin(0.85f, 0.10f, 0.08f), Lin(1f, 0.55f, 0.45f), pulse) : Lin(0.95f, 0.95f, 0.93f);
+            Arc(rc + up * 0.004f, 0.32f, 0.37f, Mathf.Max(0.02f, left), 28, arc);
+        }
+
+        // 얼룩 가장자리 굴곡: 이웃 값과 섞어 부드럽게
+        static float Wob(int seed, int q, int n)
+        {
+            float a = Hash01(seed * 37 + ((q - 1) % n + n) % n), b = Hash01(seed * 37 + q % n), c = Hash01(seed * 37 + (q + 1) % n);
+            return 0.82f + 0.30f * (a * 0.25f + b * 0.5f + c * 0.25f);
+        }
+
+        /// <summary>땅에 납작하게 깔린 얼룩(가장자리가 들쭉날쭉한 원판, 법선은 위).</summary>
+        void Splat(Vector3 c, Vector3 b, Vector3 r, float rad, int seed, Color32 mid, Color32 edge)
+        {
+            const int n = 24;
+            for (int q = 0; q < n; q++)
+            {
+                float t0 = q * Mathf.PI * 2f / n, t1 = (q + 1) * Mathf.PI * 2f / n;
+                float w0 = Wob(seed, q, n), w1 = Wob(seed, q + 1, n);
+                var p0 = c + (b * Mathf.Cos(t0) * 1.2f + r * Mathf.Sin(t0)) * rad * w0;
+                var p1 = c + (b * Mathf.Cos(t1) * 1.2f + r * Mathf.Sin(t1)) * rad * w1;
+                var nu = Vector3.up;
+                // 고리(Ring)와 같은 감김: 두 변의 외적이 위를 보게
+                if (Vector3.Dot(Vector3.Cross(p0 - c, p1 - c), nu) > 0f) mb.Tri(c, p0, p1, nu, nu, nu, mid, edge, edge);
+                else mb.Tri(c, p1, p0, nu, nu, nu, mid, edge, edge);
+            }
+        }
+
+        /// <summary>땅에 눕힌 고리의 일부(12시 방향에서 시계 방향으로 frac 만큼).</summary>
+        void Arc(Vector3 c, float r0, float r1, float frac, int segs, Color32 col)
+        {
+            int n = Mathf.Max(1, Mathf.CeilToInt(segs * frac));
+            float a0 = Mathf.PI * 0.5f, span = Mathf.PI * 2f * frac;
+            for (int q = 0; q < n; q++)
+            {
+                float t0 = a0 - span * q / n, t1 = a0 - span * (q + 1) / n;
+                var d0 = new Vector3(Mathf.Cos(t0), 0, Mathf.Sin(t0)); var d1 = new Vector3(Mathf.Cos(t1), 0, Mathf.Sin(t1));
+                mb.QuadOut(c + d0 * r0, c + d0 * r1, c + d1 * r1, c + d1 * r0, Vector3.up, col);
+            }
         }
 
         /// <summary>보급 트럭: 둥근 바퀴, 보닛과 운전석(유리창), 짐칸. 짐을 실으면 둥근 천 덮개가 씌워진다.</summary>
