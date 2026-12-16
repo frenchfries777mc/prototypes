@@ -306,10 +306,37 @@ namespace Supplyline.View
             BirdStep(now, dt);
             WeatherStep(now, dt);
             NightStep(now, dt);
+            ChimneyStep(now, dt);
             Step(now, dt);
             RenderParticles(now, cr, cu, cf);
             UpdateLights(now);
             RenderFlat(now);
+        }
+
+        // ───── 사람 사는 집 굴뚝 연기 ─────
+        readonly List<Vector4> nearChims = new List<Vector4>();
+        float nextChimScan = -1f;
+
+        /// <summary>바라보는 곳 둘레 집 굴뚝마다 가는 잿빛 연기가 끊이지 않고 오르다 바람에 눕는다(비 오는 날엔 낮게 깔린다).</summary>
+        void ChimneyStep(float now, float dt)
+        {
+            if (now >= nextChimScan || now < nextChimScan - 2f) { terrain.ChimneysNear(focus, 75f, nearChims); nextChimScan = now + 0.5f; }
+            if (dt <= 0f || nearChims.Count == 0) return;
+            var t = terrain.Sim;
+            Vector3 wind = new Vector3(t.WindX, 0, t.WindY);
+            if (wind.sqrMagnitude < 0.01f) wind = new Vector3(0.94f, 0, 0.34f) * 1.5f;
+            float rise = Rainy ? 0.55f : 0.95f;
+            Color c0 = Night ? new Color(0.50f, 0.50f, 0.52f, 0.30f) : new Color(0.60f, 0.59f, 0.57f, 0.30f);
+            Color c1 = new Color(0.74f, 0.73f, 0.71f, 0f);
+            for (int i = 0; i < nearChims.Count; i++)
+            {
+                var ch = nearChims[i];
+                // 굴뚝마다 숨 쉬듯 진했다 옅어진다
+                float breath = 0.65f + 0.35f * Mathf.Sin(now * 0.7f + ch.w);
+                if (Rnd() > dt * 6f * breath) continue;
+                var p = new Vector3(ch.x, ch.y, ch.z);
+                Add(new Part { P = p + RndDir(0f) * 0.04f, V = Vector3.up * rise * Rnd(0.8f, 1.2f) + wind * 0.08f, Born = now, Life = Rnd(4.5f, 6.5f), S0 = 0.16f, S1 = Rnd(1.6f, 2.3f), Drag = 0.35f, Grav = -0.08f, Wind = 0.85f, Edge = 0.6f, Hard = 0.1f, SoftD = 0.6f, Seed = Rnd() * 50f, FadeIn = 0.25f, C0 = c0, C1 = c1 });
+            }
         }
 
         // ───── 밤: 조명탄, 트럭 전조등 ─────

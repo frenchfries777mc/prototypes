@@ -53,6 +53,30 @@ namespace Supplyline.View
             lamps[curChunk].Add(new Lamp { P = p, Col = col, R = r, Glow = glow, Seed = Hash(Mathf.FloorToInt(p.x * 7f), Mathf.FloorToInt(p.z * 7f)) * 50f });
         }
 
+        /// <summary>사람이 사는 집 굴뚝 연통 끝. FxView 가 가는 연기를 피워 올린다(w = 씨앗).</summary>
+        List<Vector4>[] chims;
+        void AddChimney(Vector3 p) { chims[curChunk].Add(new Vector4(p.x, p.y, p.z, Hash(Mathf.FloorToInt(p.x * 5f), Mathf.FloorToInt(p.z * 5f)) * 50f)); }
+
+        /// <summary>p 에서 r 안에 있는 굴뚝 연통 끝을 모두 outList 에 담는다.</summary>
+        public void ChimneysNear(Vector3 p, float r, List<Vector4> outList)
+        {
+            outList.Clear();
+            float cs = C * SimTerrain.Cell;
+            int x0 = Mathf.Max(0, (int)((p.x - r) / cs)), x1 = Mathf.Min(cw - 1, (int)((p.x + r) / cs));
+            int y0 = Mathf.Max(0, (int)((p.z - r) / cs)), y1 = Mathf.Min(ch - 1, (int)((p.z + r) / cs));
+            for (int cy = y0; cy <= y1; cy++)
+            for (int cx = x0; cx <= x1; cx++)
+            {
+                var l = chims[cy * cw + cx];
+                if (l == null) continue;
+                for (int k = 0; k < l.Count; k++)
+                {
+                    float dx = l[k].x - p.x, dz = l[k].z - p.z;
+                    if (dx * dx + dz * dz < r * r) outList.Add(l[k]);
+                }
+            }
+        }
+
         /// <summary>p 에서 r 안에 있는 밤 불빛을 모두 outList 에 담는다(구획 단위로 거른다).</summary>
         public void LampsNear(Vector3 p, float r, List<Lamp> outList)
         {
@@ -92,6 +116,7 @@ namespace Supplyline.View
             parentT = parent; groundMat = material;
             cw = (t.W + C - 1) / C; ch = (t.H + C - 1) / C;
             lamps = new List<Lamp>[cw * ch];
+            chims = new List<Vector4>[cw * ch];
             meshes = new Mesh[cw * ch];
             chunkVersion = new int[cw * ch];
             for (int cy = 0; cy < ch; cy++)
@@ -2650,6 +2675,8 @@ namespace Supplyline.View
                     var pb = cb + ax * (k * 0.22f) + Vector3.up * (yt - yb + 0.10f);
                     mb.Tube(pb, pb + Vector3.up * 0.55f, 0.14f, 0.11f, 8, pot, pot, true);
                     mb.Tube(pb + Vector3.up * 0.55f, pb + Vector3.up * 0.56f, 0.075f, 0.075f, 8, hole, hole, true);
+                    // 집 열에 여섯은 불을 때고 있어 연통 하나에서 가는 연기가 오른다
+                    if (k < 0 && Hash((int)(hs * 1000f), 83) < 0.6f) AddChimney(pb + Vector3.up * 0.62f);
                 }
             }
         }
@@ -3132,6 +3159,7 @@ namespace Supplyline.View
             chunkVersion[cy * cw + cx]++;
             curChunk = cy * cw + cx;
             if (lamps[curChunk] == null) lamps[curChunk] = new List<Lamp>(); else lamps[curChunk].Clear();
+            if (chims[curChunk] == null) chims[curChunk] = new List<Vector4>(); else chims[curChunk].Clear();
             int x0 = cx * C, y0 = cy * C;
             int nx = Mathf.Min(C, t.W - x0), ny = Mathf.Min(C, t.H - y0);
             int hw = C + 3;

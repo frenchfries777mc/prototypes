@@ -153,9 +153,14 @@ Shader "Supplyline/VertexColorLit"
             c = h2 < 0.015 ? c * 0.55 : c;
             float streak = SlNoise(float2(tu.x * 3.0, tu.y * 0.25) + tu.z);
             c *= 0.88 + 0.18 * streak;
-            float moss = smoothstep(0.56, 0.86, SlNoise(tu.xy * 0.45 + tu.z * 3.1) * 0.7 + SlNoise(tu.xy * 2.1) * 0.3);
+            float moss = smoothstep(0.50, 0.82, SlNoise(tu.xy * 0.45 + tu.z * 3.1) * 0.7 + SlNoise(tu.xy * 2.1) * 0.3);
             moss = saturate(moss + (1.0 - smoothstep(0.0, 1.3, tu.y)) * 0.45 * smoothstep(0.35, 0.7, SlNoise(tu.xy * 1.7 + 5.0)));
-            c = lerp(c, c * float3(0.52, 0.60, 0.40), moss * 0.75);
+            c = lerp(c, c * float3(0.52, 0.60, 0.40), moss * 0.80);
+            // 지의류: 기와 위에 핀 잿빛·누런 동전 얼룩(무리 지어 핀다)
+            float lich = smoothstep(0.74, 0.86, SlNoise(tu.xy * 8.5 + tu.z * 1.7)) * smoothstep(0.35, 0.65, SlNoise(tu.xy * 0.8 + tu.z + 2.0));
+            c = lerp(c, float3(0.62, 0.60, 0.46), lich * 0.55);
+            // 처마 쪽은 빗물 자국과 그늘로 짙다
+            c *= lerp(0.78, 1.0, smoothstep(0.0, 0.7, tu.y));
             float lip = smoothstep(0.0, 0.35, fy);
             float barrel = sin(fx * 3.14159);
             c *= lerp(0.42, 1.0, lip) * (0.86 + 0.18 * fy) * (0.62 + 0.42 * barrel);
