@@ -69,19 +69,19 @@ namespace Supplyline.View
         {
             switch (m)
             {
-                case Mat.Forest: return new Color32(38, 58, 34, 255);
-                case Mat.Road: return new Color32(150, 132, 100, 255);
-                case Mat.Shallow: return new Color32(70, 110, 140, 255);
-                case Mat.Deep: return new Color32(40, 70, 110, 255);
-                case Mat.Bridge: return new Color32(120, 95, 70, 255);
-                case Mat.Building: return new Color32(120, 116, 110, 255);
-                case Mat.Rubble: return new Color32(95, 90, 85, 255);
-                case Mat.Mud: return new Color32(85, 68, 48, 255);
-                case Mat.Dirt: return new Color32(98, 84, 60, 255);
-                case Mat.Marsh: return new Color32(58, 80, 70, 255);
-                case Mat.Burnt: return new Color32(45, 42, 40, 255);
-                case Mat.Ice: return new Color32(170, 190, 205, 255);
-                default: return new Color32(72, 88, 52, 255);
+                case Mat.Forest: return new Color32(54, 92, 34, 255);
+                case Mat.Road: return new Color32(190, 160, 110, 255);
+                case Mat.Shallow: return new Color32(80, 160, 185, 255);
+                case Mat.Deep: return new Color32(36, 118, 168, 255);
+                case Mat.Bridge: return new Color32(165, 110, 60, 255);
+                case Mat.Building: return new Color32(196, 82, 56, 255);
+                case Mat.Rubble: return new Color32(140, 130, 115, 255);
+                case Mat.Mud: return new Color32(110, 80, 50, 255);
+                case Mat.Dirt: return new Color32(150, 120, 78, 255);
+                case Mat.Marsh: return new Color32(90, 120, 70, 255);
+                case Mat.Burnt: return new Color32(50, 42, 36, 255);
+                case Mat.Ice: return new Color32(200, 225, 235, 255);
+                default: return new Color32(96, 128, 52, 255);
             }
         }
 
@@ -122,7 +122,7 @@ namespace Supplyline.View
 
         void Put(int x, int y, Color32 c) { if (x >= 0 && x < W && y >= 0 && y < H) pixels[y * W + x] = c; }
 
-        static readonly Color32 BlueC = new Color32(102, 170, 255, 255), GoldC = new Color32(255, 170, 68, 255),
+        static readonly Color32 BlueC = new Color32(70, 150, 255, 255), GoldC = new Color32(255, 140, 40, 255),
             GreyC = new Color32(190, 190, 190, 255), SquadC = new Color32(119, 255, 140, 255), MeC = new Color32(255, 255, 255, 255),
             Black = new Color32(0, 0, 0, 255);
 

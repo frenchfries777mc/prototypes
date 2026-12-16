@@ -27,6 +27,7 @@ namespace Supplyline.View
         GameObject world;
         Camera cam;
         Material lit, units, fx;
+        Look look;
         float shadowZoom = -1f;
 
         float acc, speed = 1f, zoom = 20f;
@@ -47,26 +48,14 @@ namespace Supplyline.View
             units = new Material(Shader.Find("Supplyline/VertexColorLit"));
             units.SetFloat("_Detail", 0f);   // 병사·차량에는 지면 잔무늬를 입히지 않는다
             fx = new Material(Shader.Find("Supplyline/VertexColorFx"));
-            // 멀리 볼수록 옅어지는 대기 안개
+            // 멀리 볼수록 옅어지는 대기 안개(색은 Look 이 정한다)
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.68f, 0.74f, 0.80f);
             cam = Camera.main;
             if (cam == null) cam = new GameObject("Camera").AddComponent<Camera>();
             cam.orthographic = false; cam.fieldOfView = 30f; cam.nearClipPlane = 1f; cam.farClipPlane = 4000f;
-            if (RenderSettings.sun == null)
-            {
-                var sun = new GameObject("Sun").AddComponent<Light>();
-                sun.type = LightType.Directional;
-                sun.transform.rotation = Quaternion.Euler(42f, 35f, 0f);
-                sun.shadows = LightShadows.Soft;
-            }
-            else
-            {
-                // 낮은 해가 긴 그림자를 드리워 높낮이가 읽히게 한다
-                RenderSettings.sun.transform.rotation = Quaternion.Euler(42f, 35f, 0f);
-                RenderSettings.sun.shadows = LightShadows.Soft;
-            }
+            // 화면 모양 B: 낮은 해, 긴 그림자, 선명한 색, 빛 번짐, 틸트시프트
+            look = new Look(cam);
             hud = new Hud();
             feel = new FeelFx(cam);
             // 처음 화면 뒤에서도 전장이 보이도록 판을 하나 깔아 둔다
@@ -127,7 +116,7 @@ namespace Supplyline.View
             if (GameInput.ToggleFeel())
             {
                 feel.On = !feel.On;
-                Notice(feel.On ? "손맛 연출 시안 켜짐 (소리·흔들림·명중 표시) — F1 로 끄기" : "손맛 연출 시안 꺼짐");
+                Notice(feel.On ? "소리·흔들림·명중 표시 켜짐" : "소리·흔들림·명중 표시 꺼짐 — F1 로 다시 켜기");
             }
 
             // 쓰러지거나 죽으면 70초를 기다리지 않고 3초 뒤(Space 면 바로) 가까운 아군으로 옮겨 탄다
@@ -229,7 +218,9 @@ namespace Supplyline.View
             bool foggy = sim.Season == Season.Fog;
             RenderSettings.fogStartDistance = camDist * (foggy ? 0.9f : 1.15f);
             RenderSettings.fogEndDistance = camDist * (foggy ? 1.9f : 4.5f);
-            RenderSettings.fogColor = sim.Season == Season.Frost ? new Color(0.78f, 0.82f, 0.86f) : (foggy ? new Color(0.62f, 0.65f, 0.66f) : new Color(0.55f, 0.60f, 0.64f));
+            RenderSettings.fogColor = sim.Season == Season.Frost ? Look.FogFrost : (foggy ? Look.FogMist : Look.FogClear);
+            cam.backgroundColor = RenderSettings.fogColor;
+            look.Update(camDist);
 
             // 전장의 안개: 내 병사가 볼 수 있는 범위만 또렷하다
             float vision = spectate ? 0f : (foggy ? 55f : 90f);
@@ -251,7 +242,7 @@ namespace Supplyline.View
             unitView.Zoom = zoom;
             unitView.Highlight = spectate ? -1 : unitId;
             unitView.Render(alpha);
-            // 시안: 조준선. 맞힐 수 있는 적이 원 안에 있으면 붉어진다
+            // 조준선. 맞힐 수 있는 적이 원 안에 있으면 붉어진다
             var meU = sim.Units[unitId];
             fxView.ShowReticle = !spectate && meU.State == UState.Alive && (meU.Role == Role.Rifle || meU.Role == Role.Mg);
             fxView.Reticle = new Vector3(aim.X, terrainView.HeightAt(aim), aim.Y);

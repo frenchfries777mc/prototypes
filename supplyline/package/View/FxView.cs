@@ -48,7 +48,7 @@ namespace Supplyline.View
                     case EventKind.PlayerHit:
                     case EventKind.PlayerDown:
                     case EventKind.PlayerKill:
-                        // 시안: 맞은 자리에 작은 흙먼지
+                        // 맞은 자리에 작은 흙먼지
                         if (Feel) blasts.Add(new Blast { P = W(e.A, 1.0f), Radius = e.Kind == EventKind.PlayerHit ? 0.9f : 1.6f, Born = now });
                         break;
                     case EventKind.ShellFired:
@@ -58,7 +58,7 @@ namespace Supplyline.View
             }
         }
 
-        /// <summary>손맛 연출 시안이 켜져 있는지. 켜져 있으면 조준선과 명중 흙먼지를 그린다.</summary>
+        /// <summary>손맛 연출이 켜져 있는지. 켜져 있으면 조준선과 명중 흙먼지를 그린다.</summary>
         public bool Feel;
         public Vector3 Reticle; public float ReticleRadius; public bool ReticleHot, ShowReticle;
         /// <summary>분대 표시(연출이 아니라 조작에 필요한 표시라 늘 그린다): 분대원 발밑 고리와 "저기로" 찍은 자리.</summary>

@@ -6,12 +6,12 @@ using Supplyline.Sim;
 namespace Supplyline.View
 {
     /// <summary>
-    /// 손맛 연출 시안: 소리(코드로 만든 효과음, SoundBank), 화면 흔들림, 명중 표시, 피격 붉은 테두리, 조준선, 맞은 적의 번쩍임.
-    /// 아직 시안이라 기본은 꺼져 있고 F1 로 켜고 끈다. 정식으로 넣기로 하면 On 의 기본값만 true 로 바꾸면 된다.
+    /// 손맛 연출: 소리(코드로 만든 효과음, SoundBank), 화면 흔들림, 명중 표시, 피격 붉은 테두리, 조준선, 맞은 적의 번쩍임.
+    /// 기본으로 켜져 있고 F1 로 끌 수 있다.
     /// </summary>
     public sealed class FeelFx
     {
-        public bool On = false;
+        public bool On = true;
 
         // ───── 화면 흔들림(트라우마 방식: 쌓였다가 빠르게 빠진다) ─────
         float trauma;
@@ -33,7 +33,7 @@ namespace Supplyline.View
         readonly AudioSource[] voices = new AudioSource[14];
         int nextVoice;
         readonly AudioClip shot, mg, boom, hit, kill, hurt;
-        // 소리 시안(SoundBank): 가까운/먼 총성, 스치는 탄, 포성, 깃발, 분대 명령, 바탕 전투 소리
+        // 소리(SoundBank): 가까운/먼 총성, 스치는 탄, 포성, 깃발, 분대 명령, 바탕 전투 소리
         readonly AudioClip[] near, far;
         readonly AudioClip mgNear, crack, flagGain, flagLost, order;
         readonly AudioSource bed;

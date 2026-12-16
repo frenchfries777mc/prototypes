@@ -16,7 +16,7 @@ namespace Supplyline.View
         readonly Vector2[] prev;
         public int Highlight = -1;
 
-        static readonly Color32 Blue = Lin(0.20f, 0.45f, 0.95f), Orange = Lin(0.98f, 0.52f, 0.12f);
+        static readonly Color32 Blue = Lin(0.18f, 0.49f, 0.91f), Orange = Lin(1.00f, 0.48f, 0.12f);
         static readonly Color32 BodyA = Lin(0.30f, 0.33f, 0.38f), BodyB = Lin(0.42f, 0.34f, 0.26f);
         static readonly Color32 White = Lin(0.95f, 0.95f, 0.95f), Yellow = Lin(0.95f, 0.85f, 0.20f);
         static readonly Color32 Steel = Lin(0.20f, 0.20f, 0.22f), Wood = Lin(0.45f, 0.36f, 0.24f), Neutral = Lin(0.75f, 0.75f, 0.72f);
@@ -65,18 +65,20 @@ namespace Supplyline.View
             return d <= reach && sim.Terrain.Los(Eye, u.Pos);
         }
 
-        static readonly Color32 UniformA = Lin(0.31f, 0.37f, 0.45f), UniformB = Lin(0.50f, 0.42f, 0.27f);
+        // 화면 모양 B: 몸통이 진영색이고 어깨는 밝은 진영색, 철모는 국방색이다(장난감 병정처럼 멀리서도 편이 읽힌다)
+        static readonly Color32 UniformA = Lin(0.18f, 0.49f, 0.91f), UniformB = Lin(1.00f, 0.48f, 0.12f);
+        static readonly Color32 ShoulderA = Lin(0.62f, 0.82f, 1.00f), ShoulderB = Lin(1.00f, 0.82f, 0.62f), Helmet = Lin(0.30f, 0.35f, 0.16f);
         static readonly Color32 Skin = Lin(0.82f, 0.64f, 0.50f), Boots = Lin(0.12f, 0.10f, 0.09f), Canvas = Lin(0.40f, 0.42f, 0.30f);
         static readonly Color32 FlameA = Lin(1f, 0.45f, 0.05f), FlameB = Lin(1f, 0.85f, 0.25f), Smoke = Lin(0.16f, 0.15f, 0.15f);
         static readonly Color32 Tyre = Lin(0.07f, 0.07f, 0.07f), Sandbag = Lin(0.60f, 0.54f, 0.40f), Crate = Lin(0.50f, 0.38f, 0.22f);
 
-        /// <summary>손맛 연출 시안: 맞은 병사가 잠깐 하얗게 번쩍이는 시각(Time.time). 0 이면 없음.</summary>
+        /// <summary>손맛 연출: 맞은 병사가 잠깐 하얗게 번쩍이는 시각(Time.time). 0 이면 없음.</summary>
         public float[] FlashUntil;
 
         void Soldier(Unit u, int id, Vector3 p, Vector3 r, Vector3 f, bool moving, float time)
         {
-            Color32 team = u.Team == 0 ? Blue : Orange, cloth = u.Team == 0 ? UniformA : UniformB;
-            if (FlashUntil != null && FlashUntil[id] > time) { team = White; cloth = White; }
+            Color32 team = u.Team == 0 ? ShoulderA : ShoulderB, cloth = u.Team == 0 ? UniformA : UniformB, helmet = Helmet;
+            if (FlashUntil != null && FlashUntil[id] > time) { team = White; cloth = White; helmet = White; }
             const float k = 1.3f;   // 멀리서도 읽히도록 실제보다 조금 크게
             float swing = moving ? Mathf.Sin(time * 11f + id) * 0.24f * k : 0f;
             if (u.Prone)
@@ -87,7 +89,7 @@ namespace Supplyline.View
                 mb.Box(p + Vector3.up * 0.02f, r, f, 0.30f * k, 0.55f * k, 0.24f * k, cloth);
                 mb.Box(p + f * 0.15f * k + Vector3.up * 0.20f * k, r, f, 0.34f * k, 0.16f * k, 0.08f * k, team);
                 mb.Box(p + f * 0.62f * k + Vector3.up * 0.05f, r, f, 0.12f * k, 0.12f * k, 0.22f * k, Skin);
-                Color32 ph = u.Role == Role.Medic ? White : (u.Role == Role.Engineer ? Yellow : team);
+                Color32 ph = u.Role == Role.Medic ? White : (u.Role == Role.Engineer ? Yellow : helmet);
                 mb.Box(p + f * 0.66f * k + Vector3.up * 0.20f * k, r, f, 0.19f * k, 0.20f * k, 0.12f * k, ph);
                 if (u.Role == Role.Rifle || u.Role == Role.Mg)
                     mb.Box(p + r * 0.22f * k + f * 0.95f * k + Vector3.up * 0.12f * k, r, f, 0.05f * k, 0.55f * k, 0.06f * k, u.Role == Role.Mg ? Steel : Wood);
@@ -101,7 +103,7 @@ namespace Supplyline.View
             mb.Box(p + Vector3.up * 0.78f * k, r, f, 0.30f * k, 0.17f * k, 0.52f * k, cloth);
             mb.Box(p + Vector3.up * 1.30f * k, r, f, 0.34f * k, 0.19f * k, 0.14f * k, team);
             mb.Box(p + Vector3.up * 1.44f * k, r, f, 0.12f * k, 0.12f * k, 0.20f * k, Skin);
-            Color32 helm = u.Role == Role.Medic ? White : (u.Role == Role.Engineer ? Yellow : team);
+            Color32 helm = u.Role == Role.Medic ? White : (u.Role == Role.Engineer ? Yellow : helmet);
             mb.Box(p + Vector3.up * 1.62f * k, r, f, 0.19f * k, 0.20f * k, 0.13f * k, helm);
             // 들고 있는 것이 곧 역할
             switch (u.Role)

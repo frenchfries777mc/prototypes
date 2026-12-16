@@ -23,21 +23,22 @@ namespace Supplyline.View
         /// <summary>혹한 판에서는 땅에 눈이 덮인다.</summary>
         public bool Snow;
 
+        // 화면 모양 B: 장난감 모형 같은 선명한 색(시안 B 의 풀·흙길·물·지붕 색에 맞췄다)
         static readonly Color[] MatColor =
         {
-            new Color(0.36f, 0.48f, 0.25f), // 풀
-            new Color(0.47f, 0.38f, 0.27f), // 흙
-            new Color(0.33f, 0.26f, 0.19f), // 진창
-            new Color(0.22f, 0.33f, 0.18f), // 숲 바닥
-            new Color(0.16f, 0.14f, 0.13f), // 불탄 땅
-            new Color(0.30f, 0.38f, 0.27f), // 습지
-            new Color(0.62f, 0.56f, 0.45f), // 도로
-            new Color(0.35f, 0.55f, 0.60f), // 얕은 물
-            new Color(0.16f, 0.33f, 0.45f), // 깊은 물
-            new Color(0.50f, 0.40f, 0.28f), // 다리
-            new Color(0.60f, 0.33f, 0.26f), // 건물 지붕
-            new Color(0.50f, 0.47f, 0.44f), // 잔해
-            new Color(0.78f, 0.86f, 0.90f), // 얼음
+            new Color(0.46f, 0.68f, 0.27f), // 풀
+            new Color(0.70f, 0.55f, 0.34f), // 흙
+            new Color(0.47f, 0.34f, 0.20f), // 진창
+            new Color(0.33f, 0.52f, 0.18f), // 숲 바닥
+            new Color(0.20f, 0.16f, 0.13f), // 불탄 땅
+            new Color(0.42f, 0.56f, 0.30f), // 습지
+            new Color(0.85f, 0.71f, 0.48f), // 도로
+            new Color(0.38f, 0.76f, 0.84f), // 얕은 물
+            new Color(0.15f, 0.55f, 0.76f), // 깊은 물
+            new Color(0.72f, 0.47f, 0.25f), // 다리
+            new Color(0.85f, 0.28f, 0.18f), // 건물 지붕
+            new Color(0.62f, 0.57f, 0.50f), // 잔해
+            new Color(0.82f, 0.92f, 0.96f), // 얼음
         };
 
         public TerrainView(SimTerrain terrain, Transform parent, Material material, bool snow = false)
@@ -135,9 +136,9 @@ namespace Supplyline.View
                 Color m = mat == Mat.Building ? MatColor[(int)Mat.Dirt] : MatColor[t.Material[i]];
                 if (Snow && (mat == Mat.Grass || mat == Mat.Dirt || mat == Mat.Forest || mat == Mat.Marsh || mat == Mat.Road))
                     m = Color.Lerp(m, new Color(0.86f, 0.88f, 0.90f), mat == Mat.Road ? 0.35f : 0.7f);
-                if (t.Fire[i] > 0) m = new Color(0.55f, 0.16f, 0.04f);
-                if (t.Crater[i] > 0) m = Color.Lerp(m, new Color(0.25f, 0.20f, 0.15f), Mathf.Min(1f, t.Crater[i] / 10f));
-                if (t.Trench[i] > 0) m = new Color(0.30f, 0.24f, 0.17f);
+                if (t.Fire[i] > 0) m = new Color(0.80f, 0.26f, 0.05f);
+                if (t.Crater[i] > 0) m = Color.Lerp(m, new Color(0.36f, 0.26f, 0.15f), Mathf.Min(1f, t.Crater[i] / 10f));
+                if (t.Trench[i] > 0) m = new Color(0.42f, 0.29f, 0.16f);
                 c += m; n++;
             }
             if (n > 0) c /= n;
@@ -207,9 +208,9 @@ namespace Supplyline.View
                     case Mat.Building:
                     {
                         // 칸마다 벽과 지붕을 세운다. 이웃이 건물이면 그쪽 벽은 생략한다.
-                        float tone = 0.85f + 0.3f * Hash(gx / 5, gy / 5);
-                        Color32 wall = new Color(0.74f * tone, 0.69f * tone, 0.60f * tone).linear;
-                        Color32 roof = (Hash(gx / 5 + 9, gy / 5 + 4) > 0.5f ? new Color(0.55f, 0.27f, 0.20f) : new Color(0.30f, 0.31f, 0.34f)).linear;
+                        float tone = 0.90f + 0.12f * Hash(gx / 5, gy / 5);
+                        Color32 wall = new Color(0.93f * tone, 0.86f * tone, 0.72f * tone).linear;
+                        Color32 roof = (Hash(gx / 5 + 9, gy / 5 + 4) > 0.5f ? new Color(0.85f, 0.28f, 0.18f) : new Color(0.91f, 0.39f, 0.25f)).linear;
                         float top = g + 5.2f + 1.6f * Hash(gx / 5 + 2, gy / 5 + 8), b0 = g - 1f;
                         Vector3 a = new Vector3(bx, top, bz), b = new Vector3(bx + s, top, bz), c = new Vector3(bx + s, top, bz + s), d = new Vector3(bx, top, bz + s);
                         mb.Quad(a, d, c, b, Vector3.up, roof);
@@ -221,7 +222,7 @@ namespace Supplyline.View
                     }
                     case Mat.Rubble:
                     {
-                        Color32 stone = new Color(0.42f + 0.12f * r1, 0.40f + 0.10f * r1, 0.37f + 0.10f * r1).linear;
+                        Color32 stone = new Color(0.60f + 0.12f * r1, 0.56f + 0.10f * r1, 0.50f + 0.10f * r1).linear;
                         var p = new Vector3(bx + 0.4f + r1 * 1.2f, g, bz + 0.4f + r2 * 1.2f);
                         mb.Box(p, Vector3.right, Vector3.forward, 0.3f + r2 * 0.5f, 0.3f + r3 * 0.5f, 0.4f + r1 * 1.3f, stone);
                         if (r3 > 0.5f) mb.Box(p + new Vector3(0.6f - r1, 0, r2 - 0.5f), Vector3.right, Vector3.forward, 0.25f, 0.4f, 0.3f + r2 * 0.6f, stone);
@@ -236,8 +237,8 @@ namespace Supplyline.View
                             {
                                 // 줄기 + 세 겹 잎
                                 float h = 6f + r1 * 4f, rad = 2.0f + r3 * 0.9f;
-                                Color32 trunk = new Color(0.25f, 0.18f, 0.12f).linear;
-                                Color green = new Color(0.10f + 0.07f * r3, 0.27f + 0.12f * r1, 0.12f + 0.05f * r2);
+                                Color32 trunk = new Color(0.42f, 0.27f, 0.14f).linear;
+                                Color green = new Color(0.22f + 0.08f * r3, 0.50f + 0.14f * r1, 0.13f + 0.05f * r2);
                                 mb.Box(p, Vector3.right, Vector3.forward, 0.22f, 0.22f, h * 0.35f, trunk);
                                 mb.Cone(p + Vector3.up * h * 0.22f, rad, h * 0.42f, 6, Shade(green, 0.82f));
                                 mb.Cone(p + Vector3.up * h * 0.45f, rad * 0.74f, h * 0.36f, 6, green.linear);
@@ -252,17 +253,17 @@ namespace Supplyline.View
                     case Mat.Grass:
                         if (r1 > 0.988f)
                         {
-                            Color bush = new Color(0.20f + 0.08f * r2, 0.36f + 0.10f * r3, 0.16f);
+                            Color bush = new Color(0.32f + 0.10f * r2, 0.58f + 0.12f * r3, 0.20f);
                             mb.Cone(new Vector3(bx + r2 * s, g, bz + r3 * s), 0.7f + r2 * 0.6f, 0.7f + r3 * 0.7f, 5, bush.linear);
                         }
                         break;
                     case Mat.Marsh:
                         if (r1 > 0.93f)
-                            mb.Cone(new Vector3(bx + r2 * s, g, bz + r3 * s), 0.25f, 1.1f + r2, 4, new Color(0.52f, 0.50f, 0.26f).linear);
+                            mb.Cone(new Vector3(bx + r2 * s, g, bz + r3 * s), 0.25f, 1.1f + r2, 4, new Color(0.74f, 0.68f, 0.34f).linear);
                         break;
                     case Mat.Dirt:
                         if (r1 > 0.992f && t.Crater[i] == 0)
-                            mb.Box(new Vector3(bx + r2 * s, g - 0.1f, bz + r3 * s), Vector3.right, Vector3.forward, 0.3f + r2 * 0.4f, 0.3f + r3 * 0.3f, 0.35f + r2 * 0.4f, new Color(0.45f, 0.44f, 0.42f).linear);
+                            mb.Box(new Vector3(bx + r2 * s, g - 0.1f, bz + r3 * s), Vector3.right, Vector3.forward, 0.3f + r2 * 0.4f, 0.3f + r3 * 0.3f, 0.35f + r2 * 0.4f, new Color(0.62f, 0.60f, 0.56f).linear);
                         break;
                 }
             }

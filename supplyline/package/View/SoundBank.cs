@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Supplyline.View
 {
     /// <summary>
-    /// 소리 시안: 음원 파일 없이 코드로 만드는 전장 소리. 손맛 연출 시안(F1)과 함께 켜지고 꺼진다.
+    /// 음원 파일 없이 코드로 만드는 전장 소리. 손맛 연출(F1)과 함께 켜지고 꺼진다.
     /// 총성은 "딱 하는 터짐 + 몸통 + 낮은 울림 + 메아리" 네 겹으로 만들고, 멀리서 나는 소리는 높은 음을 깎아 먹먹하게 한다.
     /// </summary>
     static class SoundBank
