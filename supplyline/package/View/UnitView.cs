@@ -787,6 +787,7 @@ namespace Supplyline.View
         void Splat(Vector3 c, Vector3 b, Vector3 r, float rad, int seed, Color32 mid, Color32 edge)
         {
             const int n = 24;
+            untag.Add((mb.Verts.Count, mb.Verts.Count + n * 3));   // 피 웅덩이는 흙먼지를 덮어쓰지 않는다
             for (int q = 0; q < n; q++)
             {
                 float t0 = q * Mathf.PI * 2f / n, t1 = (q + 1) * Mathf.PI * 2f / n;
@@ -1765,6 +1766,21 @@ namespace Supplyline.View
             return d;
         }
 
+        // 병사·차량 겉면 표시(uv1): y = 발밑 땅 높이, z = 1 병사 / 2 차량·포. 셰이더가 이것으로 발치 흙먼지·진흙과 땅 닿는 그늘을 칠한다.
+        int tagFrom = -1; float tagGround, tagKind;
+        readonly List<(int a, int b)> untag = new List<(int a, int b)>();
+        void BeginTag(float groundY, float kind) { FlushTag(); tagFrom = mb.Verts.Count; tagGround = groundY; tagKind = kind; }
+        void FlushTag()
+        {
+            if (tagFrom < 0) { untag.Clear(); return; }
+            while (mb.Uv1.Count < tagFrom) mb.Uv1.Add(Vector4.zero);
+            var tag = new Vector4(0f, tagGround, tagKind, 0f);
+            for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(tag);
+            foreach (var rg in untag)
+                for (int k = Mathf.Max(rg.a, tagFrom); k < Mathf.Min(rg.b, mb.Uv1.Count); k++) mb.Uv1[k] = Vector4.zero;
+            untag.Clear(); tagFrom = -1;
+        }
+
         public void Render(float alpha)
         {
             mb.Clear();
@@ -1777,6 +1793,7 @@ namespace Supplyline.View
             float near = Mathf.Max(60f, Zoom * 3f);   // 이 거리 안의 병사만 관절 있는 몸으로 그린다
             for (int i = 0; i < sim.Units.Length; i++)
             {
+                FlushTag();
                 var u = sim.Units[i];
                 if (u.State == UState.Dead || u.CarriedBy >= 0 || !Visible(u)) continue;
                 Vector3 p = WorldPos(i, alpha);
@@ -1794,6 +1811,7 @@ namespace Supplyline.View
                     continue;
                 }
                 bool detail = Mathf.Abs(p.x - Eye.X) < near && Mathf.Abs(p.z - Eye.Y) < near;
+                BeginTag(p.y, u.Role == Role.Truck || u.Role == Role.Mortar || u.Role == Role.Siege ? 2f : 1f);
                 if (detail && u.State != UState.Downed && (u.Role == Role.Truck || moving))
                 {
                     float spd = (new Vector2(u.Pos.X, u.Pos.Y) - prev[i]).magnitude / Mathf.Max(sim.Cfg.Dt, 1e-3f);
@@ -1833,6 +1851,7 @@ namespace Supplyline.View
                 }
             }
 
+            FlushTag();
             // 불꽃과 연기는 FxView 의 입자가 그린다.
 
             // 거점: 깃대와 깃발(점령 진행도만큼 오르내린다), 천막, 모래주머니, 쌓인 보급 상자

@@ -529,6 +529,7 @@ Shader "Supplyline/VertexColorLit"
                 float t = _Time.y;
                 float ground = step(0.5, i.layer.x);
                 float ao = lerp(1.0, i.layer.y, ground);
+                float metalK = 0.0, mudK = 0.0;   // 병사·차량의 쇠붙이, 젖은 진흙
                 float wet = max(max(0.0, i.layer.w), _SlRain * (0.72 + 0.30 * SlNoise(i.positionWS.xz * 0.12))) * ground;   // 비 오는 철엔 땅 전체가 젖는다
                 float burn = saturate(-i.layer.w) * ground;   // 불타는 땅
                 float3 albedo;
@@ -645,6 +646,31 @@ Shader "Supplyline/VertexColorLit"
                     albedo = i.color.rgb;
                     float detail = 0.86 + 0.16 * SlNoise(uv * 0.9) + 0.06 * SlNoise(uv * 6.5);
                     albedo *= lerp(1.0, detail, _Detail);
+                    if (i.layer.z > 0.5)
+                    {
+                        // 병사·차량: 천과 칠에 얼룩덜룩한 때, 발치·바퀴는 흙먼지(비 오면 진흙, 눈 오면 진창), 땅 닿는 곳은 그늘
+                        float3 ws = i.positionWS;
+                        float hg = ws.y - i.layer.y;
+                        float g1 = SlNoise(float2(ws.x * 2.3 + ws.z * 1.7, ws.y * 2.9));
+                        float g2 = SlNoise(float2(ws.z * 7.1 - ws.x * 3.0, ws.y * 8.3 + ws.x));
+                        albedo *= 0.90 + 0.14 * g1 + 0.06 * g2;
+                        float dh = (i.layer.z > 1.5 ? 0.95 : 0.50) * (0.65 + 0.70 * g1);
+                        float dirtK = 1.0 - smoothstep(0.0, dh, hg);
+                        float3 dust = float3(0.40, 0.34, 0.25), mud = float3(0.17, 0.13, 0.09), slush = float3(0.52, 0.53, 0.54);
+                        float3 dirtC = lerp(lerp(dust, mud, saturate(_SlRain * 1.5)), slush, saturate(_SlSnow)) * (0.85 + 0.30 * g2);
+                        albedo = lerp(albedo, dirtC, dirtK * 0.80);
+                        // 차량·포의 위를 보는 면: 칠이 바래고 흙먼지가 앉는다(비 오면 씻겨 짙고, 눈 오면 눈이 쌓인다)
+                        float veh = step(1.5, i.layer.z);
+                        float g3 = SlNoise(float2(ws.x * 4.3 - ws.y, ws.z * 4.3 + ws.y));
+                        float topK = smoothstep(0.55, 0.95, n.y) * smoothstep(0.30, 0.70, g1 * 0.6 + g3 * 0.4) * lerp(0.22, 0.60, veh);
+                        albedo *= lerp(1.0, 0.84 + 0.30 * g3, veh * 0.8);
+                        albedo = lerp(albedo, lerp(dust * 1.15, slush * 1.6, saturate(_SlSnow)), topK * (1.0 - 0.75 * saturate(_SlRain * 1.5)));
+                        ao = lerp(0.55, 1.0, smoothstep(0.0, 0.45, hg));
+                        // 쇠붙이(채도 낮은 회색): 뒤에서 해 반사를 더 준다
+                        float mx = max(max(i.color.r, i.color.g), i.color.b), mn = min(min(i.color.r, i.color.g), i.color.b);
+                        metalK = (1.0 - smoothstep(0.08, 0.22, (mx - mn) / max(mx, 1e-3))) * smoothstep(0.03, 0.10, mx) * (1.0 - dirtK) * (1.0 - topK);
+                        mudK = dirtK * saturate(_SlRain * 1.5);
+                    }
                 }
 
                 // 눈: 지붕과 나뭇잎 윗면에도 쌓인다
@@ -706,6 +732,8 @@ Shader "Supplyline/VertexColorLit"
                 float rimF = pow(1.0 - saturate(dot(n, v)), 3.0);
                 c += objK * albedo * _SlSky.rgb * rimF * 1.2 * saturate(n.y * 0.5 + 0.6);
                 c += objK * l.color * pow(nh, 40.0) * 0.08 * sh;
+                c += metalK * (l.color * (pow(nh, 70.0) * 0.55 + pow(nh, 12.0) * 0.06) * sh + _SlSky.rgb * albedo * rimF * 0.8);   // 쇠붙이 번쩍임
+                c += mudK * l.color * pow(nh, 30.0) * 0.18 * sh;   // 젖은 진흙 번들거림
                 c += wk * l.color * (pow(nh, 700.0) * 2.0 + pow(nh, 60.0) * 0.05) * sh;   // 잔물결에 작게 반짝이는 햇빛
                 c += wet * m * l.color * pow(nh, 24.0) * 0.25 * sh;
                 // 물에 비친 하늘
