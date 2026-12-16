@@ -24,6 +24,7 @@ namespace Supplyline.View
             ("Paint", "Build/paint", new Vector3(0.0440f, 0.0649f, 0.0303f), true),
             ("BarkOak",  "Build/bark_oak",  new Vector3(0.2285f, 0.2208f, 0.2026f), true),
             ("BarkPine", "Build/bark_pine", new Vector3(0.2907f, 0.2485f, 0.2202f), true),
+            ("Burlap", "Build/burlap", new Vector3(0.4144f, 0.2683f, 0.1411f), true),
         };
 
         public static void Load()
@@ -41,7 +42,7 @@ namespace Supplyline.View
             }
             Ready = ok;
             Shader.SetGlobalFloat("_SlPbr", ok ? 1f : 0f);
-            Debug.Log("[FFTT art] ground: " + (ok ? "on (grass, soil, mud, burn, bank, plaster, brick, roof tiles, wood, vehicle paint, bark)" : "off (textures missing)"));
+            Debug.Log("[FFTT art] ground: " + (ok ? "on (grass, soil, mud, burn, bank, plaster, brick, roof tiles, wood, vehicle paint, bark, burlap)" : "off (textures missing)"));
         }
     }
 }

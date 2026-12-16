@@ -65,7 +65,7 @@ Shader "Supplyline/VertexColorLit"
         // 재질의 색은 평균색(_SlMean*)으로 나눠 꼭짓점 색(풀빛·흙빛)을 곱한다. 그래서 철·지역마다 정한 색은 그대로이고 결만 사진이 된다.
         float _SlPbr;
         float4 _SlMeanGrass, _SlMeanSoil, _SlMeanMud, _SlMeanBurn, _SlMeanBank, _SlMeanPlaster, _SlMeanBrick, _SlMeanRoof;
-        float4 _SlMeanWood, _SlMeanPaint, _SlMeanBarkOak, _SlMeanBarkPine;
+        float4 _SlMeanWood, _SlMeanPaint, _SlMeanBarkOak, _SlMeanBarkPine, _SlMeanBurlap;
         TEXTURE2D(_SlGrassAlb); TEXTURE2D(_SlGrassNrm);
         TEXTURE2D(_SlSoilAlb);  TEXTURE2D(_SlSoilNrm);
         TEXTURE2D(_SlMudAlb);   TEXTURE2D(_SlMudNrm);
@@ -78,6 +78,7 @@ Shader "Supplyline/VertexColorLit"
         TEXTURE2D(_SlPaintAlb); TEXTURE2D(_SlPaintNrm);       // 녹이 슨 칠한 쇠(차량·포)
         TEXTURE2D(_SlBarkOakAlb);  TEXTURE2D(_SlBarkOakNrm);  // 활엽수 껍질
         TEXTURE2D(_SlBarkPineAlb); TEXTURE2D(_SlBarkPineNrm); // 전나무 껍질
+        TEXTURE2D(_SlBurlapAlb); TEXTURE2D(_SlBurlapNrm);     // 마대·천막 올
         SAMPLER(sampler_SlGrassAlb);   // 모든 바닥 사진이 풀 사진의 표본기(반복·삼선형·비등방 4)를 함께 쓴다
 
         // 같은 사진을 두 크기·두 방향으로 깔고 잡음으로 섞어 바둑판처럼 되풀이되는 티가 안 나게 한다.
@@ -1197,6 +1198,17 @@ Shader "Supplyline/VertexColorLit"
                     float c2 = SlNoise(float2(ws.z * 7.3 + ws.y * 5.1, ws.x * 7.3 - ws.y * 4.3));
                     float c3 = SlNoise(float2(ws.x * 23.0 + ws.y * 17.0, ws.z * 23.0 - ws.y * 13.0));
                     albedo = i.color.rgb * (0.78 + 0.24 * c1 + 0.12 * c2 + lerp(0.10, 0.04, canvas) * c3);
+                    float3 anC = abs(n);
+                    float3 ftA = anC.y > max(anC.x, anC.z) ? float3(1, 0, 0) : (anC.x > anC.z ? float3(0, 0, 1) : float3(1, 0, 0));
+                    float3 ftB = anC.y > max(anC.x, anC.z) ? float3(0, 0, 1) : float3(0, 1, 0);
+                    float2 fuv = float2(dot(ws, ftA), dot(ws, ftB)) / lerp(0.32, 0.60, canvas);
+                    if (_SlPbr > 0.001)
+                    {
+                        // 사진 마대 올: 밝기 무늬만 곱해 자루·천막 색은 그대로 둔다
+                        float3 fp = SAMPLE_TEXTURE2D(_SlBurlapAlb, sampler_SlGrassAlb, fuv).rgb;
+                        float fr = clamp(dot(fp, float3(0.30, 0.55, 0.15)) / max(dot(_SlMeanBurlap.rgb, float3(0.30, 0.55, 0.15)), 1e-3), 0.45, 1.7);
+                        albedo *= lerp(1.0, fr, _SlPbr * lerp(0.85, 0.6, canvas));
+                    }
                     // 마른 물 얼룩: 가장자리가 짙게 테두리 진다
                     float sn = SlNoise(float2(ws.x * 2.6 + ws.y * 2.1 + 3.0, ws.z * 2.6 - ws.y * 1.7 + 1.0));
                     float stain = smoothstep(0.56, 0.70, sn);
@@ -1218,6 +1230,11 @@ Shader "Supplyline/VertexColorLit"
                     float c4 = SlNoise(float2(ws.z * 7.3 - ws.y * 5.1 + 4.0, ws.x * 7.3 + ws.y * 4.3));
                     float sackAx = step(0.5, i.layer.w) * (1.0 - canvas);
                     n = normalize(n + float3(c2 - 0.5, (c1 - 0.5) * 0.4, c4 - 0.5) * lerp(lerp(0.45, 0.26, sackAx), 0.25, canvas));
+                    if (_SlPbr > 0.001)
+                    {
+                        float2 fn = UnpackNormal(SAMPLE_TEXTURE2D(_SlBurlapNrm, sampler_SlGrassAlb, fuv)).xy;
+                        n = normalize(n + (ftA * fn.x + ftB * fn.y) * 0.6 * _SlPbr);
+                    }
                     // 모래주머니: 자루 길이를 가로질러 접힌 주름, 가까이서 보이는 삼베 올, 실밥 같은 짙은 점
                     if (sackAx > 0.5)
                     {
