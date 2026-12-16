@@ -501,7 +501,7 @@ Shader "Supplyline/VertexColorLit"
                 float m = 0, pk = 0;
                 if (ground > 0.5)
                 {
-                    albedo = SlGround(uv, i.color.rgb, i.bare.rgb, i.bare.w, wet, saturate(i.layer.z - 1.0), n, m);
+                    albedo = SlGround(uv, i.color.rgb, i.bare.rgb, i.bare.w, wet, smoothstep(0.3, 0.7, saturate(i.layer.z - 1.0) + (SlNoise(uv * 0.3) - 0.5) * 0.5), n, m);   // 밭 경계가 칸 계단 모양으로 보이지 않게 흔든다
                     float flatK = saturate((n.y - 0.55) / 0.35);
                     albedo = lerp(SlBank(i.positionWS, n, i.bare.rgb, i.color.rgb), albedo, flatK);   // 가파른 비탈은 흙켜 무늬
                     if (i.layer.z < -0.5)

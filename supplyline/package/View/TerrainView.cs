@@ -310,19 +310,24 @@ namespace Supplyline.View
             return h < 0.40f ? 0 : (h < 0.55f ? 1 : (h < 0.70f ? 2 : (h < 0.84f ? 3 : 4)));
         }
 
-        // 밭으로 써도 되는 풀밭인지(0..1): 꼭짓점 둘레 4x4 칸이 모두 풀밭이고 다니던 자국·구덩이·참호가 없어야 한다.
-        // 눈 덮인 철에는 고랑만 희미하게 비친다.
+        // 밭으로 써도 되는 풀밭인지(0..1): 꼭짓점 둘레 8x8 칸 가운데 맨 풀밭(다니던 자국·구덩이·참호·불 없는)의 비율로 정한다.
+        // 넓게 세어 부드럽게 바뀌므로 밭 가장자리가 칸 계단 모양이 아니라 둥글게 잦아든다. 눈 덮인 철에는 고랑만 희미하게 비친다.
         float FieldGate(int vx, int vy)
         {
-            for (int dy = -2; dy <= 1; dy++)
-            for (int dx = -2; dx <= 1; dx++)
+            int ok = 0, n = 0;
+            for (int dy = -4; dy <= 3; dy++)
+            for (int dx = -4; dx <= 3; dx++)
             {
                 int x = vx + dx, y = vy + dy;
-                if (x < 0 || y < 0 || x >= t.W || y >= t.H) return 0f;
+                n++;
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
                 int i = y * t.W + x;
-                if ((Mat)t.Material[i] != Mat.Grass || t.Wear[i] > 20 || t.Crater[i] > 0 || t.Trench[i] > 0 || t.Fire[i] > 0) return 0f;
+                if ((Mat)t.Material[i] != Mat.Grass || t.Wear[i] > 20 || t.Crater[i] > 0 || t.Trench[i] > 0 || t.Fire[i] > 0) continue;
+                ok++;
             }
-            return Snow ? 0.3f : 1f;
+            float f = Mathf.Clamp01((ok / (float)n - 0.72f) / 0.22f);
+            f = f * f * (3f - 2f * f);
+            return Snow ? f * 0.3f : f;
         }
 
         /// <summary>

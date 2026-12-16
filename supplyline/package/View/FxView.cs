@@ -186,6 +186,7 @@ namespace Supplyline.View
         /// <summary>포탄 폭발: 섬광 → 불덩이 → 연기 기둥, 땅을 기는 흙먼지 고리, 튀어 오르는 흙덩이와 불티.</summary>
         void Explode(Vector3 g, float radius, float now)
         {
+            ScareBirds(g, now);
             float s = Mathf.Clamp(radius / 7f, 0.4f, 2f);
             Vector3 c = g + Vector3.up * 0.6f * s;
             AddFlash(c + Vector3.up * 2.5f, new Vector3(1f, 0.50f, 0.18f) * 3.2f * s, 12f * s, 0.45f, now);
@@ -298,11 +299,163 @@ namespace Supplyline.View
             float dt = lastNow < 0 ? 0f : Mathf.Clamp(now - lastNow, 0f, 0.1f);
             lastNow = now;
             FireScan(now);
+            SmoulderScan(now);
             MoverFx(now, dt);
+            BirdStep(now, dt);
             Step(now, dt);
             RenderParticles(now, cr, cu, cf);
             UpdateLights(now);
             RenderFlat(now);
+        }
+
+        // ───── 무너진 집에서 오르는 연기 ─────
+        float nextSmoulder;
+        static float CellHash(int i) { uint h = (uint)i * 2654435761u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return (h & 0xFFFF) / 65535f; }
+
+        /// <summary>폐허 몇 군데에서 가는 잿빛 연기가 바람에 기울며 오르고, 드물게 갓 맞은 집처럼 검은 연기 기둥이 높이 솟는다.</summary>
+        void SmoulderScan(float now)
+        {
+            if (now < nextSmoulder) return;
+            const float Every = 0.25f;
+            nextSmoulder = now + Every;
+            var t = terrain.Sim;
+            const int r = 60;
+            int fx = (int)(focus.x / CellSize), fy = (int)(focus.z / CellSize);
+            int x0 = Mathf.Max(0, fx - r), x1 = Mathf.Min(t.W - 1, fx + r), y0 = Mathf.Max(0, fy - r), y1 = Mathf.Min(t.H - 1, fy + r);
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    int i = y * t.W + x;
+                    if (t.Material[i] != (byte)Mat.Rubble || t.Fire[i] > 0) continue;
+                    float h = CellHash(i);
+                    if (h > 0.10f) continue;
+                    bool column = h < 0.025f;
+                    if (Rnd() > (column ? 0.55f : 0.30f)) continue;
+                    var p = W(t.CellCenter(i), 0.6f) + new Vector3(Rnd(-0.6f, 0.6f), 0f, Rnd(-0.6f, 0.6f));
+                    if (column)
+                    {
+                        // 검은 연기 기둥: 아래는 짙고 위로 갈수록 퍼지며 잿빛으로 옅어진다
+                        Add(new Part { P = p + Vector3.up * 1.2f, V = Vector3.up * Rnd(3.2f, 4.6f) + new Vector3(Rnd(-0.3f, 0.3f), 0f, Rnd(-0.3f, 0.3f)), Born = now, Life = Rnd(9f, 12f), S0 = 1.6f, S1 = Rnd(6.5f, 9f), Drag = 0.12f, Grav = -0.05f, Wind = 2.6f, Edge = 0.7f, Hard = 0.22f, SoftD = 2.5f, Seed = Rnd() * 50f, FadeIn = 0.06f, C0 = new Color(0.07f, 0.065f, 0.06f, 0.62f), C1 = new Color(0.40f, 0.39f, 0.37f, 0f) });
+                        if (Rnd() < 0.25f) AddFlash(p + Vector3.up * 0.8f, new Vector3(1f, 0.40f, 0.12f) * 1.2f, 5f, Every * 1.4f, now, true);   // 잔불
+                    }
+                    else
+                        Add(new Part { P = p + Vector3.up * 0.6f, V = Vector3.up * Rnd(1.0f, 1.6f), Born = now, Life = Rnd(6f, 9f), S0 = 0.7f, S1 = Rnd(3.5f, 5f), Drag = 0.15f, Grav = -0.08f, Wind = 2.0f, Edge = 0.8f, Hard = 0.15f, SoftD = 2f, Seed = Rnd() * 50f, FadeIn = 0.12f, C0 = new Color(0.32f, 0.31f, 0.30f, 0.32f), C1 = new Color(0.58f, 0.57f, 0.55f, 0f) });
+                }
+        }
+
+        // ───── 새 떼: 들판 위를 맴도는 까마귀, 포탄이 떨어지면 놀라 흩어져 달아난다 ─────
+        struct Bird { public Vector3 P, V; public float Phase, Off, Rad, Alt; public int Flock; }
+        sealed class Flock { public Vector3 C; public float R, H, Spin, FleeUntil; }
+        readonly List<Bird> birds = new List<Bird>();
+        readonly List<Flock> flocks = new List<Flock>();
+
+        void PlaceFlock(Flock f, int fi, float now, bool spawnBirds)
+        {
+            float a = Rnd() * 6.283f, d = Rnd(25f, 90f);
+            f.C = new Vector3(focus.x + Mathf.Cos(a) * d, 0f, focus.z + Mathf.Sin(a) * d);
+            f.R = Rnd(8f, 16f); f.H = Rnd(14f, 24f); f.Spin = (Rnd() < 0.5f ? -1f : 1f) * Rnd(0.35f, 0.6f); f.FleeUntil = 0f;
+            if (!spawnBirds) return;
+            int n = 5 + (int)(Rnd() * 9f);
+            for (int k = 0; k < n; k++)
+            {
+                var b = new Bird { Flock = fi, Off = Rnd() * 6.283f, Rad = Rnd(0.55f, 1.15f), Alt = Rnd(-3f, 3f), Phase = Rnd() * 6.283f };
+                b.P = BirdTarget(f, b, now);
+                b.V = Vector3.zero;
+                birds.Add(b);
+            }
+        }
+
+        Vector3 BirdTarget(Flock f, Bird b, float now)
+        {
+            float a = now * f.Spin + b.Off;
+            float g = terrain.HeightAt(new Vec2(f.C.x, f.C.z));
+            return f.C + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * f.R * b.Rad + Vector3.up * (g + f.H + b.Alt + 2.5f * Mathf.Sin(now * 0.6f + b.Off));
+        }
+
+        void BirdStep(float now, float dt)
+        {
+            if (flocks.Count == 0)
+                for (int k = 0; k < 3; k++) { var f = new Flock(); flocks.Add(f); PlaceFlock(f, k, now, true); }
+            // 화면에서 멀어진 떼는 지금 보는 곳 근처로 옮긴다(멀리서 새로 날아든 듯이)
+            for (int k = 0; k < flocks.Count; k++)
+            {
+                var f = flocks[k];
+                if (Flat2(f.C, focus) < 210f * 210f) continue;
+                PlaceFlock(f, k, now, false);
+                Vector3 from = focus + (f.C - focus).normalized * 160f;
+                for (int i = 0; i < birds.Count; i++)
+                    if (birds[i].Flock == k) { var b = birds[i]; b.P = from + new Vector3(Rnd(-6f, 6f), f.H + 20f, Rnd(-6f, 6f)); b.V = Vector3.zero; birds[i] = b; }
+            }
+            if (dt <= 0f) return;
+            for (int i = 0; i < birds.Count; i++)
+            {
+                var b = birds[i];
+                var f = flocks[b.Flock];
+                bool flee = now < f.FleeUntil;
+                Vector3 to = BirdTarget(f, b, now) - b.P;
+                float speed = flee ? 15f : 8.5f;
+                Vector3 want = to.sqrMagnitude > 0.01f ? to.normalized * Mathf.Min(speed, to.magnitude * 1.5f + 3f) : Vector3.zero;
+                b.V = Vector3.Lerp(b.V, want, Mathf.Clamp01(dt * (flee ? 3f : 1.6f)));
+                b.P += b.V * dt;
+                // 날갯짓: 쫓길 땐 쉼 없이 빠르게, 평소엔 몇 번 치고 미끄러지듯 활공한다
+                bool beat = flee || b.V.y > 0.8f || Mathf.Sin(now * 0.8f + b.Off * 3f) > -0.1f;
+                b.Phase += dt * (beat ? (flee ? 17f : 9f) : 0f);
+                birds[i] = b;
+            }
+        }
+
+        void ScareBirds(Vector3 g, float now)
+        {
+            for (int k = 0; k < flocks.Count; k++)
+            {
+                var f = flocks[k];
+                if (Flat2(f.C, g) > 90f * 90f) continue;
+                Vector3 away = f.C - g; away.y = 0f;
+                if (away.sqrMagnitude < 1f) away = new Vector3(1f, 0f, 0.3f);
+                f.C += away.normalized * Rnd(55f, 80f);
+                f.H += 8f; if (f.H > 40f) f.H = 40f;
+                f.FleeUntil = now + Rnd(5f, 7f);
+            }
+        }
+
+        void RenderBirds(float now)
+        {
+            Color body = new Color(0.045f, 0.045f, 0.055f, 0.97f);
+            for (int i = 0; i < birds.Count; i++)
+            {
+                var b = birds[i];
+                if (Flat2(b.P, focus) > 170f * 170f) continue;
+                Vector3 d = b.V; d.y = 0f;
+                d = d.sqrMagnitude > 0.01f ? d.normalized : Vector3.forward;
+                Vector3 r = new Vector3(d.z, 0f, -d.x);
+                float flap = Mathf.Sin(b.Phase) * 0.85f;
+                const float sc = 1.5f;   // 실제 까마귀보다 조금 크게(멀리서도 알아보게)
+                float span = 0.62f * sc;
+                Vector3 tipOff = (r * Mathf.Cos(flap) + Vector3.up * Mathf.Sin(flap)) * span;
+                Vector3 nose = b.P + d * 0.24f * sc, tail = b.P - d * 0.30f * sc;
+                // 몸통(앞뒤로 길쭉한 마름모)과 꼬리 깃
+                BirdTri(nose, b.P + r * 0.08f * sc, tail, body); BirdTri(nose, tail, b.P - r * 0.08f * sc, body);
+                BirdTri(tail + d * 0.07f * sc, tail - d * 0.16f * sc + r * 0.11f * sc, tail - d * 0.16f * sc - r * 0.11f * sc, body);
+                // 날개 둘: 어깨에서 뒤로 젖힌 끝까지
+                Vector3 sh0 = b.P + d * 0.12f * sc, sh1 = b.P - d * 0.12f * sc;
+                BirdTri(sh0, sh0 + tipOff - d * 0.14f * sc, sh1, body);
+                Vector3 tipL = (-r * Mathf.Cos(flap) + Vector3.up * Mathf.Sin(flap)) * span;
+                BirdTri(sh0, sh1, sh0 + tipL - d * 0.14f * sc, body);
+                // 땅에 진 작은 그림자
+                float g = terrain.HeightAt(new Vec2(b.P.x, b.P.z));
+                float hgt = b.P.y - g;
+                if (hgt < 45f) SoftDisc(new Vector3(b.P.x + hgt * 0.785f, g + 0.07f, b.P.z - hgt * 0.785f), 0.6f, 0.20f * (1f - hgt / 45f));   // 해 방향(Look.SunRot)으로 비껴 진다
+            }
+        }
+
+        // 위·아래 어느 쪽에서 봐도 보이게 앞뒷면을 모두 넣는다
+        void BirdTri(Vector3 a, Vector3 b, Vector3 c, Color col)
+        {
+            int i = mb.Verts.Count;
+            mb.Verts.Add(a); mb.Verts.Add(b); mb.Verts.Add(c);
+            for (int q = 0; q < 3; q++) { mb.Normals.Add(Vector3.up); mb.Colors.Add(col); }
+            mb.Tris.Add(i); mb.Tris.Add(i + 1); mb.Tris.Add(i + 2);
+            mb.Tris.Add(i); mb.Tris.Add(i + 2); mb.Tris.Add(i + 1);
         }
 
         // ───── 움직이는 것들이 남기는 것 ─────
@@ -594,6 +747,7 @@ namespace Supplyline.View
                 if (left > 1.2f) continue;
                 Disc(s.P, 1.5f + (1.2f - left) * 3f, new Color(0f, 0f, 0f, 0.35f));
             }
+            RenderBirds(now);
             mb.Apply(mesh);
             mesh.bounds = new Bounds(new Vector3(MapData.SizeX / 2, 0, MapData.SizeY / 2), new Vector3(MapData.SizeX * 2, 400, MapData.SizeY * 2));
         }
