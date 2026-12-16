@@ -598,25 +598,81 @@ namespace Supplyline.View
             float tone = 0.92f + 0.10f * hs2;
             Color wall = hs > 0.66f ? new Color(0.90f, 0.84f, 0.70f) : hs > 0.33f ? new Color(0.94f, 0.90f, 0.82f) : new Color(0.86f, 0.74f, 0.58f);
             wall = Tone(wall, tone);
-            Color roof = hs2 > 0.5f ? new Color(0.78f, 0.30f, 0.18f) : hs2 > 0.2f ? new Color(0.62f, 0.26f, 0.18f) : new Color(0.36f, 0.38f, 0.42f);
+            Color roof = hs2 > 0.5f ? new Color(0.70f, 0.42f, 0.30f) : hs2 > 0.2f ? new Color(0.56f, 0.34f, 0.26f) : new Color(0.38f, 0.40f, 0.44f);
             float b0 = gMin - 1f;
             float floors = (w * l >= 30 && hs > 0.4f) ? 2 : 1;
             float top = gMax + 3.1f * floors;
             float X0 = minX * s, X1 = (maxX + 1) * s, Z0 = minY * s, Z1 = (maxY + 1) * s;
-            if (!rect)
+            bool ruined = false;
+            foreach (int i in comp)
             {
-                // 모양이 반듯하지 않으면(일부 무너짐) 칸마다 벽을 세우고 평지붕
-                Color32 wl = wall.linear, rf = Tone(new Color(0.55f, 0.50f, 0.44f), 0.9f).linear;
+                int gx = i % t.W, gy = i / t.W;
+                if (IsMat(gx - 1, gy, Mat.Rubble) || IsMat(gx + 1, gy, Mat.Rubble) || IsMat(gx, gy - 1, Mat.Rubble) || IsMat(gx, gy + 1, Mat.Rubble)) { ruined = true; break; }
+            }
+            if (!rect && !ruined)
+            {
+                // 겹친 집채(ㄱ자·ㄷ자): 회칠 벽, 자갈 깐 평지붕, 지붕 가장자리 난간
+                Color32 rf = Tone(new Color(0.56f, 0.53f, 0.48f), 0.95f).linear, rim = Tone(wall, 0.82f).linear;
                 foreach (int i in comp)
                 {
                     int gx = i % t.W, gy = i / t.W;
-                    float bx = gx * s, bz = gy * s, tp = top - 0.6f * Hash(gx, gy);
-                    Vector3 a = new Vector3(bx, tp, bz), b = new Vector3(bx + s, tp, bz), c = new Vector3(bx + s, tp, bz + s), d = new Vector3(bx, tp, bz + s);
-                    mb.Quad(a, d, c, b, Vector3.up, rf);
-                    if (!IsBuilding(gx, gy - 1)) mb.Quad(new Vector3(bx, b0, bz), a, b, new Vector3(bx + s, b0, bz), Vector3.back, wl);
-                    if (!IsBuilding(gx + 1, gy)) mb.Quad(new Vector3(bx + s, b0, bz), b, c, new Vector3(bx + s, b0, bz + s), Vector3.right, wl);
-                    if (!IsBuilding(gx, gy + 1)) mb.Quad(new Vector3(bx + s, b0, bz + s), c, d, new Vector3(bx, b0, bz + s), Vector3.forward, wl);
-                    if (!IsBuilding(gx - 1, gy)) mb.Quad(new Vector3(bx, b0, bz + s), d, a, new Vector3(bx, b0, bz), Vector3.left, wl);
+                    float bx = gx * s, bz = gy * s;
+                    mb.Quad(new Vector3(bx, top, bz), new Vector3(bx, top, bz + s), new Vector3(bx + s, top, bz + s), new Vector3(bx + s, top, bz), Vector3.up, rf);
+                    if (!IsBuilding(gx, gy - 1)) { PlasterQuad(new Vector3(bx, 0, bz), new Vector3(bx + s, 0, bz), Vector3.back, b0, gMin, top, wall, gx + gy * 7); mb.Box(new Vector3(bx + s * 0.5f, top, bz + 0.12f), Vector3.right, Vector3.forward, s * 0.5f, 0.12f, 0.45f, rim); }
+                    if (!IsBuilding(gx + 1, gy)) { PlasterQuad(new Vector3(bx + s, 0, bz), new Vector3(bx + s, 0, bz + s), Vector3.right, b0, gMin, top, wall, gx * 3 + gy); mb.Box(new Vector3(bx + s - 0.12f, top, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.12f, s * 0.5f, 0.45f, rim); }
+                    if (!IsBuilding(gx, gy + 1)) { PlasterQuad(new Vector3(bx + s, 0, bz + s), new Vector3(bx, 0, bz + s), Vector3.forward, b0, gMin, top, wall, gx * 5 + gy * 2); mb.Box(new Vector3(bx + s * 0.5f, top, bz + s - 0.12f), Vector3.right, Vector3.forward, s * 0.5f, 0.12f, 0.45f, rim); }
+                    if (!IsBuilding(gx - 1, gy)) { PlasterQuad(new Vector3(bx, 0, bz + s), new Vector3(bx, 0, bz), Vector3.left, b0, gMin, top, wall, gx * 9 + gy * 4); mb.Box(new Vector3(bx + 0.12f, top, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.12f, s * 0.5f, 0.45f, rim); }
+                    // 칸마다 창 하나(땅 쪽 벽만)
+                    if (Hash(gx * 5 + 3, gy * 11 + 2) > 0.93f)
+                        mb.Box(new Vector3(bx + s * 0.5f, top, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.45f, 0.35f, 0.6f, new Color(0.60f, 0.62f, 0.64f).linear);
+                    if (!IsBuilding(gx, gy - 1))
+                    {
+                        Color32 glass = new Color(0.16f, 0.22f, 0.28f).linear, frame = Tone(wall, 1.12f).linear;
+                        var c = new Vector3(bx + s * 0.5f, 0, bz);
+                        WallRect(c, Vector3.right, Vector3.back, 0.42f, gMin + 1.0f, gMin + 2.3f, 0.04f, frame);
+                        WallRect(c, Vector3.right, Vector3.back, 0.34f, gMin + 1.1f, gMin + 2.2f, 0.06f, glass);
+                    }
+                }
+                return;
+            }
+            if (!rect)
+            {
+                // 모양이 반듯하지 않으면(포격에 일부 무너진 집): 칸마다 높이가 다른 부서진 벽,
+                // 일부만 남은 지붕, 무너진 안쪽에는 그을린 바닥과 돌무더기·타다 남은 들보.
+                Color32 wl = wall.linear, rf = Tone(new Color(0.55f, 0.50f, 0.44f), 0.9f).linear;
+                Color32 floorC = new Color(0.22f, 0.19f, 0.17f).linear, beam = new Color(0.14f, 0.11f, 0.09f).linear;
+                Color stone = Tone(wall, 0.72f);
+                const float th = 0.16f;
+                foreach (int i in comp)
+                {
+                    int gx = i % t.W, gy = i / t.W;
+                    float bx = gx * s, bz = gy * s, hh = Hash(gx * 3 + 7, gy * 5 + 1);
+                    float tp = top - 0.3f - 2.4f * hh * hh;
+                    bool roofed = hh < 0.32f;
+                    if (roofed)
+                    {
+                        Vector3 a = new Vector3(bx, tp, bz), b = new Vector3(bx + s, tp, bz), c = new Vector3(bx + s, tp, bz + s), d = new Vector3(bx, tp, bz + s);
+                        mb.Quad(a, d, c, b, Vector3.up, rf);
+                    }
+                    else
+                    {
+                        float fy = gMin + 0.12f;
+                        mb.Quad(new Vector3(bx, fy, bz), new Vector3(bx, fy, bz + s), new Vector3(bx + s, fy, bz + s), new Vector3(bx + s, fy, bz), Vector3.up, floorC);
+                        float r2 = Hash(gx + 31, gy * 3 + 11);
+                        mb.Blob(new Vector3(bx + s * (0.3f + 0.4f * r2), fy, bz + s * (0.7f - 0.4f * hh)), new Vector3(0.8f + r2 * 0.5f, 0.35f + hh * 0.4f, 0.7f), 7, 3, stone, stone * 0.55f, gx * 7 + gy * 13, 0.35f);
+                        if (r2 > 0.55f)
+                        {
+                            var dir = new Vector3(Mathf.Cos(r2 * 9f), 0, Mathf.Sin(r2 * 9f));
+                            mb.Tube(new Vector3(bx + s * 0.2f, fy + 0.1f, bz + s * 0.3f), new Vector3(bx + s * 0.2f, fy + 0.1f, bz + s * 0.3f) + dir * 2.2f + Vector3.up * 1.1f, 0.12f, 0.12f, 5, beam, beam, true);
+                        }
+                    }
+                    // 바깥 벽: 두께가 있는 부서진 벽, 위쪽 끝은 칸마다 들쭉날쭉
+                    float wtp = roofed ? tp : tp - 0.5f * Hash(gx * 11, gy * 7);
+                    float wh = wtp - b0;
+                    if (!IsBuilding(gx, gy - 1)) mb.Box(new Vector3(bx + s * 0.5f, b0, bz + th), Vector3.right, Vector3.forward, s * 0.5f, th, wh, wl);
+                    if (!IsBuilding(gx + 1, gy)) mb.Box(new Vector3(bx + s - th, b0, bz + s * 0.5f), Vector3.right, Vector3.forward, th, s * 0.5f, wh, wl);
+                    if (!IsBuilding(gx, gy + 1)) mb.Box(new Vector3(bx + s * 0.5f, b0, bz + s - th), Vector3.right, Vector3.forward, s * 0.5f, th, wh, wl);
+                    if (!IsBuilding(gx - 1, gy)) mb.Box(new Vector3(bx + th, b0, bz + s * 0.5f), Vector3.right, Vector3.forward, th, s * 0.5f, wh, wl);
                 }
                 return;
             }
@@ -662,8 +718,8 @@ namespace Supplyline.View
                 var e0 = new Vector3(X0 - ov, top - ov * 0.8f, Z0 - ov); var e1 = new Vector3(X1 + ov, top - ov * 0.8f, Z0 - ov);
                 var r0 = new Vector3(X0 - ov, ridge, zm); var r1 = new Vector3(X1 + ov, ridge, zm);
                 var f0 = new Vector3(X0 - ov, top - ov * 0.8f, Z1 + ov); var f1 = new Vector3(X1 + ov, top - ov * 0.8f, Z1 + ov);
-                RoofPlane(e0, r0, r1, e1, rl, rh);
-                RoofPlane(f1, r1, r0, f0, rl, rh);
+                RoofPlane(e0, r0, r1, e1, rl, rh, hs * 37f);
+                RoofPlane(f1, r1, r0, f0, rl, rh, hs * 37f + 5f);
                 // 박공 삼각형(벽색)
                 mb.Tri(new Vector3(X0, top, Z0), new Vector3(X0, top, Z1), new Vector3(X0, ridge - 0.05f, zm), Vector3.left, Vector3.left, Vector3.left, wallL, wallL, wallL);
                 mb.Tri(new Vector3(X1, top, Z1), new Vector3(X1, top, Z0), new Vector3(X1, ridge - 0.05f, zm), Vector3.right, Vector3.right, Vector3.right, wallL, wallL, wallL);
@@ -676,8 +732,8 @@ namespace Supplyline.View
                 var e0 = new Vector3(X0 - ov, top - ov * 0.8f, Z1 + ov); var e1 = new Vector3(X0 - ov, top - ov * 0.8f, Z0 - ov);
                 var r0 = new Vector3(xm, ridge, Z1 + ov); var r1 = new Vector3(xm, ridge, Z0 - ov);
                 var f0 = new Vector3(X1 + ov, top - ov * 0.8f, Z0 - ov); var f1 = new Vector3(X1 + ov, top - ov * 0.8f, Z1 + ov);
-                RoofPlane(e0, r0, r1, e1, rl, rh);
-                RoofPlane(f0, r1, r0, f1, rl, rh);
+                RoofPlane(e0, r0, r1, e1, rl, rh, hs * 37f);
+                RoofPlane(f0, r1, r0, f1, rl, rh, hs * 37f + 5f);
                 mb.Tri(new Vector3(X1, top, Z0), new Vector3(X0, top, Z0), new Vector3(xm, ridge - 0.05f, Z0), Vector3.back, Vector3.back, Vector3.back, wallL, wallL, wallL);
                 mb.Tri(new Vector3(X0, top, Z1), new Vector3(X1, top, Z1), new Vector3(xm, ridge - 0.05f, Z1), Vector3.forward, Vector3.forward, Vector3.forward, wallL, wallL, wallL);
                 mb.Box(new Vector3(xm, ridge - 0.08f, (Z0 + Z1) * 0.5f), Vector3.right, Vector3.forward, 0.16f, (Z1 - Z0) * 0.5f + ov, 0.22f, cap);
@@ -685,26 +741,26 @@ namespace Supplyline.View
             }
         }
 
-        // 지붕 한 면: 처마 a-d, 용마루 b-c. 기와 줄을 띠 모양으로 나눠 위로 갈수록 밝게 칠한다.
-        void RoofPlane(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color32 lo, Color32 hi)
+        /// <summary>앞서 쌓은 꼭짓점은 UV 를 0 으로 채우고, 이번 꼭짓점의 UV 를 단다.</summary>
+        void PadUv(int upTo)
+        {
+            while (mb.Uv0.Count < upTo) mb.Uv0.Add(Vector4.zero);
+            while (mb.Uv1.Count < upTo) mb.Uv1.Add(Vector4.zero);
+        }
+
+        // 지붕 한 면: 처마 a-d, 용마루 b-c. 기와 무늬는 셰이더가 그린다(UV1.x = -3, UV0 = 처마를 따라 m, 비탈을 따라 m, 씨앗).
+        void RoofPlane(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color32 lo, Color32 hi, float seed)
         {
             var n = Vector3.Cross(b - a, d - a).normalized;
-            const int rows = 6;
-            for (int k = 0; k < rows; k++)
-            {
-                float f0 = k / (float)rows, f1 = (k + 1) / (float)rows;
-                var p0 = Vector3.Lerp(a, b, f0); var p1 = Vector3.Lerp(a, b, f1);
-                var q0 = Vector3.Lerp(d, c, f0); var q1 = Vector3.Lerp(d, c, f1);
-                // 기와 줄마다 아래 끝을 살짝 내려 그림자 띠를 만든다
-                var drop = -n * 0.06f;
-                Color32 cl = Color32.Lerp(lo, hi, f0 * 0.8f), ch = Color32.Lerp(lo, hi, f1 * 0.8f + 0.1f);
-                Color32 seam = Color32.Lerp(new Color32(0, 0, 0, 255), cl, 0.55f);
-                int i = mb.Verts.Count;
-                mb.Verts.Add(p0 + drop); mb.Verts.Add(p1); mb.Verts.Add(q1); mb.Verts.Add(q0 + drop);
-                for (int j = 0; j < 4; j++) mb.Normals.Add(n);
-                mb.Colors.Add(seam); mb.Colors.Add(ch); mb.Colors.Add(ch); mb.Colors.Add(seam);
-                mb.Tris.Add(i); mb.Tris.Add(i + 1); mb.Tris.Add(i + 2); mb.Tris.Add(i); mb.Tris.Add(i + 2); mb.Tris.Add(i + 3);
-            }
+            float slope = (b - a).magnitude, eave = (d - a).magnitude;
+            int i = mb.Verts.Count;
+            PadUv(i);
+            mb.Verts.Add(a); mb.Verts.Add(b); mb.Verts.Add(c); mb.Verts.Add(d);
+            for (int j = 0; j < 4; j++) mb.Normals.Add(n);
+            mb.Colors.Add(lo); mb.Colors.Add(hi); mb.Colors.Add(hi); mb.Colors.Add(lo);
+            mb.Uv0.Add(new Vector4(0, 0, seed, 0)); mb.Uv0.Add(new Vector4(0, slope, seed, 0)); mb.Uv0.Add(new Vector4(eave, slope, seed, 0)); mb.Uv0.Add(new Vector4(eave, 0, seed, 0));
+            for (int j = 0; j < 4; j++) mb.Uv1.Add(new Vector4(-3f, 0, 0, 0));
+            mb.Tris.Add(i); mb.Tris.Add(i + 1); mb.Tris.Add(i + 2); mb.Tris.Add(i); mb.Tris.Add(i + 2); mb.Tris.Add(i + 3);
         }
 
         void Chimney(Vector3 p, float top, float ridge, float span, Color roof)
@@ -720,7 +776,14 @@ namespace Supplyline.View
         void WallSide(Vector3 a, Vector3 b, Vector3 n, float b0, float g, float top, Color wall, float floors, int seed, bool door)
         {
             Color32 wl = wall.linear, plinth = Tone(wall, 0.60f).linear;
+            // 바탕 벽: 회칠 얼룩·흙탕·벗겨진 곳의 벽돌은 셰이더가 그린다(UV1.x = -4, UV0 = 벽을 따라 m, 땅에서 높이 m, 씨앗)
+            int wv = mb.Verts.Count;
             mb.Quad(new Vector3(a.x, b0, a.z), new Vector3(a.x, top, a.z), new Vector3(b.x, top, b.z), new Vector3(b.x, b0, b.z), n, wl);
+            float wlen = Vector3.Distance(new Vector3(a.x, 0, a.z), new Vector3(b.x, 0, b.z));
+            PadUv(wv);
+            mb.Uv0.Add(new Vector4(0, b0 - g, seed * 0.37f, 0)); mb.Uv0.Add(new Vector4(0, top - g, seed * 0.37f, 0));
+            mb.Uv0.Add(new Vector4(wlen, top - g, seed * 0.37f, 0)); mb.Uv0.Add(new Vector4(wlen, b0 - g, seed * 0.37f, 0));
+            for (int j = 0; j < 4; j++) mb.Uv1.Add(new Vector4(-4f, 0, 0, 0));
             var o = n * 0.03f;
             mb.Quad(new Vector3(a.x, b0, a.z) + o, new Vector3(a.x, g + 0.55f, a.z) + o, new Vector3(b.x, g + 0.55f, b.z) + o, new Vector3(b.x, b0, b.z) + o, n, plinth);
             var along = b - a; along.y = 0; float len = along.magnitude; var dir = along / len;
@@ -755,6 +818,24 @@ namespace Supplyline.View
                     }
                 }
             }
+        }
+
+        bool IsMat(int x, int y, Mat m)
+        {
+            return x >= 0 && y >= 0 && x < t.W && y < t.H && t.Material[y * t.W + x] == (byte)m;
+        }
+
+        /// <summary>회칠 무늬를 받는 벽 한 면(셰이더 SlWall).</summary>
+        void PlasterQuad(Vector3 a, Vector3 b, Vector3 n, float b0, float g, float top, Color wall, int seed)
+        {
+            int wv = mb.Verts.Count;
+            mb.Quad(new Vector3(a.x, b0, a.z), new Vector3(a.x, top, a.z), new Vector3(b.x, top, b.z), new Vector3(b.x, b0, b.z), n, wall.linear);
+            // 벽 무늬가 칸마다 끊기지 않게 '벽을 따라' 좌표는 월드 x 또는 z 를 쓴다
+            float ua = Mathf.Abs(n.x) > 0.5f ? a.z : a.x, ub = Mathf.Abs(n.x) > 0.5f ? b.z : b.x;
+            PadUv(wv);
+            mb.Uv0.Add(new Vector4(ua, b0 - g, 3.1f, 0)); mb.Uv0.Add(new Vector4(ua, top - g, 3.1f, 0));
+            mb.Uv0.Add(new Vector4(ub, top - g, 3.1f, 0)); mb.Uv0.Add(new Vector4(ub, b0 - g, 3.1f, 0));
+            for (int j = 0; j < 4; j++) mb.Uv1.Add(new Vector4(-4f, 0, 0, 0));
         }
 
         void WallRect(Vector3 c, Vector3 dir, Vector3 n, float halfW, float y0, float y1, float off, Color32 col)

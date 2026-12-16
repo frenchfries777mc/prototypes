@@ -80,7 +80,7 @@ Shader "Supplyline/VertexColorLit"
         float4 _SlGrass;
         float3 SlGrassVert(float3 ws, float4 uv0, float4 uv1)
         {
-            if (uv1.x < -1.5)
+            if (uv1.x < -1.5 && uv1.x > -2.5)
             {
                 // 나무·덤불: UV1.y = 이 높이에서 휘는 폭(m), UV1.z = 잎 떨림. 뿌리는 그대로 두고 위쪽만 바람에 휜다.
                 float3 tr = uv0.xyz;
@@ -94,7 +94,7 @@ Shader "Supplyline/VertexColorLit"
                 tw += float3(0.7, 0.4, 0.6) * fl * uv1.z * (0.5 + tg);
                 return tw;
             }
-            if (uv1.x > -0.5) return ws;
+            if (uv1.x > -0.5 || uv1.x < -1.5) return ws;   // -3 지붕, -4 벽은 움직이지 않는다
             float3 root = uv0.xyz;
             float d = distance(root.xz, _SlGrass.xz);
             float fade = saturate((_SlGrass.w - d) / max(_SlGrass.w * 0.3, 0.001));
@@ -124,6 +124,40 @@ Shader "Supplyline/VertexColorLit"
                 best = max(best, k);
             }
             return smoothstep(0.0, 0.5, best);
+        }
+
+        // 기와 지붕: 엇갈린 기와 줄, 윗 기와가 드리운 그늘, 기와마다 다른 색, 이끼와 깨진 기와.
+        // tu = (처마를 따라 m, 비탈을 따라 m, 씨앗). n 은 기와 굴곡만큼 살짝 기운다.
+        float3 SlRoof(float3 tu, float3 col, inout float3 n)
+        {
+            float rowF = tu.y * 2.2, row = floor(rowF), fy = frac(rowF);
+            float colF = tu.x * 1.8 + row * 0.5, cid = floor(colF), fx = frac(colF);
+            float h = SlHash(float2(cid, row) + tu.z * 7.31);
+            float3 c = col * (0.80 + 0.32 * h);
+            float moss = smoothstep(0.56, 0.86, SlNoise(tu.xy * 0.45 + tu.z * 3.1) * 0.7 + SlNoise(tu.xy * 2.1) * 0.3);
+            c = lerp(c, c * float3(0.52, 0.60, 0.40), moss * 0.75);
+            float lip = smoothstep(0.0, 0.25, fy);
+            float edge = smoothstep(0.0, 0.08, fx) * smoothstep(1.0, 0.92, fx);
+            c *= lerp(0.45, 1.0, lip) * lerp(0.78, 1.0, edge) * (0.90 + 0.14 * fy) * (0.86 + 0.14 * sin(fx * 3.14159));
+            c *= h > 0.985 ? 0.22 : 1.0;
+            return c;
+        }
+
+        // 회칠 벽: 얼룩, 아래쪽 흙탕, 빗물 줄, 회칠이 떨어져 드러난 벽돌. wu = (벽을 따라 m, 땅에서 높이 m, 씨앗).
+        float3 SlWall(float3 wu, float3 col)
+        {
+            float3 c = col;
+            float mott = SlNoise(wu.xy * 1.3 + wu.z) * 0.6 + SlNoise(wu.xy * 5.0 + wu.z) * 0.4;
+            c *= 0.90 + 0.14 * mott;
+            float grime = saturate(1.0 - wu.y / 1.4);
+            c *= 1.0 - 0.30 * grime * (0.6 + 0.4 * SlNoise(wu.xy * float2(3.0, 1.0)));
+            float streak = smoothstep(0.62, 0.95, SlNoise(float2(wu.x * 2.2, wu.y * 0.15 + wu.z)));
+            c *= 1.0 - 0.14 * streak;
+            float chip = smoothstep(0.80, 0.83, SlNoise(wu.xy * 1.6 + wu.z * 1.7 + 11.0) * 0.7 + SlNoise(wu.xy * 4.3) * 0.3) * smoothstep(0.3, 0.8, wu.y);
+            float by = wu.y * 6.0, bx = wu.x * 2.5 + floor(by) * 0.5;
+            float3 brick = float3(0.50, 0.22, 0.14) * (0.78 + 0.34 * SlHash(floor(float2(bx, by))));
+            brick *= lerp(0.50, 1.0, smoothstep(0.0, 0.12, frac(by)) * smoothstep(0.0, 0.05, frac(bx)));
+            return lerp(c, brick, chip);
         }
 
         // 구름 그림자(해가 가려지는 정도 0..1)
@@ -245,6 +279,14 @@ Shader "Supplyline/VertexColorLit"
                     float h0 = SlBumpH(uv, m), hx = SlBumpH(uv + float2(e, 0), m), hz = SlBumpH(uv + float2(0, e), m);
                     float k = lerp(0.9, 1.6, m) * (1.0 - water) * flatK * (i.layer.z < -0.5 ? 0.0 : 1.0);
                     n = normalize(n + float3(-(hx - h0) / e, 0, -(hz - h0) / e) * k * 0.12);
+                }
+                else if (i.layer.x < -2.5 && i.layer.x > -3.5)
+                {
+                    albedo = SlRoof(i.bare.xyz, i.color.rgb, n);
+                }
+                else if (i.layer.x < -3.5)
+                {
+                    albedo = SlWall(i.bare.xyz, i.color.rgb);
                 }
                 else
                 {
