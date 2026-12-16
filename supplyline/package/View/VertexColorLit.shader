@@ -776,6 +776,8 @@ Shader "Supplyline/VertexColorLit"
                     // 젖은 땅(진흙, 깊은 구덩이 바닥)의 물웅덩이
                     float pudN = SlNoise(uv * 0.35) * 0.6 + SlNoise(uv * 1.3) * 0.4 + (SlNoise(uv * 5.0 + 3.0) - 0.5) * 0.05;   // 물가가 매끈한 곡선이 아니라 들쭉날쭉하게
                     float pud = smoothstep(0.58, 0.71, pudN) * smoothstep(0.55, 0.9, wet) * m;
+                    // 비 오는 철: 참호 바닥(그늘값을 0.56 으로 눌러 둔 곳)엔 빗물이 고여 깔판 사이로 하늘이 비친다
+                    pud = max(pud, smoothstep(0.40, 0.58, pudN) * (1.0 - smoothstep(0.52, 0.66, i.layer.y)) * saturate(_SlRain * 1.5));
                     // 물가 바깥으로 물이 스며 짙게 젖은 띠
                     float damp = smoothstep(0.50, 0.60, pudN) * (1.0 - smoothstep(0.60, 0.68, pudN)) * smoothstep(0.55, 0.9, wet) * m;
                     albedo *= 1.0 - 0.32 * damp;
@@ -856,7 +858,7 @@ Shader "Supplyline/VertexColorLit"
                     albedo = i.color.rgb * (0.76 + 0.30 * e1 + 0.10 * e3) * lumpy;
                     // 볕에 마른 덩이 윗면은 희뿌옇다
                     albedo = lerp(albedo, albedo * 1.18 + 0.010, smoothstep(0.3, 0.8, n.y) * bump * bump * 0.45 * (1.0 - wetE) * clodAA);
-                    albedo = lerp(albedo, albedo * float3(0.84, 0.72, 0.60), wetE);
+                    albedo = lerp(albedo, albedo * float3(0.92, 0.84, 0.74), wetE);   // 젖은 흙: 짙어지되 까맣게 죽지 않는다(번들거림은 아래 비 반사가 맡는다)
                     n = normalize(n + (float3(ct.z - 0.5, 0.0, ct.w - 0.5) * 0.40 * clodAA + float3(e3 - 0.5, 0.0, e1 - 0.5) * 0.30) * (1.0 - 0.7 * wetE));   // 젖으면 매끈해져 반짝이 점이 생기지 않게
                     ao = lerp(0.62, 1.0, smoothstep(-0.05, 0.30, hg));
                     mudK = saturate(_SlRain * 1.5) * 0.25;
@@ -1009,6 +1011,9 @@ Shader "Supplyline/VertexColorLit"
                     albedo = i.color.rgb * lerp(float3(0.92, 1.03, 0.92), float3(1.07, 0.99, 0.84), hv) * (0.90 + 0.18 * hv2);
                     ao = lerp(0.42, 1.0, smoothstep(0.0, 0.32, i.layer.y + i.layer.z));   // z 1: 땅에 누운 낙엽·잔가지(뿌리 그늘 없음)
                     n = normalize(lerp(n, float3(0, 1, 0), 0.45));
+                    // 비 오는 철: 풀잎도 땅 풀빛처럼 물기 머금어 짙고 덜 쨍하다
+                    albedo = lerp(albedo, dot(albedo, float3(0.30, 0.55, 0.15)) * float3(0.92, 1.0, 0.86), _SlRain * 0.32);
+                    albedo *= 1.0 - _SlRain * 0.12;
                 }
                 else
                 {
@@ -1144,7 +1149,7 @@ Shader "Supplyline/VertexColorLit"
                 if (_SlRain > 0.001)
                 {
                     float rr = SlRainRings(uv, t) * saturate(pk * 1.5 + wk) * _SlRain;
-                    c += rr * (_SlSky.rgb * 1.6 + 0.06 * saturate(dot(_SlSky.rgb, float3(0.333, 0.333, 0.334)) / 0.24));
+                    c += rr * 0.55 * (_SlSky.rgb * 1.6 + 0.06 * saturate(dot(_SlSky.rgb, float3(0.333, 0.333, 0.334)) / 0.24));
                     c *= 1.0 - objK * _SlRain * 0.12;
                     c += objK * (1.0 - 0.85 * clothK) * _SlSky.rgb * pow(nh, 30.0) * 1.2 * _SlRain + objK * (1.0 - 0.9 * clothK) * _SlSky.rgb * rimF * 0.8 * _SlRain;
                 }

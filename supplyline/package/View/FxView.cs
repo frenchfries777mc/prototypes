@@ -507,7 +507,8 @@ namespace Supplyline.View
                 float age = now - s.w;
                 if (age > 0.28f || age < 0f) { splashes[i] = splashes[splashes.Count - 1]; splashes.RemoveAt(splashes.Count - 1); continue; }
                 float k = age / 0.28f;
-                Ring(new Vector3(s.x, s.y + 0.04f, s.z), 0.04f + 0.22f * k, 0.025f, new Color(0.80f, 0.84f, 0.90f, 0.45f * (1f - k)));
+                // 빗방울 자국: 작고 옅은 동그라미가 퍼지며 사라진다(정지 화면에서 하얀 고리로 떠 보이지 않게)
+                Ring(new Vector3(s.x, s.y + 0.04f, s.z), 0.03f + 0.13f * k, 0.018f, new Color(0.78f, 0.82f, 0.88f, 0.22f * (1f - k) * (1f - k)));
             }
         }
 
