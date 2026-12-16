@@ -548,6 +548,7 @@ Shader "Supplyline/VertexColorLit"
                 float burn = saturate(-i.layer.w) * ground;   // 불타는 땅
                 float3 albedo;
                 float m = 0, pk = 0;
+                float canopy = (ground > 0.5 && i.road.y < 0.001) ? saturate(i.road.w) : 0.0;   // 숲 지붕 아래 정도(길이 없는 땅만)
                 if (ground > 0.5)
                 {
                     albedo = SlGround(uv, i.color.rgb, i.bare.rgb, i.bare.w, wet, smoothstep(0.3, 0.7, saturate(i.layer.z - 1.0) + (SlNoise(uv * 0.3) - 0.5) * 0.5), n, m);   // 밭 경계가 칸 계단 모양으로 보이지 않게 흔든다
@@ -571,6 +572,15 @@ Shader "Supplyline/VertexColorLit"
                     k *= 1.0 - 0.75 * saturate(i.road.y) * m;   // 다져진 길은 흙덩이 요철이 거의 없다
                     n = normalize(n + float3(-(hx - h0) / e, 0, -(hz - h0) / e) * k * 0.12);
                     if (i.road.y > 0.001 && i.layer.z > -0.5) { albedo = SlRoad(uv, i.road, i.color.rgb, i.bare.rgb, albedo, m, n, pk); pk *= lerp(0.25, 1.0, saturate(wet * 1.4)); }   // 마른 철엔 바퀴 자국에 물기만 비친다
+                    if (canopy > 0.001)
+                    {
+                        // 숲 바닥: 썩은 잎과 솔잎이 깔린 밤빛 얼룩, 그 사이 이끼 낀 땅
+                        float lt = SlNoise(uv * 0.7 + 21.0) * 0.6 + SlNoise(uv * 2.9) * 0.4;
+                        float3 litter = lerp(float3(0.045, 0.028, 0.012), float3(0.10, 0.060, 0.022), SlNoise(uv * 5.3 + 2.0)) * (0.80 + 0.40 * SlPebbles(uv * 3.3 + 7.0));
+                        float3 mossC = albedo * float3(0.82, 1.0, 0.68);
+                        float3 floorC = lerp(mossC, litter, smoothstep(0.36, 0.62, lt));
+                        albedo = lerp(albedo, floorC, canopy * 0.78 * (1.0 - 0.5 * m));
+                    }
                     // 눈: 평평한 곳에 쌓이고, 길과 밟힌 땅은 눈이 녹아 흙과 섞인 질척한 자국이 된다
                     if (_SlSnow > 0.001)
                     {
@@ -729,12 +739,16 @@ Shader "Supplyline/VertexColorLit"
                 float cloud = 1.0 - 0.45 * SlCloud(uv);
                 half sh = l.shadowAttenuation * cloud;
                 half3 direct = l.color * ndl * sh * lerp(1.0, ao, 0.5);
+                // 숲 지붕 아래: 잎 사이로 새는 햇빛 얼룩만 바닥에 닿고, 하늘빛도 가려진다
+                float fleck = 0.16 + 1.05 * smoothstep(0.52, 0.74, SlNoise(uv * 0.42 + float2(t * 0.012, t * 0.008)) * 0.7 + SlNoise(uv * 1.7 + 4.0) * 0.3);
+                direct *= lerp(1.0, fleck, canopy * 0.85);
                 // 간접광: 위를 보는 면은 하늘빛, 옆·아래를 보는 면은 땅에서 튀는 따뜻한 빛
                 half3 ambient = lerp(_SlGround.rgb, _SlSky.rgb, saturate(n.y * 0.5 + 0.5));
                 if (dot(ambient, ambient) < 1e-4) ambient = half3(0.30, 0.31, 0.34);   // Look 이 아직 값을 넣지 않았을 때
                 float3 fillDir = normalize(float3(-l.direction.x, 0.55, -l.direction.z));
                 float fill = saturate(dot(n, fillDir) * 0.5 + 0.5);
                 ambient *= lerp(1.0, 0.50 + 0.90 * fill * fill, objK0);
+                ambient *= 1.0 - 0.22 * canopy;
                 half3 c = albedo * (direct + ambient * ao);
                 c += albedo * SlFlashLight(i.positionWS, n);
                 // 잎 가장자리에 비치는 햇빛(역광 투과)

@@ -866,6 +866,25 @@ namespace Supplyline.View
             c.a = 1; return c;
         }
 
+        /// <summary>꼭짓점 둘레 4x4 칸의 숲 비율(0..1). 길 바로 곁은 0: 셰이더가 UV2.zw 를 길 방향으로 읽기 때문.</summary>
+        float ForestCanopy(int vx, int vy)
+        {
+            int forest = 0, nearRoad = 9;
+            for (int dy = -4; dy <= 3; dy++)
+            for (int dx = -4; dx <= 3; dx++)
+            {
+                int x = vx + dx, y = vy + dy;
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
+                Mat m = (Mat)t.Material[y * t.W + x];
+                if (m == Mat.Road) nearRoad = Mathf.Min(nearRoad, Mathf.Max(dx < 0 ? -dx - 1 : dx, dy < 0 ? -dy - 1 : dy));
+                if (dx >= -2 && dx <= 1 && dy >= -2 && dy <= 1 && m == Mat.Forest) forest++;
+            }
+            if (nearRoad < 2) return 0f;
+            // 길에서 멀어질수록 서서히(길 바로 곁 한 줄만 비운다)
+            float roadFade = nearRoad >= 4 ? 1f : (nearRoad - 1) / 3f;
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((forest - 3) / 10f)) * roadFade;
+        }
+
         // 그늘(AO): 움푹한 곳, 건물 옆, 숲 아래는 어둡다
         float CornerAO(int vx, int vy, float h, float hl, float hr, float hd, float hu)
         {
@@ -1683,7 +1702,7 @@ namespace Supplyline.View
             int v0 = mb.Verts.Count;
             var up = Vector3.up;
             int n = 6 + (int)(Hash(seed, 1) * 3f);
-            Color baseC = new Color(0.16f, 0.27f, 0.09f), tipC = new Color(0.44f + 0.12f * Hash(seed, 2), 0.58f, 0.20f);
+            Color baseC = new Color(0.21f, 0.32f, 0.11f), tipC = new Color(0.52f + 0.12f * Hash(seed, 2), 0.66f, 0.25f);
             for (int k = 0; k < n; k++)
             {
                 int sd = seed + k * 17;
@@ -1705,7 +1724,7 @@ namespace Supplyline.View
                     var c = at(t);
                     var fwd = (at(Mathf.Min(1f, t + 0.05f)) - at(Mathf.Max(0f, t - 0.05f))).normalized;
                     var nrm = Vector3.Cross(fwd, side).normalized; if (nrm.y < 0) nrm = -nrm;
-                    Color32 cs = Tone(Color.Lerp(baseC, tipC, t * 0.5f), tone * 0.80f).linear;
+                    Color32 cs = Tone(Color.Lerp(baseC, tipC, t * 0.5f), tone * 0.92f).linear;
                     mb.Verts.Add(c); mb.Normals.Add(nrm); mb.Colors.Add(cs);
                     if (j == segs) break;
                     // 이 마디와 다음 마디 사이의 깃잎 한 쌍(가운데가 가장 길다)
@@ -2870,7 +2889,9 @@ namespace Supplyline.View
                 // UV1.z = 깊은 물 비율, 밭으로 쓸 수 있는 풀밭이면 2 를 더한다(셰이더는 z-1 을 밭 세기로 읽는다)
                 // w: 젖은 땅 정도, 불타는 중이면 음수(-불 비율)
                 mb.Uv1.Add(new Vector4(1f + L.Crater * 0.98f, CornerAO(x0 + x, y0 + y, h, hl, hr, hd, hu), L.Deep + 2f * FieldGate(x0 + x, y0 + y), L.Fire > 0f ? -Mathf.Max(0.05f, L.Fire) : L.Wet));
-                mb.Uv2.Add(RoadUv(x0 + x, y0 + y));
+                var ru = RoadUv(x0 + x, y0 + y);
+                if (ru.y == 0f) ru.w = ForestCanopy(x0 + x, y0 + y);   // 길이 없는 꼭짓점: w 에 숲 지붕 그늘 정도
+                mb.Uv2.Add(ru);
             }
             int row = nx + 1;
             for (int y = 0; y < ny; y++)
