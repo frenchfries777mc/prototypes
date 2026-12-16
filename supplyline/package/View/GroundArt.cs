@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Supplyline.View
 {
-    /// 바닥과 집(벽·기와)의 진짜 사진 재질(CC0, Resources/FFTTArt/Ground, Build)을 불러와 지형 셰이더에 전역으로 넘긴다.
+    /// 바닥, 집(벽·기와), 판자, 차량 칠, 나무껍질의 진짜 사진 재질(CC0, Resources/FFTTArt/Ground, Build)을 불러와 지형 셰이더에 전역으로 넘긴다.
     /// 하나라도 없으면 _SlPbr = 0 으로 두어 예전 절차적 무늬만 그린다.
     public static class GroundArt
     {
@@ -20,6 +20,10 @@ namespace Supplyline.View
             ("Plaster", "Build/plaster", new Vector3(0.1888f, 0.1549f, 0.0916f), true),
             ("Brick", "Build/brick", new Vector3(0.1206f, 0.0754f, 0.0626f), false),
             ("Roof",  "Build/roof",  new Vector3(0.1400f, 0.0480f, 0.0225f), true),
+            ("Wood",  "Build/wood",  new Vector3(0.1059f, 0.0789f, 0.0553f), true),
+            ("Paint", "Build/paint", new Vector3(0.0440f, 0.0649f, 0.0303f), true),
+            ("BarkOak",  "Build/bark_oak",  new Vector3(0.2285f, 0.2208f, 0.2026f), true),
+            ("BarkPine", "Build/bark_pine", new Vector3(0.2907f, 0.2485f, 0.2202f), true),
         };
 
         public static void Load()
@@ -37,7 +41,7 @@ namespace Supplyline.View
             }
             Ready = ok;
             Shader.SetGlobalFloat("_SlPbr", ok ? 1f : 0f);
-            Debug.Log("[FFTT art] ground: " + (ok ? "on (grass, soil, mud, burn, bank, plaster, brick, roof tiles)" : "off (textures missing)"));
+            Debug.Log("[FFTT art] ground: " + (ok ? "on (grass, soil, mud, burn, bank, plaster, brick, roof tiles, wood, vehicle paint, bark)" : "off (textures missing)"));
         }
     }
 }

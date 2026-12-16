@@ -65,6 +65,7 @@ Shader "Supplyline/VertexColorLit"
         // 재질의 색은 평균색(_SlMean*)으로 나눠 꼭짓점 색(풀빛·흙빛)을 곱한다. 그래서 철·지역마다 정한 색은 그대로이고 결만 사진이 된다.
         float _SlPbr;
         float4 _SlMeanGrass, _SlMeanSoil, _SlMeanMud, _SlMeanBurn, _SlMeanBank, _SlMeanPlaster, _SlMeanBrick, _SlMeanRoof;
+        float4 _SlMeanWood, _SlMeanPaint, _SlMeanBarkOak, _SlMeanBarkPine;
         TEXTURE2D(_SlGrassAlb); TEXTURE2D(_SlGrassNrm);
         TEXTURE2D(_SlSoilAlb);  TEXTURE2D(_SlSoilNrm);
         TEXTURE2D(_SlMudAlb);   TEXTURE2D(_SlMudNrm);
@@ -73,6 +74,10 @@ Shader "Supplyline/VertexColorLit"
         TEXTURE2D(_SlPlasterAlb); TEXTURE2D(_SlPlasterNrm);   // 집 벽: 거친 회반죽
         TEXTURE2D(_SlBrickAlb);                               // 회반죽이 떨어진 자리의 붉은 벽돌
         TEXTURE2D(_SlRoofAlb);  TEXTURE2D(_SlRoofNrm);        // 붉은 기와
+        TEXTURE2D(_SlWoodAlb);  TEXTURE2D(_SlWoodNrm);        // 비바람에 바랜 판자(울타리·다리·팔레트·통나무)
+        TEXTURE2D(_SlPaintAlb); TEXTURE2D(_SlPaintNrm);       // 녹이 슨 칠한 쇠(차량·포)
+        TEXTURE2D(_SlBarkOakAlb);  TEXTURE2D(_SlBarkOakNrm);  // 활엽수 껍질
+        TEXTURE2D(_SlBarkPineAlb); TEXTURE2D(_SlBarkPineNrm); // 전나무 껍질
         SAMPLER(sampler_SlGrassAlb);   // 모든 바닥 사진이 풀 사진의 표본기(반복·삼선형·비등방 4)를 함께 쓴다
 
         // 같은 사진을 두 크기·두 방향으로 깔고 잡음으로 섞어 바둑판처럼 되풀이되는 티가 안 나게 한다.
@@ -1147,6 +1152,16 @@ Shader "Supplyline/VertexColorLit"
                     float g1 = SlNoise(float2(along * 0.9, across * 9.0));
                     float g2 = SlNoise(float2(along * 3.1 + 7.0, across * 23.0));
                     float3 col = i.color.rgb * (0.70 + 0.40 * g1 + 0.16 * g2);
+                    float3 gdirP = vert > 0.5 ? float3(0, 1, 0) : float3(gx2.x, 0, gx2.y);
+                    if (_SlPbr > 0.001)
+                    {
+                        // 사진 판자: 사진의 세로(v)가 나뭇결. 판자 색은 꼭짓점 색에 맞춘다.
+                        float2 wuv = float2(across, along) / 1.6;
+                        float3 wp = SlPbrTint(SAMPLE_TEXTURE2D(_SlWoodAlb, sampler_SlGrassAlb, wuv).rgb, _SlMeanWood.rgb, i.color.rgb);
+                        col = lerp(col, wp * (0.92 + 0.16 * g1), _SlPbr);
+                        float2 wn = UnpackNormal(SAMPLE_TEXTURE2D(_SlWoodNrm, sampler_SlGrassAlb, wuv)).xy;
+                        n = normalize(n + (cross(n, gdirP) * wn.x + gdirP * wn.y) * 0.7 * _SlPbr);
+                    }
                     float hg = ws.y - i.layer.y;
                     float age = SlNoise(float2(along * 0.35 + 5.0, across * 2.0));
                     float greyK = saturate(0.20 + 0.45 * age + 0.30 * smoothstep(0.2, 0.9, n.y)) * (1.0 - 0.5 * saturate(_SlRain * 1.3));   // 젖으면 잿빛 대신 짙은 밤빛
@@ -1157,8 +1172,7 @@ Shader "Supplyline/VertexColorLit"
                     col = lerp(col, col * float3(0.55, 0.50, 0.45), lowK * 0.5);
                     col *= lerp(float3(1, 1, 1), float3(0.80, 0.72, 0.64), saturate(_SlRain * 1.3));
                     albedo = col;
-                    float3 gdir = vert > 0.5 ? float3(0, 1, 0) : float3(gx2.x, 0, gx2.y);
-                    n = normalize(n + cross(n, gdir) * (g2 - 0.5) * 0.35);
+                    n = normalize(n + cross(n, gdirP) * (g2 - 0.5) * 0.35 * (1.0 - 0.6 * _SlPbr));
                     ao = lerp(0.60, 1.0, smoothstep(0.0, 0.30, hg));
                 }
                 else if (i.layer.x < -4.5)
@@ -1269,6 +1283,19 @@ Shader "Supplyline/VertexColorLit"
                     albedo = i.color.rgb;
                     float detail = 0.86 + 0.16 * SlNoise(uv * 0.9) + 0.06 * SlNoise(uv * 6.5);
                     albedo *= lerp(1.0, detail, _Detail);
+                    if (_SlPbr > 0.001 && i.layer.x < -1.5 && i.layer.x > -2.5)
+                    {
+                        // 나무줄기·가지(흔들리는 나무의 잎 아닌 부분): 사진 나무껍질. 줄기를 둘러 가로로, 높이를 세로로 편다.
+                        float3 ws = i.positionWS;
+                        float2 hn = normalize(n.xz + float2(1e-4, 0.0));
+                        float2 buv = float2(dot(ws.xz, float2(-hn.y, hn.x)), ws.y) / 1.3;
+                        bool pineB = i.layer.w > 0.5;
+                        float3 bA = pineB ? SAMPLE_TEXTURE2D(_SlBarkPineAlb, sampler_SlGrassAlb, buv).rgb : SAMPLE_TEXTURE2D(_SlBarkOakAlb, sampler_SlGrassAlb, buv).rgb;
+                        float2 bN = UnpackNormal(pineB ? SAMPLE_TEXTURE2D(_SlBarkPineNrm, sampler_SlGrassAlb, buv) : SAMPLE_TEXTURE2D(_SlBarkOakNrm, sampler_SlGrassAlb, buv)).xy;
+                        albedo = lerp(albedo, SlPbrTint(bA, pineB ? _SlMeanBarkPine.rgb : _SlMeanBarkOak.rgb, i.color.rgb), _SlPbr);
+                        float3 tH = float3(-hn.y, 0.0, hn.x);
+                        n = normalize(n + (tH * bN.x + float3(0, 1, 0) * bN.y) * 0.9 * _SlPbr);
+                    }
                     if (i.layer.z > 0.5)
                     {
                         // 병사·차량: 천과 칠에 얼룩덜룩한 때, 발치·바퀴는 흙먼지(비 오면 진흙, 눈 오면 진창), 땅 닿는 곳은 그늘
@@ -1277,6 +1304,21 @@ Shader "Supplyline/VertexColorLit"
                         float g1 = SlNoise(float2(ws.x * 2.3 + ws.z * 1.7, ws.y * 2.9));
                         float g2 = SlNoise(float2(ws.z * 7.1 - ws.x * 3.0, ws.y * 8.3 + ws.x));
                         albedo *= 0.90 + 0.14 * g1 + 0.06 * g2;
+                        if (_SlPbr > 0.001 && i.layer.z > 1.5)
+                        {
+                            // 차량·포: 녹슨 칠 쇠 사진을 세 방향에서 비춰 칠한다(사진 색은 평균으로 나눠 무늬만, 칠 색은 꼭짓점 색 그대로).
+                            float3 bw = pow(abs(n), 4.0); bw /= bw.x + bw.y + bw.z;
+                            float2 pX = ws.zy / 1.4, pY = ws.xz / 1.4, pZ = ws.xy / 1.4;
+                            float3 pc = SAMPLE_TEXTURE2D(_SlPaintAlb, sampler_SlGrassAlb, pX).rgb * bw.x
+                                      + SAMPLE_TEXTURE2D(_SlPaintAlb, sampler_SlGrassAlb, pY + 0.31).rgb * bw.y
+                                      + SAMPLE_TEXTURE2D(_SlPaintAlb, sampler_SlGrassAlb, pZ + 0.57).rgb * bw.z;
+                            float3 ratio = clamp(pc / max(_SlMeanPaint.rgb, 1e-3), 0.35, 2.6);
+                            albedo = lerp(albedo, albedo * ratio, 0.85 * _SlPbr);
+                            float2 nX = UnpackNormal(SAMPLE_TEXTURE2D(_SlPaintNrm, sampler_SlGrassAlb, pX)).xy;
+                            float2 nY = UnpackNormal(SAMPLE_TEXTURE2D(_SlPaintNrm, sampler_SlGrassAlb, pY + 0.31)).xy;
+                            float2 nZ = UnpackNormal(SAMPLE_TEXTURE2D(_SlPaintNrm, sampler_SlGrassAlb, pZ + 0.57)).xy;
+                            n = normalize(n + (float3(0.0, nX.y, nX.x) * bw.x + float3(nY.x, 0.0, nY.y) * bw.y + float3(nZ.x, nZ.y, 0.0) * bw.z) * 0.6 * _SlPbr);
+                        }
                         float dh = (i.layer.z > 1.5 ? 0.95 : 0.50) * (0.65 + 0.70 * g1);
                         float dirtK = 1.0 - smoothstep(0.0, dh, hg);
                         float3 dust = float3(0.40, 0.34, 0.25), mud = float3(0.17, 0.13, 0.09), slush = float3(0.52, 0.53, 0.54);

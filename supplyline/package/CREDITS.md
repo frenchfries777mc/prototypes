@@ -14,6 +14,9 @@ FFTT 화면에 들어간 남의 에셋을 모두 적는다. 유료 에셋은 없
 | Poly Haven 텍스처: white_plaster_rough_01(집 벽 회반죽) | `View/Resources/FFTTArt/Build` | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-textures-concrete-3 (커밋 77cbdc6) |
 | Poly Haven 텍스처: red_brick_03(회반죽이 떨어진 자리의 벽돌) | 같은 곳 | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-textures-brick-and-block-3 (커밋 c38d10b) |
 | ambientCG 텍스처: RoofingTiles006(붉은 기와) | 같은 곳 | ambientCG | CC0 1.0 | github.com/zuujis-cc0/ambientcg-materials-roofing-tiles (커밋 ba81f65) |
+| Poly Haven 텍스처: old_planks_02(울타리·다리·팔레트의 판자) | `View/Resources/FFTTArt/Build/wood*` | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-textures-wood-2 (커밋 a6394e3) |
+| Poly Haven 텍스처: green_metal_rust(차량·포의 녹슨 칠) | `View/Resources/FFTTArt/Build/paint*` | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-textures-metal (커밋 71e0529). 색은 평균으로 나눠 무늬만 쓴다 |
+| ambientCG 텍스처: Bark001(활엽수 껍질), Bark004(전나무 껍질) | `View/Resources/FFTTArt/Build/bark_*` | ambientCG | CC0 1.0 | github.com/zuujis-cc0/ambientcg-materials-bark (커밋 0d3e299) |
 | Poly Haven 모델: bolt_action_rifle_7_62 (소총 몸통·노리쇠·방아쇠만, 조준경과 위장천은 뺌) | `View/Resources/FFTTArt/Props/rifle*` | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-models-weapons (커밋 77c5304) 의 glTF 를 OBJ 로 바꿈(개머리 끝을 원점, 총구를 +z 로). 색에 AO 를 구워 넣고, 쇠·거칠기를 Unity 용 지도(R 쇠, A 매끄러움)로 다시 묶음 |
 | Poly Haven 모델: old_military_crate (닫힌 상자 하나: 몸통·뚜껑·고리·걸쇠, 안의 천은 뺌) | `View/Resources/FFTTArt/Props/crate*` | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-models-containers-and-storage (커밋 d89e0a5) 의 glTF 를 OBJ 로 바꿈(바닥 가운데를 원점으로). 색에 AO 를 구워 넣고 쇠·거칠기를 Unity 용 지도로 다시 묶음 |
 | Poly Haven 모델: barrel_03 (쇠 드럼통) | `View/Resources/FFTTArt/Props/barrel*` | Poly Haven | CC0 1.0 | 같은 미러, 같은 커밋. 파란 칠을 밝기만 남겨 녹슨 갈색과 국방색 두 가지로 다시 칠함 |
