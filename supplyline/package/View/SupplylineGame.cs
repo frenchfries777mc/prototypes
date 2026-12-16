@@ -160,11 +160,13 @@ namespace Supplyline.View
                 {
                     sim.OrderSquad(SquadMode.Move, aim);
                     Notice("분대: 저기로! (" + sim.Squad.Count + "명)");
+                    feel.OrderCue();
                 }
                 if (GameInput.SquadFollow() && sim.SquadLeader == unitId)
                 {
                     sim.OrderSquad(SquadMode.Follow, aim);
                     Notice("분대: 따라와!");
+                    feel.OrderCue();
                 }
                 // E: 상황에 맞는 행동(업기·후송·탈것 넘겨받기·싣기·내리기·복구), 1~4: 거점에서 장비 교체
                 if (GameInput.Use())
