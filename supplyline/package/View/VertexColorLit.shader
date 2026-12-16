@@ -144,7 +144,8 @@ Shader "Supplyline/VertexColorLit"
         // tu = (처마를 따라 m, 비탈을 따라 m, 씨앗, 처마 길이: 0 이 아니면 가끔 포탄에 뚫린 구멍과 드러난 서까래).
         float3 SlRoof(float4 tu, float3 col, inout float3 n)
         {
-            float rowF = tu.y * 3.3, row = floor(rowF), fy = frac(rowF);
+            // 기와 줄이 자로 잰 듯 곧지 않고 조금씩 물결친다
+            float rowF = tu.y * 3.3 + (SlNoise(float2(tu.x * 0.9, tu.z * 3.0)) - 0.5) * 0.12, row = floor(rowF), fy = frac(rowF);
             float colF = tu.x * 4.2 + row * 0.5, cid = floor(colF), fx = frac(colF);
             float h = SlHash(float2(cid, row) + tu.z * 7.31);
             float h2 = SlHash(float2(row, cid) * 1.37 + tu.z * 3.1);
@@ -156,14 +157,29 @@ Shader "Supplyline/VertexColorLit"
             float moss = smoothstep(0.50, 0.82, SlNoise(tu.xy * 0.45 + tu.z * 3.1) * 0.7 + SlNoise(tu.xy * 2.1) * 0.3);
             moss = saturate(moss + (1.0 - smoothstep(0.0, 1.3, tu.y)) * 0.45 * smoothstep(0.35, 0.7, SlNoise(tu.xy * 1.7 + 5.0)));
             c = lerp(c, c * float3(0.52, 0.60, 0.40), moss * 0.80);
+            // 해마다 갈아 끼운 기와 무리: 오래돼 잿빛 갈색으로 바랜 판과 새로 얹어 붉은 판이 얼룩덜룩 섞인다
+            float patch = SlNoise(tu.xy * float2(0.32, 0.55) + tu.z * 5.3) * 0.75 + SlNoise(float2(cid, row) * 0.37 + tu.z) * 0.25;
+            c = lerp(c, c * float3(0.80, 0.72, 0.66) + 0.015, smoothstep(0.56, 0.76, patch) * 0.60);
+            c = lerp(c, c * float3(1.12, 0.98, 0.88), (1.0 - smoothstep(0.12, 0.30, patch)) * 0.45);
+            float lumR = dot(c, float3(0.30, 0.55, 0.15));
+            c = lerp(c, lumR.xxx * float3(1.02, 0.98, 0.92), 0.14);   // 먼지 앉아 쨍한 주황이 아니게
             // 지의류: 기와 위에 핀 잿빛·누런 동전 얼룩(무리 지어 핀다)
             float lich = smoothstep(0.74, 0.86, SlNoise(tu.xy * 8.5 + tu.z * 1.7)) * smoothstep(0.35, 0.65, SlNoise(tu.xy * 0.8 + tu.z + 2.0));
             c = lerp(c, float3(0.62, 0.60, 0.46), lich * 0.55);
             // 처마 쪽은 빗물 자국과 그늘로 짙다
             c *= lerp(0.78, 1.0, smoothstep(0.0, 0.7, tu.y));
-            float lip = smoothstep(0.0, 0.35, fy);
+            float lip = smoothstep(0.0, 0.35, fy - (h - 0.5) * 0.12);   // 장마다 조금씩 어긋나 얹힌다
             float barrel = sin(fx * 3.14159);
             c *= lerp(0.42, 1.0, lip) * (0.86 + 0.18 * fy) * (0.62 + 0.42 * barrel);
+            // 기와 골의 굴곡을 빛에도 준다: 볼록한 등은 햇빛을 받아 반짝이고 골과 아랫단 그늘은 짙다(가까이서만)
+            float fineR = 1.0 - smoothstep(0.15, 0.45, fwidth(tu.x) * 4.2);
+            float3 eave = cross(float3(0.0, 1.0, 0.0), n);
+            if (dot(eave, eave) > 1e-4)
+            {
+                eave = normalize(eave);
+                float3 upS = cross(n, eave);
+                n = normalize(n + (eave * cos(fx * 3.14159) * 0.55 - upS * (1.0 - lip) * 0.45) * fineR);
+            }
             c *= h > 0.996 ? 0.22 : 1.0;
             if (tu.w > 3.0 && SlHash(float2(tu.z * 1.31, 4.7)) > 0.76)
             {
