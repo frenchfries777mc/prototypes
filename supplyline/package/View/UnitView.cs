@@ -433,11 +433,44 @@ namespace Supplyline.View
                 // 덮개 친 짐칸: 천막이 뼈대 위로 늘어져 처지고 끈으로 묶였다
                 var a = p + up * 1.42f - f * 3.0f; var b = p + up * 1.42f + f * 0.70f;
                 mb.Box(p + up * 0.90f - f * 1.15f, r, f, 1.06f, 1.86f, 0.55f, Mul(Canvas, 0.85f));
-                mb.Tube(a, b, 1.0f, 1.0f, 14, Mul(Canvas, 0.92f), Canvas, true);
+                // 천막: 다섯 뼈대 사이마다 천이 처져 골이 지고, 잔주름과 얼룩, 아래쪽엔 튄 흙
+                const float th0 = 1.78f;
+                Color cv = new Color(0.40f, 0.42f, 0.30f), mudC = new Color(0.33f, 0.28f, 0.20f);
+                float Sag(float uu, float th)
+                {
+                    float ph = Mathf.Repeat((uu - 0.06f) / 0.22f, 1f);
+                    float bay = (1f - Mathf.Cos(ph * 6.2832f)) * 0.5f;
+                    if (uu < 0.06f || uu > 0.94f) bay *= 0.4f;
+                    return bay * (0.05f + 0.07f * Mathf.Max(0f, Mathf.Cos(th)));
+                }
+                Vector3 TarpAt(float uu, float th, float rr)
+                {
+                    var c = Vector3.Lerp(a, b, uu);
+                    float wr = Mathf.Sin(uu * 47f + th * 3.1f) * Mathf.Sin(uu * 13f - th * 5.3f) * 0.012f;
+                    float R = (1.0f - Sag(uu, th) + wr) * rr;
+                    return c + up * (Mathf.Cos(th) * R) + r * (Mathf.Sin(th) * R);
+                }
+                Color TarpCol(float uu, float th)
+                {
+                    float sg = Sag(uu, th) / 0.12f;
+                    float blot = Hn(Mathf.Floor(uu * 9f), Mathf.Floor(th * 2.5f) + 31f);
+                    Color c = cv * (0.86f + 0.22f * (1f - sg) + (blot - 0.5f) * 0.10f);
+                    float low = Mathf.Clamp01((Mathf.Abs(th) - 1.15f) / 0.6f);
+                    c = Color.Lerp(c, mudC, low * 0.55f * (0.6f + 0.4f * Hn(Mathf.Floor(uu * 23f), th > 0 ? 1f : 2f)));
+                    c.a = 1f;
+                    return c;
+                }
+                mb.Patch(36, 16, (uu, vv) => TarpAt(uu, Mathf.Lerp(-th0, th0, vv), 1f), (uu, vv, n) => TarpCol(uu, Mathf.Lerp(-th0, th0, vv)), up);
+                for (int e = 0; e <= 1; e++)
+                {
+                    float ue = e;
+                    mb.Patch(4, 16, (uu, vv) => Vector3.Lerp(Vector3.Lerp(a, b, ue) + up * 0.05f, TarpAt(ue, Mathf.Lerp(-th0, th0, vv), 1f), uu),
+                        (uu, vv, n) => cv * (0.80f + 0.06f * e) + new Color(0, 0, 0, 1f - (0.80f + 0.06f * e)), e == 0 ? -f : f);
+                }
                 for (int k = 0; k < 5; k++)
                 {
                     var c = Vector3.Lerp(a, b, 0.06f + k * 0.22f);
-                    mb.Tube(c - f * 0.05f, c + f * 0.05f, 1.035f, 1.035f, 14, Mul(Canvas, 0.68f), Mul(Canvas, 0.68f), false);
+                    mb.Tube(c - f * 0.04f, c + f * 0.04f, 1.02f, 1.02f, 14, Mul(Canvas, 0.68f), Mul(Canvas, 0.68f), false);
                 }
                 for (int s = -1; s <= 1; s += 2)
                     for (int k = 0; k < 4; k++)
@@ -456,6 +489,24 @@ namespace Supplyline.View
             // 짐칸 옆 기름통과 연장통
             mb.BevelBox(p + up * 0.52f - f * 0.55f + r * 1.0f, r, f, 0.09f, 0.18f, 0.40f, 0.03f, Olive, Olive);
             mb.BevelBox(p + up * 0.50f - f * 1.6f - r * 0.92f, r, f, 0.12f, 0.35f, 0.22f, 0.03f, dark, body);
+            // 흙탕물 자국: 바퀴가 튀긴 진흙이 운전석 문 아래와 짐칸 옆에 들쭉날쭉 말라붙었다. 뒷바퀴 뒤 흙받이 고무판.
+            Color32 mudA = Lin(0.27f, 0.22f, 0.16f), mudB = Lin(0.36f, 0.30f, 0.21f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                for (int k = 0; k < 6; k++)
+                {
+                    float hz = Hn(k * 3.1f + s, 7.7f);
+                    mb.Box(p + up * 0.73f + f * (0.82f + k * 0.15f) + r * s * 0.992f, r, f, 0.006f, 0.08f, 0.10f + 0.20f * hz, hz > 0.5f ? mudA : mudB);
+                }
+                float bedX = u.Cargo > 0 ? 1.072f : 1.075f;
+                for (int k = 0; k < 13; k++)
+                {
+                    float hz = Hn(k * 1.7f + s * 5f, 3.3f);
+                    mb.Box(p + up * 0.86f - f * (2.95f - k * 0.30f) + r * s * bedX, r, f, 0.006f, 0.16f, 0.06f + 0.22f * hz, hz > 0.45f ? mudA : mudB);
+                }
+                mb.Box(p + up * 0.22f + r * s * 0.98f - f * 2.95f, r, f, 0.20f, 0.012f, 0.42f, Mul(Tyre, 1.4f));
+                mb.Box(p + up * 0.62f + r * s * 0.98f - f * 2.95f, r, f, 0.22f, 0.02f, 0.03f, Steel);
+            }
         }
 
         static readonly Color32 Brass = Lin(0.62f, 0.48f, 0.20f), Iron = Lin(0.13f, 0.13f, 0.14f);
@@ -509,7 +560,7 @@ namespace Supplyline.View
                 return;
             }
             // 받침판: 팔각 판 + 방사형 갈비 + 가운데 공 받이
-            mb.Tube(p, p + up * 0.06f, 0.50f, 0.44f, 8, Iron, Steel, true);
+            mb.Tube(p, p + up * 0.06f, 0.50f, 0.44f, 8, Lin(0.20f, 0.21f, 0.16f), Lin(0.30f, 0.31f, 0.24f), true);
             for (int k = 0; k < 6; k++)
             {
                 float a = k * Mathf.PI / 3f + 0.26f;
@@ -974,6 +1025,61 @@ namespace Supplyline.View
         }
 
         /// <summary>
+        /// 자리 잡은 포 둘레의 진지. 박격포: 뒤쪽(사수가 서는 쪽)만 터 둔 모래주머니 고리 두 단과
+        /// 뚜껑 연 포탄 상자. 야포: 앞쪽을 막는 낮은 모래주머니 반원과 포미 뒤에 흩어진 빈 탄피.
+        /// </summary>
+        void GunPit(bool field, Vector3 p, Vector3 r, Vector3 f, int seed)
+        {
+            var up = Vector3.up;
+            float R = field ? 3.0f : 1.45f, span = field ? 1.25f : 5.0f;
+            float face = Mathf.Atan2(f.z, f.x);
+            int n = Mathf.RoundToInt(span * R / 0.68f);
+            for (int layer = 0; layer < 2; layer++)
+                for (int k = 0; k < n; k++)
+                {
+                    float hsh = Hn(seed * 0.37f + k, layer * 3.3f + 1.1f);
+                    if (layer == 1 && hsh < 0.18f) continue;
+                    float a = face - span * 0.5f + (k + 0.5f + layer * 0.5f) / n * span;
+                    if (layer == 1 && (k + 0.5f + layer * 0.5f) / n > 0.98f) continue;
+                    var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); var tan = new Vector3(-dir.z, 0, dir.x);
+                    var q = p + dir * (R - layer * 0.07f);
+                    float gy = terrain.HeightAt(new Vec2(q.x, q.z));
+                    Color bc = new Color(0.70f, 0.63f, 0.46f) * (0.80f + 0.30f * hsh); bc.a = 1f;
+                    if (hsh > 0.86f) bc = new Color(0.47f, 0.48f, 0.33f);
+                    mb.Pillow(new Vector3(q.x, gy + 0.11f + layer * 0.21f, q.z), tan, dir, 0.34f, 0.23f, 0.23f, bc * 0.62f, bc * 1.05f, 7, 3);
+                }
+            if (!field)
+            {
+                // 뚜껑 연 포탄 상자: 나무 상자 안에 꼬리 날개 달린 포탄 넷이 누워 있다
+                var c = p + r * 0.95f - f * 0.35f;
+                float gy = terrain.HeightAt(new Vec2(c.x, c.z));
+                c.y = gy;
+                mb.BevelBox(c, r, f, 0.22f, 0.32f, 0.20f, 0.02f, Crate, Mul(Crate, 1.1f));
+                mb.Box(c + r * 0.25f, r, f, 0.012f, 0.32f, 0.36f, Mul(Crate, 0.8f));   // 세워 둔 뚜껑
+                for (int k = 0; k < 4; k++)
+                {
+                    var sc = c + up * 0.19f + r * (-0.15f + k * 0.10f);
+                    mb.Tube(sc - f * 0.25f, sc + f * 0.12f, 0.042f, 0.042f, 8, Olive, Olive, true);
+                    mb.Tube(sc + f * 0.12f, sc + f * 0.25f, 0.042f, 0.012f, 8, Olive, Mul(Olive, 1.2f), true);
+                    mb.Tube(sc - f * 0.30f, sc - f * 0.25f, 0.03f, 0.03f, 6, Brass, Brass, true);
+                }
+            }
+            else
+            {
+                // 포미 뒤에 흩어진 빈 탄피
+                for (int k = 0; k < 7; k++)
+                {
+                    float h1 = Hn(seed + k * 1.3f, 9.1f), h2 = Hn(seed + k * 2.7f, 4.4f);
+                    float a = h1 * 6.283f;
+                    var dd = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                    var c = p - f * (1.4f + h2 * 1.2f) + r * ((h1 - 0.5f) * 2.4f);
+                    c.y = terrain.HeightAt(new Vec2(c.x, c.z)) + 0.06f;
+                    mb.Tube(c - dd * 0.20f, c + dd * 0.20f, 0.06f, 0.055f, 8, Brass, Mul(Brass, 0.75f), true);
+                }
+            }
+        }
+
+        /// <summary>
         /// 모래주머니를 벽돌처럼 엇갈려 세 단 쌓은 반원. 주머니마다 둥글린 상자를 둘레 방향으로 눕히고,
         /// 색과 높이를 조금씩 흩는다. 맨 윗단은 군데군데 비어 있다.
         /// </summary>
@@ -1233,6 +1339,7 @@ namespace Supplyline.View
                     case Role.Mortar:
                     case Role.Siege:
                         if (u.Role == Role.Siege) FieldGun(p, r, f, cloth, detail); else Mortar(p, r, f, detail);
+                        if (detail && !moving) GunPit(u.Role == Role.Siege, p, r, f, i);
                         Soldier(u, i, p - f * (u.Role == Role.Siege ? 2.6f : 1.4f), r, f, moving, time, detail);
                         break;
                     default:
