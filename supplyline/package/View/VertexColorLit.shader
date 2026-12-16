@@ -498,7 +498,11 @@ Shader "Supplyline/VertexColorLit"
             float tc = SlLeafCells(tw * 2.6 + 1.1) * 0.6 + SlLeafCells(tw * 6.1 + 4.2) * 0.25 + SlNoise(uv * 9.0) * 0.15;
             float bandW = 1.0 - saturate(abs(base - 0.5) / 0.30);
             float tg = 0.42 - tc;
-            m = smoothstep(0.43, 0.57, base + (tuft - 0.5) * 0.30 * band + (tg > 0.0 ? tg * 0.60 : tg * 0.28) * bandW);
+            // 풀 가장자리 털: 잔 풀잎이 흙 쪽으로 삐죽삐죽 나와 물감 칠한 매끈한 테두리가 안 되게(가까이서만)
+            float frF = 1.0 - smoothstep(0.35, 0.80, fwidth(uv.x) * 17.0);
+            float fr = SlNoise(uv * 17.0 + 2.0) * 0.6 + SlNoise(uv * 34.0 + 5.0) * 0.4;
+            float mv = base + (tuft - 0.5) * 0.30 * band + (tg > 0.0 ? tg * 0.60 : tg * 0.28) * bandW + (fr - 0.5) * 0.18 * bandW * frF;
+            m = smoothstep(0.43, 0.57, mv);
             float tEdge = (1.0 - abs(m * 2.0 - 1.0)) * bandW;   // 풀포기 가장자리
 
             float g1 = SlNoise(uv * 0.08), g2 = SlNoise(uv * 0.6), g3 = SlNoise(uv * 3.1), g4 = SlNoise(uv * 11.0);
@@ -532,7 +536,21 @@ Shader "Supplyline/VertexColorLit"
             soil *= 0.94 + 0.08 * SlNoise(float2(uv.x * 0.25, uv.y * 3.0));
             float peb = SlPebbles(uv * 2.4) * smoothstep(0.48, 0.72, SlNoise(uv * 0.25 + 4.0));
             soil = lerp(soil, bare * (1.25 + 0.3 * SlHash(floor(uv * 2.4))) + 0.02, peb * 0.40);
+            // 흙빛을 조금 가라앉혀 주황 판처럼 보이지 않게, 군데군데 짙은 진흙빛과 회색 흙이 섞인다
+            float sl = dot(soil, float3(0.30, 0.59, 0.11));
+            soil = lerp(soil, sl * float3(1.06, 0.98, 0.86), 0.22 + 0.18 * smoothstep(0.45, 0.75, SlNoise(uv * 0.21 + 6.0)));
+            soil *= 0.90 + 0.14 * SlNoiseR(uv * 0.07 + 2.0);
+            // 흙덩이: 볕 받은 윗면과 반대쪽 짧은 그늘(가까이서만)
+            float cF = 1.0 - smoothstep(0.30, 0.70, fwidth(uv.x) * 5.2);
+            float2 cq = uv * 5.2 + 11.0;
+            float cp = SlPebbles(cq), cs2 = SlPebbles(cq + float2(0.06, 0.06));
+            float cm = smoothstep(0.35, 0.70, SlNoise(uv * 0.6 + 8.0));
+            soil = lerp(soil, soil * 1.16, cp * 0.40 * cF * cm);
+            soil *= 1.0 - 0.40 * saturate(cs2 - cp) * cF * cm;
             soil *= 1.0 - 0.35 * wet;
+            // 풀포기 밑동 그늘: 풀 바로 바깥 흙에 얕은 그늘이 져 풀밭이 흙 위로 도톰하게 솟아 보인다
+            float gsh = m * (1.0 - smoothstep(0.57, 0.68, mv)) * bandW;
+            soil *= 1.0 - 0.20 * gsh;
 
             // 풀 쪽 길섶은 밟히고 먼지 앉아 누렇게 바래고, 흙 쪽 길섶은 썩은 풀이 섞여 거무스름하다(검은 테두리 대신)
             float vg = smoothstep(0.16, 0.50, base) * (1.0 - m);
