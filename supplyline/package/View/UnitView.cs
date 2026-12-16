@@ -101,6 +101,13 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>철모 챙: 둥근 정수리 아래로 납작하게 퍼진 테(위에서 보면 철모가 접시처럼 읽힌다).</summary>
+        void HelmetBrim(Vector3 c, float k, Color helmG)
+        {
+            Color32 rim = (Color32)(helmG * 0.72f).linear, top = (Color32)(helmG * 0.9f).linear;
+            mb.Tube(c - Vector3.up * 0.010f * k, c + Vector3.up * 0.008f * k, 0.205f * k, 0.190f * k, 14, rim, top, true);
+        }
+
         /// <summary>어깨에서 손까지 팔 하나(위팔은 밝은 진영색 소매, 아래팔은 군복색, 손은 살색).</summary>
         void Arm(Vector3 shoulder, Vector3 hand, Vector3 outward, float k, Color32 sleeve, Color32 cloth)
         {
@@ -168,6 +175,7 @@ namespace Supplyline.View
                 var headP = sh + f * 0.20f * k + up * 0.06f * k;
                 mb.Blob(headP, new Vector3(0.11f, 0.12f, 0.11f) * k, 8, 5, SkinG, SkinG * 0.75f, id, 0f);
                 mb.Blob(headP + up * 0.05f * k - f * 0.02f * k, new Vector3(0.15f, 0.09f, 0.16f) * k, 10, 4, helmG, helmG * 0.6f, id, 0f);
+                HelmetBrim(headP + up * 0.04f * k - f * 0.02f * k, k, helmG);
                 var butt = sh + r * 0.10f * k + up * 0.02f * k - f * 0.05f * k;
                 if (u.Role == Role.Rifle || u.Role == Role.Mg) Gun(butt - f * recoil, f, k, u.Role == Role.Mg);
                 Arm(sh + r * 0.18f * k, butt + f * 0.25f * k, r, k, team, cloth);
@@ -190,6 +198,18 @@ namespace Supplyline.View
             }
             mb.Frustum(waist - up * 0.05f * k, shoulders, r, f, 0.16f * k, 0.10f * k, 0.21f * k, 0.12f * k, shirt, cloth);
             mb.Frustum(waist - up * 0.03f * k, waist + up * 0.06f * k, r, f, 0.165f * k, 0.105f * k, 0.165f * k, 0.105f * k, Belt, Belt);
+            // 장구: 가슴을 지나 어깨로 오르는 멜빵 두 줄, 허리 앞 탄약 주머니, 왼 허리 수통, 칼집
+            Color32 web = Lin(0.36f, 0.33f, 0.22f), webD = Lin(0.24f, 0.22f, 0.15f);
+            var sF = shoulders + f * 0.10f * k - up * 0.03f * k;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                mb.Tube(waist + up * 0.05f * k + f * 0.112f * k + r * s * 0.085f * k, sF + r * s * 0.13f * k, 0.022f * k, 0.022f * k, 4, webD, web, false);
+                mb.BevelBox(waist + f * 0.125f * k + r * s * 0.085f * k - up * 0.02f * k, r, f, 0.050f * k, 0.032f * k, 0.085f * k, 0.012f * k, webD, web);
+            }
+            mb.Tube(waist - r * 0.175f * k - f * 0.03f * k - up * 0.11f * k, waist - r * 0.175f * k - f * 0.03f * k + up * 0.01f * k, 0.055f * k, 0.055f * k, 7, OliveDark, Olive, true);
+            mb.Tube(waist + r * 0.17f * k - f * 0.06f * k, waist + r * 0.15f * k - f * 0.16f * k - up * 0.30f * k, 0.018f * k, 0.014f * k, 4, Belt, Belt, true);
+            // 옷깃
+            mb.Frustum(shoulders - up * 0.01f * k, shoulders + up * 0.035f * k, r, f, 0.11f * k, 0.08f * k, 0.085f * k, 0.065f * k, shirt, cloth);
             // 등짐과 가방
             var back = waist + up * 0.16f * k - f * (0.17f - lean * 0.3f) * k;
             if (u.Role == Role.Medic)
@@ -199,7 +219,15 @@ namespace Supplyline.View
                 mb.Box(back - f * 0.10f * k + up * 0.06f * k, r, f, 0.03f * k, 0.01f * k, 0.11f * k, Red);
             }
             else if (u.Role == Role.Mg) mb.Box(back, r, f, 0.17f * k, 0.09f * k, 0.36f * k, OliveDark);
-            else mb.Box(back, r, f, 0.14f * k, 0.07f * k, 0.32f * k, Canvas);
+            else mb.BevelBox(back, r, f, 0.14f * k, 0.075f * k, 0.32f * k, 0.03f * k, Mul(Canvas, 0.85f), Canvas);
+            if (u.Role != Role.Medic)
+            {
+                // 등짐 위에 말아 얹은 담요
+                var roll = back + up * 0.36f * k - f * 0.01f * k;
+                mb.Tube(roll - r * 0.17f * k, roll + r * 0.17f * k, 0.065f * k, 0.065f * k, 8, Lin(0.40f, 0.34f, 0.24f), Lin(0.48f, 0.41f, 0.30f), true);
+                mb.Tube(roll - r * 0.07f * k, roll - r * 0.05f * k, 0.069f * k, 0.069f * k, 8, Belt, Belt, false);
+                mb.Tube(roll + r * 0.05f * k, roll + r * 0.07f * k, 0.069f * k, 0.069f * k, 8, Belt, Belt, false);
+            }
             if (u.Role == Role.Engineer)
             {
                 // 등에 멘 삽
@@ -212,7 +240,8 @@ namespace Supplyline.View
             var head = shoulders + up * 0.17f * k + f * 0.03f * k;
             mb.Tube(shoulders, head, 0.06f * k, 0.06f * k, 5, Skin, Skin, false);
             mb.Blob(head, new Vector3(0.11f, 0.13f, 0.11f) * k, 8, 5, SkinG, SkinG * 0.75f, id, 0f);
-            mb.Blob(head + up * 0.07f * k - f * 0.01f * k, new Vector3(0.155f, 0.085f, 0.165f) * k, 10, 4, helmG, helmG * 0.55f, id + 5, 0f);
+            mb.Blob(head + up * 0.07f * k - f * 0.01f * k, new Vector3(0.150f, 0.095f, 0.160f) * k, 10, 4, helmG, helmG * 0.55f, id + 5, 0f);
+            HelmetBrim(head + up * 0.055f * k - f * 0.01f * k, k, helmG);
 
             // 팔과 손에 든 것
             var shR = shoulders + r * 0.21f * k - up * 0.04f * k;

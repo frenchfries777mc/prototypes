@@ -403,8 +403,9 @@ namespace Supplyline.View
                 Ring(Reticle + Vector3.up * 0.15f, ReticleRadius, ReticleRadius * 0.08f + 0.06f, c);
                 Ring(Reticle + Vector3.up * 0.15f, 0.25f, 0.12f, c);
             }
-            Color squadCol = new Color(0.45f, 1f, 0.55f, 0.85f);
-            for (int i = 0; i < SquadMarks.Count; i++) Ring(SquadMarks[i] + Vector3.up * 0.12f, 1.1f, 0.14f, squadCol);
+            // 분대원 표시: 발밑의 가는 고리(크고 밝으면 병사 모습을 가려서 작고 옅게)
+            Color squadCol = new Color(0.45f, 1f, 0.55f, 0.55f);
+            for (int i = 0; i < SquadMarks.Count; i++) Ring(SquadMarks[i] + Vector3.up * 0.08f, 0.72f, 0.07f, squadCol);
             if (ShowOrder)
             {
                 // 찍은 자리: 바깥 고리와 천천히 좁혀 드는 고리
