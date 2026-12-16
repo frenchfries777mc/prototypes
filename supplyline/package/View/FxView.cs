@@ -176,25 +176,37 @@ namespace Supplyline.View
             Vector3 c = g + Vector3.up * 0.6f * s;
             AddFlash(c + Vector3.up * 2.5f, new Vector3(1f, 0.50f, 0.18f) * 3.2f * s, 12f * s, 0.45f, now);
             // 첫 섬광
-            Add(new Part { P = c, Born = now, Life = 0.11f, S0 = 1.6f * s, S1 = 2.6f * s, Heat = 1f, Add = 1f, Hard = 0.3f, Edge = 0.5f, SoftD = 0.8f, FadeIn = 0.01f, Seed = Rnd() * 50f, C0 = new Color(1f, 0.80f, 0.45f, 1f), C1 = new Color(1f, 0.45f, 0.12f, 0.4f) });
-            // 불덩이: 밝게 타오르다 검붉게 식는다
-            for (int k = 0; k < 14; k++)
+            Add(new Part { P = c, Born = now, Life = 0.10f, S0 = 1.3f * s, S1 = 2.0f * s, Heat = 1f, Add = 1f, Hard = 0.3f, Edge = 0.5f, SoftD = 0.8f, FadeIn = 0.01f, Seed = Rnd() * 50f, C0 = new Color(1f, 0.80f, 0.45f, 1f), C1 = new Color(1f, 0.45f, 0.12f, 0.4f) });
+            // 불덩이: 작은 덩이 여럿이 밝게 타오르다 검붉게 식는다
+            for (int k = 0; k < 20; k++)
             {
                 Vector3 dir = RndDir(0.35f);
-                Add(new Part { P = c + Vector3.up * 0.8f * s + dir * 0.8f * s, V = dir * Rnd(5f, 11f) * s + Vector3.up * 4f * s, Born = now + Rnd(0f, 0.06f), Life = Rnd(0.55f, 1.0f), S0 = 1.7f * s, S1 = 3.4f * s, Drag = 4.5f, Grav = -3f, Heat = 1f, Add = 0.15f, Hard = 0.5f, Edge = 0.55f, SoftD = 0.4f, Wind = 0.3f, Seed = Rnd() * 50f, FadeIn = 0.02f, C0 = new Color(1f, 0.30f, 0.04f, 1f), C1 = new Color(0.20f, 0.09f, 0.04f, 0.85f) });
+                Add(new Part { P = c + Vector3.up * 0.8f * s + dir * 0.7f * s, V = dir * Rnd(5f, 11f) * s + Vector3.up * 4f * s, Born = now + Rnd(0f, 0.06f), Life = Rnd(0.5f, 0.95f), S0 = 1.2f * s, S1 = Rnd(2.2f, 3.0f) * s, Drag = 4.5f, Grav = -3f, Heat = 1f, Add = 0.2f, Hard = 0.5f, Edge = 0.6f, SoftD = 0.4f, Wind = 0.3f, Seed = Rnd() * 50f, FadeIn = 0.02f, C0 = new Color(1f, 0.36f, 0.05f, 1f), C1 = new Color(0.16f, 0.08f, 0.04f, 0.85f) });
             }
-            // 연기 기둥: 불덩이 뒤를 이어 솟아올라 바람에 밀린다
-            for (int k = 0; k < 12; k++)
+            // 불덩이를 감싸는 검은 그을음: 불이 식는 자리에서 짙게 뭉쳤다가 옅어진다
+            for (int k = 0; k < 8; k++)
+            {
+                Vector3 dir = RndDir(0.5f);
+                Add(new Part { P = c + Vector3.up * 1.5f * s + dir * 1.6f * s, V = dir * Rnd(1.5f, 3.5f) * s + Vector3.up * 3f * s, Born = now + Rnd(0.18f, 0.32f), Life = Rnd(1.6f, 2.6f), S0 = 1.4f * s, S1 = Rnd(2.4f, 3.4f) * s, Drag = 1.6f, Grav = -0.6f, Wind = 0.9f, Edge = 0.85f, Hard = 0.5f, SoftD = 2f, Seed = Rnd() * 50f, FadeIn = 0.06f, C0 = new Color(0.10f, 0.09f, 0.08f, 0.75f), C1 = new Color(0.32f, 0.30f, 0.28f, 0f) });
+            }
+            // 흙기둥: 포탄이 파헤친 흙이 곧게 치솟았다가 무너져 내린다
+            for (int k = 0; k < 9; k++)
+            {
+                Vector3 j = new Vector3(Rnd(-1f, 1f), 0, Rnd(-1f, 1f)) * 0.8f * s;
+                Add(new Part { P = g + j + Vector3.up * 0.5f, V = new Vector3(j.x * 2f, Rnd(11f, 19f) * Mathf.Sqrt(s), j.z * 2f), Born = now + Rnd(0f, 0.08f), Life = Rnd(1.3f, 2.0f), S0 = 0.7f * s, S1 = Rnd(1.8f, 2.6f) * s, Drag = 0.6f, Grav = 9f, Wind = 0.3f, Edge = 0.8f, Hard = 0.55f, SoftD = 1f, Seed = Rnd() * 50f, FadeIn = 0.16f, C0 = new Color(0.27f, 0.21f, 0.15f, 0.88f), C1 = new Color(0.46f, 0.40f, 0.32f, 0f) });
+            }
+            // 연기 기둥: 불덩이 뒤를 이어 솟아올라 바람에 밀린다(작은 덩이 여럿이라 뭉게뭉게)
+            for (int k = 0; k < 20; k++)
             {
                 Vector3 j = new Vector3(Rnd(-1f, 1f), 0, Rnd(-1f, 1f)) * 1.4f * s;
-                Add(new Part { P = c + j + Vector3.up * Rnd(0.5f, 2.5f) * s, V = new Vector3(j.x * 1.2f, Rnd(3.5f, 8f) * s, j.z * 1.2f), Born = now + Rnd(0.05f, 0.35f), Life = Rnd(4.5f, 8f), S0 = 1.3f * s, S1 = Rnd(3.6f, 5.4f) * s, Drag = 0.9f, Grav = -0.4f, Wind = 1f, Edge = 0.8f, Hard = 0.45f, SoftD = 2.5f, Seed = Rnd() * 50f, FadeIn = 0.08f, C0 = new Color(0.20f, 0.18f, 0.16f, 0.9f), C1 = new Color(0.46f, 0.44f, 0.41f, 0f) });
+                Add(new Part { P = c + j + Vector3.up * Rnd(0.5f, 3.0f) * s, V = new Vector3(j.x * 1.2f, Rnd(3.5f, 8.5f) * s, j.z * 1.2f), Born = now + Rnd(0.05f, 0.45f), Life = Rnd(4.5f, 8f), S0 = 1.1f * s, S1 = Rnd(2.8f, 4.4f) * s, Drag = 0.9f, Grav = -0.4f, Wind = 1f, Edge = 0.85f, Hard = 0.5f, SoftD = 2.5f, Seed = Rnd() * 50f, FadeIn = 0.08f, C0 = new Color(0.26f, 0.24f, 0.22f, 0.78f), C1 = new Color(0.50f, 0.48f, 0.45f, 0f) });
             }
             // 흙먼지 고리: 땅을 따라 빠르게 퍼졌다가 가라앉는다
-            for (int k = 0; k < 14; k++)
+            for (int k = 0; k < 22; k++)
             {
-                float a = (k + Rnd()) / 14f * Mathf.PI * 2f;
+                float a = (k + Rnd()) / 22f * Mathf.PI * 2f;
                 Vector3 dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                Add(new Part { P = g + dir * 1.2f * s + Vector3.up * 0.4f, V = dir * Rnd(7f, 12f) * s + Vector3.up * 0.8f, Born = now + 0.02f, Life = Rnd(1.6f, 2.8f), S0 = 1.0f * s, S1 = Rnd(3.5f, 5f) * s, Drag = 2.8f, Wind = 0.6f, Edge = 0.7f, Hard = 0.25f, SoftD = 1.5f, Seed = Rnd() * 50f, FadeIn = 0.04f, Ground = true, C0 = new Color(0.50f, 0.41f, 0.29f, 0.70f), C1 = new Color(0.60f, 0.54f, 0.44f, 0f) });
+                Add(new Part { P = g + dir * 1.2f * s + Vector3.up * 0.4f, V = dir * Rnd(7f, 12f) * s + Vector3.up * Rnd(0.5f, 1.5f), Born = now + 0.02f, Life = Rnd(1.6f, 2.8f), S0 = 0.9f * s, S1 = Rnd(2.6f, 3.8f) * s, Drag = 2.8f, Wind = 0.6f, Edge = 0.8f, Hard = 0.35f, SoftD = 1.5f, Seed = Rnd() * 50f, FadeIn = 0.14f, Ground = true, C0 = new Color(0.47f, 0.41f, 0.33f, 0.72f), C1 = new Color(0.58f, 0.54f, 0.47f, 0f) });
             }
             // 흙덩이: 높이 솟았다가 포물선을 그리며 떨어진다
             for (int k = 0; k < 26; k++)

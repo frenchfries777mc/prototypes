@@ -77,14 +77,25 @@ Shader "Supplyline/ParticleFx"
                 // 공 모양 법선으로 해 쪽을 밝게(z = 카메라 쪽)
                 float3 nrm = float3(q, sqrt(saturate(1.0 - r2)));
                 float lit = saturate(dot(nrm, normalize(i.sunV))) * 0.95 + 0.32 + (n - 0.5) * 0.45;
+                // 연기·흙먼지: 안쪽에 작은 뭉게(콜리플라워) 결을 넣고, 아래쪽은 제 그림자로 짙게
+                float smokeK = (1.0 - add) * (1.0 - saturate(heat * 2.0));
+                float bil = PNoise(q * 5.3 + float2(seed * 3.1, seed * 1.7)) * 0.55 + PNoise(q * 10.7 - float2(seed * 2.3, seed * 4.1)) * 0.45;
+                lit += (bil - 0.5) * 0.60 * smokeK;
+                lit *= lerp(1.0, lerp(0.72, 1.05, saturate(q.y * 0.5 + 0.5)), smokeK);
                 float3 rgb = i.color.rgb * lerp(lit, 1.0, saturate(heat * 1.5 + add));
                 // 하늘빛이 그늘진 연기에 살짝 스민다
                 rgb += _SlSky.rgb * 0.25 * (1.0 - add) * (1.0 - heat);
                 // 열기: 가운데가 희고 뜨겁게 빛나 빛 번짐을 받는다
+                // 불길: 같은 뭉게 결로 밝은 노랑과 짙은 주황·붉은 골이 섞여 일렁인다
+                float fireK = saturate(heat * 2.0) * (1.0 - add);
+                rgb *= lerp(1.0, 0.45 + 0.95 * bil, fireK);
+                rgb = lerp(rgb, rgb * float3(1.0, 0.55, 0.35), fireK * (1.0 - bil) * 0.6);
                 float core = saturate(1.0 - r * 1.15) * heat;
                 rgb = lerp(rgb, float3(1.0, 0.70, 0.30), core * 0.35);
-                rgb *= 1.0 + max(_SlFxBoost - 1.0, 0.0) * 0.8 * heat;
-                float a = i.color.a * shape;
+                // 불덩이는 뭉게 마루만 HDR 로 올려 결이 하얗게 뭉개지지 않게 한다
+                float boostK = heat * lerp(1.0, bil * bil * 1.7, fireK);
+                rgb *= 1.0 + max(_SlFxBoost - 1.0, 0.0) * 0.8 * boostK;
+                float a = i.color.a * shape * lerp(1.0, 0.72 + 0.50 * bil, smokeK) * lerp(1.0, 0.6 + 0.6 * bil, fireK);
                 // 땅·벽과 만나는 곳은 부드럽게 흐린다
                 float2 suv = i.screen.xy / i.screen.w;
                 float scene = LinearEyeDepth(SampleSceneDepth(suv), _ZBufferParams);
