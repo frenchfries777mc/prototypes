@@ -2077,7 +2077,7 @@ namespace Supplyline.View
             bool rect = comp.Count == w * l;
             float hs = Hash(minX * 3 + 1, minY * 5 + 2), hs2 = Hash(minX + 9, minY + 4);
             float tone = 0.92f + 0.10f * hs2;
-            Color wall = hs > 0.66f ? new Color(0.90f, 0.84f, 0.70f) : hs > 0.33f ? new Color(0.94f, 0.90f, 0.82f) : new Color(0.86f, 0.74f, 0.58f);
+            Color wall = hs > 0.66f ? new Color(0.82f, 0.76f, 0.63f) : hs > 0.33f ? new Color(0.85f, 0.81f, 0.73f) : new Color(0.79f, 0.68f, 0.53f);   // 회칠·흙벽: 볕에 하얗게 날아가지 않을 만큼
             wall = Tone(wall, tone);
             // 지붕 빛: 새 주홍 기와, 바랜 기와, 짙은 밤빛 기와, 검붉은 기와, 푸른 잿빛 슬레이트, 이끼 낀 갈색 기와
             float hr = Hash(minX + 57, minY + 23);
@@ -2219,7 +2219,8 @@ namespace Supplyline.View
             bool shutters = hs2 > 0.45f && hs2 < 0.9f;
             Color32 shutterC = (Hash(minX, minY + 3) > 0.5f ? new Color(0.24f, 0.40f, 0.30f) : new Color(0.44f, 0.29f, 0.18f)).linear;
             int doorX = minX + w / 2;
-            bool flatRoof = hs2 < 0.2f;
+            // 평지붕은 마을 안 넓고 반듯한 건물만. 들판의 길쭉한 농가는 늘 기와 박공지붕(평지붕이면 컨테이너처럼 보인다)
+            bool flatRoof = hs2 < 0.2f && w >= 3 && l >= 3;
             YardFence(minX, minY, maxX, maxY, doorX, hs);
             for (int gx = minX; gx <= maxX; gx++)
             {
@@ -2236,14 +2237,14 @@ namespace Supplyline.View
             float ov = 0.45f;
             if (flatRoof)
             {
-                Color32 rf = Tone(Color.Lerp(new Color(0.47f, 0.46f, 0.43f), roof, 0.20f), 1.0f).linear, rim = Tone(wall, 0.85f).linear;
+                Color32 rf = Tone(Color.Lerp(new Color(0.36f, 0.35f, 0.33f), roof, 0.10f), 1.0f).linear, rim = Tone(wall, 0.80f).linear;   // 타르 먹인 방수포는 짙은 잿빛
                 FlatRoofQuad(X0, Z0, X1, Z1, top, rf, hs * 13f);
                 // 난간
                 mb.Box(new Vector3((X0 + X1) * 0.5f, top, Z0 + 0.15f), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f, 0.15f, 0.5f, rim);
                 mb.Box(new Vector3((X0 + X1) * 0.5f, top, Z1 - 0.15f), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f, 0.15f, 0.5f, rim);
                 mb.Box(new Vector3(X0 + 0.15f, top, (Z0 + Z1) * 0.5f), Vector3.right, Vector3.forward, 0.15f, (Z1 - Z0) * 0.5f, 0.5f, rim);
                 mb.Box(new Vector3(X1 - 0.15f, top, (Z0 + Z1) * 0.5f), Vector3.right, Vector3.forward, 0.15f, (Z1 - Z0) * 0.5f, 0.5f, rim);
-                Color32 cope = Tone(wall, 1.05f).linear;
+                Color32 cope = Tone(Color.Lerp(wall, new Color(0.55f, 0.53f, 0.49f), 0.5f), 0.92f).linear;   // 갓돌은 빗물에 때가 탄 돌빛
                 mb.Box(new Vector3((X0 + X1) * 0.5f, top + 0.5f, Z0 + 0.15f), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f + 0.02f, 0.21f, 0.07f, cope);
                 mb.Box(new Vector3((X0 + X1) * 0.5f, top + 0.5f, Z1 - 0.15f), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f + 0.02f, 0.21f, 0.07f, cope);
                 mb.Box(new Vector3(X0 + 0.15f, top + 0.5f, (Z0 + Z1) * 0.5f), Vector3.right, Vector3.forward, 0.21f, (Z1 - Z0) * 0.5f + 0.02f, 0.07f, cope);
