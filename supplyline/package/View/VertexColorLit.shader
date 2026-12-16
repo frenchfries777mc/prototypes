@@ -169,6 +169,28 @@ Shader "Supplyline/VertexColorLit"
             return c;
         }
 
+        // 가파른 물가 비탈: 가로로 쌓인 흙켜(짙은 진흙 층과 밝은 모래 층), 박힌 자갈, 위에서 늘어진 풀.
+        // 비탈이 보는 쪽에 따라 (x, y) 와 (z, y) 무늬를 섞는다(늘어진 무늬가 생기지 않게).
+        float3 SlBankPat(float2 q, float3 bare, float3 veg)
+        {
+            float sN = SlNoise(float2(q.x * 0.18, q.y * 2.8)) * 0.65 + SlNoise(float2(q.x * 0.6, q.y * 7.0)) * 0.35;
+            float3 c = bare * (0.58 + 0.42 * sN);
+            float layerF = frac(q.y * 0.85 + SlNoise(q * 0.35) * 0.6);
+            float clay = smoothstep(0.55, 0.62, layerF) * (1.0 - smoothstep(0.80, 0.88, layerF));
+            c = lerp(c, c * float3(0.62, 0.52, 0.44), clay * 0.8);
+            float peb = SlPebbles(q * 3.2);
+            c = lerp(c, bare * 1.25 + 0.03, smoothstep(0.55, 0.85, peb) * 0.45);
+            float tuft = smoothstep(0.58, 0.80, SlNoise(q * 0.9 + 3.0) * 0.7 + SlNoise(q * 3.5) * 0.3);
+            c = lerp(c, veg * 0.75, tuft * 0.55);
+            return c;
+        }
+        float3 SlBank(float3 wp, float3 n, float3 bare, float3 veg)
+        {
+            float wx = n.z * n.z, wz = n.x * n.x;
+            float3 a = SlBankPat(wp.xy, bare, veg), b = SlBankPat(wp.zy + 17.0, bare, veg);
+            return (a * wx + b * wz) / max(wx + wz, 1e-3);
+        }
+
         // 평지붕: 1 m 폭으로 겹쳐 깐 방수포 줄(겹친 자리의 그늘과 밝은 턱), 줄마다 다른 이음매,
         // 흩뿌린 자갈, 고인 물이 마른 얼룩, 새로 덧댄 짙은 조각, 이끼. tu = (월드 x m, 월드 z m, 씨앗).
         float3 SlFlatRoof(float3 tu, float3 col)
@@ -388,6 +410,7 @@ Shader "Supplyline/VertexColorLit"
             {
                 SlLeafClip(i.positionWS, i.normalWS, i.layer);
                 float3 n = normalize(i.normalWS);
+                float ny0 = n.y;
                 float water = saturate(1.0 - i.color.a);
                 float2 uv = i.positionWS.xz;
                 float t = _Time.y;
@@ -401,7 +424,7 @@ Shader "Supplyline/VertexColorLit"
                 {
                     albedo = SlGround(uv, i.color.rgb, i.bare.rgb, i.bare.w, wet, m);
                     float flatK = saturate((n.y - 0.55) / 0.35);
-                    albedo = lerp(i.bare.rgb * 0.78, albedo, flatK);   // 가파른 비탈은 무늬가 늘어지므로 맨흙 그대로
+                    albedo = lerp(SlBank(i.positionWS, n, i.bare.rgb, i.color.rgb), albedo, flatK);   // 가파른 비탈은 흙켜 무늬
                     if (i.layer.z < -0.5)
                     {
                         // 다리 널판: 다니는 방향에 수직인 줄
@@ -494,14 +517,16 @@ Shader "Supplyline/VertexColorLit"
                 float3 wn = normalize(float3((w1 - 0.5) * 0.22 + (w3 - 0.5) * 0.12, 1.0, (w2 - 0.5) * 0.22 + (w3 - 0.5) * 0.12));
                 float wk = smoothstep(0.55, 0.92, water);
                 n = normalize(lerp(n, wn, wk));
-                float3 waterCol = lerp(float3(0.090, 0.440, 0.560), float3(0.020, 0.170, 0.400), saturate(i.layer.z * 1.5));
+                float3 waterCol = lerp(float3(0.110, 0.330, 0.360), float3(0.025, 0.120, 0.210), saturate(i.layer.z * 1.5));
+                float silt = (1.0 - saturate(i.layer.z * 3.0)) * smoothstep(0.35, 0.75, SlNoise(uv * 0.25 + float2(t * 0.02, 0.0)));
+                waterCol = lerp(waterCol, float3(0.30, 0.29, 0.20), silt * 0.40);
                 waterCol *= 0.90 + 0.20 * w1;
                 // 얕은 물 바닥에 일렁이는 햇빛 무늬
                 float cau = pow(saturate(1.0 - abs(SlNoiseR(uv * 0.9 + float2(t * 0.10, t * 0.06)) - SlNoiseR(uv * 1.3 - float2(t * 0.07, -t * 0.09))) * 4.0), 6.0);
                 waterCol += cau * 0.10 * (1.0 - saturate(i.layer.z * 2.0)) * ground;
                 albedo = lerp(albedo, albedo * float3(0.70, 0.68, 0.62), saturate(water * 2.0) * (1.0 - wk));   // 젖은 물가
                 albedo = lerp(albedo, waterCol, wk);
-                float foamBand = saturate(1.0 - abs(water - 0.70) / 0.16) * ground;
+                float foamBand = saturate(1.0 - abs(water - 0.70) / 0.16) * ground * smoothstep(0.80, 0.97, ny0);
                 float foam = foamBand * smoothstep(0.50, 0.80, SlNoiseR(uv * 1.1 + float2(t * 0.22, -t * 0.15)) * 0.65 + 0.35 * (0.5 + 0.5 * sin(t * 1.3 + SlNoise(uv * 0.35) * 9.0)));
                 albedo = lerp(albedo, float3(0.80, 0.84, 0.82), foam * 0.65);
 

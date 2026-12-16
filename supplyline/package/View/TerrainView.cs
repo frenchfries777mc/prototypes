@@ -547,6 +547,54 @@ namespace Supplyline.View
             return pine;
         }
 
+        bool IsLand(int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= t.W || y >= t.H) return false;
+            Mat m = (Mat)t.Material[y * t.W + x];
+            return m != Mat.Deep && m != Mat.Shallow && m != Mat.Bridge && m != Mat.Ice;
+        }
+
+        /// <summary>
+        /// 갈대 다발: 아래는 짙은 초록, 끝은 마른 짚빛인 가늘고 휜 잎(앞뒤 두 면), 몇 대는 부들 이삭을 단 줄기.
+        /// </summary>
+        void ReedClump(Vector3 p, int seed, float scale)
+        {
+            Color32 cB = new Color(0.24f, 0.33f, 0.12f).linear, cM = new Color(0.46f, 0.56f, 0.24f).linear, cT = new Color(0.82f, 0.76f, 0.46f).linear;
+            Color32 stalk = new Color(0.46f, 0.50f, 0.26f).linear, head = new Color(0.30f, 0.19f, 0.10f).linear;
+            int nb = 14 + (int)(Hash(seed, 3) * 9f);
+            for (int k = 0; k < nb; k++)
+            {
+                float a = Hash(seed + k * 7, k + 1) * 6.283f, d = 0.42f * scale * Mathf.Sqrt(Hash(seed * 3 + k, k * 5 + 2));
+                var b = p + new Vector3(Mathf.Cos(a) * d, -0.15f, Mathf.Sin(a) * d);
+                float H = scale * (1.0f + 0.9f * Hash(seed + k, k * 3 + 9));
+                float la = a + (Hash(seed - k, k + 4) - 0.5f) * 1.2f, lean = H * (0.18f + 0.30f * Hash(seed + k * 5, 11));
+                var ld = new Vector3(Mathf.Cos(la), 0, Mathf.Sin(la));
+                var side = new Vector3(-ld.z, 0, ld.x) * (0.035f + 0.02f * scale);
+                var mid = b + Vector3.up * (H * 0.55f) + ld * (lean * 0.30f);
+                var tip = b + Vector3.up * H + ld * lean;
+                var fn = Vector3.Cross(mid - b, side).normalized;
+                var n1 = (fn * 0.45f + Vector3.up * 0.9f).normalized;
+                var n2 = (-fn * 0.45f + Vector3.up * 0.9f).normalized;
+                for (int f = 0; f < 2; f++)
+                {
+                    var nn = f == 0 ? n1 : n2;
+                    Vector3 a0 = b - side, a1 = b + side, m0 = mid - side * 0.8f, m1 = mid + side * 0.8f;
+                    if (f == 1) { var tmp = a0; a0 = a1; a1 = tmp; tmp = m0; m0 = m1; m1 = tmp; }
+                    if (Vector3.Dot(Vector3.Cross(a1 - a0, m1 - a0), f == 0 ? fn : -fn) < 0) { var tmp = a0; a0 = a1; a1 = tmp; tmp = m0; m0 = m1; m1 = tmp; }
+                    mb.Tri(a0, a1, m1, nn, nn, nn, cB, cB, cM);
+                    mb.Tri(a0, m1, m0, nn, nn, nn, cB, cM, cM);
+                    mb.Tri(m0, m1, tip, nn, nn, nn, cM, cM, cT);
+                }
+                // 부들: 곧은 줄기 끝의 갈색 이삭
+                if (k % 4 == 0)
+                {
+                    var top = b + Vector3.up * (H + 0.25f) + ld * (lean * 0.25f);
+                    mb.Tube(b, top, 0.016f, 0.012f, 4, stalk, stalk, false);
+                    mb.Tube(top - (top - b).normalized * 0.34f, top - (top - b).normalized * 0.06f, 0.045f, 0.045f, 6, head, head, true);
+                }
+            }
+        }
+
         // 구덩이 한가운데 칸인가: 둘레 여덟 칸보다 깊다(같으면 번호가 작은 쪽)
         bool IsCraterCenter(int gx, int gy)
         {
@@ -1382,12 +1430,7 @@ namespace Supplyline.View
                         if (r1 > 0.90f)
                         {
                             // 갈대 다발
-                            Color32 reedA = new Color(0.62f, 0.62f, 0.30f).linear, reedB = new Color(0.86f, 0.80f, 0.46f).linear;
-                            for (int k = 0; k < 5; k++)
-                            {
-                                float a = Hash(gx * 5 + k, gy * 3 - k) * 6.28f, d = 0.25f + 0.35f * Hash(gx + k, gy * 7 + k);
-                                mb.ConeSmooth(new Vector3(bx + r2 * s + Mathf.Cos(a) * d, g, bz + r3 * s + Mathf.Sin(a) * d), 0.06f, 1.1f + r2 * 0.8f + 0.3f * k / 5f, 3, reedA, reedB, 0);
-                            }
+                            ReedClump(new Vector3(bx + r2 * s, g, bz + r3 * s), gx * 31 + gy * 17, 1f);
                         }
                         break;
                     case Mat.Bridge:
@@ -1409,6 +1452,13 @@ namespace Supplyline.View
                         break;
                     }
                     case Mat.Shallow:
+                        // 뭍과 닿은 얕은 물가에는 갈대 다발
+                        if (r3 > 0.22f && (IsLand(gx - 1, gy) || IsLand(gx + 1, gy) || IsLand(gx, gy - 1) || IsLand(gx, gy + 1)))
+                        {
+                            ReedClump(new Vector3(bx + (0.25f + 0.5f * r2) * s, g, bz + (0.25f + 0.5f * r1) * s), gx * 13 + gy * 29, 1.1f + 0.6f * r3);
+                            if (r2 > 0.35f) ReedClump(new Vector3(bx + (0.8f - 0.5f * r2) * s, g, bz + (0.2f + 0.6f * r3) * s), gx * 7 + gy * 41, 0.9f + 0.5f * r1);
+                            if (r1 > 0.6f) ReedClump(new Vector3(bx + (0.15f + 0.3f * r1) * s, g, bz + (0.85f - 0.3f * r2) * s), gx * 19 + gy * 3, 0.8f + 0.5f * r2);
+                        }
                         if (r1 > 0.94f)
                         {
                             Color rock = new Color(0.58f, 0.57f, 0.54f) * (0.85f + 0.3f * r2); rock.a = 1;
