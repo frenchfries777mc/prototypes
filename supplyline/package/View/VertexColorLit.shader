@@ -693,6 +693,21 @@ Shader "Supplyline/VertexColorLit"
                 {
                     albedo = SlWall(i.bare.xyz, i.color.rgb);
                 }
+                else if (i.layer.x < -7.5)
+                {
+                    // 퍼 올린 흙 둔덕·흙덩이(UV1.x = -8, y = 땅 높이): 흙덩이 알갱이와 그 그늘, 밑동은 짙고, 비 오면 진흙처럼 짙게 번들거린다
+                    float3 ws = i.positionWS;
+                    float hg = ws.y - i.layer.y;
+                    float e1 = SlNoise(ws.xz * 3.1 + ws.y * 2.3);
+                    float e2 = SlNoise(ws.xz * 9.7 - ws.y * 5.0 + 3.0);
+                    float e3 = SlNoise(ws.zx * 23.0 + ws.y * 7.0 + 11.0);
+                    albedo = i.color.rgb * (0.70 + 0.38 * e1 + 0.12 * e3);
+                    albedo *= 1.0 - 0.30 * smoothstep(0.60, 0.85, e2);   // 흙덩이 사이 그늘
+                    albedo = lerp(albedo, albedo * float3(0.72, 0.60, 0.48), saturate(_SlRain * 1.5));
+                    n = normalize(n + (float3(e2 - 0.5, 0.0, e3 - 0.5) * 0.9 + float3(e1 - 0.5, 0.0, 0.0) * 0.5) * (1.0 - 0.7 * saturate(_SlRain * 1.5)));   // 젖으면 매끈해져 반짝이 점이 생기지 않게
+                    ao = lerp(0.62, 1.0, smoothstep(-0.05, 0.30, hg));
+                    mudK = saturate(_SlRain * 1.5) * 0.25;
+                }
                 else if (i.layer.x < -6.5)
                 {
                     // 둥근 건초더미(UV1.x = -7, y = 땅 높이, zw = 굴대 방향, UV0.xyz = 가운데):
@@ -919,7 +934,7 @@ Shader "Supplyline/VertexColorLit"
                 float objK = (1.0 - ground) * (1.0 - leafK) * (1.0 - wk);
                 float rimF = pow(1.0 - saturate(dot(n, v)), 3.0);
                 c += objK * albedo * _SlSky.rgb * rimF * 1.2 * saturate(n.y * 0.5 + 0.6);
-                float clothK = step(i.layer.x, -4.5) * (1.0 - 0.2 * step(i.layer.x, -5.5));   // 마대·천막 천, 나무, 짚은 거칠어 번들거리지 않는다
+                float clothK = step(i.layer.x, -4.5) * (1.0 - 0.2 * step(i.layer.x, -5.5) * step(-7.5, i.layer.x));   // 마대·천막 천, 나무, 짚은 거칠어 번들거리지 않는다
                 c += objK * (1.0 - 0.7 * clothK) * l.color * pow(nh, 40.0) * 0.08 * sh;
                 c += metalK * (l.color * (pow(nh, 70.0) * 0.55 + pow(nh, 12.0) * 0.06) * sh + _SlSky.rgb * albedo * rimF * 0.8);   // 쇠붙이 번쩍임
                 c += mudK * l.color * pow(nh, 30.0) * 0.18 * sh;   // 젖은 진흙 번들거림

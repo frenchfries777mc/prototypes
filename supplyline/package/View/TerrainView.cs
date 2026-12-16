@@ -164,6 +164,11 @@ namespace Supplyline.View
                 Mat m = (Mat)t.Material[i];
                 int n = m == Mat.Grass ? 7 : (m == Mat.Forest ? 3 : (m == Mat.Marsh ? 2 : 0));
                 if (n == 0 || t.Fire[i] > 0 || t.Crater[i] > 0 || t.Trench[i] > 0) continue;
+                {
+                    float tn = TrenchNear(gx, gy);   // 참호 둘레는 풀이 밟혀 성기다
+                    if (tn > 0.6f) continue;
+                    if (tn > 0f) n = Mathf.Max(1, Mathf.RoundToInt(n * (1f - tn)));
+                }
                 // 밭: 갈아엎은 밭과 줄 작물엔 풀이 없고, 밀밭엔 금빛 이삭이 빽빽하고, 묵정밭 풀은 누렇고 짧다
                 int fk = 0; float fScale = 1f; Color fCol = default;
                 if (m == Mat.Grass && FieldGate(gx + 1, gy + 1) > 0.5f)
@@ -474,7 +479,23 @@ namespace Supplyline.View
 
         static readonly Color SandBed = new Color(0.66f, 0.58f, 0.40f);
         static readonly Color CraterSoil = new Color(0.33f, 0.26f, 0.19f);
-        static readonly Color TrenchSoil = new Color(0.40f, 0.28f, 0.16f);
+        static readonly Color TrenchSoil = new Color(0.35f, 0.27f, 0.19f);
+        static readonly Color SpoilSoil = new Color(0.29f, 0.26f, 0.21f);   // 참호에서 퍼 올려 둘레에 흩은 흙(밟혀 풀이 죽었다)
+
+        /// <summary>참호와 얼마나 가까운가: 바로 옆 칸 1, 두 칸 떨어지면 0.3 남짓, 그 너머 0. 참호 칸 자신은 0.</summary>
+        float TrenchNear(int x, int y)
+        {
+            if (TrenchAt(x, y)) return 0f;
+            float best = 0f;
+            for (int dy = -2; dy <= 2; dy++)
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                if ((dx | dy) == 0 || !TrenchAt(x + dx, y + dy)) continue;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                best = Mathf.Max(best, 1f - (d - 1f) / 1.85f);
+            }
+            return Mathf.Clamp01(best);
+        }
         static readonly Color CraterSoot = new Color(0.16f, 0.13f, 0.11f);
         static readonly Color SnowCol = new Color(0.86f, 0.88f, 0.90f);
         static readonly Color FireCol = new Color(0.15f, 0.12f, 0.10f);   // 불타는 땅: 숯처럼 검고 셰이더가 잉걸불을 그린다
@@ -689,6 +710,17 @@ namespace Supplyline.View
                     if (t.Crater[i] >= 10) wet += 0.8f;
                 }
                 if (t.Trench[i] > 0) { bw = 1f; bc = TrenchSoil; }
+                else if (isVeg && t.Crater[i] == 0)
+                {
+                    // 참호 둘레: 퍼 올린 흙과 오가는 발길에 풀이 죽어 맨흙이 드러난다(칸마다 들쭉날쭉)
+                    float tn = TrenchNear(x, y);
+                    if (tn > 0f)
+                    {
+                        float k = tn * (0.70f + 0.30f * Hash(x * 7 + 3, y * 13 + 5));
+                        bw = Mathf.Max(bw, 0.20f + 0.75f * k);
+                        bc = Color.Lerp(bc, SpoilSoil, k);
+                    }
+                }
                 if (Snow)
                 {
                     if (isVeg) c = Color.Lerp(c, SnowCol, 0.72f);
@@ -1699,6 +1731,25 @@ namespace Supplyline.View
                         TagCloth(bv, y, 0f);
                     }
                 }
+                // 흉벽 뒤 흙 둔덕: 참호에서 퍼 올린 흙이 모래주머니 뒤로 낮고 넓게 쌓였다. 흙덩이가 둘레로 굴러 흩어져 있다.
+                {
+                    float h1 = Hash(hs, 41), h2 = Hash(hs, 43);
+                    Color sc = Tone(SpoilSoil, 1.05f + 0.25f * h1);
+                    if (Snow) sc = Color.Lerp(sc, SnowCol, 0.55f);
+                    var bp = At(s * 0.5f + (h2 - 0.5f) * 0.3f, top - 0.14f) + outward * (1.05f + 0.20f * h1);
+                    var ext = alongX ? new Vector3(s * 0.64f, 0.26f + 0.08f * h2, 0.66f) : new Vector3(0.66f, 0.26f + 0.08f * h2, s * 0.64f);
+                    int ev = mb.Verts.Count;
+                    mb.Blob(bp, ext, 10, 5, Tone(sc, 1.08f), Tone(sc, 0.72f), hs + 3, 0.14f);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int ck = hs + k * 19;
+                        var cp = At(Hash(ck, 1) * s, top) + outward * (1.5f + 0.9f * Hash(ck, 2));
+                        cp.y = GroundAt(cp.x, cp.z) + 0.02f;
+                        float cr = 0.07f + 0.08f * Hash(ck, 3);
+                        mb.Blob(cp, new Vector3(cr * 1.2f, cr * 0.7f, cr), 5, 3, Tone(sc, 1.0f + 0.15f * Hash(ck, 4)), Tone(sc, 0.55f), ck, 0.35f);
+                    }
+                    TagEarth(ev, top);
+                }
             }
 
             // 바닥: 깔판과 웅덩이
@@ -2708,6 +2759,14 @@ namespace Supplyline.View
             axis.y = 0f; if (axis.sqrMagnitude > 1e-4f) axis.Normalize();
             var wood = new Vector4(-6f, groundY, axis.x, axis.z);
             for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(wood);
+        }
+
+        /// <summary>퍼 올린 흙: 이 꼭짓점들에 UV1.x = -8 을 단다(셰이더가 흙덩이 알갱이와 그늘, 젖은 진흙을 그린다).</summary>
+        void TagEarth(int from, float groundY)
+        {
+            while (mb.Uv1.Count < from) mb.Uv1.Add(Vector4.zero);
+            var e = new Vector4(-8f, groundY, 0f, 0f);
+            for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(e);
         }
 
         /// <summary>마대·천막 천: 이 꼭짓점들에 UV1.x = -5 를 단다(셰이더가 거친 올, 얼룩, 땅 닿는 쪽 흙탕을 그린다). y = 땅 높이, z = 0 마대 / 1 천막.</summary>
