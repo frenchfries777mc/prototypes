@@ -702,7 +702,12 @@ Shader "Supplyline/VertexColorLit"
                     albedo = lerp(albedo, float3(0.05, 0.045, 0.04), smoothstep(0.05, 0.5, burn) * 0.85);   // 숯
                     pk *= 1.0 - saturate(burn * 4.0);
                     // 젖은 땅(진흙, 깊은 구덩이 바닥)의 물웅덩이
-                    float pud = smoothstep(0.58, 0.71, SlNoise(uv * 0.35) * 0.6 + SlNoise(uv * 1.3) * 0.4) * smoothstep(0.55, 0.9, wet) * m;
+                    float pudN = SlNoise(uv * 0.35) * 0.6 + SlNoise(uv * 1.3) * 0.4 + (SlNoise(uv * 5.0 + 3.0) - 0.5) * 0.05;   // 물가가 매끈한 곡선이 아니라 들쭉날쭉하게
+                    float pud = smoothstep(0.58, 0.71, pudN) * smoothstep(0.55, 0.9, wet) * m;
+                    // 물가 바깥으로 물이 스며 짙게 젖은 띠
+                    float damp = smoothstep(0.50, 0.60, pudN) * (1.0 - smoothstep(0.60, 0.68, pudN)) * smoothstep(0.55, 0.9, wet) * m;
+                    albedo *= 1.0 - 0.32 * damp;
+                    mudK = max(mudK, damp * 0.8);
                     pk = max(pk, pud) * (1.0 - water);
                     // 흙탕물: 짙고 매끈하며 바람에 잔물결
                     float rip = SlNoiseR(uv * 3.0 + float2(t * 0.3, -t * 0.2));
@@ -985,7 +990,11 @@ Shader "Supplyline/VertexColorLit"
                 // 물에 비친 구름: 느리게 흘러가는 밝고 어두운 결(거울처럼 한 가지 잿빛으로 보이지 않게)
                 skyRefl *= 0.78 + 0.40 * SlNoiseR(uv * 0.11 + float2(t * 0.012, t * 0.007)) + 0.10 * SlNoise(uv * 0.5 - t * 0.02);
                 float pw = smoothstep(0.32, 0.80, pk);   // 가운데로 갈수록 깊어 하늘이 또렷하다
-                c = lerp(c, skyRefl, pw * 0.74);
+                // 물가 쪽엔 둘레의 흙둔덕과 풀이 비쳐 어둡고, 가운데만 하늘이 밝게 비친다
+                skyRefl *= lerp(0.50, 1.0, smoothstep(0.40, 0.85, pk));
+                // 흙이 풀린 흙탕물이라 하늘빛에 누런 밤빛이 섞인다
+                skyRefl = lerp(skyRefl, float3(0.11, 0.085, 0.055) * (0.6 + 0.6 * skyLv), 0.30 * (1.0 - _SlNight * 0.6));
+                c = lerp(c, skyRefl, pw * 0.70);
                 c = lerp(c, skyRefl, _SlRain * m * saturate(wet) * (0.08 + 0.12 * saturate(mudK)) * (1.0 - pw) * ground);   // 비에 젖은 길과 흙이 흐린 하늘빛으로 번들거린다
                 c += pk * (1.0 - pw) * smoothstep(0.25, 0.40, pk) * _SlSky.rgb * 0.25;   // 물가 얇은 물막이 하늘빛을 띤다
                 // 불타는 땅: 숯 덩이 사이 틈과 알갱이가 주황빛으로 일렁인다
