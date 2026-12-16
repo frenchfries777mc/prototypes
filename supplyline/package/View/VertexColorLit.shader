@@ -61,6 +61,42 @@ Shader "Supplyline/VertexColorLit"
             return (SlNoise(p) * 0.5 + SlNoise(p * 2.03 + 7.1) * 0.25 + SlNoise(p * 4.01 + 3.7) * 0.125 + SlNoise(p * 8.07 + 1.3) * 0.0625) / 0.9375;
         }
 
+        // 진짜 사진 재질(PBR, CC0): GroundArt.cs 가 불러와 전역으로 넘긴다. _SlPbr = 0 이면 예전 절차적 무늬만 쓴다.
+        // 재질의 색은 평균색(_SlMean*)으로 나눠 꼭짓점 색(풀빛·흙빛)을 곱한다. 그래서 철·지역마다 정한 색은 그대로이고 결만 사진이 된다.
+        float _SlPbr;
+        float4 _SlMeanGrass, _SlMeanSoil, _SlMeanMud, _SlMeanBurn, _SlMeanBank, _SlMeanPlaster, _SlMeanBrick, _SlMeanRoof;
+        TEXTURE2D(_SlGrassAlb); TEXTURE2D(_SlGrassNrm);
+        TEXTURE2D(_SlSoilAlb);  TEXTURE2D(_SlSoilNrm);
+        TEXTURE2D(_SlMudAlb);   TEXTURE2D(_SlMudNrm);
+        TEXTURE2D(_SlBurnAlb);
+        TEXTURE2D(_SlBankAlb);  TEXTURE2D(_SlBankNrm);
+        TEXTURE2D(_SlPlasterAlb); TEXTURE2D(_SlPlasterNrm);   // 집 벽: 거친 회반죽
+        TEXTURE2D(_SlBrickAlb);                               // 회반죽이 떨어진 자리의 붉은 벽돌
+        TEXTURE2D(_SlRoofAlb);  TEXTURE2D(_SlRoofNrm);        // 붉은 기와
+        SAMPLER(sampler_SlGrassAlb);   // 모든 바닥 사진이 풀 사진의 표본기(반복·삼선형·비등방 4)를 함께 쓴다
+
+        // 같은 사진을 두 크기·두 방향으로 깔고 잡음으로 섞어 바둑판처럼 되풀이되는 티가 안 나게 한다.
+        // alb = 색, nxy = 법선의 (월드 x, 월드 z) 기울기.
+        void SlPbrSample(TEXTURE2D_PARAM(ta, sa), TEXTURE2D_PARAM(tn, sn), float2 p, float size, out float3 alb, out float2 nxy)
+        {
+            const float2x2 R = float2x2(0.799, -0.602, 0.602, 0.799);
+            float2 u1 = p / size;
+            float2 u2 = mul(R, p) / (size * 2.63) + float2(0.37, 0.71);
+            float w = smoothstep(0.28, 0.72, SlNoiseR(p / (size * 3.7) + 1.9));
+            float3 a1 = SAMPLE_TEXTURE2D(ta, sa, u1).rgb, a2 = SAMPLE_TEXTURE2D(ta, sa, u2).rgb;
+            alb = lerp(a1, a2, w);
+            float2 n1 = UnpackNormal(SAMPLE_TEXTURE2D(tn, sn, u1)).xy;
+            float2 n2 = UnpackNormal(SAMPLE_TEXTURE2D(tn, sn, u2)).xy;
+            n2 = mul(n2, R);   // 돌려 깐 겹의 기울기를 월드 방향으로 되돌린다
+            nxy = lerp(n1, n2, w);
+        }
+        // 사진 색을 지형 색에 맞춘다: 평균이 꼭짓점 색이 되도록 채널마다 곱한다
+        float3 SlPbrTint(float3 alb, float3 mean, float3 target)
+        {
+            return alb * clamp(target / max(mean, 1e-3), 0.15, 6.0);
+        }
+
+
         // 풀 포기: UV1.x 가 -1 인 꼭짓점. UV0.xyz = 다발의 뿌리(월드), UV1.y = 뿌리에서 잎끝까지 높이(m, 뿌리는 0).
         // 바람(느린 큰 물결 + 지나가는 돌풍)에 흔들리고, 풀을 심은 둘레(_SlGrass.xz, 반지름 w)의 가장자리에서는
         // 땅으로 줄어들어 경계가 보이지 않는다.
@@ -178,7 +214,25 @@ Shader "Supplyline/VertexColorLit"
             {
                 eave = normalize(eave);
                 float3 upS = cross(n, eave);
-                n = normalize(n + (eave * cos(fx * 3.14159) * 0.55 - upS * (1.0 - lip) * 0.45) * fineR);
+                n = normalize(n + (eave * cos(fx * 3.14159) * 0.55 - upS * (1.0 - lip) * 0.45) * fineR * (1.0 - _SlPbr));   // 사진 기와가 있으면 그 법선을 쓴다
+            }
+            if (_SlPbr > 0.001)
+            {
+                // 사진 기와(CC0): 결은 사진, 지붕마다 정한 색·이끼·바랜 판·처마 그늘은 예전 그대로
+                float2 ru = tu.xy / 2.4 + tu.z * 0.37;
+                float3 cp = SlPbrTint(SAMPLE_TEXTURE2D(_SlRoofAlb, sampler_SlGrassAlb, ru).rgb, _SlMeanRoof.rgb, col * 0.92);
+                cp = lerp(cp, cp * float3(0.80, 0.72, 0.66) + 0.015, smoothstep(0.56, 0.76, patch) * 0.50);
+                cp = lerp(cp, cp * float3(0.52, 0.60, 0.40), moss * 0.70);
+                cp = lerp(cp, float3(0.62, 0.60, 0.46), lich * 0.40);
+                cp *= lerp(0.80, 1.0, smoothstep(0.0, 0.7, tu.y));
+                c = lerp(c, cp, _SlPbr);
+                float3 ev = cross(float3(0.0, 1.0, 0.0), n);
+                if (dot(ev, ev) > 1e-4)
+                {
+                    ev = normalize(ev);
+                    float2 rn = UnpackNormal(SAMPLE_TEXTURE2D(_SlRoofNrm, sampler_SlGrassAlb, ru)).xy;
+                    n = normalize(n + (ev * rn.x + cross(n, ev) * rn.y) * 0.9 * _SlPbr);
+                }
             }
             c *= h > 0.996 ? 0.22 : 1.0;
             if (tu.w > 3.0 && SlHash(float2(tu.z * 1.31, 4.7)) > 0.76)
@@ -199,38 +253,6 @@ Shader "Supplyline/VertexColorLit"
                 c = r < 1.0 ? inside : c;
             }
             return c;
-        }
-
-        // 진짜 사진 재질(PBR, CC0): GroundArt.cs 가 불러와 전역으로 넘긴다. _SlPbr = 0 이면 예전 절차적 무늬만 쓴다.
-        // 재질의 색은 평균색(_SlMean*)으로 나눠 꼭짓점 색(풀빛·흙빛)을 곱한다. 그래서 철·지역마다 정한 색은 그대로이고 결만 사진이 된다.
-        float _SlPbr;
-        float4 _SlMeanGrass, _SlMeanSoil, _SlMeanMud, _SlMeanBurn, _SlMeanBank;
-        TEXTURE2D(_SlGrassAlb); TEXTURE2D(_SlGrassNrm);
-        TEXTURE2D(_SlSoilAlb);  TEXTURE2D(_SlSoilNrm);
-        TEXTURE2D(_SlMudAlb);   TEXTURE2D(_SlMudNrm);
-        TEXTURE2D(_SlBurnAlb);
-        TEXTURE2D(_SlBankAlb);  TEXTURE2D(_SlBankNrm);
-        SAMPLER(sampler_SlGrassAlb);   // 모든 바닥 사진이 풀 사진의 표본기(반복·삼선형·비등방 4)를 함께 쓴다
-
-        // 같은 사진을 두 크기·두 방향으로 깔고 잡음으로 섞어 바둑판처럼 되풀이되는 티가 안 나게 한다.
-        // alb = 색, nxy = 법선의 (월드 x, 월드 z) 기울기.
-        void SlPbrSample(TEXTURE2D_PARAM(ta, sa), TEXTURE2D_PARAM(tn, sn), float2 p, float size, out float3 alb, out float2 nxy)
-        {
-            const float2x2 R = float2x2(0.799, -0.602, 0.602, 0.799);
-            float2 u1 = p / size;
-            float2 u2 = mul(R, p) / (size * 2.63) + float2(0.37, 0.71);
-            float w = smoothstep(0.28, 0.72, SlNoiseR(p / (size * 3.7) + 1.9));
-            float3 a1 = SAMPLE_TEXTURE2D(ta, sa, u1).rgb, a2 = SAMPLE_TEXTURE2D(ta, sa, u2).rgb;
-            alb = lerp(a1, a2, w);
-            float2 n1 = UnpackNormal(SAMPLE_TEXTURE2D(tn, sn, u1)).xy;
-            float2 n2 = UnpackNormal(SAMPLE_TEXTURE2D(tn, sn, u2)).xy;
-            n2 = mul(n2, R);   // 돌려 깐 겹의 기울기를 월드 방향으로 되돌린다
-            nxy = lerp(n1, n2, w);
-        }
-        // 사진 색을 지형 색에 맞춘다: 평균이 꼭짓점 색이 되도록 채널마다 곱한다
-        float3 SlPbrTint(float3 alb, float3 mean, float3 target)
-        {
-            return alb * clamp(target / max(mean, 1e-3), 0.15, 6.0);
         }
 
         // 가파른 물가 비탈: 가로로 쌓인 흙켜(짙은 진흙 층과 밝은 모래 층), 박힌 자갈, 위에서 늘어진 풀.
@@ -293,7 +315,7 @@ Shader "Supplyline/VertexColorLit"
         }
 
         // 회칠 벽: 얼룩, 아래쪽 흙탕, 빗물 줄, 회칠이 떨어져 드러난 벽돌. wu = (벽을 따라 m, 땅에서 높이 m, 씨앗).
-        float3 SlWall(float3 wu, float3 col)
+        float3 SlWall(float3 wu, float3 col, inout float3 n)
         {
             float3 c = col;
             float mott = SlNoise(wu.xy * 1.3 + wu.z) * 0.6 + SlNoise(wu.xy * 5.0 + wu.z) * 0.4;
@@ -314,6 +336,27 @@ Shader "Supplyline/VertexColorLit"
             float by = wu.y * 6.0, bx = wu.x * 2.5 + floor(by) * 0.5;
             float3 brick = float3(0.50, 0.22, 0.14) * (0.78 + 0.34 * SlHash(floor(float2(bx, by))));
             brick *= lerp(0.50, 1.0, smoothstep(0.0, 0.12, frac(by)) * smoothstep(0.0, 0.05, frac(bx)));
+            if (_SlPbr > 0.001)
+            {
+                // 사진 회반죽(CC0): 집마다 정한 칠 색에 맞추고, 얼룩·걸레받이·빗물 줄은 예전 무늬의 밝기 비율로 얹는다.
+                // 회반죽이 떨어진 자리는 사진 벽돌이 드러난다(전쟁터라 예전보다 조금 더 많이).
+                float2 wuv = float2(wu.x, wu.y) / 2.2 + wu.z * 0.53;
+                float3 mod = c / max(col, 1e-3);
+                float3 cp = SlPbrTint(SAMPLE_TEXTURE2D(_SlPlasterAlb, sampler_SlGrassAlb, wuv).rgb, _SlMeanPlaster.rgb, col) * mod;
+                float3 bp = SAMPLE_TEXTURE2D(_SlBrickAlb, sampler_SlGrassAlb, float2(wu.x, wu.y) / 1.6 + wu.z).rgb * 0.95;
+                float chip2 = smoothstep(0.74, 0.80, SlNoise(wu.xy * 0.9 + wu.z * 1.7 + 11.0) * 0.6 + SlNoise(wu.xy * 3.1) * 0.4) * smoothstep(0.3, 0.8, wu.y);
+                float ch = max(chip, chip2);
+                c = lerp(c, cp, _SlPbr);
+                brick = lerp(brick, bp, _SlPbr);
+                chip = lerp(chip, ch, _SlPbr);
+                float3 ev = cross(float3(0.0, 1.0, 0.0), n);
+                if (dot(ev, ev) > 1e-4)
+                {
+                    ev = normalize(ev);
+                    float2 wn = UnpackNormal(SAMPLE_TEXTURE2D(_SlPlasterNrm, sampler_SlGrassAlb, wuv)).xy * (1.0 - ch);
+                    n = normalize(n + (ev * wn.x + float3(0.0, 1.0, 0.0) * wn.y) * 0.8 * _SlPbr);
+                }
+            }
             return lerp(c, brick, chip);
         }
 
@@ -986,7 +1029,7 @@ Shader "Supplyline/VertexColorLit"
                 }
                 else if (i.layer.x < -3.5 && i.layer.x > -4.5)
                 {
-                    albedo = SlWall(i.bare.xyz, i.color.rgb);
+                    albedo = SlWall(i.bare.xyz, i.color.rgb, n);
                     // 손으로 바른 회벽의 거친 결: 볕이 비스듬히 들면 잔 요철이 읽힌다
                     float3 pw = i.positionWS;
                     n = normalize(n + (float3(SlNoise(pw.xz * 7.0 + pw.y * 5.0), SlNoise(pw.zx * 7.0 - pw.y * 5.0 + 3.0), SlNoise(pw.xy * 7.0 + 9.0)) - 0.5) * 0.08);

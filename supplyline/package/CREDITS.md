@@ -11,6 +11,9 @@ FFTT 화면에 들어간 남의 에셋을 모두 적는다. 유료 에셋은 없
 | Poly Haven 텍스처: excavated_soil_wall(참호·물가 흙벽) | 같은 곳 | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain-2 (커밋 55bd14a) |
 | ambientCG 텍스처: Grass004(풀밭) | 같은 곳 | ambientCG (ambientcg.com) | CC0 1.0 | 같은 이유로 github.com/zuujis-cc0/ambientcg-materials-grass (커밋 17bf05d) 에서 받음 |
 | 위 바닥 텍스처 손질 | 같은 곳 | FFTT | CC0 원본을 고침 | 1024 px, 색에 AO 를 반쯤 구워 넣음, 법선은 OpenGL(Unity) 방식 그대로. 게임에서는 평균색을 지형 색에 맞춰 칠한다 |
+| Poly Haven 텍스처: white_plaster_rough_01(집 벽 회반죽) | `View/Resources/FFTTArt/Build` | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-textures-concrete-3 (커밋 77cbdc6) |
+| Poly Haven 텍스처: red_brick_03(회반죽이 떨어진 자리의 벽돌) | 같은 곳 | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-textures-brick-and-block-3 (커밋 c38d10b) |
+| ambientCG 텍스처: RoofingTiles006(붉은 기와) | 같은 곳 | ambientCG | CC0 1.0 | github.com/zuujis-cc0/ambientcg-materials-roofing-tiles (커밋 ba81f65) |
 | Poly Haven 모델: bolt_action_rifle_7_62 (소총 몸통·노리쇠·방아쇠만, 조준경과 위장천은 뺌) | `View/Resources/FFTTArt/Props/rifle*` | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-models-weapons (커밋 77c5304) 의 glTF 를 OBJ 로 바꿈(개머리 끝을 원점, 총구를 +z 로). 색에 AO 를 구워 넣고, 쇠·거칠기를 Unity 용 지도(R 쇠, A 매끄러움)로 다시 묶음 |
 
 쓰는 동작: Idle_Loop, Walk_Loop, Jog_Fwd_Loop, Sprint_Loop, Pistol_Aim_Neutral, Pistol_Shoot, Swim_Fwd_Loop(엎드려 기기로 씀), Death01(쓰러짐).

@@ -70,7 +70,7 @@ namespace Supplyline.EditorTools
             var ti = (TextureImporter)assetImporter;
             ti.maxTextureSize = 1024;
             ti.mipmapEnabled = true;
-            if (assetPath.Replace('\\', '/').Contains("/FFTTArt/Ground/"))
+            if (assetPath.Replace('\\', '/').Contains("/FFTTArt/Ground/") || assetPath.Replace('\\', '/').Contains("/FFTTArt/Build/"))
             {
                 // 바닥 사진: 비스듬히 내려다보는 카메라라 비등방 거르기로 멀리까지 또렷하게, 이음매 없이 반복
                 ti.anisoLevel = 4;
