@@ -17,7 +17,7 @@ namespace Supplyline.View
         public SimTerrain Sim => t;
         readonly int cw, ch;
         readonly Mesh[] meshes;
-        readonly MeshBuilder mb = new MeshBuilder();
+        MeshBuilder mb = new MeshBuilder();   // 가까운 잔 장식(고사리)을 만들 때만 잠시 gb 로 바꿔 쓴다
         readonly HashSet<int> pending = new HashSet<int>();
         readonly List<int> work = new List<int>();
         readonly float[] hc = new float[(C + 3) * (C + 3)];
@@ -186,8 +186,159 @@ namespace Supplyline.View
                     Color tv = fk == 1 ? fCol : (fk == 3 ? Color.Lerp(L.Veg, new Color(0.66f, 0.62f, 0.36f), 0.6f) : L.Veg);
                     Tuft(new Vector3((gx + fx) * s, hy, (gy + fz) * s), tv, gx * 31 + gy * 7 + k, (m == Mat.Grass ? 1f : 0.8f) * fScale);
                 }
+                if (m == Mat.Forest) ForestFloor(gx, gy, h00, h10, h01, h11);
+                else if (m == Mat.Grass && fk == 0 && cellL[0].BareW < 0.3f) Wildflowers(gx, gy, h00, h10, h01, h11);
             }
             gb.Apply(mesh);
+        }
+
+        // ── 가까운 잔 장식 ───────────────────────────────────────────────────
+        // 풀과 같은 층(카메라 둘레 구획에만 만든다)이라 맵 전체 정점 수를 늘리지 않고 가까이서만 촘촘하다.
+        // 둘레 가장자리에서는 풀처럼 땅으로 줄어든다.
+
+        static float Bilerp(float h00, float h10, float h01, float h11, float fx, float fz)
+        {
+            return Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fz);
+        }
+
+        /// <summary>gb 에 넣은 세 점으로 위를 보는 삼각형.</summary>
+        void GTriUp(int i0, int i1, int i2)
+        {
+            if (Vector3.Cross(gb.Verts[i1] - gb.Verts[i0], gb.Verts[i2] - gb.Verts[i0]).y >= 0f) { gb.Tris.Add(i0); gb.Tris.Add(i1); gb.Tris.Add(i2); }
+            else { gb.Tris.Add(i0); gb.Tris.Add(i2); gb.Tris.Add(i1); }
+        }
+
+        /// <summary>풀 층의 정적인 점 하나(낙엽·잔가지): 흔들리지 않고(UV1.y 0) 뿌리 그늘도 없다(UV1.z 1).</summary>
+        void GFlat(Vector3 v, Vector3 n, Color32 c, Vector3 root)
+        {
+            gb.Verts.Add(v); gb.Normals.Add(n); gb.Colors.Add(c);
+            gb.Uv0.Add(new Vector4(root.x, root.y, root.z, 0f));
+            gb.Uv1.Add(new Vector4(-1f, 0f, 1f, 0f));
+        }
+
+        static readonly Color[] LitterCols =
+        {
+            new Color(0.38f, 0.25f, 0.12f), new Color(0.58f, 0.42f, 0.17f), new Color(0.22f, 0.15f, 0.08f),
+            new Color(0.52f, 0.24f, 0.10f), new Color(0.44f, 0.40f, 0.19f), new Color(0.66f, 0.52f, 0.24f),
+        };
+
+        /// <summary>
+        /// 숲 바닥: 고사리 덤불, 흩어진 낙엽(갈색·황토·녹슨 빨강), 떨어진 잔가지.
+        /// 나무가 선 칸(3x3 묶음 가운데)엔 고사리를 두지 않는다.
+        /// </summary>
+        void ForestFloor(int gx, int gy, float h00, float h10, float h01, float h11)
+        {
+            float s = SimTerrain.Cell;
+            float r1 = Hash(gx * 7 + 3, gy * 5 + 1), r2 = Hash(gx * 3 + 11, gy * 13 + 7), r3 = Hash(gx + 101, gy + 57);
+            if ((gx % 3 != 1 || gy % 3 != 1) && r2 > 0.60f)
+            {
+                float fx = 0.2f + 0.6f * r1, fz = 0.2f + 0.6f * r3;
+                var keep = mb; mb = gb; swayFade = 1f;
+                Fern(new Vector3((gx + fx) * s, Bilerp(h00, h10, h01, h11, fx, fz), (gy + fz) * s), 1.0f + 0.6f * r3, gx * 7 + gy * 13);
+                mb = keep; swayFade = 0f;
+            }
+            // 낙엽: 큰 얼룩마다 많고 적다
+            float drift = Mathf.PerlinNoise(gx * 0.21f + 5.1f, gy * 0.21f + 2.7f);
+            int leaves = 5 + (int)(drift * 12f);
+            for (int k = 0; k < leaves; k++)
+            {
+                int sd = gx * 131 + gy * 71 + k * 17;
+                float fx = Hash(sd, 1), fz = Hash(sd, 2);
+                var c = new Vector3((gx + fx) * s, Bilerp(h00, h10, h01, h11, fx, fz) + 0.02f + 0.01f * Hash(sd, 3), (gy + fz) * s);
+                float a = Hash(sd, 4) * 6.283f;
+                var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); var sd2 = new Vector3(-d.z, 0f, d.x);
+                float len = 0.18f + 0.13f * Hash(sd, 5), w = len * (0.36f + 0.16f * Hash(sd, 6));
+                float curl = (Hash(sd, 7) - 0.3f) * 0.05f;   // 말린 잎은 가운데가 들린다
+                Color lc = Color.Lerp(LitterCols[(int)(Hash(sd, 8) * LitterCols.Length) % LitterCols.Length], new Color(0.28f, 0.24f, 0.13f), 0.35f + 0.25f * Hash(sd, 11)) * (0.85f + 0.3f * Hash(sd, 9));   // 땅빛에 조금 묻혀 색종이처럼 튀지 않게
+                Color32 c0 = lc.linear, c1 = (lc * 1.18f).linear;
+                var n = (Vector3.up + d * (Hash(sd, 10) - 0.5f) * 0.6f).normalized;
+                int vi = gb.Verts.Count;
+                GFlat(c - d * len * 0.5f, n, c0, c);
+                GFlat(c - sd2 * w * 0.5f + Vector3.up * curl, n, c1, c);
+                GFlat(c + d * len * 0.5f, n, c0, c);
+                GFlat(c + sd2 * w * 0.5f + Vector3.up * curl, n, c1, c);
+                GTriUp(vi, vi + 1, vi + 2); GTriUp(vi, vi + 2, vi + 3);
+            }
+            // 잔가지: 가늘고 긴 막대에 곁가지 하나
+            if (Hash(gx * 5 + 9, gy * 11 + 3) < 0.45f)
+            {
+                int sd = gx * 37 + gy * 91;
+                float fx = Hash(sd, 1), fz = Hash(sd, 2);
+                var c = new Vector3((gx + fx) * s, Bilerp(h00, h10, h01, h11, fx, fz) + 0.03f, (gy + fz) * s);
+                float a = Hash(sd, 3) * 6.283f;
+                var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); var sd2 = new Vector3(-d.z, 0f, d.x);
+                float len = 0.45f + 0.55f * Hash(sd, 4), w = 0.018f + 0.012f * Hash(sd, 5);
+                Color32 tc = new Color(0.27f, 0.21f, 0.15f).linear, tl = new Color(0.40f, 0.33f, 0.24f).linear;
+                var a0 = c - d * len * 0.5f; var a1 = c + d * len * 0.5f + Vector3.up * 0.02f;
+                int vi = gb.Verts.Count;
+                GFlat(a0 - sd2 * w, Vector3.up, tc, c); GFlat(a0 + sd2 * w, Vector3.up, tl, c);
+                GFlat(a1 + sd2 * w * 0.6f, Vector3.up, tl, c); GFlat(a1 - sd2 * w * 0.6f, Vector3.up, tc, c);
+                GTriUp(vi, vi + 1, vi + 2); GTriUp(vi, vi + 2, vi + 3);
+                var b0 = c + d * len * 0.1f; var bd = (d + sd2 * (Hash(sd, 6) > 0.5f ? 0.9f : -0.9f)).normalized;
+                int bi = gb.Verts.Count;
+                GFlat(b0 - sd2 * w * 0.7f, Vector3.up, tc, c); GFlat(b0 + sd2 * w * 0.7f, Vector3.up, tl, c);
+                GFlat(b0 + bd * len * 0.38f + Vector3.up * 0.03f, Vector3.up, tl, c);
+                GTriUp(bi, bi + 1, bi + 2);
+            }
+        }
+
+        /// <summary>
+        /// 들꽃: 풀밭의 큰 얼룩마다 한 가지 꽃이 무리 지어 핀다(붉은 양귀비, 흰 데이지, 노란 미나리아재비, 보라 엉겅퀴).
+        /// 꽃마다 가는 줄기 하나와 꽃잎 다섯 장(별 모양), 가운데는 짙거나 노랗다. 줄기 끝과 함께 바람에 흔들린다.
+        /// </summary>
+        void Wildflowers(int gx, int gy, float h00, float h10, float h01, float h11)
+        {
+            float patch = Mathf.PerlinNoise(gx * 0.085f + 11.3f, gy * 0.085f + 4.1f) * 0.75f + Mathf.PerlinNoise(gx * 0.31f + 2.2f, gy * 0.31f + 8.8f) * 0.25f;
+            if (patch < 0.52f) return;
+            int count = Mathf.Min(9, 1 + (int)((patch - 0.52f) * 34f));
+            float sp = Mathf.PerlinNoise(gx * 0.035f + 31.7f, gy * 0.035f + 17.2f);
+            int kind = sp < 0.38f ? 0 : sp < 0.55f ? 1 : sp < 0.68f ? 2 : 3;
+            Color petal = kind == 0 ? new Color(0.78f, 0.10f, 0.06f) : kind == 1 ? new Color(0.93f, 0.91f, 0.84f) : kind == 2 ? new Color(0.94f, 0.78f, 0.16f) : new Color(0.52f, 0.32f, 0.66f);
+            Color mid = kind == 0 ? new Color(0.10f, 0.07f, 0.06f) : kind == 1 ? new Color(0.95f, 0.75f, 0.15f) : kind == 2 ? new Color(0.80f, 0.58f, 0.10f) : new Color(0.36f, 0.20f, 0.46f);
+            Color32 stemC = new Color(0.26f, 0.38f, 0.14f).linear;
+            float s = SimTerrain.Cell;
+            for (int k = 0; k < count; k++)
+            {
+                int sd = gx * 197 + gy * 53 + k * 29;
+                float fx = Hash(sd, 1), fz = Hash(sd, 2);
+                var root = new Vector3((gx + fx) * s, Bilerp(h00, h10, h01, h11, fx, fz), (gy + fz) * s);
+                float h = 0.30f + 0.22f * Hash(sd, 3);
+                float la = Hash(sd, 4) * 6.283f;
+                var lean = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la)) * h * 0.18f;
+                var head = root + lean + Vector3.up * h;
+                var rv = new Vector4(root.x, root.y, root.z, 0f);
+                // 줄기
+                var side = Vector3.Cross(head - root, ToCam).normalized * 0.014f;
+                int vi = gb.Verts.Count;
+                gb.Verts.Add(root - side); gb.Verts.Add(root + side); gb.Verts.Add(head);
+                var sn = (Vector3.up + ToCam * 0.4f).normalized;
+                for (int q = 0; q < 3; q++) { gb.Normals.Add(sn); gb.Colors.Add(stemC); gb.Uv0.Add(rv); }
+                gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, h, 0f, 0f));
+                if (Vector3.Dot(Vector3.Cross(gb.Verts[vi + 1] - gb.Verts[vi], head - gb.Verts[vi]), ToCam) >= 0f) { gb.Tris.Add(vi); gb.Tris.Add(vi + 1); gb.Tris.Add(vi + 2); }
+                else { gb.Tris.Add(vi); gb.Tris.Add(vi + 2); gb.Tris.Add(vi + 1); }
+                // 꽃: 가운데 + 꽃잎 끝 다섯 + 꽃잎 사이 다섯, 카메라 쪽으로 조금 기운다
+                float r = (kind == 3 ? 0.075f : 0.090f) + 0.030f * Hash(sd, 5);   // 위에서 내려다보는 거리라 실제보다 조금 크게
+                var nrm = (Vector3.up * 0.8f + ToCam * 0.5f + lean.normalized * 0.2f).normalized;
+                var u = Vector3.Cross(nrm, Vector3.right).normalized; var v = Vector3.Cross(nrm, u);
+                Color pc = petal * (0.88f + 0.22f * Hash(sd, 6));
+                Color32 pcl = pc.linear, mcl = mid.linear, inl = Color.Lerp(pc, mid, 0.35f).linear;
+                int ci = gb.Verts.Count;
+                gb.Verts.Add(head + nrm * 0.006f); gb.Normals.Add(nrm); gb.Colors.Add(mcl); gb.Uv0.Add(rv); gb.Uv1.Add(new Vector4(-1f, h, 0f, 0f));
+                float rot = Hash(sd, 7) * 6.283f;
+                for (int q = 0; q < 10; q++)
+                {
+                    float ang = rot + q * 0.6283f;
+                    float rr = (q & 1) == 0 ? r : r * 0.42f;
+                    gb.Verts.Add(head + (u * Mathf.Cos(ang) + v * Mathf.Sin(ang)) * rr);
+                    gb.Normals.Add(nrm); gb.Colors.Add((q & 1) == 0 ? pcl : inl); gb.Uv0.Add(rv); gb.Uv1.Add(new Vector4(-1f, h, 0f, 0f));
+                }
+                for (int q = 0; q < 10; q++)
+                {
+                    int a = ci + 1 + q, b = ci + 1 + (q + 1) % 10;
+                    if (Vector3.Dot(Vector3.Cross(gb.Verts[a] - gb.Verts[ci], gb.Verts[b] - gb.Verts[ci]), nrm) >= 0f) { gb.Tris.Add(ci); gb.Tris.Add(a); gb.Tris.Add(b); }
+                    else { gb.Tris.Add(ci); gb.Tris.Add(b); gb.Tris.Add(a); }
+                }
+            }
         }
 
         static readonly Vector3 ToCam = new Vector3(0f, 0.9f, -0.44f);   // 고정 사선 카메라 쪽
@@ -1028,11 +1179,14 @@ namespace Supplyline.View
         /// 방금 쌓은 꼭짓점(v0 부터)에 바람 흔들림 표시를 단다: UV1.x = -2, UV0.xyz = 뿌리,
         /// UV1.y = 그 높이에서 흔들리는 폭(m), UV1.z = 잎 떨림. 뿌리는 그대로, 꼭대기로 갈수록 크게 휜다.
         /// </summary>
+        /// <summary>1 이면 흔들리는 것도 풀처럼 둘레 가장자리에서 땅으로 줄어든다(UV0.w). 가까운 잔 장식 층에서만 1.</summary>
+        float swayFade;
+
         void MarkSway(int v0, Vector3 root, float height, float amp, float leafFrom, float flutter, float kind = 0f)
         {
             while (mb.Uv0.Count < v0) mb.Uv0.Add(Vector4.zero);
             while (mb.Uv1.Count < v0) mb.Uv1.Add(Vector4.zero);
-            var r = new Vector4(root.x, root.y, root.z, 0f);
+            var r = new Vector4(root.x, root.y, root.z, swayFade);
             for (int v = v0; v < mb.Verts.Count; v++)
             {
                 float h = Mathf.Max(0f, mb.Verts[v].y - root.y);
@@ -1701,12 +1855,6 @@ namespace Supplyline.View
         {
             if (Vector3.Cross(b - a, c - a).y >= 0f) { mb.Tris.Add(i0); mb.Tris.Add(i1); mb.Tris.Add(i2); }
             else { mb.Tris.Add(i0); mb.Tris.Add(i2); mb.Tris.Add(i1); }
-        }
-
-        void TriFacing(Vector3 a, Vector3 b, Vector3 tip, Vector3 n, Color32 ca, Color32 ct, Vector3 outHint)
-        {
-            if (Vector3.Dot(Vector3.Cross(b - a, tip - a), outHint) >= 0f) mb.Tri(a, b, tip, n, n, n, ca, ca, ct);
-            else mb.Tri(a, tip, b, n, n, n, ca, ct, ca);
         }
 
         // 건물 한 채(이어진 건물 칸 묶음). 묶음의 가장 앞 칸이 있는 구획에서만 만든다.
@@ -2693,9 +2841,9 @@ namespace Supplyline.View
                         // 3x3 칸 묶음마다 나무 하나. 자리를 크게 흔들어 줄 맞춘 느낌을 없앤다.
                         if (gx % 3 != 1 || gy % 3 != 1)
                         {
-                            // 숲 바닥: 고사리 덤불, 가끔 쓰러진 통나무
-                            if (m == Mat.Forest && r2 > 0.79f) Fern(new Vector3(bx + s * (0.2f + 0.6f * r1), g, bz + s * (0.2f + 0.6f * r3)), 1.0f + 0.6f * r3, gx * 7 + gy * 13);
-                            else if (r2 < (ShellHits(gx, gy, 1) > 0 ? 0.22f : 0.035f)) FallenLog(new Vector3(bx + s * 0.5f, g, bz + s * 0.5f), r1, r3, m == Mat.Burnt);   // 포탄 맞은 숲엔 쓰러진 줄기가 많다
+                            // 숲 바닥: 가끔 쓰러진 통나무
+                            // (고사리와 낙엽은 카메라 가까운 곳에만 까는 잔 장식 층에서 만든다: ForestFloor)
+                            if (r2 < (ShellHits(gx, gy, 1) > 0 ? 0.22f : 0.035f)) FallenLog(new Vector3(bx + s * 0.5f, g, bz + s * 0.5f), r1, r3, m == Mat.Burnt);   // 포탄 맞은 숲엔 쓰러진 줄기가 많다
                             break;
                         }
                         var p = new Vector3((gx + 0.5f + (r1 - 0.5f) * 2.6f) * s, 0, (gy + 0.5f + (r2 - 0.5f) * 2.6f) * s);

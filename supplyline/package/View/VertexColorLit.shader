@@ -97,6 +97,12 @@ Shader "Supplyline/VertexColorLit"
                 tw.y -= tg * 0.25 * uv1.y;
                 float fl = sin(tt * 7.3 + ws.x * 2.1 + ws.z * 1.7) * 0.6 + sin(tt * 11.1 - ws.x * 1.3 + ws.y * 2.9) * 0.4;
                 tw += float3(0.7, 0.4, 0.6) * fl * uv1.z * (0.5 + tg);
+                if (uv0.w > 0.5)
+                {
+                    // 가까운 잔 장식 층의 고사리: 풀처럼 둘레 가장자리에서 땅으로 줄어든다
+                    float tfade = saturate((_SlGrass.w - distance(tr.xz, _SlGrass.xz)) / max(_SlGrass.w * 0.3, 0.001));
+                    tw = tr + (tw - tr) * tfade;
+                }
                 return tw;
             }
             if (uv1.x > -0.5 || uv1.x < -1.5) return ws;   // -3 지붕, -4 벽은 움직이지 않는다
@@ -638,7 +644,7 @@ Shader "Supplyline/VertexColorLit"
                     // 풀잎: 포기 무리마다 누렇거나 푸르게 색이 흔들리고, 뿌리 쪽은 포기 안 그늘로 어둡다
                     float hv = SlNoise(uv * 0.45), hv2 = SlNoise(uv * 2.7 + 3.1);
                     albedo = i.color.rgb * lerp(float3(0.92, 1.03, 0.92), float3(1.07, 0.99, 0.84), hv) * (0.90 + 0.18 * hv2);
-                    ao = lerp(0.42, 1.0, smoothstep(0.0, 0.32, i.layer.y));
+                    ao = lerp(0.42, 1.0, smoothstep(0.0, 0.32, i.layer.y + i.layer.z));   // z 1: 땅에 누운 낙엽·잔가지(뿌리 그늘 없음)
                     n = normalize(lerp(n, float3(0, 1, 0), 0.45));
                 }
                 else
