@@ -122,28 +122,147 @@ namespace Supplyline.View
             return sum / n;
         }
 
-        Color CornerColor(int vx, int vy)
+        // 꼭짓점 한 개에 실리는 땅 정보. 셰이더가 두 겹(풀 / 맨흙)을 잡음 경계로 섞는다.
+        struct Layers
         {
-            Color c = Color.black; int n = 0, wet = 0;
+            public Color Veg, Bare;      // 풀 겹 색, 맨흙 겹 색(감마 공간)
+            public float BareW;          // 맨흙 비율 0..1
+            public float Dry;            // 물이 아닌 정도(꼭짓점 색 알파)
+            public float Deep, Wet;      // 깊은 물 비율, 젖은 땅 정도
+        }
+
+        static readonly Color SandBed = new Color(0.66f, 0.58f, 0.40f);
+        static readonly Color CraterSoil = new Color(0.34f, 0.25f, 0.15f);
+        static readonly Color TrenchSoil = new Color(0.40f, 0.28f, 0.16f);
+        static readonly Color SnowCol = new Color(0.86f, 0.88f, 0.90f);
+        static readonly Color FireCol = new Color(0.80f, 0.26f, 0.05f);
+
+        Layers CornerLayers(int vx, int vy)
+        {
+            Color veg = Color.black, bare = Color.black;
+            float vegW = 0, bareW = 0, wet = 0, deep = 0; int n = 0, water = 0, bridge = 0, bridgeAt = -1;
             for (int dy = -1; dy <= 0; dy++)
             for (int dx = -1; dx <= 0; dx++)
             {
                 int x = vx + dx, y = vy + dy;
                 if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
                 int i = y * t.W + x;
+                n++;
                 Mat mat = (Mat)t.Material[i];
-                if (mat == Mat.Deep || mat == Mat.Shallow) wet++;
-                Color m = mat == Mat.Building ? MatColor[(int)Mat.Dirt] : MatColor[t.Material[i]];
-                if (Snow && (mat == Mat.Grass || mat == Mat.Dirt || mat == Mat.Forest || mat == Mat.Marsh || mat == Mat.Road))
-                    m = Color.Lerp(m, new Color(0.86f, 0.88f, 0.90f), mat == Mat.Road ? 0.35f : 0.7f);
-                if (t.Fire[i] > 0) m = new Color(0.80f, 0.26f, 0.05f);
-                if (t.Crater[i] > 0) m = Color.Lerp(m, new Color(0.36f, 0.26f, 0.15f), Mathf.Min(1f, t.Crater[i] / 10f));
-                if (t.Trench[i] > 0) m = new Color(0.42f, 0.29f, 0.16f);
-                c += m; n++;
+                Color c = MatColor[(int)mat];
+                bool isVeg = mat == Mat.Grass || mat == Mat.Forest || mat == Mat.Marsh;
+                float bw = isVeg ? 0f : 1f;
+                switch (mat)
+                {
+                    case Mat.Shallow: case Mat.Deep:
+                        water++; if (mat == Mat.Deep) deep += 1f;
+                        c = SandBed; break;
+                    case Mat.Building: c = MatColor[(int)Mat.Dirt] * 0.82f; c.a = 1; break;
+                    case Mat.Mud: wet += 1f; break;
+                    case Mat.Bridge: bridge++; bridgeAt = i; break;
+                    case Mat.Marsh: wet += 0.55f; break;
+                }
+                // 차가 자주 지나간 풀밭은 바퀴 자국이 드러난다
+                if (isVeg && t.Wear[i] > 0) bw = Mathf.Max(bw, Mathf.Min(0.85f, t.Wear[i] / 90f));
+                Color bc = isVeg ? MatColor[(int)Mat.Dirt] : c;
+                if (t.Crater[i] > 0) { float k = Mathf.Min(1f, t.Crater[i] / 8f); bw = Mathf.Max(bw, 0.55f + 0.45f * k); bc = Color.Lerp(bc, CraterSoil, 0.5f + 0.5f * k); }
+                if (t.Trench[i] > 0) { bw = 1f; bc = TrenchSoil; }
+                if (Snow)
+                {
+                    if (isVeg) c = Color.Lerp(c, SnowCol, 0.72f);
+                    if (mat == Mat.Dirt || mat == Mat.Road || mat == Mat.Building || isVeg) bc = Color.Lerp(bc, SnowCol, mat == Mat.Road ? 0.35f : 0.6f);
+                }
+                if (t.Fire[i] > 0) { c = FireCol; bc = FireCol; }
+                if (isVeg) { veg += c; vegW += 1f; }
+                bare += bc * bw; bareW += bw;
             }
-            if (n > 0) c /= n;
-            float v = 0.94f + 0.12f * Hash(vx, vy);
-            return new Color(c.r * v, c.g * v, c.b * v, n > 0 ? 1f - wet / (float)n : 1f);
+            var L = new Layers();
+            if (n == 0) { L.Veg = MatColor[0]; L.Bare = MatColor[1]; L.Dry = 1; return L; }
+            L.Veg = vegW > 0 ? veg / vegW : NeighborAverage(vx, vy, true);
+            L.Bare = bareW > 0 ? bare / bareW : NeighborAverage(vx, vy, false);
+            L.BareW = Mathf.Lerp(bareW / n, OuterBare(vx, vy), 0.35f);
+            L.Dry = 1f - water / (float)n;
+            L.Deep = deep / n;
+            L.Wet = Mathf.Min(1f, wet / n);
+            // 다리 위 꼭짓점: 깊은 물 칸 대신 널판 방향을 적는다(-1 = 동서로 건넘, -2 = 남북으로 건넘)
+            if (bridge >= 2) L.Deep = BridgeAlongX(bridgeAt) ? -1f : -2f;
+            float v = 0.95f + 0.10f * Hash(vx, vy);
+            L.Veg = new Color(L.Veg.r * v, L.Veg.g * v, L.Veg.b * v, 1);
+            return L;
+        }
+
+        bool BridgeAlongX(int i)
+        {
+            int x = i % t.W, y = i / t.W, ax = 0, az = 0;
+            for (int k = 1; k <= 6; k++)
+            {
+                if (x - k >= 0 && t.Material[i - k] == (byte)Mat.Bridge) ax++;
+                if (x + k < t.W && t.Material[i + k] == (byte)Mat.Bridge) ax++;
+                if (y - k >= 0 && t.Material[i - k * t.W] == (byte)Mat.Bridge) az++;
+                if (y + k < t.H && t.Material[i + k * t.W] == (byte)Mat.Bridge) az++;
+            }
+            return ax >= az;
+        }
+
+        // 한 칸 더 바깥 고리(12칸)의 맨흙 비율. 섞으면 칸 모서리의 계단 모양이 둥글어진다.
+        float OuterBare(int vx, int vy)
+        {
+            float b = 0; int k = 0;
+            for (int dy = -2; dy <= 1; dy++)
+            for (int dx = -2; dx <= 1; dx++)
+            {
+                if ((dx == -1 || dx == 0) && (dy == -1 || dy == 0)) continue;
+                int x = vx + dx, y = vy + dy;
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
+                int i = y * t.W + x;
+                Mat mat = (Mat)t.Material[i];
+                bool isVeg = mat == Mat.Grass || mat == Mat.Forest || mat == Mat.Marsh;
+                float bw = isVeg ? 0f : 1f;
+                if (t.Crater[i] > 0 || t.Trench[i] > 0) bw = 1f;
+                b += bw; k++;
+            }
+            return k > 0 ? b / k : 0f;
+        }
+
+        // 꼭짓점 주변 2칸 안의 풀(또는 맨흙) 색 평균. 없으면 기본색.
+        Color NeighborAverage(int vx, int vy, bool wantVeg)
+        {
+            Color sum = Color.black; int k = 0;
+            for (int dy = -3; dy <= 2; dy++)
+            for (int dx = -3; dx <= 2; dx++)
+            {
+                int x = vx + dx, y = vy + dy;
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
+                int i = y * t.W + x;
+                Mat mat = (Mat)t.Material[i];
+                bool isVeg = mat == Mat.Grass || mat == Mat.Forest || mat == Mat.Marsh;
+                if (isVeg != wantVeg) continue;
+                if (mat == Mat.Shallow || mat == Mat.Deep) { sum += SandBed; k++; continue; }
+                sum += mat == Mat.Building ? MatColor[(int)Mat.Dirt] : MatColor[(int)mat]; k++;
+            }
+            Color c = k > 0 ? sum / k : (wantVeg ? MatColor[(int)Mat.Grass] : MatColor[(int)Mat.Dirt]);
+            if (Snow) c = Color.Lerp(c, SnowCol, wantVeg ? 0.72f : 0.6f);
+            c.a = 1; return c;
+        }
+
+        // 그늘(AO): 움푹한 곳, 건물 옆, 숲 아래는 어둡다
+        float CornerAO(int vx, int vy, float h, float hl, float hr, float hd, float hu)
+        {
+            float cav = (hl + hr + hd + hu) * 0.25f - h;
+            float ao = 1f - Mathf.Clamp(cav * 0.45f, 0f, 0.5f);
+            int forest = 0, bld = 0;
+            for (int dy = -2; dy <= 1; dy++)
+            for (int dx = -2; dx <= 1; dx++)
+            {
+                int x = vx + dx, y = vy + dy;
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
+                Mat m = (Mat)t.Material[y * t.W + x];
+                if (m == Mat.Forest) forest++;
+                else if (m == Mat.Building) bld++;
+            }
+            ao *= 1f - 0.30f * forest / 16f;
+            ao *= 1f - 0.40f * Mathf.Min(1f, bld / 6f);
+            return Mathf.Clamp(ao, 0.35f, 1f);
         }
 
         // 밝기만 바꾼다(알파는 물 표시라서 1로 둔다)
@@ -181,9 +300,13 @@ namespace Supplyline.View
                 float hd = hc[y * hw + x + 1], hu = hc[(y + 2) * hw + x + 1];
                 mb.Verts.Add(new Vector3((x0 + x) * s, h, (y0 + y) * s));
                 mb.Normals.Add(new Vector3(hl - hr, 2 * s, hd - hu).normalized);
-                Color cc = CornerColor(x0 + x, y0 + y);
-                Color lin = cc.linear; lin.a = cc.a;
+                var L = CornerLayers(x0 + x, y0 + y);
+                Color lin = L.Veg.linear; lin.a = L.Dry;
                 mb.Colors.Add(lin);
+                Color bl = L.Bare.linear;
+                // UV0 = 맨흙 겹(선형 rgb, 비율), UV1 = (땅 표시, 그늘, 깊은 물, 젖은 땅). 나무·건물은 0 이라 꼭짓점 색 그대로 그린다.
+                mb.Uv0.Add(new Vector4(bl.r, bl.g, bl.b, L.BareW));
+                mb.Uv1.Add(new Vector4(1f, CornerAO(x0 + x, y0 + y, h, hl, hr, hd, hu), L.Deep, L.Wet));
             }
             int row = nx + 1;
             for (int y = 0; y < ny; y++)

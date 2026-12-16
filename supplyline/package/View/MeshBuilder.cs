@@ -10,8 +10,10 @@ namespace Supplyline.View
         public readonly List<Vector3> Normals = new List<Vector3>();
         public readonly List<Color32> Colors = new List<Color32>();
         public readonly List<int> Tris = new List<int>();
+        /// <summary>선택: 지면 꼭짓점의 두 번째 층(맨흙) 색과 비율(UV0), 지면 표시·그늘(UV1). 비어 있으면 넣지 않는다.</summary>
+        public readonly List<Vector4> Uv0 = new List<Vector4>(), Uv1 = new List<Vector4>();
 
-        public void Clear() { Verts.Clear(); Normals.Clear(); Colors.Clear(); Tris.Clear(); }
+        public void Clear() { Verts.Clear(); Normals.Clear(); Colors.Clear(); Tris.Clear(); Uv0.Clear(); Uv1.Clear(); }
 
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Color32 col)
         {
@@ -59,6 +61,8 @@ namespace Supplyline.View
             mesh.SetVertices(Verts);
             mesh.SetNormals(Normals);
             mesh.SetColors(Colors);
+            if (Uv0.Count > 0) { while (Uv0.Count < Verts.Count) Uv0.Add(Vector4.zero); mesh.SetUVs(0, Uv0); }
+            if (Uv1.Count > 0) { while (Uv1.Count < Verts.Count) Uv1.Add(Vector4.zero); mesh.SetUVs(1, Uv1); }
             mesh.SetTriangles(Tris, 0);
         }
     }

@@ -13,7 +13,7 @@ namespace Supplyline.View
     public sealed class Look
     {
         // 해: 화면 왼쪽 위에서 비춰 그림자가 오른쪽 아래로 길게 눕는다(카메라는 +Z 를 본다)
-        static readonly Quaternion SunRot = Quaternion.Euler(30f, 135f, 0f);
+        static readonly Quaternion SunRot = Quaternion.Euler(42f, 135f, 0f);
         static readonly Color SunColor = new Color(1.00f, 0.85f, 0.66f);
         const float SunIntensity = 1.8f;
 
@@ -95,7 +95,7 @@ namespace Supplyline.View
             dof = profile.Add<DepthOfField>(true);
             dof.mode.Override(DepthOfFieldMode.Bokeh);
             dof.focalLength.Override(300f);
-            dof.aperture.Override(1.2f);
+            dof.aperture.Override(4f);
             dof.focusDistance.Override(50f);
         }
 

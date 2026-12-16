@@ -2,6 +2,8 @@
 // 꼭짓점 색을 바탕으로, 해 그림자(받기·드리우기), 하늘빛 간접광, 거리 안개,
 // 지면의 잔무늬(절차적 잡음), 물결과 물 반짝임을 더한다.
 // 꼭짓점 색의 알파는 "물이 아닌 정도"다(0 = 물).
+// 지형은 두 겹으로 그린다: 꼭짓점 색 = 풀 겹, UV0 = 맨흙 겹(rgb, 비율), UV1 = (땅 표시, 그늘, 깊은 물, 젖은 땅).
+// 두 겹의 경계는 잡음으로 흔들어 칸 모양이 아니라 자연스러운 들쭉날쭉한 선이 된다.
 Shader "Supplyline/VertexColorLit"
 {
     Properties
@@ -40,6 +42,80 @@ Shader "Supplyline/VertexColorLit"
             float a = SlHash(i), b = SlHash(i + float2(1, 0)), c = SlHash(i + float2(0, 1)), d = SlHash(i + float2(1, 1));
             return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
         }
+
+        // 격자 방향이 드러나지 않게 두 방향으로 돌린 잡음을 섞는다
+        float SlNoiseR(float2 p)
+        {
+            float2 a = float2(p.x * 0.80 - p.y * 0.60, p.x * 0.60 + p.y * 0.80);
+            float2 b = float2(p.x * 0.31 + p.y * 0.95, -p.x * 0.95 + p.y * 0.31) * 1.73 + 4.7;
+            return SlNoise(a) * 0.6 + SlNoise(b) * 0.4;
+        }
+
+        float SlFbm(float2 p)
+        {
+            return (SlNoise(p) * 0.5 + SlNoise(p * 2.03 + 7.1) * 0.25 + SlNoise(p * 4.01 + 3.7) * 0.125 + SlNoise(p * 8.07 + 1.3) * 0.0625) / 0.9375;
+        }
+
+        // 자갈: 칸마다 하나씩 놓인 작은 둥근 점
+        float SlPebbles(float2 p)
+        {
+            float2 i = floor(p), f = frac(p);
+            float best = 0;
+            for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++)
+            {
+                float2 d = float2(x, y);
+                float2 c = i + d;
+                if (SlHash(c + 5.3) < 0.45) continue;
+                float2 o = float2(SlHash(c), SlHash(c + 17.7));
+                float r = 0.18 + 0.22 * SlHash(c + 3.1);
+                float k = 1.0 - saturate(length(d + o - f) / r);
+                best = max(best, k);
+            }
+            return smoothstep(0.0, 0.5, best);
+        }
+
+        // 구름 그림자(해가 가려지는 정도 0..1)
+        float SlCloud(float2 xz)
+        {
+            float t = _Time.y;
+            return smoothstep(0.46, 0.72, SlFbm(xz * 0.0065 + float2(t * 0.0045, t * 0.0028)));
+        }
+
+        float SlBumpH(float2 uv, float m)
+        {
+            float grass = SlNoise(uv * 3.1) * 0.5 + SlNoise(uv * 11.0) * 0.5;
+            float soil = SlNoise(uv * 2.2) * 0.45 + SlNoise(uv * 7.5) * 0.25 + SlPebbles(uv * 2.4) * 0.6;
+            return lerp(grass * 0.5, soil, m);
+        }
+
+        // 땅 겹 섞기. 돌려주는 값: 바탕색. m = 맨흙 정도(경계 포함).
+        float3 SlGround(float2 uv, float3 veg, float3 bare, float bareW, float wet, out float m)
+        {
+            float e = SlFbm(uv * 0.45) * 0.6 + SlNoiseR(uv * 0.11) * 0.4;
+            m = smoothstep(0.42, 0.58, bareW + (e - 0.5) * 0.95);
+
+            float g1 = SlNoise(uv * 0.08), g2 = SlNoise(uv * 0.6), g3 = SlNoise(uv * 3.1), g4 = SlNoise(uv * 11.0);
+            float3 grass = veg * (0.78 + 0.30 * g1 + 0.14 * SlNoiseR(uv * 0.6)) * (0.90 + 0.10 * g3) * (0.90 + 0.20 * g4);
+            float dry = smoothstep(0.50, 0.75, SlNoiseR(uv * 0.05 + 13.1));
+            grass = lerp(grass, grass * float3(1.20, 1.02, 0.60), dry * 0.55);
+            float clump = smoothstep(0.50, 0.78, SlNoiseR(uv * 0.9 + 5.3));
+            grass *= 1.0 - 0.22 * clump;
+            // 들꽃: 드문드문 노랑·흰 점
+            float fl = SlPebbles(uv * 1.6 + 31.0) * step(0.80, SlNoiseR(uv * 0.12 + 9.0));
+            grass = lerp(grass, lerp(float3(0.95, 0.80, 0.20), float3(0.92, 0.92, 0.88), step(0.5, SlHash(floor(uv * 1.6 + 31.0)))), fl * 0.8);
+
+            float s1 = SlNoiseR(uv * 0.3), s2 = SlNoise(uv * 2.2), s3 = SlNoise(uv * 7.5);
+            float3 soil = bare * (0.80 + 0.26 * s1 + 0.10 * s2 + 0.08 * s3);
+            // 바퀴 자국 같은 결: 한 방향으로 길쭉한 줄무늬
+            soil *= 0.94 + 0.08 * SlNoise(float2(uv.x * 0.25, uv.y * 3.0));
+            float peb = SlPebbles(uv * 2.4) * step(0.35, SlNoise(uv * 0.4 + 2.0));
+            soil = lerp(soil, bare * (1.25 + 0.3 * SlHash(floor(uv * 2.4))) + 0.02, peb * 0.40);
+            soil *= 1.0 - 0.35 * wet;
+
+            float rim = 1.0 - abs(m * 2.0 - 1.0);
+            return lerp(grass, soil, m) * (1.0 - 0.25 * rim * rim);
+        }
         ENDHLSL
 
         Pass
@@ -58,6 +134,8 @@ Shader "Supplyline/VertexColorLit"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float4 color : COLOR;
+                float4 uv0 : TEXCOORD0;
+                float4 uv1 : TEXCOORD1;
             };
             struct Varyings
             {
@@ -65,6 +143,8 @@ Shader "Supplyline/VertexColorLit"
                 float3 normalWS : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
                 float fogFactor : TEXCOORD2;
+                float4 bare : TEXCOORD3;
+                float4 layer : TEXCOORD4;
                 float4 color : COLOR;
             };
 
@@ -77,41 +157,86 @@ Shader "Supplyline/VertexColorLit"
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 o.color = i.color;
+                o.bare = i.uv0;
+                o.layer = i.uv1;
                 return o;
             }
 
             half4 frag(Varyings i) : SV_Target
             {
                 float3 n = normalize(i.normalWS);
-                float3 albedo = i.color.rgb;
                 float water = saturate(1.0 - i.color.a);
                 float2 uv = i.positionWS.xz;
-
-                // 지면 잔무늬: 큰 얼룩, 중간 얼룩, 고운 알갱이
-                float detail = 0.80 + 0.22 * SlNoise(uv * 0.17) + 0.12 * SlNoise(uv * 1.6) + 0.06 * SlNoise(uv * 6.5);
-                albedo *= lerp(1.0, detail, _Detail * (1.0 - water));
-
-                // 물결
                 float t = _Time.y;
-                float w1 = SlNoise(uv * 0.55 + float2(t * 0.35, t * 0.22));
-                float w2 = SlNoise(uv * 1.25 - float2(t * 0.30, t * 0.41));
-                float3 wn = normalize(float3((w1 - 0.5) * 0.7, 1.0, (w2 - 0.5) * 0.7));
-                n = normalize(lerp(n, wn, water));
-                albedo *= lerp(1.0, 0.82 + 0.3 * w1 * w2 * 2.0, water);
+                float ground = step(0.5, i.layer.x);
+                float ao = lerp(1.0, i.layer.y, ground);
+                float wet = i.layer.w * ground;
+                float3 albedo;
+                float m = 0;
+                if (ground > 0.5)
+                {
+                    albedo = SlGround(uv, i.color.rgb, i.bare.rgb, i.bare.w, wet, m);
+                    float flatK = saturate((n.y - 0.55) / 0.35);
+                    albedo = lerp(i.bare.rgb * 0.78, albedo, flatK);   // 가파른 비탈은 무늬가 늘어지므로 맨흙 그대로
+                    if (i.layer.z < -0.5)
+                    {
+                        // 다리 널판: 다니는 방향에 수직인 줄
+                        float along = i.layer.z < -1.5 ? uv.y : uv.x;
+                        float across = i.layer.z < -1.5 ? uv.x : uv.y;
+                        float plank = frac(along * 1.1);
+                        float id = floor(along * 1.1);
+                        float3 wood = i.bare.rgb * (0.82 + 0.30 * SlHash(float2(id, 3.0))) * (0.92 + 0.08 * SlNoise(float2(id * 7.0, across * 2.0)));
+                        wood *= 1.0 - 0.55 * smoothstep(0.86, 0.97, plank);
+                        albedo = wood; m = 1;
+                    }
+                    // 잔무늬 높이로 법선을 살짝 흔든다(흙덩이, 자갈, 풀 결)
+                    float e = 0.12;
+                    float h0 = SlBumpH(uv, m), hx = SlBumpH(uv + float2(e, 0), m), hz = SlBumpH(uv + float2(0, e), m);
+                    float k = lerp(0.9, 1.6, m) * (1.0 - water) * flatK * (i.layer.z < -0.5 ? 0.0 : 1.0);
+                    n = normalize(n + float3(-(hx - h0) / e, 0, -(hz - h0) / e) * k * 0.12);
+                }
+                else
+                {
+                    albedo = i.color.rgb;
+                    float detail = 0.86 + 0.16 * SlNoise(uv * 0.9) + 0.06 * SlNoise(uv * 6.5);
+                    albedo *= lerp(1.0, detail, _Detail);
+                }
+
+                // 물: 얕은 곳은 청록, 깊은 곳은 짙은 파랑, 물가에는 흰 거품. 물가 비탈은 젖은 모래로 남긴다.
+                float w1 = SlNoiseR(uv * 0.35 + float2(t * 0.20, t * 0.13));
+                float w2 = SlNoiseR(uv * 0.90 - float2(t * 0.17, t * 0.25));
+                float w3 = SlNoiseR(uv * 2.30 + float2(-t * 0.31, t * 0.27));
+                float3 wn = normalize(float3((w1 - 0.5) * 0.35 + (w3 - 0.5) * 0.18, 1.0, (w2 - 0.5) * 0.35 + (w3 - 0.5) * 0.18));
+                float wk = smoothstep(0.55, 0.92, water);
+                n = normalize(lerp(n, wn, wk));
+                float3 waterCol = lerp(float3(0.090, 0.440, 0.560), float3(0.020, 0.170, 0.400), saturate(i.layer.z * 1.5));
+                waterCol *= 0.90 + 0.20 * w1;
+                albedo = lerp(albedo, albedo * float3(0.70, 0.68, 0.62), saturate(water * 2.0) * (1.0 - wk));   // 젖은 물가
+                albedo = lerp(albedo, waterCol, wk);
+                float foamBand = saturate(1.0 - abs(water - 0.70) / 0.16) * ground;
+                float foam = foamBand * smoothstep(0.50, 0.80, SlNoiseR(uv * 1.1 + float2(t * 0.22, -t * 0.15)) * 0.65 + 0.35 * (0.5 + 0.5 * sin(t * 1.3 + SlNoise(uv * 0.35) * 9.0)));
+                albedo = lerp(albedo, float3(0.80, 0.84, 0.82), foam * 0.65);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light l = GetMainLight(shadowCoord);
                 half ndl = saturate(dot(n, l.direction));
-                half3 direct = l.color * ndl * l.shadowAttenuation;
+                float cloud = 1.0 - 0.45 * SlCloud(uv);
+                half sh = l.shadowAttenuation * cloud;
+                half3 direct = l.color * ndl * sh * lerp(1.0, ao, 0.5);
                 // 간접광: 위를 보는 면은 하늘빛, 옆·아래를 보는 면은 땅에서 튀는 따뜻한 빛
                 half3 ambient = lerp(_SlGround.rgb, _SlSky.rgb, saturate(n.y * 0.5 + 0.5));
                 if (dot(ambient, ambient) < 1e-4) ambient = half3(0.30, 0.31, 0.34);   // Look 이 아직 값을 넣지 않았을 때
-                half3 c = albedo * (direct + ambient);
+                half3 c = albedo * (direct + ambient * ao);
 
-                // 물 반짝임
+                // 물과 젖은 흙의 반짝임
                 float3 v = normalize(_WorldSpaceCameraPos - i.positionWS);
                 float3 h = normalize(l.direction + v);
-                c += water * l.color * pow(saturate(dot(n, h)), 70.0) * 0.7 * l.shadowAttenuation;
+                float nh = saturate(dot(n, h));
+                c += wk * l.color * pow(nh, 140.0) * 0.6 * sh;
+                c += wet * m * l.color * pow(nh, 24.0) * 0.25 * sh;
+                // 물에 비친 하늘
+                float fres = pow(1.0 - saturate(dot(n, v)), 4.0);
+                c = lerp(c, _SlSky.rgb * 2.2, wk * (0.10 + 0.5 * fres));
 
                 // 색 보정: 장난감 모형처럼 선명하고 따뜻하게(명암 곡선은 후처리의 ACES 가 맡는다)
                 float lum = dot(c, float3(0.30, 0.59, 0.11));
