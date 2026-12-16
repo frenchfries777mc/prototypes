@@ -163,8 +163,8 @@ namespace Supplyline.View
                 case Season.Rain:
                     sunC = new Color(0.86f, 0.89f, 0.96f); sunI = 1.15f; shadow = 0.50f;
                     sky = new Vector4(0.27f, 0.29f, 0.33f, 0f); ground = new Vector4(0.10f, 0.09f, 0.07f, 0f);
-                    tint = new Vector4(0.97f, 0.99f, 1.03f, 0f); filter = new Color(0.94f, 0.97f, 1.00f);
-                    sat = -6f; contrast = 12f; exposure = -0.22f; bloomT = new Color(0.86f, 0.90f, 1.00f); vigC = new Color(0.08f, 0.09f, 0.12f);
+                    tint = new Vector4(0.98f, 0.99f, 1.02f, 0f); filter = new Color(0.97f, 0.97f, 0.99f);
+                    sat = 2f; contrast = 12f; exposure = -0.18f; bloomT = new Color(0.86f, 0.90f, 1.00f); vigC = new Color(0.08f, 0.09f, 0.12f);
                     wet = 0.90f;
                     break;
                 case Season.Frost:

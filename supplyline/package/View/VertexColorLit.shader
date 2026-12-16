@@ -676,8 +676,12 @@ Shader "Supplyline/VertexColorLit"
                         m *= 1.0 - cover * _SlSnow;
                     }
                     // 비에 젖은 땅: 흙은 짙게, 풀은 조금 짙고 촉촉하게
-                    albedo *= 1.0 - _SlRain * lerp(0.10, 0.38, m);
-                    albedo *= lerp(float3(1, 1, 1), float3(0.94, 0.90, 0.85), _SlRain * m);   // 젖은 흙은 더 짙은 밤빛
+                    albedo *= 1.0 - _SlRain * lerp(0.10, 0.30, m);
+                    albedo *= lerp(float3(1, 1, 1), float3(0.86, 0.74, 0.58), _SlRain * m);   // 젖은 흙은 잿빛이 아니라 짙고 진한 밤빛
+                    // 질척한 진흙 얼룩: 물을 머금어 더 검고 번들거린다
+                    float slick = smoothstep(0.52, 0.72, SlNoise(uv * 0.45 + 13.0) * 0.7 + SlNoise(uv * 1.9 + 4.0) * 0.3) * m * saturate(_SlRain * 1.5) * (1.0 - water);
+                    albedo *= lerp(float3(1, 1, 1), float3(0.78, 0.70, 0.60), slick);
+                    mudK = max(mudK, slick * 0.9);
                     // 포탄 구덩이: 가장자리엔 갓 뒤집혀 밝은 흙과 흙덩이, 안쪽은 그늘지고 바닥엔 흙탕물이 고인다
                     float cd = saturate(i.layer.x - 1.0);
                     if (cd > 0.001)
@@ -982,7 +986,7 @@ Shader "Supplyline/VertexColorLit"
                 skyRefl *= 0.78 + 0.40 * SlNoiseR(uv * 0.11 + float2(t * 0.012, t * 0.007)) + 0.10 * SlNoise(uv * 0.5 - t * 0.02);
                 float pw = smoothstep(0.32, 0.80, pk);   // 가운데로 갈수록 깊어 하늘이 또렷하다
                 c = lerp(c, skyRefl, pw * 0.74);
-                c = lerp(c, skyRefl, _SlRain * m * saturate(wet) * 0.16 * (1.0 - pw) * ground);   // 비에 젖은 길과 흙이 흐린 하늘빛으로 번들거린다
+                c = lerp(c, skyRefl, _SlRain * m * saturate(wet) * (0.08 + 0.12 * saturate(mudK)) * (1.0 - pw) * ground);   // 비에 젖은 길과 흙이 흐린 하늘빛으로 번들거린다
                 c += pk * (1.0 - pw) * smoothstep(0.25, 0.40, pk) * _SlSky.rgb * 0.25;   // 물가 얇은 물막이 하늘빛을 띤다
                 // 불타는 땅: 숯 덩이 사이 틈과 알갱이가 주황빛으로 일렁인다
                 if (burn > 0.001)
