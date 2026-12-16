@@ -181,10 +181,33 @@ namespace Supplyline.View
                 {
                     float fx = Hash(gx * 13 + k * 7, gy * 17 + k * 3), fz = Hash(gx * 5 + k * 11 + 1, gy * 9 + k * 5 + 2);
                     var L = cellL[(fx > 0.5f ? 1 : 0) + (fz > 0.5f ? 2 : 0)];
-                    if (L.BareW > 0.30f || L.Dry < 0.98f) continue;
+                    if (L.BareW > 0.46f || L.Dry < 0.98f) continue;
+                    // 길섶(맨흙에 가까운 풀): 듬성듬성하고 키가 작으며 먼지 앉아 누렇게 바랬다
+                    float edgeK = Mathf.InverseLerp(0.22f, 0.46f, L.BareW);
+                    if (edgeK > 0f && Hash(gx * 3 + k * 5, gy * 11 + k) < edgeK * 0.55f) continue;
                     float hy = Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fz);
                     Color tv = fk == 1 ? fCol : (fk == 3 ? Color.Lerp(L.Veg, new Color(0.66f, 0.62f, 0.36f), 0.6f) : L.Veg);
-                    Tuft(new Vector3((gx + fx) * s, hy, (gy + fz) * s), tv, gx * 31 + gy * 7 + k, (m == Mat.Grass ? 1f : 0.8f) * fScale);
+                    if (edgeK > 0f) tv = Color.Lerp(tv, new Color(tv.r * 1.12f + 0.04f, tv.g * 1.0f + 0.02f, tv.b * 0.62f, 1f), edgeK * 0.6f);
+                    Tuft(new Vector3((gx + fx) * s, hy, (gy + fz) * s), tv, gx * 31 + gy * 7 + k, (m == Mat.Grass ? 1f : 0.8f) * fScale * (1f - 0.25f * edgeK));
+                }
+                // 길가 잡초: 길에 닿은 풀밭 칸엔 키 큰 마른 풀대가 길 쪽으로 한두 포기 웃자랐다
+                if (m == Mat.Grass && fk == 0)
+                {
+                    int rx = IsMat(gx - 1, gy, Mat.Road) ? -1 : IsMat(gx + 1, gy, Mat.Road) ? 1 : 0;
+                    int ry = IsMat(gx, gy - 1, Mat.Road) ? -1 : IsMat(gx, gy + 1, Mat.Road) ? 1 : 0;
+                    if (rx != 0 || ry != 0)
+                    {
+                        int nw = 1 + (int)(Hash(gx * 5 + 2, gy * 7 + 9) * 2.4f);
+                        for (int k = 0; k < nw; k++)
+                        {
+                            float fx = rx < 0 ? 0.10f + 0.25f * Hash(gx + k * 13, gy + 41) : rx > 0 ? 0.65f + 0.25f * Hash(gx + k * 13, gy + 41) : 0.1f + 0.8f * Hash(gx + k * 13, gy + 41);
+                            float fz = ry < 0 ? 0.10f + 0.25f * Hash(gx + 57, gy + k * 17) : ry > 0 ? 0.65f + 0.25f * Hash(gx + 57, gy + k * 17) : 0.1f + 0.8f * Hash(gx + 57, gy + k * 17);
+                            float hy = Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fz);
+                            float dk = Hash(gx * 9 + k, gy * 3 + 77);
+                            Color wc = Color.Lerp(new Color(0.62f, 0.56f, 0.30f), new Color(0.44f, 0.48f, 0.22f), dk);
+                            Tuft(new Vector3((gx + fx) * s, hy, (gy + fz) * s), wc, gx * 17 + gy * 29 + k * 3, 1.55f + 0.35f * dk);
+                        }
+                    }
                 }
                 if (m == Mat.Forest) ForestFloor(gx, gy, h00, h10, h01, h11);
                 else if (m == Mat.Grass && fk == 0 && cellL[0].BareW < 0.3f) Wildflowers(gx, gy, h00, h10, h01, h11);

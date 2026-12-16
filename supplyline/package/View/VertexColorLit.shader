@@ -406,7 +406,11 @@ Shader "Supplyline/VertexColorLit"
         float3 SlGround(float2 uv, float3 veg, float3 bare, float bareW, float wet, float fw, inout float3 n, out float m)
         {
             float e = SlFbm(uv * 0.45) * 0.6 + SlNoiseR(uv * 0.11) * 0.4;
-            m = smoothstep(0.42, 0.58, bareW + (e - 0.5) * 0.95);
+            float base = bareW + (e - 0.5) * 0.95;
+            // 길섶: 경계 띠 안에서만 잔 얼룩으로 흔들어 풀 다발이 흙 쪽으로 삐져나오고 흙이 풀 사이로 파고든다
+            float band = 1.0 - saturate(abs(base - 0.5) / 0.24);
+            float tuft = SlNoise(uv * 2.3 + 3.7) * 0.62 + SlNoise(uv * 6.1 + 1.3) * 0.38;
+            m = smoothstep(0.45, 0.55, base + (tuft - 0.5) * 0.46 * band);
 
             float g1 = SlNoise(uv * 0.08), g2 = SlNoise(uv * 0.6), g3 = SlNoise(uv * 3.1), g4 = SlNoise(uv * 11.0);
             float3 grass = veg * (0.78 + 0.30 * g1 + 0.14 * SlNoiseR(uv * 0.6)) * (0.90 + 0.10 * g3) * (0.90 + 0.20 * g4);
@@ -430,8 +434,12 @@ Shader "Supplyline/VertexColorLit"
             soil = lerp(soil, bare * (1.25 + 0.3 * SlHash(floor(uv * 2.4))) + 0.02, peb * 0.40);
             soil *= 1.0 - 0.35 * wet;
 
-            float rim = 1.0 - abs(m * 2.0 - 1.0);
-            return lerp(grass, soil, m) * (1.0 - 0.25 * rim * rim);
+            // 풀 쪽 길섶은 밟히고 먼지 앉아 누렇게 바래고, 흙 쪽 길섶은 썩은 풀이 섞여 거무스름하다(검은 테두리 대신)
+            float vg = smoothstep(0.16, 0.50, base) * (1.0 - m);
+            float vs = (1.0 - smoothstep(0.50, 0.80, base)) * m;
+            grass = lerp(grass, grass * float3(1.10, 0.98, 0.66) * 0.96 + bare * 0.10, vg * 0.55);
+            soil = lerp(soil, soil * float3(0.80, 0.77, 0.72), vs * 0.55);
+            return lerp(grass, soil, m);
         }
 
         // 도로 바퀴 자국 깊이 0..1. a = 중심선에서 가로 거리(m). 차선 둘에 자국 두 줄씩, 살짝 구불구불하다.
@@ -468,7 +476,7 @@ Shader "Supplyline/VertexColorLit"
             col *= 1.0 + 0.07 * k * (1.0 - rutRaw);
             col = lerp(col, col * float3(0.55, 0.50, 0.46), rut * 0.85);
             float pn = SlNoise(float2(along * 0.33, a * 0.8 + 11.0)) * 0.75 + SlNoise(uv * 1.7) * 0.25;
-            puddle = smoothstep(0.56, 0.78, rutRaw * (pn * 1.7 - 0.30)) * k;
+            puddle = smoothstep(0.48, 0.80, rutRaw * (pn * 1.7 - 0.30)) * k;
             float e = 0.08;
             float d = (SlRutDepth(a + e, along) - SlRutDepth(a - e, along)) / (2.0 * e) * 0.10 * k;
             n = normalize(n + float3(perp.x * d, 0, perp.y * d));
@@ -562,7 +570,7 @@ Shader "Supplyline/VertexColorLit"
                     float k = lerp(0.9, 1.25, m) * (1.0 - water) * flatK * (i.layer.z < -0.5 ? 0.0 : 1.0);
                     k *= 1.0 - 0.75 * saturate(i.road.y) * m;   // 다져진 길은 흙덩이 요철이 거의 없다
                     n = normalize(n + float3(-(hx - h0) / e, 0, -(hz - h0) / e) * k * 0.12);
-                    if (i.road.y > 0.001 && i.layer.z > -0.5) albedo = SlRoad(uv, i.road, i.color.rgb, i.bare.rgb, albedo, m, n, pk);
+                    if (i.road.y > 0.001 && i.layer.z > -0.5) { albedo = SlRoad(uv, i.road, i.color.rgb, i.bare.rgb, albedo, m, n, pk); pk *= lerp(0.25, 1.0, saturate(wet * 1.4)); }   // 마른 철엔 바퀴 자국에 물기만 비친다
                     // 눈: 평평한 곳에 쌓이고, 길과 밟힌 땅은 눈이 녹아 흙과 섞인 질척한 자국이 된다
                     if (_SlSnow > 0.001)
                     {
@@ -578,7 +586,8 @@ Shader "Supplyline/VertexColorLit"
                         m *= 1.0 - cover * _SlSnow;
                     }
                     // 비에 젖은 땅: 흙은 짙게, 풀은 조금 짙고 촉촉하게
-                    albedo *= 1.0 - _SlRain * lerp(0.10, 0.32, m);
+                    albedo *= 1.0 - _SlRain * lerp(0.10, 0.38, m);
+                    albedo *= lerp(float3(1, 1, 1), float3(0.94, 0.90, 0.85), _SlRain * m);   // 젖은 흙은 더 짙은 밤빛
                     // 포탄 구덩이: 가장자리엔 갓 뒤집혀 밝은 흙과 흙덩이, 안쪽은 그늘지고 바닥엔 흙탕물이 고인다
                     float cd = saturate(i.layer.x - 1.0);
                     if (cd > 0.001)
@@ -594,17 +603,17 @@ Shader "Supplyline/VertexColorLit"
                         albedo = lerp(albedo, albedo * float3(0.62, 0.57, 0.54), bowl * 0.85);
                         albedo *= 1.0 - 0.30 * soot;
                         ao *= 1.0 - 0.30 * bowl;
-                        pk = max(pk, smoothstep(0.66, 0.80, cd + cn));
+                        pk = max(pk, smoothstep(0.60, 0.80, cd + cn));
                     }
                     albedo = lerp(albedo, float3(0.05, 0.045, 0.04), smoothstep(0.05, 0.5, burn) * 0.85);   // 숯
                     pk *= 1.0 - saturate(burn * 4.0);
                     // 젖은 땅(진흙, 깊은 구덩이 바닥)의 물웅덩이
-                    float pud = smoothstep(0.62, 0.70, SlNoise(uv * 0.35) * 0.6 + SlNoise(uv * 1.3) * 0.4) * smoothstep(0.55, 0.9, wet) * m;
+                    float pud = smoothstep(0.58, 0.71, SlNoise(uv * 0.35) * 0.6 + SlNoise(uv * 1.3) * 0.4) * smoothstep(0.55, 0.9, wet) * m;
                     pk = max(pk, pud) * (1.0 - water);
                     // 흙탕물: 짙고 매끈하며 바람에 잔물결
                     float rip = SlNoiseR(uv * 3.0 + float2(t * 0.3, -t * 0.2));
                     albedo = lerp(albedo, albedo * float3(0.36, 0.33, 0.30), pk);
-                    n = normalize(lerp(n, normalize(float3((rip - 0.5) * 0.08, 1.0, (SlNoiseR(uv * 3.0 - float2(t * 0.25, t * 0.3)) - 0.5) * 0.08)), smoothstep(0.2, 0.6, pk)));
+                    n = normalize(lerp(n, normalize(float3((rip - 0.5) * 0.08, 1.0, (SlNoiseR(uv * 3.0 - float2(t * 0.25, t * 0.3)) - 0.5) * 0.08)), smoothstep(0.32, 0.66, pk)));
                 }
                 else if (i.layer.x < -2.5 && i.layer.x > -3.5)
                 {
@@ -744,7 +753,7 @@ Shader "Supplyline/VertexColorLit"
                 c += metalK * (l.color * (pow(nh, 70.0) * 0.55 + pow(nh, 12.0) * 0.06) * sh + _SlSky.rgb * albedo * rimF * 0.8);   // 쇠붙이 번쩍임
                 c += mudK * l.color * pow(nh, 30.0) * 0.18 * sh;   // 젖은 진흙 번들거림
                 c += wk * l.color * (pow(nh, 700.0) * 2.0 + pow(nh, 60.0) * 0.05) * sh;   // 잔물결에 작게 반짝이는 햇빛
-                c += wet * m * l.color * pow(nh, 24.0) * 0.25 * sh;
+                c += wet * m * l.color * pow(nh, 24.0) * 0.10 * sh;
                 // 물에 비친 하늘
                 float fres = pow(1.0 - saturate(dot(n, v)), 4.0);
                 c = lerp(c, _SlSky.rgb * 1.5, wk * (0.08 + 0.35 * fres));
@@ -763,7 +772,12 @@ Shader "Supplyline/VertexColorLit"
                 // 밤·해 질 녘엔 하늘이 어두운 만큼 웅덩이도 어둡게 비치고, 밤엔 푸른 달빛 하늘이 비친다(웅덩이만 하얗게 뜨지 않게)
                 float skyLv = saturate(dot(_SlSky.rgb, float3(0.333, 0.333, 0.334)) / 0.24);
                 skyRefl = lerp(skyRefl * skyLv, _SlSky.rgb * 1.7 + 0.01, _SlNight * 0.6);
-                c = lerp(c, skyRefl, smoothstep(0.2, 0.6, pk) * 0.70);
+                // 물에 비친 구름: 느리게 흘러가는 밝고 어두운 결(거울처럼 한 가지 잿빛으로 보이지 않게)
+                skyRefl *= 0.78 + 0.40 * SlNoiseR(uv * 0.11 + float2(t * 0.012, t * 0.007)) + 0.10 * SlNoise(uv * 0.5 - t * 0.02);
+                float pw = smoothstep(0.32, 0.80, pk);   // 가운데로 갈수록 깊어 하늘이 또렷하다
+                c = lerp(c, skyRefl, pw * 0.74);
+                c = lerp(c, skyRefl, _SlRain * m * saturate(wet) * 0.16 * (1.0 - pw) * ground);   // 비에 젖은 길과 흙이 흐린 하늘빛으로 번들거린다
+                c += pk * (1.0 - pw) * smoothstep(0.25, 0.40, pk) * _SlSky.rgb * 0.25;   // 물가 얇은 물막이 하늘빛을 띤다
                 // 불타는 땅: 숯 덩이 사이 틈과 알갱이가 주황빛으로 일렁인다
                 if (burn > 0.001)
                 {
