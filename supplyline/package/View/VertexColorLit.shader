@@ -975,6 +975,11 @@ Shader "Supplyline/VertexColorLit"
                 float foamBand = saturate(1.0 - abs(water - 0.70) / 0.16) * ground * smoothstep(0.80, 0.97, ny0);
                 float foam = foamBand * smoothstep(0.50, 0.80, SlNoiseR(uv * 1.1 + float2(t * 0.22, -t * 0.15)) * 0.65 + 0.35 * (0.5 + 0.5 * sin(t * 1.3 + SlNoise(uv * 0.35) * 9.0)));
                 albedo = lerp(albedo, float3(0.80, 0.84, 0.82), foam * 0.65);
+                // 밤눈: 어두우면 붉은빛이 먼저 죽고 푸르스름한 명암만 남는다. 붉은 꽃·풀잎이 새까만 점이 되지 않게
+                // 빛깔을 밝기로 바꿔 푸른 잿빛으로 옮긴다(병사·차량 겉면은 편 색이 읽혀야 하니 뺀다)
+                float unitK = step(-0.5, i.layer.x) * step(0.5, i.layer.z) * (1.0 - ground);
+                float scot = dot(albedo, float3(0.30, 0.52, 0.18));
+                albedo = lerp(albedo, scot * float3(0.86, 0.98, 1.12), 0.50 * _SlNight * (1.0 - unitK) * (1.0 - wk));
 
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light l = GetMainLight(shadowCoord);
