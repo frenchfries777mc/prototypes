@@ -13,6 +13,8 @@ namespace Supplyline.View
     {
         const int C = SimTerrain.ChunkCells;
         readonly SimTerrain t;
+        /// <summary>그리고 있는 시뮬레이션 지형(불붙은 칸·바람을 효과가 읽는다).</summary>
+        public SimTerrain Sim => t;
         readonly int cw, ch;
         readonly Mesh[] meshes;
         readonly MeshBuilder mb = new MeshBuilder();

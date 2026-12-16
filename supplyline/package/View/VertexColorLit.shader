@@ -59,6 +59,24 @@ Shader "Supplyline/VertexColorLit"
         // 풀 포기: UV1.x 가 -1 인 꼭짓점. UV0.xyz = 다발의 뿌리(월드), UV1.y = 뿌리에서 잎끝까지 높이(m, 뿌리는 0).
         // 바람(느린 큰 물결 + 지나가는 돌풍)에 흔들리고, 풀을 심은 둘레(_SlGrass.xz, 반지름 w)의 가장자리에서는
         // 땅으로 줄어들어 경계가 보이지 않는다.
+        // 번쩍이는 빛 8개(FxView 가 정한다): 폭발·총구 섬광·불이 주변을 잠깐 물들인다. Pos.w = 닿는 거리, Col.rgb = 세기를 곱한 색.
+        float4 _SlFlashPos[8];
+        float4 _SlFlashCol[8];
+        float3 SlFlashLight(float3 p, float3 n)
+        {
+            float3 acc = 0;
+            [unroll] for (int k = 0; k < 8; k++)
+            {
+                float3 d = _SlFlashPos[k].xyz - p;
+                float r = max(_SlFlashPos[k].w, 0.01);
+                float d2 = dot(d, d);
+                float att = saturate(1.0 - d2 / (r * r));
+                att *= att;
+                float ndl = saturate(dot(n, d * rsqrt(max(d2, 1e-4))) * 0.75 + 0.25);
+                acc += _SlFlashCol[k].rgb * att * ndl;
+            }
+            return acc;
+        }
         float4 _SlGrass;
         float3 SlGrassVert(float3 ws, float4 uv0, float4 uv1)
         {
@@ -246,6 +264,7 @@ Shader "Supplyline/VertexColorLit"
                 half3 ambient = lerp(_SlGround.rgb, _SlSky.rgb, saturate(n.y * 0.5 + 0.5));
                 if (dot(ambient, ambient) < 1e-4) ambient = half3(0.30, 0.31, 0.34);   // Look 이 아직 값을 넣지 않았을 때
                 half3 c = albedo * (direct + ambient * ao);
+                c += albedo * SlFlashLight(i.positionWS, n);
 
                 // 물과 젖은 흙의 반짝임
                 float3 v = normalize(_WorldSpaceCameraPos - i.positionWS);

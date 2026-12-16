@@ -4,32 +4,95 @@ using Supplyline.Sim;
 
 namespace Supplyline.View
 {
-    /// <summary>예광탄, 폭발, 포탄 낙하 예고를 그린다. 시뮬레이션이 내보낸 사건 기록에서 만든다.</summary>
+    /// <summary>
+    /// 전투 효과를 그린다. 시뮬레이션이 내보낸 사건 기록에서 만든다.
+    /// - 입자(ParticleFx 셰이더): 폭발 불덩이, 피어오르는 연기 기둥, 땅을 기는 흙먼지 고리, 튀는 흙덩이, 불티,
+    ///   총구 섬광과 화약 연기, 탄이 맞은 자리의 흙먼지, 불타는 땅의 불꽃과 연기, 빛나는 예광탄.
+    /// - 번쩍이는 빛(_SlFlashPos/_SlFlashCol): 폭발·총구 섬광·불이 주변 땅과 병사를 잠깐 물들인다(VertexColorLit 가 받는다).
+    /// - 평면 표시(VertexColorFx 셰이더): 조준선, 분대 고리, 명령 지점, 충격파 고리, 포탄 낙하 예고 그림자.
+    /// </summary>
     public sealed class FxView
     {
-        struct Tracer { public Vector3 A, B; public float Born; public Color Col; }
         struct Blast { public Vector3 P; public float Radius, Born; }
         struct Incoming { public Vector3 P; public float Born, Until; }
 
+        /// <summary>입자 하나. 색은 선형 값, 알파는 불투명도.</summary>
+        struct Part
+        {
+            public Vector3 P, V;
+            public float Born, Life, S0, S1, Drag, Grav, Heat, Seed, Edge, Hard, SoftD, Add, Wind, Stretch, FadeIn;
+            public Color C0, C1;
+            public bool Ground;
+        }
+
+        struct Flash { public Vector3 P, Col; public float R, Born, Life; public bool Flicker; }
+
+        const int MaxParts = 4000, MaxFlashes = 64, Lights = 8;
+        const float CellSize = Supplyline.Sim.Terrain.Cell;
+
         readonly TerrainView terrain;
-        readonly Mesh mesh;
-        readonly MeshBuilder mb = new MeshBuilder();
-        readonly List<Tracer> tracers = new List<Tracer>();
+        readonly Mesh mesh, pmesh;
+        readonly MeshBuilder mb = new MeshBuilder(), pb = new MeshBuilder();
         readonly List<Blast> blasts = new List<Blast>();
         readonly List<Incoming> incoming = new List<Incoming>();
+        readonly List<Part> parts = new List<Part>(MaxParts);
+        readonly List<Flash> flashes = new List<Flash>();
+        readonly List<int> order = new List<int>(MaxParts);
+        readonly float[] depthKey = new float[MaxParts];
+        readonly System.Comparison<int> farFirst;
+        readonly Vector4[] flashPos = new Vector4[Lights], flashCol = new Vector4[Lights];
+        readonly float[] flashScore = new float[Lights];
+        uint rng = 0x9E3779B9u;
+        float lastNow = -1f, nextFireScan;
+        Vector3 camPos, focus = new Vector3(-1e5f, 0, -1e5f);
 
-        public FxView(TerrainView terrainView, Transform parent, Material material)
+        public FxView(TerrainView terrainView, Transform parent, Material material, Material particleMaterial)
         {
             terrain = terrainView;
-            var go = new GameObject("Fx");
+            mesh = NewMesh("Fx", parent, material);
+            pmesh = NewMesh("Particles", parent, particleMaterial);
+            farFirst = (x, y) => depthKey[y].CompareTo(depthKey[x]);
+        }
+
+        static Mesh NewMesh(string name, Transform parent, Material mat)
+        {
+            var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            mesh = new Mesh { name = "Fx" };
-            mesh.MarkDynamic();
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = material;
+            var m = new Mesh { name = name };
+            m.MarkDynamic();
+            go.AddComponent<MeshFilter>().sharedMesh = m;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return m;
+        }
+
+        // ───── 난수 ─────
+        float Rnd() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (rng & 0xFFFFFF) / 16777216f; }
+        float Rnd(float a, float b) { return a + (b - a) * Rnd(); }
+        Vector3 RndDir(float upBias)
+        {
+            float a = Rnd() * Mathf.PI * 2f, y = Rnd(-0.2f + upBias, 1f), r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+            return new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
         }
 
         Vector3 W(Vec2 p, float up) { return new Vector3(p.X, terrain.HeightAt(p) + up, p.Y); }
+        float GroundY(Vector3 p) { return terrain.HeightAt(new Vec2(p.x, p.z)); }
+        static float Flat2(Vector3 a, Vector3 b) { float dx = a.x - b.x, dz = a.z - b.z; return dx * dx + dz * dz; }
+
+        void Add(Part p)
+        {
+            if (parts.Count >= MaxParts) return;
+            if (p.FadeIn <= 0f) p.FadeIn = 0.06f;
+            parts.Add(p);
+        }
+
+        void AddFlash(Vector3 p, Vector3 col, float r, float life, float now, bool flicker = false)
+        {
+            if (flashes.Count >= MaxFlashes) flashes.RemoveAt(0);
+            flashes.Add(new Flash { P = p, Col = col, R = r, Born = now, Life = life, Flicker = flicker });
+        }
 
         public void Consume(List<SimEvent> events, float now)
         {
@@ -39,23 +102,151 @@ namespace Supplyline.View
                 switch (e.Kind)
                 {
                     case EventKind.Shot:
-                        if (tracers.Count < 600)
-                            tracers.Add(new Tracer { A = W(e.A, 1.4f), B = W(e.B, 1.2f), Born = now, Col = e.Team == 0 ? new Color(0.6f, 0.85f, 1f) : new Color(1f, 0.8f, 0.4f) });
+                        Shot(e, now);
                         break;
                     case EventKind.Explosion:
-                        blasts.Add(new Blast { P = W(e.A, 0.3f), Radius = e.B.X, Born = now });
+                    {
+                        var p = W(e.A, 0f);
+                        blasts.Add(new Blast { P = p + Vector3.up * 0.2f, Radius = e.B.X, Born = now });
+                        Explode(p, e.B.X, now);
                         break;
+                    }
                     case EventKind.PlayerHit:
                     case EventKind.PlayerDown:
                     case EventKind.PlayerKill:
-                        // 맞은 자리에 작은 흙먼지
-                        if (Feel) blasts.Add(new Blast { P = W(e.A, 1.0f), Radius = e.Kind == EventKind.PlayerHit ? 0.9f : 1.6f, Born = now });
+                        // 맞은 자리에 흙먼지가 확 튄다
+                        if (Feel) Impact(W(e.A, 0.9f), e.Kind == EventKind.PlayerHit ? 1f : 1.6f, now);
                         break;
                     case EventKind.ShellFired:
                         incoming.Add(new Incoming { P = W(e.B, 0.25f), Born = now, Until = now + 4f });
+                        // 쏜 자리: 포구 섬광과 화약 연기
+                        if (Flat2(W(e.A, 0), focus) < 250f * 250f) Cannon(W(e.A, 1.2f), now);
                         break;
                 }
             }
+        }
+
+        // ───── 효과 만들기 ─────
+
+        /// <summary>총 한 발: 예광탄, 총구 섬광, 화약 연기, 맞은 자리의 흙먼지.</summary>
+        void Shot(SimEvent e, float now)
+        {
+            Vector3 a = W(e.A, 1.25f), b = W(e.B, 0.9f);
+            Vector3 d = b - a; float len = d.magnitude;
+            if (len < 0.5f) return;
+            d /= len;
+            if (Flat2(a, focus) > 170f * 170f && Flat2(b, focus) > 170f * 170f) return;
+            Color tc = e.Team == 0 ? new Color(0.55f, 0.85f, 1f, 1f) : new Color(1f, 0.70f, 0.30f, 1f);
+            // 예광탄: 빛나는 짧은 선이 쏜 자리에서 맞은 자리로 날아간다(Stretch 가 꼬리 길이)
+            float life = Mathf.Clamp(len / 420f, 0.05f, 0.25f);
+            Add(new Part { P = a + d * 1.2f, V = d * ((len - 1.2f) / life), Born = now, Life = life, S0 = 0.06f, S1 = 0.06f, Heat = 0.45f, Add = 1f, Hard = 0.6f, SoftD = 0.05f, Stretch = 0.016f, FadeIn = 0.01f, C0 = tc, C1 = tc });
+            if (Flat2(a, focus) < 130f * 130f)
+            {
+                Vector3 m = a + d * 0.9f;
+                // 섬광: 둥근 불꽃 하나와 앞으로 뻗는 짧은 불꽃
+                Add(new Part { P = m, Born = now, Life = 0.07f, S0 = 0.55f, S1 = 0.75f, Heat = 1f, Add = 1f, Hard = 0.3f, Edge = 0.5f, SoftD = 0.1f, FadeIn = 0.01f, Seed = Rnd() * 50f, C0 = new Color(1f, 0.85f, 0.5f, 1f), C1 = new Color(1f, 0.5f, 0.15f, 0.6f) });
+                Add(new Part { P = m + d * 0.5f, V = d * 14f, Born = now, Life = 0.06f, S0 = 0.16f, S1 = 0.16f, Heat = 1f, Add = 1f, Hard = 0.5f, SoftD = 0.1f, Stretch = 0.06f, FadeIn = 0.01f, C0 = new Color(1f, 0.8f, 0.4f, 1f), C1 = new Color(1f, 0.6f, 0.2f, 1f) });
+                // 화약 연기: 엷고 천천히 퍼진다
+                Add(new Part { P = m, V = d * 2.2f + Vector3.up * 0.6f, Born = now, Life = Rnd(1.0f, 1.6f), S0 = 0.25f, S1 = 1.4f, Drag = 2.2f, Wind = 0.8f, Edge = 0.5f, Hard = 0.1f, SoftD = 0.6f, Seed = Rnd() * 50f, FadeIn = 0.05f, C0 = new Color(0.62f, 0.61f, 0.58f, 0.32f), C1 = new Color(0.70f, 0.69f, 0.66f, 0f) });
+                if (Flat2(a, focus) < 70f * 70f) AddFlash(m, new Vector3(1f, 0.62f, 0.30f) * 2.6f, 6f, 0.07f, now);
+            }
+            // 맞은 자리: 땅을 맞히면 흙이 튄다(사람에게 맞은 탄은 손맛 연출이 따로 그린다)
+            if (!e.Hit && Flat2(b, focus) < 110f * 110f && Rnd() < 0.6f)
+            {
+                Vector3 g = new Vector3(b.x, GroundY(b) + 0.15f, b.z);
+                Add(new Part { P = g, V = Vector3.up * 1.2f - d * 0.6f, Born = now + life, Life = Rnd(0.5f, 0.8f), S0 = 0.15f, S1 = 0.7f, Drag = 3f, Wind = 0.4f, Edge = 0.5f, Hard = 0.2f, SoftD = 0.3f, Seed = Rnd() * 50f, FadeIn = 0.02f, C0 = new Color(0.42f, 0.34f, 0.24f, 0.65f), C1 = new Color(0.50f, 0.44f, 0.34f, 0f), Ground = true });
+                for (int k = 0; k < 2; k++)
+                    Add(new Part { P = g, V = RndDir(0.6f) * Rnd(2f, 4f) + Vector3.up * 2f, Born = now + life, Life = 0.5f, S0 = 0.06f, S1 = 0.06f, Grav = 14f, Hard = 0.9f, Edge = 0.2f, SoftD = 0.05f, FadeIn = 0.01f, C0 = new Color(0.20f, 0.15f, 0.10f, 1f), C1 = new Color(0.20f, 0.15f, 0.10f, 1f), Ground = true });
+            }
+        }
+
+        /// <summary>포를 쏜 자리: 큰 섬광과 짙은 화약 연기.</summary>
+        void Cannon(Vector3 p, float now)
+        {
+            Add(new Part { P = p, Born = now, Life = 0.12f, S0 = 1.4f, S1 = 2.0f, Heat = 1f, Add = 1f, Hard = 0.3f, Edge = 0.5f, SoftD = 0.3f, FadeIn = 0.01f, Seed = Rnd() * 50f, C0 = new Color(1f, 0.85f, 0.5f, 1f), C1 = new Color(1f, 0.45f, 0.12f, 0.5f) });
+            for (int k = 0; k < 5; k++)
+                Add(new Part { P = p + RndDir(0f) * 0.4f, V = RndDir(0.3f) * Rnd(1.5f, 3.5f) + Vector3.up * 1.2f, Born = now + k * 0.03f, Life = Rnd(2.2f, 3.4f), S0 = 0.6f, S1 = 3.0f, Drag = 1.6f, Wind = 1f, Edge = 0.55f, Hard = 0.1f, SoftD = 1.2f, Seed = Rnd() * 50f, C0 = new Color(0.55f, 0.54f, 0.52f, 0.55f), C1 = new Color(0.66f, 0.65f, 0.62f, 0f) });
+            AddFlash(p, new Vector3(1f, 0.6f, 0.28f) * 4f, 10f, 0.12f, now);
+        }
+
+        /// <summary>포탄 폭발: 섬광 → 불덩이 → 연기 기둥, 땅을 기는 흙먼지 고리, 튀어 오르는 흙덩이와 불티.</summary>
+        void Explode(Vector3 g, float radius, float now)
+        {
+            float s = Mathf.Clamp(radius / 7f, 0.4f, 2f);
+            Vector3 c = g + Vector3.up * 0.6f * s;
+            AddFlash(c + Vector3.up * 2.5f, new Vector3(1f, 0.50f, 0.18f) * 3.2f * s, 12f * s, 0.45f, now);
+            // 첫 섬광
+            Add(new Part { P = c, Born = now, Life = 0.11f, S0 = 1.6f * s, S1 = 2.6f * s, Heat = 1f, Add = 1f, Hard = 0.3f, Edge = 0.5f, SoftD = 0.8f, FadeIn = 0.01f, Seed = Rnd() * 50f, C0 = new Color(1f, 0.80f, 0.45f, 1f), C1 = new Color(1f, 0.45f, 0.12f, 0.4f) });
+            // 불덩이: 밝게 타오르다 검붉게 식는다
+            for (int k = 0; k < 14; k++)
+            {
+                Vector3 dir = RndDir(0.35f);
+                Add(new Part { P = c + Vector3.up * 0.8f * s + dir * 0.8f * s, V = dir * Rnd(5f, 11f) * s + Vector3.up * 4f * s, Born = now + Rnd(0f, 0.06f), Life = Rnd(0.55f, 1.0f), S0 = 1.7f * s, S1 = 3.4f * s, Drag = 4.5f, Grav = -3f, Heat = 1f, Add = 0.15f, Hard = 0.5f, Edge = 0.55f, SoftD = 0.4f, Wind = 0.3f, Seed = Rnd() * 50f, FadeIn = 0.02f, C0 = new Color(1f, 0.30f, 0.04f, 1f), C1 = new Color(0.20f, 0.09f, 0.04f, 0.85f) });
+            }
+            // 연기 기둥: 불덩이 뒤를 이어 솟아올라 바람에 밀린다
+            for (int k = 0; k < 12; k++)
+            {
+                Vector3 j = new Vector3(Rnd(-1f, 1f), 0, Rnd(-1f, 1f)) * 1.4f * s;
+                Add(new Part { P = c + j + Vector3.up * Rnd(0.5f, 2.5f) * s, V = new Vector3(j.x * 1.2f, Rnd(3.5f, 8f) * s, j.z * 1.2f), Born = now + Rnd(0.05f, 0.35f), Life = Rnd(4.5f, 8f), S0 = 1.3f * s, S1 = Rnd(3.6f, 5.4f) * s, Drag = 0.9f, Grav = -0.4f, Wind = 1f, Edge = 0.8f, Hard = 0.45f, SoftD = 2.5f, Seed = Rnd() * 50f, FadeIn = 0.08f, C0 = new Color(0.20f, 0.18f, 0.16f, 0.9f), C1 = new Color(0.46f, 0.44f, 0.41f, 0f) });
+            }
+            // 흙먼지 고리: 땅을 따라 빠르게 퍼졌다가 가라앉는다
+            for (int k = 0; k < 14; k++)
+            {
+                float a = (k + Rnd()) / 14f * Mathf.PI * 2f;
+                Vector3 dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                Add(new Part { P = g + dir * 1.2f * s + Vector3.up * 0.4f, V = dir * Rnd(7f, 12f) * s + Vector3.up * 0.8f, Born = now + 0.02f, Life = Rnd(1.6f, 2.8f), S0 = 1.0f * s, S1 = Rnd(3.5f, 5f) * s, Drag = 2.8f, Wind = 0.6f, Edge = 0.7f, Hard = 0.25f, SoftD = 1.5f, Seed = Rnd() * 50f, FadeIn = 0.04f, Ground = true, C0 = new Color(0.50f, 0.41f, 0.29f, 0.70f), C1 = new Color(0.60f, 0.54f, 0.44f, 0f) });
+            }
+            // 흙덩이: 높이 솟았다가 포물선을 그리며 떨어진다
+            for (int k = 0; k < 26; k++)
+            {
+                Vector3 dir = RndDir(0.5f);
+                float sz = Rnd(0.05f, 0.15f) * Mathf.Sqrt(s);
+                Add(new Part { P = c + dir * 0.4f, V = new Vector3(dir.x, 0, dir.z) * Rnd(3f, 9f) * s + Vector3.up * Rnd(8f, 17f) * Mathf.Sqrt(s), Born = now, Life = Rnd(1.2f, 2.0f), S0 = sz, S1 = sz, Drag = 0.15f, Grav = 20f, Hard = 0.85f, Edge = 0.35f, SoftD = 0.05f, Seed = Rnd() * 50f, FadeIn = 0.01f, Ground = true, C0 = new Color(0.17f, 0.13f, 0.09f, 1f), C1 = new Color(0.17f, 0.13f, 0.09f, 1f) });
+            }
+            // 불티
+            for (int k = 0; k < 10; k++)
+                Add(new Part { P = c, V = RndDir(0.4f) * Rnd(12f, 24f) * s, Born = now, Life = Rnd(0.25f, 0.55f), S0 = 0.07f, S1 = 0.05f, Grav = 12f, Heat = 1f, Add = 1f, Hard = 0.6f, SoftD = 0.05f, Stretch = 0.035f, FadeIn = 0.01f, C0 = new Color(1f, 0.75f, 0.35f, 1f), C1 = new Color(1f, 0.4f, 0.1f, 1f) });
+        }
+
+        /// <summary>맞은 자리의 작은 흙먼지(손맛 연출).</summary>
+        void Impact(Vector3 p, float k, float now)
+        {
+            Add(new Part { P = p, V = Vector3.up * 1.5f, Born = now, Life = 0.9f, S0 = 0.3f * k, S1 = 1.6f * k, Drag = 3f, Wind = 0.4f, Edge = 0.5f, Hard = 0.15f, SoftD = 0.5f, Seed = Rnd() * 50f, FadeIn = 0.02f, C0 = new Color(0.40f, 0.32f, 0.23f, 0.7f), C1 = new Color(0.48f, 0.42f, 0.33f, 0f) });
+            for (int j = 0; j < 4; j++)
+                Add(new Part { P = p, V = RndDir(0.5f) * Rnd(2f, 5f) + Vector3.up * 2.5f, Born = now, Life = 0.6f, S0 = 0.08f, S1 = 0.08f, Grav = 14f, Hard = 0.9f, Edge = 0.2f, SoftD = 0.05f, FadeIn = 0.01f, Ground = true, C0 = new Color(0.20f, 0.15f, 0.10f, 1f), C1 = new Color(0.20f, 0.15f, 0.10f, 1f) });
+        }
+
+        /// <summary>불타는 땅: 화면 가까이의 불붙은 칸에서 불꽃과 검은 연기가 오른다.</summary>
+        void FireScan(float now)
+        {
+            if (now < nextFireScan) return;
+            const float Every = 0.12f;
+            nextFireScan = now + Every;
+            var t = terrain.Sim;
+            const int r = 45;   // 칸(=90m)
+            int fx = (int)(focus.x / CellSize), fy = (int)(focus.z / CellSize);
+            int x0 = Mathf.Max(0, fx - r), x1 = Mathf.Min(t.W - 1, fx + r), y0 = Mathf.Max(0, fy - r), y1 = Mathf.Min(t.H - 1, fy + r);
+            if (x0 > x1 || y0 > y1) return;
+            int count = 0;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                    if (t.Fire[y * t.W + x] > 0) count++;
+            if (count == 0) return;
+            float chance = Mathf.Min(1f, 24f / count);
+            int lights = 0;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    int i = y * t.W + x;
+                    if (t.Fire[i] == 0 || Rnd() > chance) continue;
+                    var cc = t.CellCenter(i);
+                    float k = t.Material[i] == (byte)Mat.Forest ? 1.5f : 1f;
+                    Vector3 p = W(cc, 0.3f) + new Vector3(Rnd(-0.9f, 0.9f), 0, Rnd(-0.9f, 0.9f));
+                    Add(new Part { P = p + Vector3.up * 0.4f * k, V = Vector3.up * Rnd(1.8f, 3.2f) * k, Born = now, Life = Rnd(0.5f, 0.9f), S0 = 0.9f * k, S1 = 0.3f * k, Drag = 1f, Wind = 0.6f, Heat = 1f, Add = 0.7f, Hard = 0.35f, Edge = 0.6f, SoftD = 0.4f, Seed = Rnd() * 50f, FadeIn = 0.15f, C0 = new Color(1f, 0.38f, 0.06f, 1f), C1 = new Color(0.5f, 0.08f, 0.02f, 0.4f) });
+                    if (Rnd() < 0.3f)
+                        Add(new Part { P = p + Vector3.up * 1.6f * k, V = Vector3.up * Rnd(2.2f, 3.6f), Born = now, Life = Rnd(4f, 6.5f), S0 = 1.0f * k, S1 = Rnd(3f, 4.5f) * k, Drag = 0.4f, Grav = -0.15f, Wind = 2.2f, Edge = 0.7f, Hard = 0.25f, SoftD = 2f, Seed = Rnd() * 50f, FadeIn = 0.1f, C0 = new Color(0.12f, 0.11f, 0.10f, 0.55f), C1 = new Color(0.36f, 0.35f, 0.33f, 0f) });
+                    if (lights < 3 && Rnd() < 0.5f) { lights++; AddFlash(p + Vector3.up * 1.5f, new Vector3(1f, 0.45f, 0.15f) * 2.2f * k, 9f * k, Every * 1.6f, now, true); }
+                }
         }
 
         /// <summary>손맛 연출이 켜져 있는지. 켜져 있으면 조준선과 명중 흙먼지를 그린다.</summary>
@@ -64,8 +255,145 @@ namespace Supplyline.View
         /// <summary>분대 표시(연출이 아니라 조작에 필요한 표시라 늘 그린다): 분대원 발밑 고리와 "저기로" 찍은 자리.</summary>
         public readonly List<Vector3> SquadMarks = new List<Vector3>();
         public bool ShowOrder; public Vector3 OrderPoint; public float OrderRadius = 9f;
+        /// <summary>지금 살아 있는 입자 수(확인용).</summary>
+        public int ParticleCount => parts.Count;
 
-        public void Render(float now, Vector3 cameraRight)
+        /// <summary>매 프레임: 입자를 움직이고 그린다. viewFocus = 화면 가운데 땅(멀리 있는 효과는 덜 만든다).</summary>
+        public void Render(float now, Vector3 cameraPos, Quaternion cameraRot, Vector3 viewFocus)
+        {
+            camPos = cameraPos; focus = viewFocus;
+            Vector3 cr = cameraRot * Vector3.right, cu = cameraRot * Vector3.up, cf = cameraRot * Vector3.forward;
+            float dt = lastNow < 0 ? 0f : Mathf.Clamp(now - lastNow, 0f, 0.1f);
+            lastNow = now;
+            FireScan(now);
+            Step(now, dt);
+            RenderParticles(now, cr, cu, cf);
+            UpdateLights(now);
+            RenderFlat(now);
+        }
+
+        void Step(float now, float dt)
+        {
+            var t = terrain.Sim;
+            Vector3 wind = new Vector3(t.WindX, 0, t.WindY);
+            wind = wind.sqrMagnitude > 0.01f ? wind.normalized * 1.3f : new Vector3(0.94f, 0, 0.34f) * 1.3f;
+            for (int i = parts.Count - 1; i >= 0; i--)
+            {
+                var p = parts[i];
+                float age = now - p.Born;
+                if (age > p.Life) { parts[i] = parts[parts.Count - 1]; parts.RemoveAt(parts.Count - 1); continue; }
+                if (age < 0f || dt <= 0f) continue;
+                float h = Mathf.Min(dt, age);
+                p.V *= 1f / (1f + p.Drag * h);
+                p.V.y -= p.Grav * h;
+                p.P += (p.V + wind * p.Wind) * h;
+                if (p.Ground)
+                {
+                    float gy = GroundY(p.P) + p.S0 * 0.4f;
+                    if (p.P.y < gy)
+                    {
+                        p.P.y = gy;
+                        if (p.Grav > 0f) { p.V *= 0.25f; p.V.y = Mathf.Abs(p.V.y) * 0.3f; p.Drag = Mathf.Max(p.Drag, 6f); }
+                        else p.V.y = Mathf.Max(0f, p.V.y);
+                    }
+                }
+                parts[i] = p;
+            }
+        }
+
+        void RenderParticles(float now, Vector3 cr, Vector3 cu, Vector3 cf)
+        {
+            pb.Clear();
+            order.Clear();
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (now < parts[i].Born) continue;
+                order.Add(i); depthKey[i] = Vector3.Dot(parts[i].P - camPos, cf);
+            }
+            // 먼 것부터 그린다(연기가 겹칠 때 올바르게 섞이도록)
+            order.Sort(farFirst);
+            for (int n = 0; n < order.Count; n++)
+            {
+                var p = parts[order[n]];
+                float age = now - p.Born, t = Mathf.Clamp01(age / p.Life);
+                float grow = 1f - (1f - t) * (1f - t);
+                float size = Mathf.Lerp(p.S0, p.S1, grow);
+                Color c = Color.Lerp(p.C0, p.C1, t);
+                c.a *= Mathf.Clamp01(t / p.FadeIn);
+                if (c.a < 0.004f) continue;
+                float heat = p.Heat * (1f - t) * (1f - t);
+                var u1 = new Vector4(heat, p.Edge, p.SoftD, p.Hard);
+                float seed = p.Seed + age * 0.35f;
+                Vector3 pos = p.P;
+                if (!p.Ground && p.Stretch <= 0f && p.Grav <= 0f)
+                {
+                    // 연기 덩이의 아래쪽이 땅에 박히지 않게 한다
+                    float gy = GroundY(pos) + size * 0.45f;
+                    if (pos.y < gy) pos.y = gy;
+                }
+                if (p.Stretch > 0f && p.V.sqrMagnitude > 0.01f)
+                {
+                    // 길게 늘인 불티·예광탄: 날아가는 방향으로 꼬리를 끈다
+                    Vector3 tail = pos - p.V * p.Stretch;
+                    Vector3 side = Vector3.Cross(p.V, cf);
+                    if (side.sqrMagnitude < 1e-6f) side = cr;
+                    side = side.normalized * size;
+                    Emit(tail - side, tail + side, pos + side, pos - side, c, p.Add, seed, u1);
+                }
+                else
+                {
+                    Vector3 r = cr * size, u = cu * size;
+                    Emit(pos - r - u, pos + r - u, pos + r + u, pos - r + u, c, p.Add, seed, u1);
+                }
+            }
+            pb.Apply(pmesh);
+            pmesh.bounds = new Bounds(new Vector3(MapData.SizeX / 2, 0, MapData.SizeY / 2), new Vector3(MapData.SizeX * 2, 400, MapData.SizeY * 2));
+        }
+
+        /// <summary>입자 사각형 하나(왼아래, 오른아래, 오른위, 왼위). UV0 = (판 위 좌표 x, y, 더하기 정도, 씨앗), UV1 = (열기, 가장자리 흔들림, 땅과 겹칠 때 흐려지는 깊이, 단단함).</summary>
+        void Emit(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col, float add, float seed, Vector4 u1)
+        {
+            int i = pb.Verts.Count;
+            pb.Verts.Add(a); pb.Verts.Add(b); pb.Verts.Add(c); pb.Verts.Add(d);
+            Vector3 n = Vector3.up;
+            pb.Normals.Add(n); pb.Normals.Add(n); pb.Normals.Add(n); pb.Normals.Add(n);
+            Color32 c32 = new Color32((byte)(Mathf.Clamp01(col.r) * 255f), (byte)(Mathf.Clamp01(col.g) * 255f), (byte)(Mathf.Clamp01(col.b) * 255f), (byte)(Mathf.Clamp01(col.a) * 255f));
+            pb.Colors.Add(c32); pb.Colors.Add(c32); pb.Colors.Add(c32); pb.Colors.Add(c32);
+            pb.Uv0.Add(new Vector4(-1, -1, add, seed)); pb.Uv0.Add(new Vector4(1, -1, add, seed));
+            pb.Uv0.Add(new Vector4(1, 1, add, seed)); pb.Uv0.Add(new Vector4(-1, 1, add, seed));
+            pb.Uv1.Add(u1); pb.Uv1.Add(u1); pb.Uv1.Add(u1); pb.Uv1.Add(u1);
+            pb.Tris.Add(i); pb.Tris.Add(i + 1); pb.Tris.Add(i + 2); pb.Tris.Add(i); pb.Tris.Add(i + 2); pb.Tris.Add(i + 3);
+        }
+
+        /// <summary>가장 센 빛 8개를 셰이더에 넘긴다. 불빛은 일렁인다.</summary>
+        void UpdateLights(float now)
+        {
+            for (int k = 0; k < Lights; k++) { flashPos[k] = new Vector4(0, -1000, 0, 0.01f); flashCol[k] = Vector4.zero; flashScore[k] = 0; }
+            for (int i = flashes.Count - 1; i >= 0; i--)
+            {
+                var f = flashes[i];
+                float age = now - f.Born;
+                if (age > f.Life) { flashes.RemoveAt(i); continue; }
+                if (age < 0) continue;
+                float k1 = 1f - age / f.Life;
+                float inten = f.Flicker ? (0.75f + 0.25f * Mathf.Sin(now * 23f + f.P.x) * Mathf.Sin(now * 13.7f + f.P.z)) : k1 * k1;
+                float score = inten * f.Col.magnitude * f.R / (1f + Mathf.Sqrt(Flat2(f.P, focus)) / 40f);
+                int slot = -1; float worst = float.MaxValue;
+                for (int k = 0; k < Lights; k++) if (flashScore[k] < worst) { worst = flashScore[k]; slot = k; }
+                if (score <= worst) continue;
+                flashScore[slot] = score;
+                flashPos[slot] = new Vector4(f.P.x, f.P.y, f.P.z, f.R);
+                flashCol[slot] = new Vector4(f.Col.x * inten, f.Col.y * inten, f.Col.z * inten, 0);
+            }
+            Shader.SetGlobalVectorArray("_SlFlashPos", flashPos);
+            Shader.SetGlobalVectorArray("_SlFlashCol", flashCol);
+            // 입자 셰이더가 연기 덩이를 해 쪽은 밝게, 반대쪽은 어둡게 칠하도록 해 방향을 넘긴다
+            var sun = RenderSettings.sun;
+            Vector3 L = sun != null ? -(sun.transform.rotation * Vector3.forward) : new Vector3(-0.5f, 0.7f, 0.5f).normalized;
+            Shader.SetGlobalVector("_SlSunWS", new Vector4(L.x, L.y, L.z, 0));
+        }
+
+        void RenderFlat(float now)
         {
             mb.Clear();
             if (Feel && ShowReticle)
@@ -84,37 +412,14 @@ namespace Supplyline.View
                 Ring(OrderPoint + Vector3.up * 0.15f, OrderRadius, 0.3f, new Color(0.45f, 1f, 0.55f, 0.7f));
                 Ring(OrderPoint + Vector3.up * 0.15f, OrderRadius * (0.3f + 0.7f * pulse), 0.18f, new Color(0.45f, 1f, 0.55f, 0.35f + 0.4f * (1f - pulse)));
             }
-            for (int i = tracers.Count - 1; i >= 0; i--)
-            {
-                var t = tracers[i];
-                float age = now - t.Born;
-                if (age > 0.14f) { tracers.RemoveAt(i); continue; }
-                Vector3 dir = (t.B - t.A);
-                float len = dir.magnitude;
-                if (len < 0.5f) continue;
-                dir /= len;
-                // 탄이 날아가는 짧은 선분
-                float head = Mathf.Min(len, len * (age / 0.14f) + 6f), tail = Mathf.Max(0, head - 14f);
-                Vector3 side = Vector3.Cross(dir, Vector3.up).normalized * 0.14f;
-                Vector3 a = t.A + dir * tail, b = t.A + dir * head;
-                Color c = t.Col; c.a = 0.9f;
-                mb.Quad(a - side, a + side, b + side, b - side, Vector3.up, c);
-            }
             for (int i = blasts.Count - 1; i >= 0; i--)
             {
                 var b = blasts[i];
-                float age = (now - b.Born) / 0.9f;
+                float age = (now - b.Born) / 0.25f;
                 if (age > 1f) { blasts.RemoveAt(i); continue; }
-                // 불꽃(잠깐) → 흙먼지·연기(천천히 퍼짐)
-                float r = b.Radius * (0.4f + 0.9f * age);
-                Color c = age < 0.15f ? new Color(1f, 0.85f, 0.4f, 0.95f) : new Color(0.32f, 0.28f, 0.24f, 0.7f * (1f - age));
-                Disc(b.P + Vector3.up * (0.2f + age * 2.5f), r, c);
-                if (age < 0.5f)
-                {
-                    Vector3 up = Vector3.up * b.Radius * (0.6f + age * 1.6f), rt = cameraRight * r * 0.35f;
-                    Color d = new Color(0.30f, 0.25f, 0.20f, 0.75f * (1f - age * 2f));
-                    mb.Quad(b.P - rt, b.P - rt + up, b.P + rt + up, b.P + rt, Vector3.up, d);
-                }
+                // 충격파: 땅 위로 빠르게 번지는 엷은 고리
+                float r = b.Radius * (0.2f + 0.9f * Mathf.Sqrt(Mathf.Max(0f, age)));
+                Ring(b.P + Vector3.up * 0.25f, r, 0.25f + 0.6f * age, new Color(1f, 0.96f, 0.85f, 0.12f * (1f - age) * (1f - age)));
             }
             for (int i = incoming.Count - 1; i >= 0; i--)
             {

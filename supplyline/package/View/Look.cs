@@ -61,6 +61,7 @@ namespace Supplyline.View
             {
                 data.renderPostProcessing = true;
                 data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+                data.requiresDepthTexture = true;   // 연기·먼지가 땅과 만나는 곳을 부드럽게 흐린다(ParticleFx)
             }
 
             // 다른 전역 볼륨(예: 기본 장면의 Global Volume)보다 앞서도록 우선순위를 높인다

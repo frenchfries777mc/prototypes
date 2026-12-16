@@ -26,7 +26,7 @@ namespace Supplyline.View
         Hud hud;
         GameObject world;
         Camera cam;
-        Material lit, units, fx;
+        Material lit, units, fx, particles;
         Look look;
         float shadowZoom = -1f;
 
@@ -48,6 +48,7 @@ namespace Supplyline.View
             units = new Material(Shader.Find("Supplyline/VertexColorLit"));
             units.SetFloat("_Detail", 0f);   // 병사·차량에는 지면 잔무늬를 입히지 않는다
             fx = new Material(Shader.Find("Supplyline/VertexColorFx"));
+            particles = new Material(Shader.Find("Supplyline/ParticleFx"));
             // 멀리 볼수록 옅어지는 대기 안개(색은 Look 이 정한다)
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
@@ -73,7 +74,7 @@ namespace Supplyline.View
             sim.RunUntilContact();
             terrainView = new TerrainView(sim.Terrain, world.transform, lit, sim.Season == Season.Frost);
             unitView = new UnitView(sim, terrainView, world.transform, units);
-            fxView = new FxView(terrainView, world.transform, fx);
+            fxView = new FxView(terrainView, world.transform, fx, particles);
             acc = 0; spectate = false; downSince = -1f;
             myDowns = myKills = myCaps = myEvac = 0;
             // 가운데 전선에서 적에게 가장 가까운 청군 병사의 몸을 넘겨받아 시작한다
@@ -261,7 +262,7 @@ namespace Supplyline.View
                     fxView.OrderPoint = new Vector3(sim.SquadPoint.X, terrainView.HeightAt(sim.SquadPoint), sim.SquadPoint.Y);
                 }
             }
-            fxView.Render(Time.time, cam.transform.right);
+            fxView.Render(Time.time, cam.transform.position, cam.transform.rotation, focus);
             feel.Update(GameInput.Pointer(), meU.State == UState.Alive ? meU.Hp : 0f);
             hud.Season = sim.Season == Season.Dry ? "건기 — 불이 잘 번진다" : sim.Season == Season.Rain ? "우기 — 길이 빨리 진창이 된다" : sim.Season == Season.Frost ? "혹한 — 강이 얼었다. 포격으로 깰 수 있다" : "안개 — 시야와 사거리가 짧다";
             hud.Redeploy = downSince >= 0 ? Mathf.Max(0f, 3f - (sim.Time - downSince)) : -1f;
