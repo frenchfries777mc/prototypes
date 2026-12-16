@@ -446,7 +446,13 @@ Shader "Supplyline/VertexColorLit"
             // 길섶: 경계 띠 안에서만 잔 얼룩으로 흔들어 풀 다발이 흙 쪽으로 삐져나오고 흙이 풀 사이로 파고든다
             float band = 1.0 - saturate(abs(base - 0.5) / 0.24);
             float tuft = SlNoise(uv * 2.3 + 3.7) * 0.62 + SlNoise(uv * 6.1 + 1.3) * 0.38;
-            m = smoothstep(0.45, 0.55, base + (tuft - 0.5) * 0.46 * band);
+            // 풀포기: 경계 가까이선 풀이 둥근 포기로 끊겨 포기 사이로 흙이 드러나고, 흙 쪽엔 외딴 풀포기가 남는다(물감 칠한 듯 매끈한 경계 대신)
+            float2 tw = uv + float2(SlNoise(uv * 1.7 + 2.0), SlNoise(uv * 1.7 + 9.0)) * 0.55;   // 포기 모양이 동글동글하지 않게 비튼다
+            float tc = SlLeafCells(tw * 2.6 + 1.1) * 0.6 + SlLeafCells(tw * 6.1 + 4.2) * 0.25 + SlNoise(uv * 9.0) * 0.15;
+            float bandW = 1.0 - saturate(abs(base - 0.5) / 0.30);
+            float tg = 0.42 - tc;
+            m = smoothstep(0.43, 0.57, base + (tuft - 0.5) * 0.30 * band + (tg > 0.0 ? tg * 0.60 : tg * 0.28) * bandW);
+            float tEdge = (1.0 - abs(m * 2.0 - 1.0)) * bandW;   // 풀포기 가장자리
 
             float g1 = SlNoise(uv * 0.08), g2 = SlNoise(uv * 0.6), g3 = SlNoise(uv * 3.1), g4 = SlNoise(uv * 11.0);
             float3 grass = veg * (0.78 + 0.30 * g1 + 0.14 * SlNoiseR(uv * 0.6)) * (0.90 + 0.10 * g3) * (0.90 + 0.20 * g4);
@@ -485,7 +491,9 @@ Shader "Supplyline/VertexColorLit"
             float vs = (1.0 - smoothstep(0.50, 0.80, base)) * m;
             grass = lerp(grass, grass * float3(1.10, 0.98, 0.66) * 0.96 + bare * 0.10, vg * 0.55);
             soil = lerp(soil, soil * float3(0.80, 0.77, 0.72), vs * 0.55);
-            return lerp(grass, soil, m);
+            // 풀포기 둘레: 포기 밑동 그늘이 흙에 살짝 지고, 포기 끝은 볕에 바래 밝다
+            grass *= 1.0 + 0.12 * tEdge * (1.0 - m);
+            return lerp(grass, soil, m) * (1.0 - 0.12 * tEdge * m);
         }
 
         // 도로 바퀴 자국 깊이 0..1. a = 중심선에서 가로 거리(m). 차선 둘에 자국 두 줄씩, 살짝 구불구불하다.
