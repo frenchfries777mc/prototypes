@@ -1368,6 +1368,8 @@ namespace Supplyline.View
         /// <summary>쇠 드럼통. 위아래 테와 뚜껑. tipped 면 옆으로 누워 있다.</summary>
         void Barrel(Vector3 g, float yaw, bool tipped, Color32 body)
         {
+            // 진짜 드럼통(CC0 모델)이 있으면 그것으로. 국방색 칠과 녹슨 칠 두 가지.
+            if (Props != null && Props.BarrelReady) { Props.Barrel(g, yaw, tipped, body.g > body.r); return; }
             var up = Vector3.up; var d = new Vector3(Mathf.Cos(yaw), 0, Mathf.Sin(yaw));
             Vector3 a = tipped ? g + up * 0.30f - d * 0.45f : g, b = tipped ? g + up * 0.30f + d * 0.45f : g + up * 0.9f;
             var ax = (b - a).normalized;
@@ -2069,7 +2071,6 @@ namespace Supplyline.View
             FlushTag();
             if (Models != null && !far) Models.End();
             else if (Models != null && far) { Models.Begin(); Models.End(); }   // 멀리 보면 모델은 모두 숨긴다
-            if (Props != null) Props.End();
             // 불꽃과 연기는 FxView 의 입자가 그린다.
 
             // 거점: 깃대와 깃발(점령 진행도만큼 오르내린다), 천막, 모래주머니, 쌓인 보급 상자
@@ -2122,6 +2123,19 @@ namespace Supplyline.View
                             int layer = c / 4, slot = c % 4;
                             var q = g + new Vector3(-0.52f + (slot & 1) * 1.04f, 0.135f + layer * 0.83f, -0.52f + (slot >> 1) * 1.04f);
                             if (tarp) continue;
+                            if (Props != null && Props.CrateReady)
+                            {
+                                // 진짜 상자(CC0 모델) 넷: 칸마다 두 줄로 놓고 두 단 쌓는다. 단마다 조금씩 비뚤다.
+                                const float cs = 1.1f;
+                                for (int k = 0; k < 4; k++)
+                                {
+                                    float jit = Hn(c * 3.1f + k + pal * 7.7f, s * 1.3f) - 0.5f;
+                                    var cq = new Vector3(q.x + jit * 0.04f, g.y + 0.135f + (layer * 2 + (k >> 1)) * PropModels.CrateHeight * cs,
+                                                         q.z + ((k & 1) - 0.5f) * PropModels.CrateDepth * cs * 1.02f);
+                                    Props.Crate(cq, (c * 37 % 7 - 3) * 0.03f + jit * 0.06f, cs);
+                                }
+                                continue;
+                            }
                             SupplyCrate(q, (c * 37 % 7 - 3) * 0.03f, 1f, ((c * 7 + pal) % 4) == 0 ? Olive : Crate, c + pal * 9 + s);
                         }
                         if (tarp)
@@ -2135,6 +2149,7 @@ namespace Supplyline.View
                 }
             }
 
+            if (Props != null) Props.End();   // 손의 소총, 거점의 보급 상자와 드럼통
             mb.Apply(mesh);
             mesh.bounds = new Bounds(new Vector3(MapData.SizeX / 2, 0, MapData.SizeY / 2), new Vector3(MapData.SizeX * 2, 400, MapData.SizeY * 2));
         }
