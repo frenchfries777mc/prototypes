@@ -1221,6 +1221,7 @@ namespace Supplyline.View
             {
                 // 막돌 담: 크고 작은 돌 세 단, 위로 갈수록 좁고 성기다. 돌마다 색·크기·기울기가 다르다.
                 Color st = new Color(0.50f, 0.50f, 0.48f);
+                int stoneFrom = mb.Verts.Count;
                 bool broken = Hash(seed, 2) < 0.18f;
                 for (int ry = 0; ry < 3; ry++)
                 {
@@ -1240,7 +1241,7 @@ namespace Supplyline.View
                         bool alongX = Mathf.Abs(dir.x) > 0.5f;
                         var rad = alongX ? new Vector3(hw, hh, hl) : new Vector3(hl, hh, hw);
                         Color top = Hash(sd, 8) > 0.7f ? Color.Lerp(sc, new Color(0.36f, 0.42f, 0.22f), 0.55f) : Tone(sc, 1.08f);   // 이끼 낀 돌
-                        mb.Blob(c + Vector3.up * (hh * 0.95f), rad, 7, 4, top, Tone(sc, 0.55f), sd, 0.22f);
+                        mb.Blob(c + Vector3.up * (hh * 0.95f), rad, 9, 5, top, Tone(sc, 0.55f), sd, 0.26f);
                     }
                 }
                 // 담 밑 풀과 이끼 낀 돌 부스러기
@@ -1249,6 +1250,7 @@ namespace Supplyline.View
                     var c = Vector3.Lerp(a, b, Hash(seed, 10 + k)) + outN * 0.42f;
                     mb.Blob(c, new Vector3(0.16f, 0.10f, 0.14f), 5, 3, Tone(st, 0.9f), Tone(st, 0.5f), seed + k, 0.25f);
                 }
+                TagStone(stoneFrom, g, 1f);   // 막돌 결과 밑동 흙물 그늘(땅 닿는 곳이 짙어 담이 땅에 박혀 보인다)
             }
             else
             {
@@ -2961,6 +2963,14 @@ namespace Supplyline.View
             for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(e);
         }
 
+        /// <summary>돌: 이 꼭짓점들에 UV1.x = -9 를 단다(셰이더가 막돌 결, 얼룩, 지의류, 밑동 흙물 그늘을 그린다). kind 0 마름돌 / 1 막돌.</summary>
+        void TagStone(int from, float groundY, float kind)
+        {
+            while (mb.Uv1.Count < from) mb.Uv1.Add(Vector4.zero);
+            var st = new Vector4(-9f, groundY, kind, 0f);
+            for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(st);
+        }
+
         /// <summary>마대·천막 천: 이 꼭짓점들에 UV1.x = -5 를 단다(셰이더가 거친 올, 얼룩, 땅 닿는 쪽 흙탕을 그린다). y = 땅 높이, z = 0 마대 / 1 천막.</summary>
         void TagCloth(int from, float groundY, float kind, Vector3 axis = default)
         {
@@ -3314,7 +3324,9 @@ namespace Supplyline.View
                         if (r1 > 0.94f)
                         {
                             Color rock = new Color(0.58f, 0.57f, 0.54f) * (0.85f + 0.3f * r2); rock.a = 1;
-                            mb.Blob(new Vector3(bx + r2 * s, 1.3f, bz + r3 * s), new Vector3(0.5f + r2 * 0.5f, 0.35f + r3 * 0.3f, 0.45f + r3 * 0.4f), 7, 4, rock, rock * 0.5f, gx * 5 + gy * 9, 0.25f);
+                            int rf = mb.Verts.Count;
+                            mb.Blob(new Vector3(bx + r2 * s, 1.3f, bz + r3 * s), new Vector3(0.5f + r2 * 0.5f, 0.35f + r3 * 0.3f, 0.45f + r3 * 0.4f), 9, 5, rock, rock * 0.5f, gx * 5 + gy * 9, 0.28f);
+                            TagStone(rf, 1.0f, 1f);
                         }
                         break;
                     case Mat.Dirt:
@@ -3322,7 +3334,9 @@ namespace Supplyline.View
                         if (r1 > 0.990f && t.Crater[i] == 0 && t.Trench[i] == 0)
                         {
                             Color rock = new Color(0.64f, 0.62f, 0.58f) * (0.85f + 0.3f * r2); rock.a = 1;
-                            mb.Blob(new Vector3(bx + r2 * s, g - 0.05f, bz + r3 * s), new Vector3(0.35f + r2 * 0.35f, 0.22f + r3 * 0.2f, 0.3f + r3 * 0.3f), 6, 3, rock, rock * 0.55f, gx * 3 + gy * 7, 0.25f);
+                            int rf = mb.Verts.Count;
+                            mb.Blob(new Vector3(bx + r2 * s, g - 0.05f, bz + r3 * s), new Vector3(0.35f + r2 * 0.35f, 0.22f + r3 * 0.2f, 0.3f + r3 * 0.3f), 8, 4, rock, rock * 0.55f, gx * 3 + gy * 7, 0.28f);
+                            TagStone(rf, g, 1f);
                         }
                         break;
                 }
