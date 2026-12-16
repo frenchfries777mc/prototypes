@@ -422,6 +422,31 @@ Shader "Supplyline/VertexColorLit"
             return float3(0.74, 0.77, 0.83) * (0.84 + 0.22 * drift);
         }
 
+        // 줄 작물 포기 하나: along = 줄 따라 m, across = 두둑 한가운데에서 가로 m.
+        // 돌려주는 값 = (덮인 정도 0..1(1 = 포기 한가운데), 포기 중심에서 본 방향(줄 따라, 가로; 반지름으로 나눔), 포기 난수)
+        float4 SlCrop(float along, float across, float rowI, float seed)
+        {
+            const float sp = 0.48;
+            float j = floor(along / sp);
+            float4 best = float4(0, 0, 0, 0);
+            for (int t = -1; t <= 1; t++)
+            {
+                float c = j + t;
+                float2 id = float2(c, rowI) + seed * 31.0;
+                float h = SlHash(id);
+                if (h < 0.08) continue;   // 군데군데 빈 자리(죽었거나 뽑혔다)
+                float2 ctr = float2((c + 0.5) * sp + (SlHash(id + 3.3) - 0.5) * 0.12, (SlHash(id + 5.1) - 0.5) * 0.07);
+                float R = 0.19 + 0.11 * SlHash(id + 7.7);
+                float2 d = float2(along, across) - ctr;
+                float ang = atan2(d.y, d.x);
+                float lob = 0.80 + 0.20 * cos(ang * 5.0 + h * 20.0);   // 잎 다섯 장이 둥글게 펼쳐진 테두리
+                float q = length(d) / (R * lob);
+                float cover = 1.0 - q;
+                if (cover > best.x) best = float4(cover, d / R, h);
+            }
+            return best;
+        }
+
         float3 SlField(float2 uv, float3 grass, float3 veg, float3 bare, float wet, float fw, inout float3 n)
         {
             float2 fd;
@@ -432,11 +457,43 @@ Shader "Supplyline/VertexColorLit"
             float3 fc = grass;
             if (f.x > 3.5)
             {
-                // 줄 작물: 맨흙 위에 짙은 초록 포기가 줄지어 난다
+                // 줄 작물: 북돋운 두둑 위에 양배추·사탕무 포기가 한 줄로 난다.
+                // 가까이서는 포기마다 잎 다섯 장이 둥글게 펼쳐져 볕을 받고, 해 반대쪽 흙에 그늘을 드리운다. 멀면 줄무늬로 잦아든다
                 float row = 1.0 - smoothstep(0.10, 0.26, abs(frac(r / 0.9) - 0.5) * 0.9);
-                float3 soilF = bare * (0.70 + 0.20 * SlNoise(uv * 1.7) + 0.08 * SlNoise(uv * 6.0)) * (1.0 - 0.3 * wet);
+                float ac = frac(r / 0.9) - 0.5;
+                float3 soilF = bare * (0.66 + 0.20 * SlNoise(uv * 1.7) + 0.08 * SlNoise(uv * 6.0)) * (1.0 - 0.3 * wet);
+                soilF *= 0.90 + 0.14 * cos(ac * 6.2832);   // 두둑 위는 마르고 밝고, 고랑은 축축하고 짙다
                 float plant = smoothstep(0.30, 0.60, SlNoise(uv * 2.4 + f.w * 40.0));
-                fc = lerp(soilF, veg * float3(0.72, 0.88, 0.62) * (0.80 + 0.35 * SlNoise(uv * 3.3)), row * (0.35 + 0.65 * plant));
+                float3 leafBase = veg * float3(0.72, 0.88, 0.62);
+                float3 farC = lerp(soilF, leafBase * (0.80 + 0.35 * SlNoise(uv * 3.3)), row * (0.35 + 0.65 * plant));
+                float fine = 1.0 - smoothstep(0.035, 0.08, fwidth(uv.x));
+                float3 nearC = farC;
+                if (fine > 0.001)
+                {
+                    float2 ad = float2(-fd.y, fd.x);
+                    float along = dot(uv, ad), rowI = floor(r / 0.9);
+                    float4 pc = SlCrop(along, ac * 0.9, rowI, f.w);
+                    float leaf = smoothstep(0.0, 0.06, pc.x);
+                    // 잎: 포기마다 빛깔이 조금 다르고(푸른 양배추, 붉은 줄기 사탕무), 가운데 속잎은 연하다
+                    float3 lc = leafBase * (0.82 + 0.30 * pc.w);
+                    lc = lerp(lc, lc * float3(1.25, 0.70, 0.75), step(0.82, frac(f.w * 7.0 + 0.3)) * 0.6);
+                    float rr = saturate(1.0 - pc.x);
+                    lc = lerp(lc * 1.22 + 0.01, lc, smoothstep(0.15, 0.45, rr));
+                    // 잎 사이 갈피는 그늘지고, 잎맥 쪽은 살짝 밝다
+                    float ang = atan2(pc.z, pc.y);
+                    float gap = smoothstep(-0.55, -0.95, cos(ang * 5.0 + pc.w * 20.0)) * smoothstep(0.15, 0.5, rr);
+                    lc *= 1.0 - 0.35 * gap;
+                    lc *= 0.92 + 0.12 * SlNoise(uv * 18.0);
+                    // 흙: 해 쪽에 포기가 있으면 그늘
+                    float2 sunXZ = normalize(_MainLightPosition.xz + float2(1e-4, 0.0));
+                    float4 ps = SlCrop(along + dot(sunXZ, ad) * 0.16, ac * 0.9 + dot(sunXZ, fd) * 0.16, rowI, f.w);
+                    float sh = smoothstep(0.0, 0.10, ps.x) * (1.0 - leaf);
+                    nearC = lerp(soilF * (1.0 - 0.45 * sh), lc, leaf);
+                    // 둥근 포기 모양이 볕을 받게 법선을 바깥으로 기울이고, 두둑 비탈도 법선에 넣는다
+                    float2 dw = ad * pc.y + fd * pc.z;
+                    n = normalize(n + float3(dw.x, 0, dw.y) * 0.75 * leaf * fine * k + float3(fd.x, 0, fd.y) * sin(ac * 6.2832) * 0.30 * (1.0 - leaf) * fine * k);
+                }
+                fc = lerp(farC, nearC, fine);
             }
             else if (f.x > 2.5)
             {
