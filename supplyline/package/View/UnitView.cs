@@ -1422,35 +1422,69 @@ namespace Supplyline.View
             int tv = mb.Verts.Count;
             // 비바람에 바랜 국방색 천: 위는 햇볕에 바래 잿빛이 돌고 아래는 흙물이 들었다
             Color top = new Color(0.52f, 0.51f, 0.39f), low = new Color(0.34f, 0.33f, 0.23f);
-            // 옆면 두 장: 기둥 사이 천이 안으로 처진다(가운데가 오목). 위는 햇빛에 바래 밝고 아래는 흙물이 들어 어둡다.
-            const int nu = 5, nv = 3;
+            // 옆면 두 장: 기둥 사이 천이 안으로 처지고, 용마루 양 끝에서 아래 가운데로 당김 주름이 비스듬히 진다.
+            // 위는 햇빛에 바래 밝고 아래는 흙물이 들었으며, 용마루에서 빗물 자국이 세로로 흘러내렸다.
+            const int nu = 12, nv = 5;
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 outN = new Vector3(side * h, w, 0).normalized;
+                float seed = c.x * 0.37f + c.z * 0.71f + side * 3.3f;
+                // 천 위 한 점(u: 용마루 방향 0..1, v: 용마루 0 → 땅 1)
+                Vector3 S(float u, float v)
+                {
+                    var q = c + new Vector3(side * w * v, h * (1f - v), -L + 2f * L * u);
+                    float sag = Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * Mathf.Min(1f, v * 1.15f)) * 0.22f;
+                    // 당김 주름: 양 끝 기둥 꼭대기에서 아래 가운데로 비스듬한 골. 끝과 땅 가까이서 잦아든다
+                    float diag = u - 0.5f, along = Mathf.Abs(diag) * 2f;
+                    float fold = Mathf.Sin((along - v * 0.55f) * 15f + seed) * 0.065f * Mathf.Sin(Mathf.PI * v) * (0.35f + 0.65f * along);
+                    return q - outN * (sag + fold) + new Vector3(side * 0.08f * Mathf.Max(0f, v - 0.8f) * 5f, 0, 0);
+                }
+                Vector3 Nrm(float u, float v)
+                {
+                    const float e = 0.02f;
+                    var du = S(Mathf.Min(1f, u + e), v) - S(Mathf.Max(0f, u - e), v);
+                    var dv = S(u, Mathf.Min(1f, v + e)) - S(u, Mathf.Max(0f, v - e));
+                    var n = Vector3.Cross(du, dv).normalized; if (Vector3.Dot(n, outN) < 0) n = -n;
+                    return (n * 0.85f + outN * 0.15f).normalized;
+                }
+                Color32 Cv(float u, float v)
+                {
+                    // 바랜 정도: 위 밝게, 아래 흙물. 큰 얼룩과 세로 빗물 자국
+                    var k = Color.Lerp(top, low, Mathf.SmoothStep(0f, 1f, v) * v);
+                    float blot = Mathf.Sin(u * 7.3f + seed * 1.7f) * Mathf.Sin(v * 5.1f + seed) * 0.5f + 0.5f;
+                    float streak = Mathf.Pow(Mathf.Abs(Mathf.Sin(u * 23f + seed * 2.3f)), 6f) * (0.4f + 0.6f * v);
+                    k *= 0.93f + 0.10f * blot - 0.14f * streak;
+                    // 주름 골은 살짝 어둡다(먼지가 앉고 그늘진다)
+                    float diag = Mathf.Abs(u - 0.5f) * 2f;
+                    float fold = Mathf.Sin((diag - v * 0.55f) * 15f + seed) * Mathf.Sin(Mathf.PI * v);
+                    k *= 1f - 0.08f * Mathf.Max(0f, fold);
+                    k.a = 1f;
+                    return k.linear;
+                }
                 for (int i = 0; i < nu; i++)
                     for (int j = 0; j < nv; j++)
                     {
-                        Vector3 V(int ii, int jj)
-                        {
-                            float u = ii / (float)nu, v = jj / (float)nv;     // u: 용마루 방향, v: 용마루(0)→땅(1)
-                            var q = c + new Vector3(side * w * v, h * (1f - v), -L + 2f * L * u);
-                            float sag = Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * Mathf.Min(1f, v * 1.15f)) * 0.22f;
-                            return q - outN * sag + (jj == nv ? new Vector3(side * 0.08f, 0, 0) : Vector3.zero);
-                        }
-                        Color32 Cv(int ii, int jj)
-                        {
-                            float v = jj / (float)nv, patch = Mathf.Repeat(Mathf.Sin(ii * 3.1f + jj * 7.7f + c.x) * 917.3f, 1f);
-                            var k = Color.Lerp(top, low, v * v) * (0.94f + 0.10f * patch);
-                            return k.linear;
-                        }
-                        Vector3 a0 = V(i, j), a1 = V(i + 1, j), a2 = V(i + 1, j + 1), a3 = V(i, j + 1);
-                        var n = Vector3.Cross(a1 - a0, a3 - a0).normalized; if (Vector3.Dot(n, outN) < 0) n = -n;
-                        var nn = (n * 0.7f + outN * 0.3f).normalized;
-                        if (Vector3.Dot(Vector3.Cross(a1 - a0, a2 - a0), nn) > 0)
-                        { mb.Tri(a0, a1, a2, nn, nn, nn, Cv(i, j), Cv(i + 1, j), Cv(i + 1, j + 1)); mb.Tri(a0, a2, a3, nn, nn, nn, Cv(i, j), Cv(i + 1, j + 1), Cv(i, j + 1)); }
+                        float u0 = i / (float)nu, u1 = (i + 1) / (float)nu, v0 = j / (float)nv, v1 = (j + 1) / (float)nv;
+                        Vector3 a0 = S(u0, v0), a1 = S(u1, v0), a2 = S(u1, v1), a3 = S(u0, v1);
+                        Vector3 n0 = Nrm(u0, v0), n1 = Nrm(u1, v0), n2 = Nrm(u1, v1), n3 = Nrm(u0, v1);
+                        Color32 c0 = Cv(u0, v0), c1 = Cv(u1, v0), c2 = Cv(u1, v1), c3 = Cv(u0, v1);
+                        if (Vector3.Dot(Vector3.Cross(a1 - a0, a2 - a0), outN) > 0)
+                        { mb.Tri(a0, a1, a2, n0, n1, n2, c0, c1, c2); mb.Tri(a0, a2, a3, n0, n2, n3, c0, c2, c3); }
                         else
-                        { mb.Tri(a0, a2, a1, nn, nn, nn, Cv(i, j), Cv(i + 1, j + 1), Cv(i + 1, j)); mb.Tri(a0, a3, a2, nn, nn, nn, Cv(i, j), Cv(i, j + 1), Cv(i + 1, j + 1)); }
+                        { mb.Tri(a0, a2, a1, n0, n2, n1, c0, c2, c1); mb.Tri(a0, a3, a2, n0, n3, n2, c0, c3, c2); }
                     }
+                // 천 폭 이음매: 용마루에서 땅까지 세로로 박은 솔기 두 줄(겹친 천이라 살짝 도톰하고 짙다)
+                for (int sm = 1; sm <= 2; sm++)
+                {
+                    float su = sm / 3f;
+                    for (int j = 0; j < nv; j++)
+                    {
+                        float v0 = j / (float)nv, v1 = (j + 1) / (float)nv;
+                        Vector3 b0 = S(su, v0) + outN * 0.02f, b1 = S(su, v1) + outN * 0.02f;
+                        var along = Vector3.Cross(outN, (b1 - b0).normalized) * 0.045f;
+                        mb.QuadOut(b0 - along, b0 + along, b1 + along, b1 - along, Nrm(su, (v0 + v1) * 0.5f), Lin(0.40f, 0.39f, 0.28f));
+                    }
+                }
                 // 아랫단 흙받이 천(짙은 띠)
                 mb.QuadOut(c + new Vector3(side * w * 0.97f, 0.02f, -L), c + new Vector3(side * w * 0.97f, 0.02f, L), c + new Vector3(side * w * 0.86f, h * 0.11f, L), c + new Vector3(side * w * 0.86f, h * 0.11f, -L), new Vector3(side, 0.5f, 0), Lin(0.26f, 0.25f, 0.17f));
             }
@@ -1477,11 +1511,13 @@ namespace Supplyline.View
                 {
                     float v = pv + dv, uu = (pu + du + 1f) * 0.5f;
                     float sg = Mathf.Sin(Mathf.PI * uu) * Mathf.Sin(Mathf.PI * Mathf.Min(1f, v * 1.15f)) * 0.22f;
-                    return c + new Vector3(side * w * v, h * (1f - v), L * (pu + du)) - pn * (sg - 0.025f);
+                    return c + new Vector3(side * w * v, h * (1f - v), L * (pu + du)) - pn * (sg - 0.06f);
                 }
                 mb.QuadOut(P(-ps * 0.5f, -0.10f), P(ps * 0.5f, -0.10f), P(ps * 0.5f, 0.10f), P(-ps * 0.5f, 0.10f), pn, Lin(0.40f, 0.39f, 0.27f));
             }
             TagCloth(tv, c.y, 1f);
+            // 천막 밑 땅 그늘: 긴 몸을 따라 부드러운 그늘 셋(가장자리가 천막 밖으로 조금 나와 땅에 붙어 보인다)
+            for (int k = -1; k <= 1; k++) Contacts.Add(new Vector4(c.x, c.y, c.z + k * L * 0.62f, w * 1.22f));
             // 용마루 장대와 양 끝 기둥(기둥은 천 위로 솟는다)
             mb.Tube(r0 + up * 0.04f - Vector3.forward * 0.1f, r1 + up * 0.04f + Vector3.forward * 0.1f, 0.045f, 0.045f, 5, Mul(Wood, 0.9f), Mul(Wood, 0.9f), true);
             mb.Tube(r0 - up * h, r0 + up * 0.28f, 0.05f, 0.05f, 5, Wood, Wood, true);
