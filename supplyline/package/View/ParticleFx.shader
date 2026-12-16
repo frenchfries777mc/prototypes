@@ -23,6 +23,11 @@ Shader "Supplyline/ParticleFx"
             float _SlFxBoost;
             float4 _SlSunWS;
             float4 _SlSky;
+            // 연기·흙먼지가 받는 바깥 빛의 세기와 색(Look.cs: 낮 1, 해 질 녘 주황, 밤 어둡고 푸르다). 0 이면 낮처럼 1.
+            float4 _SlPartLit;
+            // 점광(FxView): 조명탄·등불·폭발이 연기를 안쪽에서 물들인다
+            float4 _SlFlashPos[16];
+            float4 _SlFlashCol[16];
 
             struct Attributes
             {
@@ -39,6 +44,7 @@ Shader "Supplyline/ParticleFx"
                 float4 p : TEXCOORD1;
                 float4 screen : TEXCOORD2;
                 float3 sunV : TEXCOORD3;
+                float3 flash : TEXCOORD4;
             };
 
             float PHash(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
@@ -62,6 +68,16 @@ Shader "Supplyline/ParticleFx"
                 float3 L = dot(_SlSunWS.xyz, _SlSunWS.xyz) > 0 ? _SlSunWS.xyz : float3(-0.5, 0.7, 0.5);
                 float3 r = UNITY_MATRIX_V[0].xyz, u = UNITY_MATRIX_V[1].xyz, b = UNITY_MATRIX_V[2].xyz;
                 o.sunV = float3(dot(L, r), dot(L, u), dot(L, b));
+                // 점광은 판 모서리마다 구해 이어 붙인다(연기 덩이 안쪽까지 고르게 스민다)
+                float3 acc = 0;
+                [unroll] for (int k = 0; k < 16; k++)
+                {
+                    float3 d = _SlFlashPos[k].xyz - ws;
+                    float rr = max(_SlFlashPos[k].w, 0.01);
+                    float att = saturate(1.0 - dot(d, d) / (rr * rr));
+                    acc += _SlFlashCol[k].rgb * att * att;
+                }
+                o.flash = acc;
                 return o;
             }
 
@@ -83,6 +99,12 @@ Shader "Supplyline/ParticleFx"
                 lit += (bil - 0.5) * 0.60 * smokeK;
                 lit *= lerp(1.0, lerp(0.72, 1.05, saturate(q.y * 0.5 + 0.5)), smokeK);
                 float3 rgb = i.color.rgb * lerp(lit, 1.0, saturate(heat * 1.5 + add));
+                // 밤·해 질 녘엔 연기가 바깥 빛만큼 어둡고 그 빛깔을 띤다(스스로 빛나는 불·섬광은 그대로)
+                float3 pl = dot(_SlPartLit.rgb, _SlPartLit.rgb) > 0 ? _SlPartLit.rgb : float3(1, 1, 1);
+                float nonEm = (1.0 - add) * (1.0 - saturate(heat * 2.0));
+                rgb *= lerp(float3(1, 1, 1), pl, nonEm);
+                // 가까운 조명탄·등불·불길이 연기를 비춘다
+                rgb += i.color.rgb * i.flash * nonEm * 0.85;
                 // 하늘빛이 그늘진 연기에 살짝 스민다
                 rgb += _SlSky.rgb * 0.25 * (1.0 - add) * (1.0 - heat);
                 // 열기: 가운데가 희고 뜨겁게 빛나 빛 번짐을 받는다

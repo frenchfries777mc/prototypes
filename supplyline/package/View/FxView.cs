@@ -27,7 +27,7 @@ namespace Supplyline.View
 
         struct Flash { public Vector3 P, Col; public float R, Born, Life; public bool Flicker; }
 
-        const int MaxParts = 4000, MaxFlashes = 64, Lights = 8;
+        const int MaxParts = 4000, MaxFlashes = 64, Lights = 16;
         const float CellSize = Supplyline.Sim.Terrain.Cell;
 
         readonly TerrainView terrain;
@@ -315,6 +315,7 @@ namespace Supplyline.View
         // ───── 밤: 조명탄, 트럭 전조등 ─────
         struct Flare { public Vector3 P; public float Born, Life, Seed; }
         readonly List<Flare> flares = new List<Flare>();
+        readonly List<TerrainView.Lamp> nearLamps = new List<TerrainView.Lamp>();
         readonly List<Flash> steady = new List<Flash>();   // 이번 프레임에만 켜지는 고른 빛(조명탄, 전조등)
         float nextFlare;
 
@@ -353,6 +354,25 @@ namespace Supplyline.View
                     // 하얀 연기 꼬리가 타고 남는다
                     if (Rnd() < dt * 16f)
                         Add(new Part { P = f.P + Vector3.up * 0.4f, V = Vector3.up * 0.4f, Born = now, Life = Rnd(3.5f, 5.5f), S0 = 0.6f, S1 = Rnd(2.2f, 3.2f), Drag = 1f, Wind = 1f, Edge = 0.55f, Hard = 0.1f, SoftD = 1f, Seed = Rnd() * 50f, C0 = new Color(0.78f, 0.79f, 0.82f, 0.40f * k), C1 = new Color(0.62f, 0.63f, 0.66f, 0f) });
+                }
+            }
+            // 참호 등불과 불 켜진 창: 바라보는 곳 둘레 것만 고른 빛으로 켠다. 불꽃이 바람에 흔들려 조금씩 일렁인다.
+            if (Night || Dusk)
+            {
+                terrain.LampsNear(focus, 70f, nearLamps);
+                float b = Night ? 1f : 0.35f;
+                for (int i = 0; i < nearLamps.Count; i++)
+                {
+                    var l = nearLamps[i];
+                    float flick = 0.88f + 0.08f * Mathf.Sin(now * 7.3f + l.Seed) + 0.04f * Mathf.Sin(now * 17.9f + l.Seed * 1.7f);
+                    steady.Add(new Flash { P = l.P, Col = l.Col * (b * flick), R = l.R });
+                    // 등불 유리 둘레의 빛무리(한 프레임만 사는 덧그림 입자): 블룸과 함께 불이 켜져 있음을 멀리서도 보여 준다
+                    if (l.Glow.sqrMagnitude > 0f)
+                    {
+                        float one = Mathf.Max(dt, 0.008f) * 0.9f;
+                        Add(new Part { P = l.Glow, Born = now, Life = one, S0 = 0.22f, S1 = 0.22f, Heat = 1f, Add = 1f, Hard = 0.5f, Edge = 0.5f, SoftD = 0.1f, FadeIn = 0.0005f, Seed = l.Seed, C0 = new Color(1f, 0.80f, 0.45f, 0.9f * b * flick), C1 = new Color(1f, 0.80f, 0.45f, 0.9f * b * flick) });
+                        Add(new Part { P = l.Glow, Born = now, Life = one, S0 = 1.5f, S1 = 1.5f, Heat = 0.5f, Add = 1f, Hard = 0f, Edge = 0.3f, SoftD = 0.1f, FadeIn = 0.0005f, Seed = l.Seed + 1f, C0 = new Color(1f, 0.62f, 0.28f, 0.10f * b * flick), C1 = new Color(1f, 0.62f, 0.28f, 0.10f * b * flick) });
+                    }
                 }
             }
             if ((Night || Dusk) && Movers != null)

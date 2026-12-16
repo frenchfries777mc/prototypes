@@ -43,12 +43,55 @@ namespace Supplyline.View
             new Color(0.82f, 0.92f, 0.96f), // 얼음
         };
 
+        /// <summary>밤 불빛 한 곳: 참호 등불, 불 켜진 아래층 창. FxView 가 밤에 가까운 것부터 점광으로 켠다.</summary>
+        public struct Lamp { public Vector3 P; public Vector3 Col; public float R; public float Seed; public Vector3 Glow; }   // Glow = 빛무리를 그릴 등불 유리 자리(창이면 0)
+        List<Lamp>[] lamps;
+        int curChunk;
+
+        void AddLamp(Vector3 p, Vector3 col, float r, Vector3 glow = default)
+        {
+            lamps[curChunk].Add(new Lamp { P = p, Col = col, R = r, Glow = glow, Seed = Hash(Mathf.FloorToInt(p.x * 7f), Mathf.FloorToInt(p.z * 7f)) * 50f });
+        }
+
+        /// <summary>p 에서 r 안에 있는 밤 불빛을 모두 outList 에 담는다(구획 단위로 거른다).</summary>
+        public void LampsNear(Vector3 p, float r, List<Lamp> outList)
+        {
+            outList.Clear();
+            float cs = C * SimTerrain.Cell;
+            int x0 = Mathf.Max(0, (int)((p.x - r) / cs)), x1 = Mathf.Min(cw - 1, (int)((p.x + r) / cs));
+            int y0 = Mathf.Max(0, (int)((p.z - r) / cs)), y1 = Mathf.Min(ch - 1, (int)((p.z + r) / cs));
+            for (int cy = y0; cy <= y1; cy++)
+            for (int cx = x0; cx <= x1; cx++)
+            {
+                var l = lamps[cy * cw + cx];
+                if (l == null) continue;
+                for (int k = 0; k < l.Count; k++)
+                {
+                    float dx = l[k].P.x - p.x, dz = l[k].P.z - p.z;
+                    if (dx * dx + dz * dz < r * r) outList.Add(l[k]);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 창유리 색: 밤에 불이 켜질 창이면 알파를 166 으로 올려 표시한다(셰이더 lampK, 0.58 넘으면 켜짐).
+        /// 켜진 아래층 창은 바깥으로 노란 빛을 흘린다.
+        /// </summary>
+        Color32 WinGlass(Color32 glass, Vector3 c, Vector3 n, float yMid, float g, int seed)
+        {
+            if (Hash(Mathf.FloorToInt(c.x * 2.3f) * 31 + Mathf.FloorToInt(c.z * 2.3f) * 17 + seed, Mathf.FloorToInt(yMid * 3f) + 77) < 0.45f) return glass;
+            glass.a = 166;
+            if (yMid - g < 3.0f) AddLamp(new Vector3(c.x, yMid + 0.1f, c.z) + n * 1.1f, new Vector3(1f, 0.56f, 0.22f) * 1.7f, 6.5f);
+            return glass;
+        }
+
         public TerrainView(SimTerrain terrain, Transform parent, Material material, bool snow = false)
         {
             Snow = snow;
             t = terrain;
             parentT = parent; groundMat = material;
             cw = (t.W + C - 1) / C; ch = (t.H + C - 1) / C;
+            lamps = new List<Lamp>[cw * ch];
             meshes = new Mesh[cw * ch];
             chunkVersion = new int[cw * ch];
             for (int cy = 0; cy < ch; cy++)
@@ -1724,6 +1767,23 @@ namespace Supplyline.View
                     TagWood(wv, bottom, Vector3.zero);
                 }
 
+                // 등불: 몇 칸 걸러 옹벽 말뚝 높이에 쇠 걸쇠로 매단 석유 등. 밤엔 유리가 노랗게 빛나고 둘레 흙벽과 깔판을 비춘다.
+                if (wallH > 0.8f && Hash(hs, 61) < 0.11f)
+                {
+                    float lu = s * (0.30f + 0.40f * Hash(hs, 63));
+                    var lp = At(lu, bottom + Mathf.Min(wallH * 0.70f, 1.25f)) - outward * 0.17f;
+                    Color32 iron = new Color(0.10f, 0.10f, 0.10f).linear, lglass = new Color(0.55f, 0.42f, 0.22f).linear;
+                    lglass.a = 166;   // 늘 켜진 등불(셰이더 lampK)
+                    mb.Box(lp + Vector3.up * 0.26f + outward * 0.08f, right, outward, 0.014f, 0.10f, 0.02f, iron);   // 걸쇠
+                    mb.Box(lp, right, outward, 0.09f, 0.09f, 0.03f, iron);                                           // 바닥 판
+                    mb.Box(lp + Vector3.up * 0.03f, right, outward, 0.07f, 0.07f, 0.16f, lglass);                   // 유리 갓
+                    for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)                         // 모서리 쇠살
+                        mb.Box(lp + right * (0.072f * sx) + outward * (0.072f * sz) + Vector3.up * 0.03f, right, outward, 0.010f, 0.010f, 0.16f, iron);
+                    mb.Box(lp + Vector3.up * 0.19f, right, outward, 0.095f, 0.095f, 0.035f, iron);                  // 뚜껑
+                    mb.Box(lp + Vector3.up * 0.225f, right, outward, 0.014f, 0.014f, 0.06f, iron);                  // 고리
+                    AddLamp(lp + Vector3.up * 0.12f - outward * 0.30f, new Vector3(1f, 0.50f, 0.18f) * 2.4f, 7.5f, lp + Vector3.up * 0.11f);
+                }
+
                 // 모래주머니 흉벽: 세 단, 벽돌처럼 반 개씩 엇갈림, 위 단일수록 뒤로 물러나 비탈을 이룬다.
                 const float bagL = 0.66f;
                 float y = top - 0.03f;
@@ -2516,7 +2576,7 @@ namespace Supplyline.View
                         mb.Tube(P(al, -af - 0.16f, yt + 0.52f), P(al, -abR, yt + 0.52f), 0.08f, 0.08f, 6, ridgeC, ridgeC, true);
                         var wc = P(al, -af, 0);
                         WallRect(wc, ax, fo, 0.50f, yb + 0.18f, yt - 0.10f, 0.02f, frame);
-                        WallRect(wc, ax, fo, 0.40f, yb + 0.26f, yt - 0.18f, 0.04f, glass);
+                        WallRect(wc, ax, fo, 0.40f, yb + 0.26f, yt - 0.18f, 0.04f, WinGlass(glass, wc, fo, (yb + yt) * 0.5f, 0f, (int)hs));
                         WallRect(wc, ax, fo, 0.03f, yb + 0.26f, yt - 0.18f, 0.05f, frame);
                         WallRect(wc, ax, fo, 0.40f, (yb + yt) * 0.5f + 0.02f, (yb + yt) * 0.5f + 0.07f, 0.05f, frame);
                     }
@@ -2888,7 +2948,7 @@ namespace Supplyline.View
                         continue;
                     }
                     WallRect(c, dir, n, 0.55f, y0 - 0.1f, y1 + 0.1f, 0.04f, frame);
-                    WallRect(c, dir, n, 0.45f, y0, y1, 0.06f, glass);
+                    WallRect(c, dir, n, 0.45f, y0, y1, 0.06f, WinGlass(glass, c, n, (y0 + y1) * 0.5f, g, seed));
                     // 창살 십자
                     WallRect(c, dir, n, 0.04f, y0, y1, 0.07f, frame);
                     WallRect(c + Vector3.up * 0f, dir, n, 0.45f, (y0 + y1) * 0.5f - 0.03f, (y0 + y1) * 0.5f + 0.03f, 0.07f, frame);
@@ -2957,7 +3017,7 @@ namespace Supplyline.View
                 }
                 else
                 {
-                    WallRect(mid, dir, n, 0.46f, y0, y1, 0.06f, glass);
+                    WallRect(mid, dir, n, 0.46f, y0, y1, 0.06f, WinGlass(glass, mid, n, (y0 + y1) * 0.5f, g, seed));
                     if (shutters)
                     {
                         // 덧문 한 쌍(가끔 한 짝이 떨어져 나갔다), 가운데 이음 줄
@@ -3017,6 +3077,8 @@ namespace Supplyline.View
         void Build(int cx, int cy)
         {
             chunkVersion[cy * cw + cx]++;
+            curChunk = cy * cw + cx;
+            if (lamps[curChunk] == null) lamps[curChunk] = new List<Lamp>(); else lamps[curChunk].Clear();
             int x0 = cx * C, y0 = cy * C;
             int nx = Mathf.Min(C, t.W - x0), ny = Mathf.Min(C, t.H - y0);
             int hw = C + 3;

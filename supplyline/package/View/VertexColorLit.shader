@@ -64,13 +64,13 @@ Shader "Supplyline/VertexColorLit"
         // 풀 포기: UV1.x 가 -1 인 꼭짓점. UV0.xyz = 다발의 뿌리(월드), UV1.y = 뿌리에서 잎끝까지 높이(m, 뿌리는 0).
         // 바람(느린 큰 물결 + 지나가는 돌풍)에 흔들리고, 풀을 심은 둘레(_SlGrass.xz, 반지름 w)의 가장자리에서는
         // 땅으로 줄어들어 경계가 보이지 않는다.
-        // 번쩍이는 빛 8개(FxView 가 정한다): 폭발·총구 섬광·불이 주변을 잠깐 물들인다. Pos.w = 닿는 거리, Col.rgb = 세기를 곱한 색.
-        float4 _SlFlashPos[8];
-        float4 _SlFlashCol[8];
+        // 번쩍이는 빛 16개(FxView 가 정한다): 폭발·총구 섬광·불이 주변을 잠깐 물들인다. Pos.w = 닿는 거리, Col.rgb = 세기를 곱한 색.
+        float4 _SlFlashPos[16];
+        float4 _SlFlashCol[16];
         float3 SlFlashLight(float3 p, float3 n)
         {
             float3 acc = 0;
-            [unroll] for (int k = 0; k < 8; k++)
+            [unroll] for (int k = 0; k < 16; k++)
             {
                 float3 d = _SlFlashPos[k].xyz - p;
                 float r = max(_SlFlashPos[k].w, 0.01);
@@ -1174,11 +1174,11 @@ Shader "Supplyline/VertexColorLit"
                     c += float3(1.0, 0.34, 0.06) * glow * 1.8;
                 }
 
-                // 밤: 몇몇 창에 노란 불이 켜져 은은히 일렁인다(블룸이 번지게 HDR 로)
+                // 밤: 몇몇 창과 참호 등불에 노란 불이 켜져 은은히 일렁인다(블룸이 번지게 HDR 로)
                 if (_SlNight > 0.001 && lampK > 0.5)
                 {
                     float2 cell = floor(i.positionWS.xz / 3.0) + floor(i.positionWS.y / 2.6) * 17.0;
-                    float on = step(0.42, SlHash(cell));
+                    float on = step(0.58, i.color.a);   // 켤 창은 TerrainView.WinGlass 가 알파 166 으로 표시한다(그 앞 땅에 빛도 흘린다)
                     float flickW = 0.90 + 0.10 * sin(t * 2.7 + SlHash(cell + 3.1) * 40.0);
                     float3 lampC = lerp(float3(1.00, 0.32, 0.06), float3(1.00, 0.50, 0.16), SlHash(cell + 7.7));
                     c = lerp(c, lampC * 3.0 * flickW, on * _SlNight);

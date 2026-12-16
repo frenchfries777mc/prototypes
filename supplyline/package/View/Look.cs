@@ -181,6 +181,7 @@ namespace Supplyline.View
             }
             Color fog = season == Season.Frost ? FogFrost : season == Season.Fog ? FogMist : FogClear;
             Quaternion rot = SunRot;
+            Vector4 partLit = new Vector4(1f, 1f, 1f, 0f);   // 연기·흙먼지가 받는 바깥 빛
             float night = 0f, bloomI = 1.05f, bloomTh = season == Season.Frost ? 1.45f : bloomThreshold, vigI = 0.30f;
             switch (time)
             {
@@ -194,6 +195,7 @@ namespace Supplyline.View
                     bloomT = new Color(1.00f, 0.78f, 0.56f); vigC = new Color(0.22f, 0.10f, 0.10f); vigI = 0.36f;
                     fog = new Color(fog.r * 0.95f, fog.g * 0.74f, fog.b * 0.66f);
                     night = 0.35f; bloomTh = Mathf.Min(bloomTh, 1.0f); bloomI = 1.15f;
+                    partLit = new Vector4(0.95f, 0.74f, 0.62f, 0f);
                     break;
                 case DayTime.Night:
                     // 밤: 높이 뜬 달의 차고 푸른 빛. 그림자는 옅고, 불·예광탄·조명탄·창문 불빛이 크게 번진다
@@ -205,11 +207,13 @@ namespace Supplyline.View
                     bloomT = new Color(1.00f, 0.80f, 0.60f); vigC = new Color(0.02f, 0.03f, 0.07f); vigI = 0.44f;
                     fog = season == Season.Frost ? new Color(0.16f, 0.19f, 0.26f) : new Color(0.08f, 0.10f, 0.16f);
                     night = 1f; bloomTh = 0.85f; bloomI = 1.45f;
+                    partLit = season == Season.Rain || season == Season.Fog ? new Vector4(0.20f, 0.24f, 0.33f, 0f) : new Vector4(0.26f, 0.31f, 0.44f, 0f);   // 달빛만 받는 연기
                     break;
             }
             sun.transform.rotation = rot;
             FogColor = fog;
             sun.color = sunC; sun.intensity = sunI; sun.shadowStrength = shadow;
+            Shader.SetGlobalVector("_SlPartLit", partLit);
             Shader.SetGlobalFloat("_SlNight", night);   // 밤엔 창문 몇 곳에 불이 켜진다
             Shader.SetGlobalVector("_SlSky", sky);
             Shader.SetGlobalVector("_SlGround", ground);
