@@ -10,15 +10,28 @@ namespace Supplyline.EditorTools
     sealed class ArtImport : AssetPostprocessor
     {
         static bool Ours(string path) { return path.Replace('\\', '/').Contains("/Resources/FFTTArt/"); }
+        static bool IsProp(string path) { return path.Replace('\\', '/').Contains("/FFTTArt/Props/"); }
         static bool IsAnim(string path) { return path.Replace('\\', '/').Contains("/FFTTArt/Anim/"); }
 
         // 설정을 바꾸면 이 숫자를 올려 다시 가져오게 한다
-        public override uint GetVersion() { return 4; }
+        public override uint GetVersion() { return 5; }
 
         void OnPreprocessModel()
         {
             if (!Ours(assetPath)) return;
             var mi = (ModelImporter)assetImporter;
+            if (IsProp(assetPath))
+            {
+                // 소품(총·상자 등): 뼈대·동작 없이 메시만. 재질은 게임이 만든다
+                mi.animationType = ModelImporterAnimationType.None;
+                mi.importAnimation = false;
+                mi.importBlendShapes = false;
+                mi.importCameras = false;
+                mi.importLights = false;
+                mi.materialImportMode = ModelImporterMaterialImportMode.None;
+                mi.isReadable = false;
+                return;
+            }
             mi.animationType = ModelImporterAnimationType.Human;
             mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             mi.importAnimation = IsAnim(assetPath);
@@ -64,6 +77,7 @@ namespace Supplyline.EditorTools
                 ti.wrapMode = TextureWrapMode.Repeat;
                 ti.filterMode = FilterMode.Trilinear;
             }
+            if (assetPath.Contains("_mask")) ti.sRGBTexture = false;   // 쇠·매끄러움 지도는 색이 아니라 값
             if (assetPath.Contains("_normal"))
             {
                 ti.textureType = TextureImporterType.NormalMap;

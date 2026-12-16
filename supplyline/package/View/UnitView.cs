@@ -1902,6 +1902,7 @@ namespace Supplyline.View
 
         /// <summary>진짜 3D 병사(있으면). UnitView 가 코드로 그리던 몸 대신 모델을 세우고, 소총·표시만 여기서 덧그린다.</summary>
         public ModelSoldiers Models;
+        public PropModels Props;   // 진짜 3D 소총 등(없으면 코드로 그린 총)
 
         bool ModelBody(Unit u, int i, Vector3 p, Vector3 r, Vector3 f, bool moving, float time)
         {
@@ -1936,7 +1937,32 @@ namespace Supplyline.View
             {
                 bool mg = u.Role == Role.Mg;
                 float len = (mg ? 1.25f : 1.0f) * k;
-                if (u.Prone)
+                if (!mg && Props != null && Props.Ready)
+                {
+                    // 진짜 소총 모델(모신나강 모양). 몸 모델이 2.1 m 라 총도 같은 비율로 키운다
+                    const float rl = 1.44f;
+                    float grip = 0.36f * rl / PropModels.RifleLength;   // 개머리 끝에서 손목(방아쇠 뒤)까지
+                    if (u.Prone)
+                    {
+                        var butt = head + r * 0.14f * k - f * 0.22f * k;
+                        butt.y = Mathf.Max(p.y + 0.14f, head.y - 0.06f);
+                        Props.Rifle(butt, f, Vector3.up, rl);
+                    }
+                    else if (aiming && !moving)
+                    {
+                        var dir = (f + Vector3.down * 0.04f).normalized;
+                        float kick = sim.Time - u.LastFired < 0.12f ? 0.07f * k : 0f;
+                        Props.Rifle(rh - dir * (grip + kick), dir, Vector3.up, rl);
+                    }
+                    else
+                    {
+                        // 등에 비스듬히 멘 총: 오른쪽 어깨 위로 총구, 가늠쇠는 등 바깥쪽
+                        var dir = (Vector3.up * 0.85f + r * 0.45f - f * 0.12f).normalized;
+                        var back = chest - f * 0.19f * k;
+                        Props.Rifle(back - dir * rl * 0.5f, dir, -f, rl);
+                    }
+                }
+                else if (u.Prone)
                 {
                     // 엎드려 머리 옆으로 총을 앞으로 내민다
                     var butt = head + r * 0.14f * k - f * 0.25f * k;
@@ -1975,6 +2001,7 @@ namespace Supplyline.View
             float near = Mathf.Max(60f, Zoom * 3f);   // 이 거리 안의 병사만 관절 있는 몸으로 그린다
             float modelNear = Mathf.Max(45f, Zoom * 1.6f);   // 이 거리 안은 진짜 3D 모델(자리가 남는 만큼)
             if (Models != null && !far) Models.Begin();
+            if (Props != null) Props.Begin();
             for (int i = 0; i < sim.Units.Length; i++)
             {
                 FlushTag();
@@ -2042,6 +2069,7 @@ namespace Supplyline.View
             FlushTag();
             if (Models != null && !far) Models.End();
             else if (Models != null && far) { Models.Begin(); Models.End(); }   // 멀리 보면 모델은 모두 숨긴다
+            if (Props != null) Props.End();
             // 불꽃과 연기는 FxView 의 입자가 그린다.
 
             // 거점: 깃대와 깃발(점령 진행도만큼 오르내린다), 천막, 모래주머니, 쌓인 보급 상자

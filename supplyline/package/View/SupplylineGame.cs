@@ -42,6 +42,8 @@ namespace Supplyline.View
         uint seed;
         DayTime dayTime;
 
+        PropModels props;
+
         void OnDestroy()
         {
             if (unitView != null && unitView.Models != null) unitView.Models.Dispose();
@@ -83,6 +85,8 @@ namespace Supplyline.View
             terrainView = new TerrainView(sim.Terrain, world.transform, lit, sim.Season == Season.Frost);
             unitView = new UnitView(sim, terrainView, world.transform, units);
             unitView.Models = new ModelSoldiers(world.transform);   // 진짜 3D 병사(에셋이 없으면 코드 몸 그대로)
+            if (props == null) props = new PropModels();   // 진짜 3D 소총(한 번만 불러온다)
+            unitView.Props = props;
             fxView = new FxView(terrainView, world.transform, fx, particles);
             fxView.Contacts = unitView.Contacts;
             fxView.Movers = unitView.Movers;
