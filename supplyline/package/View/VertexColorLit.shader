@@ -174,6 +174,39 @@ Shader "Supplyline/VertexColorLit"
             return lerp(grass * 0.5, soil, m);
         }
 
+        // 잎뭉치: 칸마다 흩어 놓은 점까지의 가장 가까운 거리로 만든 둥근 덩이 무늬(1 = 덩이 한가운데)
+        float SlLeafCells(float2 p)
+        {
+            float2 i = floor(p), f = frac(p);
+            float best = 9.0;
+            for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++)
+            {
+                float2 d = float2(x, y);
+                float2 o = float2(SlHash(i + d), SlHash(i + d + 17.7)) * 0.8 + 0.1;
+                best = min(best, length(d + o - f));
+            }
+            return 1.0 - saturate(best * 1.35);
+        }
+
+        float SlLeafPat(float3 ws)
+        {
+            return SlLeafCells(float2(ws.x + ws.y * 0.7, ws.z - ws.y * 0.6) * 1.6);
+        }
+
+        // 잎 달린 부분인가: 나무 흔들림 표시(-2)이면서 잎 떨림 값이 있는 꼭짓점
+        bool SlIsLeaf(float4 uv1) { return uv1.x < -1.5 && uv1.x > -2.5 && uv1.z > 0.001; }
+
+        // 잎 덩어리 가장자리(카메라를 비스듬히 보는 면)를 잎뭉치 모양으로 뜯어내 매끈한 공 윤곽을 없앤다
+        void SlLeafClip(float3 ws, float3 n, float4 uv1)
+        {
+            if (SlIsLeaf(uv1))
+            {
+                float ndv = abs(dot(normalize(n), normalize(_WorldSpaceCameraPos - ws)));
+                clip(SlLeafPat(ws) * 1.0 + 0.25 - (1.0 - ndv) * 1.25);
+            }
+        }
+
         // 땅 겹 섞기. 돌려주는 값: 바탕색. m = 맨흙 정도(경계 포함).
         float3 SlGround(float2 uv, float3 veg, float3 bare, float bareW, float wet, out float m)
         {
@@ -289,6 +322,7 @@ Shader "Supplyline/VertexColorLit"
 
             half4 frag(Varyings i) : SV_Target
             {
+                SlLeafClip(i.positionWS, i.normalWS, i.layer);
                 float3 n = normalize(i.normalWS);
                 float water = saturate(1.0 - i.color.a);
                 float2 uv = i.positionWS.xz;
@@ -349,6 +383,18 @@ Shader "Supplyline/VertexColorLit"
                 {
                     albedo = SlWall(i.bare.xyz, i.color.rgb);
                 }
+                else if (SlIsLeaf(i.layer))
+                {
+                    // 잎: 잎뭉치마다 볼록하게 빛을 받고 뭉치 사이 틈은 어둡다. 아래쪽 안쪽 잎은 그늘진다.
+                    float lp = SlLeafPat(i.positionWS);
+                    float lp2 = SlLeafCells(float2(i.positionWS.x - i.positionWS.y * 0.5, i.positionWS.z + i.positionWS.y * 0.8) * 3.7 + 9.0);
+                    albedo = i.color.rgb * (0.70 + 0.34 * lp + 0.12 * lp2);
+                    float hue = SlNoise(i.positionWS.xz * 0.35 + i.positionWS.y * 0.2);
+                    albedo *= lerp(float3(0.92, 1.04, 0.90), float3(1.06, 0.98, 1.08), hue);
+                    float3 jn = float3(SlNoise(i.positionWS.xz * 2.1 + i.positionWS.y) - 0.5, 0.0, SlNoise(i.positionWS.zx * 2.1 - i.positionWS.y + 7.0) - 0.5);
+                    n = normalize(n + jn * 1.1 + float3(0, 0.25, 0) * lp);
+                    ao = lerp(0.70, 1.0, smoothstep(0.15, 0.9, lp));
+                }
                 else
                 {
                     albedo = i.color.rgb;
@@ -377,6 +423,8 @@ Shader "Supplyline/VertexColorLit"
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light l = GetMainLight(shadowCoord);
                 half ndl = saturate(dot(n, l.direction));
+                float leafK = SlIsLeaf(i.layer) ? 1.0 : 0.0;
+                ndl = lerp(ndl, saturate((dot(n, l.direction) + 0.45) / 1.45), leafK);   // 잎은 빛이 스며 부드럽게 감싼다
                 float cloud = 1.0 - 0.45 * SlCloud(uv);
                 half sh = l.shadowAttenuation * cloud;
                 half3 direct = l.color * ndl * sh * lerp(1.0, ao, 0.5);
@@ -385,6 +433,9 @@ Shader "Supplyline/VertexColorLit"
                 if (dot(ambient, ambient) < 1e-4) ambient = half3(0.30, 0.31, 0.34);   // Look 이 아직 값을 넣지 않았을 때
                 half3 c = albedo * (direct + ambient * ao);
                 c += albedo * SlFlashLight(i.positionWS, n);
+                // 잎 가장자리에 비치는 햇빛(역광 투과)
+                float3 vv = normalize(_WorldSpaceCameraPos - i.positionWS);
+                c += leafK * albedo * l.color * pow(1.0 - saturate(dot(n, vv)), 2.5) * 0.45 * sh * float3(1.05, 1.15, 0.70);
 
                 // 물과 젖은 흙의 반짝임
                 float3 v = normalize(_WorldSpaceCameraPos - i.positionWS);
@@ -394,7 +445,7 @@ Shader "Supplyline/VertexColorLit"
                 c += wet * m * l.color * pow(nh, 24.0) * 0.25 * sh;
                 // 물에 비친 하늘
                 float fres = pow(1.0 - saturate(dot(n, v)), 4.0);
-                c = lerp(c, _SlSky.rgb * 2.2, wk * (0.10 + 0.5 * fres));
+                c = lerp(c, _SlSky.rgb * 1.5, wk * (0.08 + 0.35 * fres));
                 // 물웅덩이: 하늘이 비치고 해가 반짝인다
                 c += pk * l.color * pow(nh, 180.0) * 0.9 * sh;
                 c = lerp(c, _SlSky.rgb * 1.5, smoothstep(0.2, 0.6, pk) * (0.26 + 0.5 * fres));
@@ -465,16 +516,30 @@ Shader "Supplyline/VertexColorLit"
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
                 float4 uv0 : TEXCOORD0;
                 float4 uv1 : TEXCOORD1;
             };
-
-            float4 vert(Attributes i) : SV_POSITION
+            struct Varyings
             {
-                return TransformWorldToHClip(SlGrassVert(TransformObjectToWorld(i.positionOS.xyz), i.uv0, i.uv1));
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                float4 layer : TEXCOORD2;
+            };
+
+            Varyings vert(Attributes i)
+            {
+                Varyings o;
+                float3 ws = SlGrassVert(TransformObjectToWorld(i.positionOS.xyz), i.uv0, i.uv1);
+                o.positionCS = TransformWorldToHClip(ws);
+                o.positionWS = ws;
+                o.normalWS = TransformObjectToWorldNormal(i.normalOS);
+                o.layer = i.uv1;
+                return o;
             }
 
-            half4 frag() : SV_Target { return 0; }
+            half4 frag(Varyings i) : SV_Target { SlLeafClip(i.positionWS, i.normalWS, i.layer); return 0; }
             ENDHLSL
         }
 
@@ -498,17 +563,22 @@ Shader "Supplyline/VertexColorLit"
             {
                 float4 positionCS : SV_POSITION;
                 float3 normalWS : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
+                float4 layer : TEXCOORD2;
             };
 
             Varyings vert(Attributes i)
             {
                 Varyings o;
-                o.positionCS = TransformWorldToHClip(SlGrassVert(TransformObjectToWorld(i.positionOS.xyz), i.uv0, i.uv1));
+                float3 ws = SlGrassVert(TransformObjectToWorld(i.positionOS.xyz), i.uv0, i.uv1);
+                o.positionCS = TransformWorldToHClip(ws);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
+                o.positionWS = ws;
+                o.layer = i.uv1;
                 return o;
             }
 
-            half4 frag(Varyings i) : SV_Target { return half4(normalize(i.normalWS), 0); }
+            half4 frag(Varyings i) : SV_Target { SlLeafClip(i.positionWS, i.normalWS, i.layer); return half4(normalize(i.normalWS), 0); }
             ENDHLSL
         }
     }
