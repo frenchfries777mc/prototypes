@@ -751,12 +751,15 @@ Shader "Supplyline/VertexColorLit"
                 if (_SlRain > 0.001)
                 {
                     float rr = SlRainRings(uv, t) * saturate(pk * 1.5 + wk) * _SlRain;
-                    c += rr * (_SlSky.rgb * 1.6 + 0.06);
+                    c += rr * (_SlSky.rgb * 1.6 + 0.06 * saturate(dot(_SlSky.rgb, float3(0.333, 0.333, 0.334)) / 0.24));
                     c *= 1.0 - objK * _SlRain * 0.12;
                     c += objK * _SlSky.rgb * pow(nh, 30.0) * 1.2 * _SlRain + objK * _SlSky.rgb * rimF * 0.8 * _SlRain;
                 }
                 // 흙탕물 웅덩이: 비스듬히 볼수록 흐린 낮 하늘이 밝게 비치고, 가운데는 누런 흙탕물이 비친다
                 float3 skyRefl = lerp(float3(0.15, 0.13, 0.10), float3(0.50, 0.51, 0.52), saturate(0.30 + 0.70 * fres));
+                // 밤·해 질 녘엔 하늘이 어두운 만큼 웅덩이도 어둡게 비치고, 밤엔 푸른 달빛 하늘이 비친다(웅덩이만 하얗게 뜨지 않게)
+                float skyLv = saturate(dot(_SlSky.rgb, float3(0.333, 0.333, 0.334)) / 0.24);
+                skyRefl = lerp(skyRefl * skyLv, _SlSky.rgb * 1.7 + 0.01, _SlNight * 0.6);
                 c = lerp(c, skyRefl, smoothstep(0.2, 0.6, pk) * 0.70);
                 // 불타는 땅: 숯 덩이 사이 틈과 알갱이가 주황빛으로 일렁인다
                 if (burn > 0.001)

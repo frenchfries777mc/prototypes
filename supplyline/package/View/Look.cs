@@ -198,10 +198,10 @@ namespace Supplyline.View
                 case DayTime.Night:
                     // 밤: 높이 뜬 달의 차고 푸른 빛. 그림자는 옅고, 불·예광탄·조명탄·창문 불빛이 크게 번진다
                     rot = Quaternion.Euler(55f, 150f, 0f);
-                    sunC = new Color(0.58f, 0.72f, 1.00f); sunI = season == Season.Rain || season == Season.Fog ? 0.24f : 0.34f; shadow = 0.55f;
-                    sky = new Vector4(0.035f, 0.050f, 0.100f, 0f); ground = new Vector4(0.015f, 0.016f, 0.024f, 0f);
-                    tint = new Vector4(0.90f, 0.98f, 1.14f, 0f); filter = new Color(0.72f, 0.86f, 1.15f);
-                    sat = -24f; contrast += 8f; exposure += 0.35f;
+                    sunC = new Color(0.60f, 0.74f, 1.00f); sunI = season == Season.Rain || season == Season.Fog ? 0.42f : 0.60f; shadow = 0.55f;   // 달빛: 형태가 읽힐 만큼은 밝게
+                    sky = new Vector4(0.065f, 0.090f, 0.165f, 0f); ground = new Vector4(0.025f, 0.028f, 0.042f, 0f);
+                    tint = new Vector4(0.92f, 0.99f, 1.12f, 0f); filter = new Color(0.80f, 0.92f, 1.12f);   // 풀빛이 까맣게 죽지 않을 만큼만 푸르게
+                    sat = -18f; contrast += 8f; exposure += 0.45f;
                     bloomT = new Color(1.00f, 0.80f, 0.60f); vigC = new Color(0.02f, 0.03f, 0.07f); vigI = 0.44f;
                     fog = season == Season.Frost ? new Color(0.16f, 0.19f, 0.26f) : new Color(0.08f, 0.10f, 0.16f);
                     night = 1f; bloomTh = 0.85f; bloomI = 1.45f;
