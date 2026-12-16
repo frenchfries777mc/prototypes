@@ -964,14 +964,16 @@ namespace Supplyline.View
                 }
                 return;
             }
-            if (!rect)
+            if (!rect || ruined)
             {
-                // 모양이 반듯하지 않으면(포격에 일부 무너진 집): 칸마다 높이가 다른 부서진 벽,
-                // 일부만 남은 지붕, 무너진 안쪽에는 그을린 바닥과 돌무더기·타다 남은 들보.
-                Color32 wl = wall.linear, rf = Tone(new Color(0.55f, 0.50f, 0.44f), 0.9f).linear;
-                Color32 floorC = new Color(0.22f, 0.19f, 0.17f).linear, beam = new Color(0.14f, 0.11f, 0.09f).linear;
-                Color stone = Tone(wall, 0.72f);
-                const float th = 0.16f;
+                // 모양이 반듯하지 않거나 옆 칸이 무너졌으면(포격 맞은 집): 칸마다 들쭉날쭉 부서진 두꺼운 벽(창 구멍과 그을음),
+                // 일부만 남은 지붕, 무너진 안쪽에는 잔해 둔덕·벽 덩어리·기와 조각·그을린 들보.
+                Color32 rf = Tone(new Color(0.55f, 0.50f, 0.44f), 0.9f).linear;
+                Color32 hole = new Color(0.05f, 0.045f, 0.04f).linear, soot = Tone(wall, 0.45f).linear;
+                Color wallSide = Tone(wall, 0.80f);
+                const float th = 0.18f;
+                ruinCells.Clear();
+                foreach (int i in comp) ruinCells.Add(i);
                 foreach (int i in comp)
                 {
                     int gx = i % t.W, gy = i / t.W;
@@ -983,25 +985,33 @@ namespace Supplyline.View
                         Vector3 a = new Vector3(bx, tp, bz), b = new Vector3(bx + s, tp, bz), c = new Vector3(bx + s, tp, bz + s), d = new Vector3(bx, tp, bz + s);
                         mb.Quad(a, d, c, b, Vector3.up, rf);
                     }
-                    else
+                    else RubbleCell(gx, gy, gMin + 0.05f, false, wall);
+                    // 바깥 벽: 칸마다 네 토막, 토막마다 높이가 다르다(모서리 쪽이 더 남는다)
+                    for (int side = 0; side < 4; side++)
                     {
-                        float fy = gMin + 0.12f;
-                        mb.Quad(new Vector3(bx, fy, bz), new Vector3(bx, fy, bz + s), new Vector3(bx + s, fy, bz + s), new Vector3(bx + s, fy, bz), Vector3.up, floorC);
-                        float r2 = Hash(gx + 31, gy * 3 + 11);
-                        mb.Blob(new Vector3(bx + s * (0.3f + 0.4f * r2), fy, bz + s * (0.7f - 0.4f * hh)), new Vector3(0.8f + r2 * 0.5f, 0.35f + hh * 0.4f, 0.7f), 7, 3, stone, stone * 0.55f, gx * 7 + gy * 13, 0.35f);
-                        if (r2 > 0.55f)
+                        int nx = gx + (side == 0 ? 0 : side == 1 ? 1 : side == 2 ? 0 : -1), ny = gy + (side == 0 ? -1 : side == 1 ? 0 : side == 2 ? 1 : 0);
+                        if (IsBuilding(nx, ny)) continue;
+                        bool alongX = side == 0 || side == 2;
+                        Vector3 nrm = side == 0 ? Vector3.back : side == 1 ? Vector3.right : side == 2 ? Vector3.forward : Vector3.left;
+                        var dir = alongX ? Vector3.right : Vector3.forward;
+                        float edge = side == 0 ? bz : side == 1 ? bx + s : side == 2 ? bz + s : bx;
+                        for (int k = 0; k < 4; k++)
                         {
-                            var dir = new Vector3(Mathf.Cos(r2 * 9f), 0, Mathf.Sin(r2 * 9f));
-                            mb.Tube(new Vector3(bx + s * 0.2f, fy + 0.1f, bz + s * 0.3f), new Vector3(bx + s * 0.2f, fy + 0.1f, bz + s * 0.3f) + dir * 2.2f + Vector3.up * 1.1f, 0.12f, 0.12f, 5, beam, beam, true);
+                            float hk = Hash(gx * 17 + side * 5 + k, gy * 13 + 3);
+                            float keep = roofed ? 1f : 0.30f + 0.70f * Mathf.Sqrt(hk) * (k == 0 || k == 3 ? 1.15f : 0.85f);
+                            float wtp = Mathf.Lerp(gMin + 0.3f, tp, Mathf.Clamp01(keep));
+                            float u = (k + 0.5f) * s * 0.25f;
+                            var outer = alongX ? new Vector3(bx + u, 0, edge) : new Vector3(edge, 0, bz + u);
+                            var c = outer - nrm * th + Vector3.up * b0;
+                            mb.BevelBox(c, dir, nrm, s * 0.125f + 0.005f, th, wtp - b0, 0.02f, wallSide.linear, wall.linear);
+                            // 창 구멍과 그 위 그을음
+                            if ((k == 1 || k == 2) && wtp > gMin + 2.3f)
+                            {
+                                WallRect(outer, dir, nrm, s * 0.125f - 0.06f, gMin + 1.0f, Mathf.Min(gMin + 2.1f, wtp - 0.15f), 0.01f, hole);
+                                if (wtp > gMin + 2.6f) WallRect(outer, dir, nrm, s * 0.125f - 0.02f, gMin + 2.1f, Mathf.Min(gMin + 2.6f, wtp - 0.05f), 0.008f, soot);
+                            }
                         }
                     }
-                    // 바깥 벽: 두께가 있는 부서진 벽, 위쪽 끝은 칸마다 들쭉날쭉
-                    float wtp = roofed ? tp : tp - 0.5f * Hash(gx * 11, gy * 7);
-                    float wh = wtp - b0;
-                    if (!IsBuilding(gx, gy - 1)) mb.Box(new Vector3(bx + s * 0.5f, b0, bz + th), Vector3.right, Vector3.forward, s * 0.5f, th, wh, wl);
-                    if (!IsBuilding(gx + 1, gy)) mb.Box(new Vector3(bx + s - th, b0, bz + s * 0.5f), Vector3.right, Vector3.forward, th, s * 0.5f, wh, wl);
-                    if (!IsBuilding(gx, gy + 1)) mb.Box(new Vector3(bx + s * 0.5f, b0, bz + s - th), Vector3.right, Vector3.forward, s * 0.5f, th, wh, wl);
-                    if (!IsBuilding(gx - 1, gy)) mb.Box(new Vector3(bx + th, b0, bz + s * 0.5f), Vector3.right, Vector3.forward, th, s * 0.5f, wh, wl);
                 }
                 return;
             }
@@ -1195,6 +1205,105 @@ namespace Supplyline.View
                     mb.Tube(q + new Vector3(lx * 0.55f, 0, lz * 0.55f), q + new Vector3(lx * 0.5f, 0.9f, lz * 0.5f), 0.05f, 0.05f, 4, leg, leg, false);
                 mb.Tube(q + Vector3.up * 0.9f, q + Vector3.up * 2.1f, 0.78f, 0.78f, 12, tank, Tone(new Color(0.46f, 0.40f, 0.33f), 1.15f).linear, true);
                 mb.Tube(q + Vector3.up * 2.1f, q + Vector3.up * 2.35f, 0.80f, 0.10f, 12, Tone(new Color(0.46f, 0.40f, 0.33f), 1.2f).linear, tank, true);
+            }
+        }
+
+        readonly HashSet<int> ruinCells = new HashSet<int>();
+        bool RubbleAt(int x, int y) => x >= 0 && y >= 0 && x < t.W && y < t.H && (t.Material[y * t.W + x] == (byte)Mat.Rubble || ruinCells.Contains(y * t.W + x));
+
+        /// <summary>잔해 더미 높이(m). 칸 가운데 값(잔해 1, 아니면 0)을 이어 보간해 옆 칸 더미와 매끈하게 이어진다.</summary>
+        float RubbleH(float x, float z)
+        {
+            float s = SimTerrain.Cell;
+            float fx = x / s - 0.5f, fz = z / s - 0.5f;
+            int ix = Mathf.FloorToInt(fx), iz = Mathf.FloorToInt(fz);
+            float tx = fx - ix, tz = fz - iz;
+            tx = tx * tx * (3f - 2f * tx); tz = tz * tz * (3f - 2f * tz);
+            float d = Mathf.Lerp(Mathf.Lerp(RubbleAt(ix, iz) ? 1f : 0f, RubbleAt(ix + 1, iz) ? 1f : 0f, tx),
+                                 Mathf.Lerp(RubbleAt(ix, iz + 1) ? 1f : 0f, RubbleAt(ix + 1, iz + 1) ? 1f : 0f, tx), tz);
+            float n = Mathf.PerlinNoise(x * 0.55f + 11.3f, z * 0.55f + 4.1f) * 0.7f + Mathf.PerlinNoise(x * 1.7f, z * 1.7f) * 0.3f;
+            return Mathf.Max(0f, d * d * (0.45f + 1.30f * n) - 0.04f);
+        }
+
+        /// <summary>
+        /// 무너진 집 한 칸: 이어진 잔해 둔덕(회칠 가루, 돌, 벽돌 얼룩), 그 위에 흩어진 벽 덩어리·벽돌·기와 조각,
+        /// 삐죽 튀어나온 그을린 들보, 잔해 가장자리에 남은 들쭉날쭉한 벽 밑동.
+        /// </summary>
+        void RubbleCell(int gx, int gy, float g, bool stubs = true, Color? wallCol = null)
+        {
+            float s = SimTerrain.Cell, bx = gx * s, bz = gy * s;
+            int seed = gx * 977 + gy * 131;
+            float hw = Hash(gx * 3 + 1, gy * 7 + 5);
+            Color plaster = wallCol ?? (hw > 0.66f ? new Color(0.86f, 0.80f, 0.67f) : hw > 0.33f ? new Color(0.88f, 0.85f, 0.78f) : new Color(0.80f, 0.70f, 0.56f));
+            Color dust = Color.Lerp(plaster, new Color(0.42f, 0.39f, 0.35f), 0.55f);
+            Color brickC = new Color(0.66f, 0.36f, 0.25f);
+            // 둔덕
+            mb.Patch(5, 5, (u, v) =>
+            {
+                float x = bx + u * s, z = bz + v * s;
+                return new Vector3(x, g + RubbleH(x, z) - 0.02f, z);
+            }, (u, v, n) =>
+            {
+                float x = bx + u * s, z = bz + v * s;
+                float k = Mathf.PerlinNoise(x * 2.1f + 3f, z * 2.1f + 8f);
+                Color c = Color.Lerp(dust, plaster * 0.92f, k);
+                if (Mathf.PerlinNoise(x * 0.9f + 20f, z * 0.9f) > 0.62f) c = Color.Lerp(c, brickC, 0.55f);
+                float sootK = Mathf.SmoothStep(0f, 1f, (Mathf.PerlinNoise(x * 0.7f + 41f, z * 0.7f + 7f) - 0.58f) * 6f);
+                c = Color.Lerp(c, new Color(0.13f, 0.12f, 0.11f), sootK * 0.7f);
+                return c * (0.72f + 0.22f * n.y);
+            }, Vector3.up);
+            // 덩어리
+            int chunks = 6 + (int)(Hash(seed, 1) * 5f);
+            for (int k = 0; k < chunks; k++)
+            {
+                float h1 = Hash(seed + k * 13, 2), h2 = Hash(seed + k * 7, 3), h3 = Hash(seed + k * 5, 4);
+                float x = bx + 0.15f * s + h1 * 0.7f * s, z = bz + 0.15f * s + h2 * 0.7f * s;
+                float y = g + RubbleH(x, z) - 0.10f;
+                var dir = new Vector3(Mathf.Cos(h3 * 6.28f), 0, Mathf.Sin(h3 * 6.28f));
+                var right = (Quaternion.AngleAxis((h1 - 0.5f) * 40f, dir) * new Vector3(-dir.z, 0, dir.x)).normalized;
+                Color c = h3 > 0.7f ? brickC * (0.85f + 0.3f * h1) : plaster * (0.62f + 0.28f * h2);
+                float sz = 0.16f + 0.30f * h2 * h2;
+                mb.BevelBox(new Vector3(x, y, z), dir, right, sz * 1.3f, sz, sz * (0.7f + h1), 0.03f, (c * 0.8f).linear, c.linear);
+            }
+            // 기와 조각
+            for (int k = 0; k < 5; k++)
+            {
+                float h1 = Hash(seed + k * 17, 21), h2 = Hash(seed + k * 3, 23);
+                if (h1 > 0.6f) continue;
+                float x = bx + h1 * s * 1.5f, z = bz + h2 * s;
+                var dir = new Vector3(Mathf.Cos(h2 * 9f), 0, Mathf.Sin(h2 * 9f));
+                Color tile = new Color(0.60f, 0.33f, 0.24f) * (0.8f + 0.3f * h2);
+                mb.BevelBox(new Vector3(x, g + RubbleH(x, z) - 0.01f, z), dir, new Vector3(-dir.z, 0, dir.x), 0.17f, 0.12f, 0.04f, 0.01f, (tile * 0.8f).linear, tile.linear);
+            }
+            // 그을린 들보
+            float hb = Hash(seed, 31);
+            if (hb > 0.45f)
+            {
+                Color32 beam = new Color(0.17f, 0.13f, 0.10f).linear, beamEnd = new Color(0.30f, 0.23f, 0.16f).linear;
+                var a0 = new Vector3(bx + s * (0.2f + 0.3f * hb), 0, bz + s * (0.8f - 0.5f * hb));
+                a0.y = g + RubbleH(a0.x, a0.z) - 0.1f;
+                var dir = new Vector3(Mathf.Cos(hb * 17f), 0.45f + 0.3f * hb, Mathf.Sin(hb * 17f)).normalized;
+                mb.Tube(a0, a0 + dir * (1.6f + hb * 1.4f), 0.11f, 0.09f, 5, beam, beamEnd, true);
+            }
+            // 가장자리 벽 밑동: 잔해 바깥쪽 변에 들쭉날쭉하게 남는다
+            if (!stubs) return;
+            Color32 wl = (plaster * 0.95f).linear;
+            for (int side = 0; side < 4; side++)
+            {
+                int nx = gx + (side == 0 ? -1 : side == 1 ? 1 : 0), ny = gy + (side == 2 ? -1 : side == 3 ? 1 : 0);
+                if (RubbleAt(nx, ny) || IsBuilding(nx, ny)) continue;
+                if (Hash(seed + side, 41) < 0.35f) continue;
+                bool alongX = side >= 2;
+                float edge = side == 0 ? bx + 0.15f : side == 1 ? bx + s - 0.15f : side == 2 ? bz + 0.15f : bz + s - 0.15f;
+                for (int k = 0; k < 4; k++)
+                {
+                    float hk = Hash(seed + side * 5 + k, 43);
+                    float wh = 0.3f + 2.2f * hk * hk * Hash(seed + side, 47);
+                    if (wh < 0.35f) continue;
+                    float u = (k + 0.5f) * s * 0.25f;
+                    var c = alongX ? new Vector3(bx + u, g - 0.2f, edge) : new Vector3(edge, g - 0.2f, bz + u);
+                    mb.BevelBox(c, alongX ? Vector3.right : Vector3.forward, alongX ? Vector3.forward : Vector3.right, s * 0.125f + 0.01f, 0.13f, wh + 0.2f, 0.03f, wl, wl);
+                }
             }
         }
 
@@ -1547,19 +1656,8 @@ namespace Supplyline.View
                         if (!visited.Contains(i)) BuildHouse(i, cx, cy);
                         break;
                     case Mat.Rubble:
-                    {
-                        // 무너진 벽 조각과 돌무더기
-                        Color stone = new Color(0.66f + 0.10f * r1, 0.61f + 0.08f * r1, 0.53f + 0.08f * r1);
-                        var p = new Vector3(bx + 0.4f + r1 * 1.2f, g, bz + 0.4f + r2 * 1.2f);
-                        mb.Blob(p, new Vector3(0.7f + r2 * 0.6f, 0.35f + r1 * 0.4f, 0.6f + r3 * 0.6f), 6, 3, stone, stone * 0.6f, gx * 13 + gy, 0.35f);
-                        if (r3 > 0.55f)
-                        {
-                            Color32 brick = new Color(0.80f, 0.42f, 0.28f).linear;
-                            var dir = new Vector3(Mathf.Cos(r1 * 6.28f), 0, Mathf.Sin(r1 * 6.28f));
-                            mb.Box(p + new Vector3(r2 - 0.5f, 0, r3 - 0.5f), dir, new Vector3(-dir.z, 0, dir.x), 0.7f + r2 * 0.5f, 0.15f, 0.5f + r1 * 1.4f, brick);
-                        }
+                        RubbleCell(gx, gy, g);
                         break;
-                    }
                     case Mat.Forest:
                     case Mat.Burnt:
                     {
