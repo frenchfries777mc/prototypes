@@ -325,6 +325,116 @@ namespace Supplyline.View
             return Snow ? 0.3f : 1f;
         }
 
+        /// <summary>
+        /// 이 칸에서 가장 가까운 밭 경계. 경계마다 한쪽 칸들만 true 를 돌려 같은 울타리를 두 번 세우지 않는다.
+        /// on = 경계 위 점, dir = 경계 방향, key = 경계 토막마다 다른 씨앗(산울타리·나무 울타리·없음을 정한다).
+        /// </summary>
+        static bool FieldBoundary(float x, float z, float maxD, out Vector3 on, out Vector3 dir, out float key)
+        {
+            const float ca = 0.94604f, sa = 0.32404f;
+            float qx0 = ca * x + sa * z, qy = -sa * x + ca * z;
+            float j = Mathf.Floor(qy / 36f);
+            float off = SlHash(j, 7f) * 48f;
+            float qx = qx0 + off;
+            float i = Mathf.Floor(qx / 48f);
+            float lx = qx - i * 48f, ly = qy - j * 36f;
+            on = dir = Vector3.zero; key = 0f;
+            float bx, by;
+            if (Mathf.Min(lx, 48f - lx) < Mathf.Min(ly, 36f - ly))
+            {
+                // 세로 경계(q.x 가 일정): 경계 왼쪽 칸만 세운다
+                if (lx < 24f || 48f - lx >= maxD) return false;
+                bx = (i + 1f) * 48f - off; by = qy;
+                dir = new Vector3(-sa, 0f, ca);
+                key = SlHash(i + 1.5f, j + 13.3f);
+            }
+            else
+            {
+                // 가로 경계: 위아래 띠가 엇갈려 있어 24m 토막마다 따로 정한다
+                if (ly < 18f || 36f - ly >= maxD) return false;
+                bx = qx0; by = (j + 1f) * 36f;
+                dir = new Vector3(ca, 0f, sa);
+                key = SlHash(Mathf.Floor(qx0 / 24f) + 0.5f, j + 41.7f);
+            }
+            on = new Vector3(ca * bx - sa * by, 0f, sa * bx + ca * by);
+            return true;
+        }
+
+        static readonly Color HayCol = new Color(0.78f, 0.68f, 0.40f);
+
+        // 밭 둘레: 산울타리(덤불이 줄지어 이어지고 가끔 큰 나무), 기둥과 가로대 둘인 목장 울타리, 묵정밭엔 둥근 건초더미
+        void FieldEdgeProps(int gx, int gy)
+        {
+            if (FieldGate(gx + 1, gy + 1) < 0.5f) return;
+            float s = SimTerrain.Cell;
+            float cxw = (gx + 0.5f) * s, czw = (gy + 0.5f) * s;
+            int seed = gx * 131 + gy * 71;
+            if (FieldBoundary(cxw, czw, s * 0.5f * (0.94604f + 0.32404f), out var on, out var dir, out float key))
+            {
+                var outN = new Vector3(dir.z, 0f, -dir.x);
+                if (key < 0.42f)
+                {
+                    // 산울타리: 칸마다 덤불 둘을 경계를 따라 잇는다. 군데군데 끊긴 문 자리.
+                    float along = Vector3.Dot(on, dir);
+                    if (Mathf.Repeat(along + key * 97f, 60f) < 4f) return;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        var p = on + dir * ((k - 1f) * 0.72f + (Hash(seed, 3 + k) - 0.5f) * 0.4f) + outN * ((Hash(seed, 5 + k) - 0.5f) * 0.5f);
+                        p.y = GroundAt(p.x, p.z) - 0.05f;
+                        float sz = 1.05f + 0.50f * Hash(seed, 7 + k) + 0.25f * key;
+                        Bush(p, sz, gx + k * 3, gy);
+                    }
+                    if (Hash(seed, 9) < 0.07f)
+                    {
+                        var tp = on + outN * 0.3f; tp.y = GroundAt(tp.x, tp.z) - 0.1f;
+                        Tree(tp, Hash(seed, 10), Hash(seed, 11), Hash(seed, 12), gx, gy);
+                    }
+                }
+                else if (key < 0.68f)
+                {
+                    // 목장 울타리: 2m 마다 기둥, 거친 가로대 둘. 군데군데 가로대가 빠지거나 처졌다.
+                    if (Hash(seed, 13) < 0.08f) return;
+                    Color wood = new Color(0.44f, 0.36f, 0.27f), grey = new Color(0.55f, 0.52f, 0.47f), dark = new Color(0.26f, 0.21f, 0.15f);
+                    var a = on - dir * 1.05f; a.y = GroundAt(a.x, a.z);
+                    var b = on + dir * 1.05f; b.y = GroundAt(b.x, b.z);
+                    float lean = (Hash(seed, 14) - 0.5f) * 0.12f;
+                    mb.Tube(a, a + Vector3.up * 1.20f + outN * lean, 0.10f, 0.085f, 5, dark.linear, Tone(grey, 0.9f).linear);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        if (Hash(seed, 15 + k) < 0.10f) continue;
+                        float y0 = 0.45f + 0.42f * k, sag = Hash(seed, 17 + k) < 0.12f ? -0.30f : 0f;
+                        var ra = a + Vector3.up * y0 + outN * (lean * y0 / 1.15f);
+                        var rb = b + Vector3.up * (y0 + sag);
+                        Color rc = Tone(Color.Lerp(wood, grey, Hash(seed, 19 + k)), 0.85f + 0.2f * k);
+                        mb.Tube(ra, rb, 0.065f, 0.06f, 5, rc.linear, Tone(rc, 0.85f).linear, false);
+                    }
+                    // 기둥 밑 웃자란 풀
+                    var gp = a + outN * 0.1f;
+                    mb.Blob(gp + Vector3.up * 0.12f, new Vector3(0.28f, 0.18f, 0.28f), 6, 3, new Color(0.40f, 0.50f, 0.20f), new Color(0.20f, 0.26f, 0.10f), seed, 0.35f);
+                }
+            }
+            // 묵정밭 한가운데 둥근 건초더미(가끔 두셋이 모여 있다)
+            int fk = FieldAt(cxw, czw, out float fe, out float fsd);
+            if (fk == 3 && fe > 5f && Hash(seed, 21) < 0.008f)
+            {
+                int nb = 1 + (int)(Hash(seed, 22) * 2.6f);
+                for (int k = 0; k < nb; k++)
+                {
+                    float ang = Hash(seed, 23 + k) * 6.283f;
+                    var c = new Vector3(cxw + Mathf.Cos(ang) * k * 1.9f, 0f, czw + Mathf.Sin(ang) * k * 1.9f);
+                    c.y = GroundAt(c.x, c.z);
+                    float yaw = Hash(seed, 26 + k) * 6.283f;
+                    var ax = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
+                    float r = 0.68f + 0.08f * Hash(seed, 29 + k);
+                    Color hc = Tone(Color.Lerp(HayCol, new Color(0.62f, 0.56f, 0.38f), Hash(seed, 32 + k) * 0.7f), 0.92f + 0.16f * Hash(seed, 35 + k));
+                    var mid = c + Vector3.up * r;
+                    mb.Tube(mid - ax * 0.62f, mid + ax * 0.62f, r, r, 12, hc.linear, Tone(hc, 0.92f).linear);
+                    // 바닥에 흘린 짚
+                    mb.Blob(c + Vector3.up * 0.04f, new Vector3(1.1f, 0.05f, 1.1f), 7, 2, Tone(HayCol, 0.95f), Tone(HayCol, 0.7f), seed + k, 0.4f);
+                }
+            }
+        }
+
         Layers CornerLayers(int vx, int vy)
         {
             Color veg = Color.black, bare = Color.black;
@@ -2377,6 +2487,9 @@ namespace Supplyline.View
                         break;
                     }
                     case Mat.Grass:
+                        if (t.Trench[i] == 0 && t.Crater[i] == 0 && t.Fire[i] == 0) FieldEdgeProps(gx, gy);
+                        // 밭 한가운데엔 덤불·나무를 두지 않는다(농부가 베어 냈다)
+                        if ((r1 > 0.986f || r1 < 0.004f) && FieldGate(gx + 1, gy + 1) > 0.5f && FieldAt((gx + 0.5f) * s, (gy + 0.5f) * s, out float ife, out _) != 0 && ife > 2.5f) break;
                         if (r1 > 0.986f) Bush(new Vector3(bx + r2 * s, g, bz + r3 * s), 0.7f + r2 * 0.6f, gx, gy);
                         else if (r1 < 0.004f) Tree(new Vector3(bx + r2 * s, g - 0.1f, bz + r3 * s), r2, r3, r1 * 200f, gx, gy);
                         break;
