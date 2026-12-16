@@ -201,6 +201,43 @@ Shader "Supplyline/VertexColorLit"
             float rim = 1.0 - abs(m * 2.0 - 1.0);
             return lerp(grass, soil, m) * (1.0 - 0.25 * rim * rim);
         }
+
+        // 도로 바퀴 자국 깊이 0..1. a = 중심선에서 가로 거리(m). 차선 둘에 자국 두 줄씩, 살짝 구불구불하다.
+        float SlRutDepth(float a, float along)
+        {
+            float aa = abs(a + (SlNoise(float2(along * 0.05, 3.1)) - 0.5) * 0.8);
+            float r1 = 1.0 - smoothstep(0.16, 0.46, abs(aa - 0.85));
+            float r2 = 1.0 - smoothstep(0.16, 0.46, abs(aa - 2.60));
+            return max(r1, r2 * 0.6);
+        }
+
+        // 도로 겉면: 자갈 알갱이, 차선 가운데 풀 띠, 눌려 짙은 바퀴 자국(법선까지), 자국에 고인 물웅덩이 비율.
+        // road = (가로 거리 m, 자국 세기, 가로 방향 x, z)
+        float3 SlRoad(float2 uv, float4 road, float3 veg, float3 bare, float3 albedo, float m, inout float3 n, out float puddle)
+        {
+            float k = road.y * m;
+            float2 perp = road.zw;
+            float along = dot(uv, float2(perp.y, -perp.x));
+            float a = road.x;
+            float rutRaw = SlRutDepth(a, along);
+            float rut = rutRaw * k;
+            // 다져진 길: 흙덩이 무늬를 누르고 고운 자갈 알갱이만 남긴다
+            float grit = SlPebbles(uv * 7.0) * 0.6 + SlNoise(uv * 15.0) * 0.4;
+            float3 packed = lerp(bare, dot(bare, float3(0.3, 0.59, 0.11)) * float3(1.02, 0.98, 0.92), 0.30) * (0.90 + 0.10 * SlNoise(uv * 0.6) + 0.06 * SlNoise(float2(along * 0.4, a * 4.0)) + 0.10 * grit);
+            float3 col = lerp(albedo, packed, 0.88 * k);
+            float aa = abs(a + (SlNoise(float2(along * 0.05, 3.1)) - 0.5) * 0.8);
+            float strip = (1.0 - smoothstep(0.20, 0.42, abs(aa - 1.72))) * smoothstep(0.52, 0.70, SlNoise(float2(along * 0.05, 7.7))) * k;
+            col = lerp(col, veg * (0.80 + 0.30 * SlNoise(uv * 4.0)), strip * 0.6 * (0.55 + 0.45 * SlNoise(uv * 2.5)));
+            // 바퀴 자국: 눌려서 짙고 축축하다. 자국 사이 둔덕은 볕에 말라 밝다.
+            col *= 1.0 + 0.07 * k * (1.0 - rutRaw);
+            col = lerp(col, col * float3(0.55, 0.50, 0.46), rut * 0.85);
+            float pn = SlNoise(float2(along * 0.33, a * 0.8 + 11.0)) * 0.75 + SlNoise(uv * 1.7) * 0.25;
+            puddle = smoothstep(0.56, 0.78, rutRaw * (pn * 1.7 - 0.30)) * k;
+            float e = 0.08;
+            float d = (SlRutDepth(a + e, along) - SlRutDepth(a - e, along)) / (2.0 * e) * 0.10 * k;
+            n = normalize(n + float3(perp.x * d, 0, perp.y * d));
+            return col;
+        }
         ENDHLSL
 
         Pass
@@ -221,6 +258,7 @@ Shader "Supplyline/VertexColorLit"
                 float4 color : COLOR;
                 float4 uv0 : TEXCOORD0;
                 float4 uv1 : TEXCOORD1;
+                float4 uv2 : TEXCOORD2;
             };
             struct Varyings
             {
@@ -230,6 +268,7 @@ Shader "Supplyline/VertexColorLit"
                 float fogFactor : TEXCOORD2;
                 float4 bare : TEXCOORD3;
                 float4 layer : TEXCOORD4;
+                float4 road : TEXCOORD5;
                 float4 color : COLOR;
             };
 
@@ -244,6 +283,7 @@ Shader "Supplyline/VertexColorLit"
                 o.color = i.color;
                 o.bare = i.uv0;
                 o.layer = i.uv1;
+                o.road = i.uv2;
                 return o;
             }
 
@@ -257,7 +297,7 @@ Shader "Supplyline/VertexColorLit"
                 float ao = lerp(1.0, i.layer.y, ground);
                 float wet = i.layer.w * ground;
                 float3 albedo;
-                float m = 0;
+                float m = 0, pk = 0;
                 if (ground > 0.5)
                 {
                     albedo = SlGround(uv, i.color.rgb, i.bare.rgb, i.bare.w, wet, m);
@@ -278,7 +318,28 @@ Shader "Supplyline/VertexColorLit"
                     float e = 0.12;
                     float h0 = SlBumpH(uv, m), hx = SlBumpH(uv + float2(e, 0), m), hz = SlBumpH(uv + float2(0, e), m);
                     float k = lerp(0.9, 1.6, m) * (1.0 - water) * flatK * (i.layer.z < -0.5 ? 0.0 : 1.0);
+                    k *= 1.0 - 0.75 * saturate(i.road.y) * m;   // 다져진 길은 흙덩이 요철이 거의 없다
                     n = normalize(n + float3(-(hx - h0) / e, 0, -(hz - h0) / e) * k * 0.12);
+                    if (i.road.y > 0.001 && i.layer.z > -0.5) albedo = SlRoad(uv, i.road, i.color.rgb, i.bare.rgb, albedo, m, n, pk);
+                    // 포탄 구덩이: 가장자리엔 갓 뒤집혀 밝은 흙과 흙덩이, 안쪽은 그늘지고 바닥엔 흙탕물이 고인다
+                    float cd = saturate(i.layer.x - 1.0);
+                    if (cd > 0.001)
+                    {
+                        float cn = (SlNoise(uv * 0.8) - 0.5) * 0.22 + (SlNoise(uv * 3.0) - 0.5) * 0.08;
+                        float rim = smoothstep(0.02, 0.10, cd + cn) * (1.0 - smoothstep(0.16, 0.36, cd + cn));
+                        float clod = SlPebbles(uv * 2.2 + 5.0) * smoothstep(0.02, 0.2, cd);
+                        albedo = lerp(albedo, albedo * 1.22 + 0.015, rim * 0.6);
+                        albedo *= 1.0 - 0.35 * clod * step(0.4, SlNoise(uv * 1.1 + 3.0));
+                        albedo *= 1.0 - 0.30 * smoothstep(0.35, 0.95, cd + cn);
+                        pk = max(pk, smoothstep(0.66, 0.80, cd + cn));
+                    }
+                    // 젖은 땅(진흙, 깊은 구덩이 바닥)의 물웅덩이
+                    float pud = smoothstep(0.62, 0.70, SlNoise(uv * 0.35) * 0.6 + SlNoise(uv * 1.3) * 0.4) * smoothstep(0.55, 0.9, wet) * m;
+                    pk = max(pk, pud) * (1.0 - water);
+                    // 흙탕물: 짙고 매끈하며 바람에 잔물결
+                    float rip = SlNoiseR(uv * 3.0 + float2(t * 0.3, -t * 0.2));
+                    albedo = lerp(albedo, albedo * float3(0.36, 0.33, 0.30), pk);
+                    n = normalize(lerp(n, normalize(float3((rip - 0.5) * 0.08, 1.0, (SlNoiseR(uv * 3.0 - float2(t * 0.25, t * 0.3)) - 0.5) * 0.08)), smoothstep(0.2, 0.6, pk)));
                 }
                 else if (i.layer.x < -2.5 && i.layer.x > -3.5)
                 {
@@ -299,11 +360,14 @@ Shader "Supplyline/VertexColorLit"
                 float w1 = SlNoiseR(uv * 0.35 + float2(t * 0.20, t * 0.13));
                 float w2 = SlNoiseR(uv * 0.90 - float2(t * 0.17, t * 0.25));
                 float w3 = SlNoiseR(uv * 2.30 + float2(-t * 0.31, t * 0.27));
-                float3 wn = normalize(float3((w1 - 0.5) * 0.35 + (w3 - 0.5) * 0.18, 1.0, (w2 - 0.5) * 0.35 + (w3 - 0.5) * 0.18));
+                float3 wn = normalize(float3((w1 - 0.5) * 0.22 + (w3 - 0.5) * 0.12, 1.0, (w2 - 0.5) * 0.22 + (w3 - 0.5) * 0.12));
                 float wk = smoothstep(0.55, 0.92, water);
                 n = normalize(lerp(n, wn, wk));
                 float3 waterCol = lerp(float3(0.090, 0.440, 0.560), float3(0.020, 0.170, 0.400), saturate(i.layer.z * 1.5));
                 waterCol *= 0.90 + 0.20 * w1;
+                // 얕은 물 바닥에 일렁이는 햇빛 무늬
+                float cau = pow(saturate(1.0 - abs(SlNoiseR(uv * 0.9 + float2(t * 0.10, t * 0.06)) - SlNoiseR(uv * 1.3 - float2(t * 0.07, -t * 0.09))) * 4.0), 6.0);
+                waterCol += cau * 0.10 * (1.0 - saturate(i.layer.z * 2.0)) * ground;
                 albedo = lerp(albedo, albedo * float3(0.70, 0.68, 0.62), saturate(water * 2.0) * (1.0 - wk));   // 젖은 물가
                 albedo = lerp(albedo, waterCol, wk);
                 float foamBand = saturate(1.0 - abs(water - 0.70) / 0.16) * ground;
@@ -326,11 +390,14 @@ Shader "Supplyline/VertexColorLit"
                 float3 v = normalize(_WorldSpaceCameraPos - i.positionWS);
                 float3 h = normalize(l.direction + v);
                 float nh = saturate(dot(n, h));
-                c += wk * l.color * pow(nh, 140.0) * 0.6 * sh;
+                c += wk * l.color * (pow(nh, 700.0) * 2.0 + pow(nh, 60.0) * 0.05) * sh;   // 잔물결에 작게 반짝이는 햇빛
                 c += wet * m * l.color * pow(nh, 24.0) * 0.25 * sh;
                 // 물에 비친 하늘
                 float fres = pow(1.0 - saturate(dot(n, v)), 4.0);
                 c = lerp(c, _SlSky.rgb * 2.2, wk * (0.10 + 0.5 * fres));
+                // 물웅덩이: 하늘이 비치고 해가 반짝인다
+                c += pk * l.color * pow(nh, 180.0) * 0.9 * sh;
+                c = lerp(c, _SlSky.rgb * 1.5, smoothstep(0.2, 0.6, pk) * (0.26 + 0.5 * fres));
 
                 // 색 보정: 장난감 모형처럼 선명하고 따뜻하게(명암 곡선은 후처리의 ACES 가 맡는다)
                 float lum = dot(c, float3(0.30, 0.59, 0.11));

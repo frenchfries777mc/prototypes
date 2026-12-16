@@ -41,6 +41,8 @@ namespace Supplyline.Sim
         /// <summary>화면 쪽이 다시 그려야 할 구획. 화면 쪽에서 읽고 비운다.</summary>
         public readonly HashSet<int> DirtyChunks = new HashSet<int>();
         public readonly List<Bridge> Bridges = new List<Bridge>();
+        /// <summary>도로를 그린 선분(시작, 끝 쌍). 지도의 아래쪽 절반 기준이며 위쪽 절반은 180도 돌린 복사본이다. 화면의 바퀴 자국용.</summary>
+        public readonly List<Vec2> RoadSegs = new List<Vec2>();
         public int CraterCount;
 
         // ── 불과 날씨 ──

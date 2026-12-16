@@ -170,6 +170,7 @@ namespace Supplyline.Sim
 
         static void Road(Terrain t, Vec2 a, Vec2 b)
         {
+            t.RoadSegs.Add(a); t.RoadSegs.Add(b);
             float len = Vec2.Dist(a, b);
             int steps = (int)len + 1;
             for (int s = 0; s <= steps; s++)

@@ -258,6 +258,7 @@ namespace Supplyline.View
             public float BareW;          // 맨흙 비율 0..1
             public float Dry;            // 물이 아닌 정도(꼭짓점 색 알파)
             public float Deep, Wet;      // 깊은 물 비율, 젖은 땅 정도
+            public float Crater;         // 포탄 구덩이 깊이 0..1(네 칸 평균)
         }
 
         static readonly Color SandBed = new Color(0.66f, 0.58f, 0.40f);
@@ -270,7 +271,7 @@ namespace Supplyline.View
         Layers CornerLayers(int vx, int vy)
         {
             Color veg = Color.black, bare = Color.black;
-            float vegW = 0, bareW = 0, wet = 0, deep = 0; int n = 0, water = 0, bridge = 0, bridgeAt = -1;
+            float vegW = 0, bareW = 0, wet = 0, deep = 0, crater = 0; int n = 0, water = 0, bridge = 0, bridgeAt = -1;
             for (int dy = -1; dy <= 0; dy++)
             for (int dx = -1; dx <= 0; dx++)
             {
@@ -297,6 +298,7 @@ namespace Supplyline.View
                 Color bc = isVeg ? MatColor[(int)Mat.Dirt] : c;
                 if (t.Crater[i] > 0)
                 {
+                    crater += Mathf.Min(1f, t.Crater[i] / 14f);
                     // 갓 파인 구덩이: 뒤집힌 흙, 깊을수록 그을음이 짙고 바닥에 물이 고인다
                     float k = Mathf.Min(1f, t.Crater[i] / 8f);
                     bw = Mathf.Max(bw, 0.55f + 0.45f * k);
@@ -321,11 +323,55 @@ namespace Supplyline.View
             L.Dry = 1f - water / (float)n;
             L.Deep = deep / n;
             L.Wet = Mathf.Min(1f, wet / n);
+            L.Crater = crater / n;
             // 다리 위 꼭짓점: 깊은 물 칸 대신 널판 방향을 적는다(-1 = 동서로 건넘, -2 = 남북으로 건넘)
             if (bridge >= 2) L.Deep = BridgeAlongX(bridgeAt) ? -1f : -2f;
             float v = 0.95f + 0.10f * Hash(vx, vy);
             L.Veg = new Color(L.Veg.r * v, L.Veg.g * v, L.Veg.b * v, 1);
             return L;
+        }
+
+        // 도로 꼭짓점: (도로 중심선에서 가로 거리 m, 바퀴 자국 세기, 가로 방향 x, z). 도로가 아니면 0.
+        // 가로 거리는 선분 하나 안에서 위치에 대해 직선이라 꼭짓점 사이를 보간해도 바퀴 자국이 곧게 이어진다.
+        Vector4 RoadUv(int vx, int vy)
+        {
+            if (t.RoadSegs.Count < 2) return Vector4.zero;
+            int road = 0, n = 0;
+            for (int dy = -1; dy <= 0; dy++)
+            for (int dx = -1; dx <= 0; dx++)
+            {
+                int x = vx + dx, y = vy + dy;
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
+                n++;
+                if (t.Material[y * t.W + x] == (byte)Mat.Road) road++;
+            }
+            if (road == 0 || n == 0) return Vector4.zero;
+            float s = SimTerrain.Cell;
+            var p = new Vec2(vx * s, vy * s);
+            // 위쪽 절반은 아래쪽을 180도 돌린 복사본이므로 점을 돌려서 원래 선분으로 잰다
+            bool flip = vy * 2 >= t.H;
+            if (flip) p = new Vec2(t.W * s - p.X, t.H * s - p.Y);
+            float best = 1e9f, across = 0, k = 0; Vec2 perp = new Vec2(0, 1);
+            for (int j = 0; j + 1 < t.RoadSegs.Count; j += 2)
+            {
+                Vec2 a = t.RoadSegs[j], b = t.RoadSegs[j + 1], ab = b - a;
+                float len = ab.Length; if (len < 0.01f) continue;
+                Vec2 dir = ab * (1f / len);
+                Vec2 ap = p - a;
+                float along = ap.X * dir.X + ap.Y * dir.Y;
+                float cr = dir.X * ap.Y - dir.Y * ap.X;
+                float over = Mathf.Max(0f, Mathf.Max(-along, along - len));
+                float d = Mathf.Sqrt(cr * cr + over * over);
+                if (d >= best) continue;
+                best = d; across = cr;
+                k = 1f - Mathf.SmoothStep(0f, 3f, over);
+                perp = new Vec2(-dir.Y, dir.X);
+            }
+            if (best > 8f) return Vector4.zero;
+            // 돌린 쪽은 가로 방향도 뒤집히지만, 방향 대신 거리의 부호를 뒤집어 두면 가운데 줄을 가로지르는 도로에서도
+            // 꼭짓점 사이 값이 매끄럽게 이어진다(방향을 뒤집으면 보간 중에 0 을 지나 무늬가 가늘게 찢어진다).
+            if (flip) across = -across;
+            return new Vector4(across, k * road / (float)n, perp.X, perp.Y);
         }
 
         bool BridgeAlongX(int i)
@@ -872,7 +918,9 @@ namespace Supplyline.View
                 Color bl = L.Bare.linear;
                 // UV0 = 맨흙 겹(선형 rgb, 비율), UV1 = (땅 표시, 그늘, 깊은 물, 젖은 땅). 나무·건물은 0 이라 꼭짓점 색 그대로 그린다.
                 mb.Uv0.Add(new Vector4(bl.r, bl.g, bl.b, L.BareW));
-                mb.Uv1.Add(new Vector4(1f, CornerAO(x0 + x, y0 + y, h, hl, hr, hd, hu), L.Deep, L.Wet));
+                // UV1.x = 1 + 구덩이 깊이(0..0.98): 1 보다 크면 땅이라는 표시는 그대로다
+                mb.Uv1.Add(new Vector4(1f + L.Crater * 0.98f, CornerAO(x0 + x, y0 + y, h, hl, hr, hd, hu), L.Deep, L.Wet));
+                mb.Uv2.Add(RoadUv(x0 + x, y0 + y));
             }
             int row = nx + 1;
             for (int y = 0; y < ny; y++)
