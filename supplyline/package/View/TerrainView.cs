@@ -753,8 +753,16 @@ namespace Supplyline.View
         static readonly Color BagTop = new Color(0.70f, 0.63f, 0.46f), BagLow = new Color(0.44f, 0.38f, 0.27f);
         static readonly Color32 Plank = new Color(0.62f, 0.48f, 0.31f).linear, PlankDark = new Color(0.50f, 0.38f, 0.24f).linear;
 
+        static readonly Color BoardA = new Color(0.66f, 0.53f, 0.35f), BoardB = new Color(0.52f, 0.41f, 0.27f);
+        static readonly Color32 PostC = new Color(0.34f, 0.26f, 0.17f).linear, PostTop = new Color(0.50f, 0.40f, 0.27f).linear;
+        static readonly Color32 PuddleC = new Color(0.16f, 0.18f, 0.18f).linear;
+
+        bool TrenchAt(int x, int y) => x >= 0 && y >= 0 && x < t.W && y < t.H && t.Trench[y * t.W + x] > 0;
+
         /// <summary>
-        /// 참호 칸의 가장자리(옆 칸이 참호가 아닌 쪽)에 모래주머니 흉벽을 쌓고, 안쪽 벽은 널판으로 막는다.
+        /// 참호 한 칸. 옆 칸이 참호가 아닌 쪽은 널판 옹벽(가로 널판 여러 장 + 1m 마다 말뚝)으로 막고,
+        /// 그 위 땅에는 벽돌처럼 엇갈려 쌓은 모래주머니 흉벽(세 단, 위로 갈수록 뒤로 물러남)을 올린다.
+        /// 바닥에는 참호 방향을 따라 깔판(레일 두 줄 + 가로 발판, 군데군데 빠짐)과 흙탕물 웅덩이를 깐다.
         /// </summary>
         void TrenchEdges(int gx, int gy, int i)
         {
@@ -771,30 +779,82 @@ namespace Supplyline.View
                 bool alongX = side >= 2;
                 float edge = side == 0 ? gx * s : side == 1 ? (gx + 1) * s : side == 2 ? gy * s : (gy + 1) * s;
                 Vector3 outward = side == 0 ? Vector3.left : side == 1 ? Vector3.right : side == 2 ? Vector3.back : Vector3.forward;
+                var right = alongX ? Vector3.right : Vector3.forward;
+                float start = alongX ? gx * s : gy * s;
+                Vector3 At(float u, float y) => alongX ? new Vector3(start + u, y, edge) : new Vector3(edge, y, start + u);
                 float top = t.Height[j];
-                // 널판 벽: 참호 바닥에서 땅 높이까지
-                float wallH = Mathf.Max(0.3f, top - bottom);
+                float wallH = Mathf.Max(0.3f, top - bottom + 0.06f);
+                int hs = gx * 131 + gy * 71 + side * 17;
+
+                // 널판 옹벽: 바닥부터 땅 높이까지 가로 널판을 쌓는다. 한 장씩 색, 두께, 들뜸이 다르다.
+                int rows = Mathf.Clamp(Mathf.RoundToInt(wallH / 0.22f), 2, 8);
+                float rh = wallH / rows;
+                for (int r = 0; r < rows; r++)
+                {
+                    float h1 = Hash(hs + r * 3, 7), h2 = Hash(hs + r * 5, 13);
+                    Color c = Color.Lerp(BoardA, BoardB, h1) * (0.80f + 0.30f * h2);
+                    var cc = At(s * 0.5f + (h2 - 0.5f) * 0.06f, bottom + r * rh) - outward * (0.05f + 0.02f * h1);
+                    mb.BevelBox(cc, right, outward, s * 0.5f - 0.015f, 0.03f, rh * 0.88f, 0.012f, (c * 0.9f).linear, c.linear);
+                }
+                // 말뚝: 1m 마다, 널판보다 조금 높이 솟는다.
                 for (int k = 0; k < 2; k++)
                 {
-                    float u = (k + 0.5f) * s * 0.5f;
-                    Vector3 c = alongX ? new Vector3(gx * s + u, bottom, edge) : new Vector3(edge, bottom, gy * s + u);
-                    c -= outward * 0.06f;
-                    var right = alongX ? Vector3.right : Vector3.forward;
-                    mb.Box(c, right, outward, 0.48f, 0.04f, wallH, ((gx + gy + k) & 1) == 0 ? Plank : PlankDark);
+                    float hh = Hash(hs + k, 29);
+                    mb.BevelBox(At(0.5f + k, bottom) - outward * 0.12f, right, outward, 0.06f, 0.06f, wallH + 0.10f + hh * 0.12f, 0.02f, PostC, PostTop);
                 }
-                // 모래주머니 두 단: 칸마다 두 개씩, 위 단은 반 칸 어긋나게
-                for (int layer = 0; layer < 2; layer++)
-                    for (int k = 0; k < 2; k++)
+
+                // 모래주머니 흉벽: 세 단, 벽돌처럼 반 개씩 엇갈림, 위 단일수록 뒤로 물러나 비탈을 이룬다.
+                const float bagL = 0.66f;
+                float y = top - 0.03f;
+                for (int layer = 0; layer < 3; layer++)
+                {
+                    float back = 0.46f + layer * 0.10f;
+                    for (int k = 0; k < 3; k++)
                     {
-                        float u = (k + 0.5f + layer * 0.5f) * s * 0.5f;
-                        if (u > s) continue;
-                        float y = top + 0.16f + layer * 0.30f;
-                        Vector3 c = alongX ? new Vector3(gx * s + u, y, edge) : new Vector3(edge, y, gy * s + u);
-                        c += outward * 0.42f;
-                        var rad = alongX ? new Vector3(0.54f, 0.18f, 0.36f) : new Vector3(0.36f, 0.18f, 0.54f);
-                        float tone = 0.9f + 0.2f * Hash(gx * 7 + k + layer * 3, gy * 5 + side);
-                        mb.Blob(c, rad, 6, 3, BagTop * tone, BagLow * tone, gx * 31 + gy * 17 + side * 7 + k + layer * 13, 0.05f);
+                        float u = (k + 0.5f + (layer & 1) * 0.5f) * bagL;
+                        if (u > s + 0.05f) continue;
+                        int bk = hs + layer * 7 + k;
+                        float h1 = Hash(bk, 3), h2 = Hash(bk, 9);
+                        float tone = 0.80f + 0.30f * h1;
+                        Color bc = new Color(0.70f, 0.63f, 0.46f) * tone;
+                        if (h2 > 0.82f) bc = new Color(0.48f, 0.47f, 0.33f) * tone;   // 가끔 국방색 자루
+                        float yaw = (h2 - 0.5f) * 0.16f;
+                        var al = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * right;
+                        var ac = Vector3.Cross(Vector3.up, al);
+                        var q = At(u + (h1 - 0.5f) * 0.06f, y + layer * 0.21f + h2 * 0.02f) + outward * back;
+                        mb.Pillow(q, al, ac, bagL * 0.5f + 0.02f, 0.27f, 0.24f, bc * 0.62f, bc * 1.05f);
                     }
+                }
+            }
+
+            // 바닥: 깔판과 웅덩이
+            bool eW = TrenchAt(gx - 1, gy) || TrenchAt(gx + 1, gy), eN = TrenchAt(gx, gy - 1) || TrenchAt(gx, gy + 1);
+            float y0 = bottom + 0.02f;
+            Vector3 mid = new Vector3((gx + 0.5f) * s, y0, (gy + 0.5f) * s);
+            float hp = Hash(gx * 17 + 5, gy * 23 + 9);
+            if (hp < 0.45f)
+                mb.BevelBox(mid + new Vector3((hp - 0.22f) * 1.6f, -0.01f, (Hash(gx, gy * 3) - 0.5f) * 1.2f), Vector3.right, Vector3.forward,
+                    0.5f + hp, 0.45f + Hash(gx * 3, gy) * 0.4f, 0.025f, 0.02f, PuddleC, PuddleC);
+            for (int axis = 0; axis < 2; axis++)
+            {
+                bool on = axis == 0 ? (eW || !eN) : eN;
+                if (!on) continue;
+                var al = axis == 0 ? Vector3.right : Vector3.forward;
+                var ac = axis == 0 ? Vector3.forward : Vector3.right;
+                // 레일 두 줄
+                for (int k = -1; k <= 1; k += 2)
+                    mb.Box(mid + ac * (k * 0.26f), al, ac, s * 0.5f, 0.04f, 0.07f, PostC);
+                // 가로 발판
+                for (int k = 0; k < 9; k++)
+                {
+                    int sk = gx * 37 + gy * 53 + axis * 11 + k;
+                    float h1 = Hash(sk, 1), h2 = Hash(sk, 5);
+                    if (h1 < 0.07f) continue;   // 빠진 발판
+                    Color c = Color.Lerp(BoardA, BoardB, h2) * (0.75f + 0.25f * h1);
+                    var sl = mid + al * (-s * 0.5f + 0.11f + k * 0.222f) + Vector3.up * 0.07f;
+                    var tw = Quaternion.Euler(0, (h2 - 0.5f) * 8f, 0) * ac;
+                    mb.BevelBox(sl, tw, Vector3.Cross(tw, Vector3.up), 0.34f, 0.07f, 0.035f, 0.01f, (c * 0.85f).linear, c.linear);
+                }
             }
         }
 

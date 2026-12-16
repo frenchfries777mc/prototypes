@@ -302,7 +302,10 @@ Shader "Supplyline/VertexColorLit"
             float g1 = SlNoise(uv * 0.08), g2 = SlNoise(uv * 0.6), g3 = SlNoise(uv * 3.1), g4 = SlNoise(uv * 11.0);
             float3 grass = veg * (0.78 + 0.30 * g1 + 0.14 * SlNoiseR(uv * 0.6)) * (0.90 + 0.10 * g3) * (0.90 + 0.20 * g4);
             float dry = smoothstep(0.50, 0.75, SlNoiseR(uv * 0.05 + 13.1));
-            grass = lerp(grass, grass * float3(1.20, 1.02, 0.60), dry * 0.55);
+            grass = lerp(grass, grass * float3(1.20, 1.02, 0.60), dry * 0.65);
+            // 아주 큰 얼룩(수십 m): 짙고 푸른 풀밭과 볕에 누렇게 바랜 풀밭이 번갈아 넓은 들판에 결을 준다
+            float big = SlNoiseR(uv * 0.022 + 7.7);
+            grass *= lerp(float3(0.84, 0.94, 0.92), float3(1.10, 1.03, 0.84), big);
             float clump = smoothstep(0.50, 0.78, SlNoiseR(uv * 0.9 + 5.3));
             grass *= 1.0 - 0.22 * clump;
             // 들꽃: 드문드문 노랑·흰 점

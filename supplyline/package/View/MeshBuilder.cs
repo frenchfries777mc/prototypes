@@ -151,6 +151,45 @@ namespace Supplyline.View
                 }
         }
 
+        /// <summary>
+        /// 모래주머니처럼 불룩한 베개 모양(초타원체: 바닥은 평평하게 눌리고, 윗면은 부풀고, 모서리는 둥글다).
+        /// c 는 바닥 가운데. 색은 법선이 위를 볼수록 topCol, 옆·아래로 갈수록 col.
+        /// </summary>
+        public void Pillow(Vector3 c, Vector3 right, Vector3 forward, float halfW, float halfL, float height, Color col, Color topCol, int nu = 8, int nv = 4)
+        {
+            const float eV = 0.55f, eH = 0.32f;
+            float hh = height * 0.5f;
+            int start = Verts.Count, row = nu + 1;
+            static float Sp(float v, float e) => Mathf.Sign(v) * Mathf.Pow(Mathf.Abs(v), e);
+            for (int j = 0; j <= nv; j++)
+            {
+                float ph = -Mathf.PI * 0.5f + Mathf.PI * j / nv;
+                float cp = Mathf.Cos(ph), sp = Mathf.Sin(ph);
+                for (int i = 0; i <= nu; i++)
+                {
+                    float th = 2f * Mathf.PI * i / nu;
+                    float ct = Mathf.Cos(th), st = Mathf.Sin(th);
+                    float x = Sp(cp, eV) * Sp(ct, eH), z = Sp(cp, eV) * Sp(st, eH), y = Sp(sp, eV);
+                    float ly = y >= 0 ? y * hh * 1.1f : Mathf.Max(y * hh, -hh * 0.55f);
+                    // 가운데가 조금 더 불룩하다
+                    float bulge = 1f + 0.10f * (1f - Mathf.Abs(x));
+                    var p = c + right * (x * halfW) + forward * (z * halfL * bulge) + Vector3.up * (ly + hh * 0.55f);
+                    float nx = Sp(cp, 2f - eV) * Sp(ct, 2f - eH) / halfW, nz = Sp(cp, 2f - eV) * Sp(st, 2f - eH) / halfL, ny = Sp(sp, 2f - eV) / hh;
+                    var n = (right * nx + forward * nz + Vector3.up * ny).normalized;
+                    float k = Mathf.SmoothStep(0f, 1f, n.y * 0.6f + 0.45f);
+                    Color cc = Color.Lerp(col, topCol, k) * (y < -0.3f ? 0.75f : 1f);
+                    cc.a = 1f;
+                    Verts.Add(p); Normals.Add(n); Colors.Add(cc.linear);
+                }
+            }
+            for (int j = 0; j < nv; j++)
+                for (int i = 0; i < nu; i++)
+                {
+                    int a = start + j * row + i, b = a + 1, d = a + row, e = d + 1;
+                    Tris.Add(a); Tris.Add(b); Tris.Add(d); Tris.Add(b); Tris.Add(e); Tris.Add(d);
+                }
+        }
+
         /// <summary>매끈한 원기둥(위아래 반지름을 다르게 줄 수 있다). 줄기, 굴뚝, 깃대에 쓴다.</summary>
         public void Cylinder(Vector3 b, float r0, float r1, float height, int sides, Color32 col, Color32 topCol)
         {
