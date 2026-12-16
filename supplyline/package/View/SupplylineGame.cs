@@ -239,6 +239,7 @@ namespace Supplyline.View
             }
 
             terrainView.Update(8);
+            terrainView.UpdateGrass(focus, zoom, 1);
             unitView.Zoom = zoom;
             unitView.Highlight = spectate ? -1 : unitId;
             unitView.Render(alpha);

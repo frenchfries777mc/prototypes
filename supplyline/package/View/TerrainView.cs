@@ -45,8 +45,10 @@ namespace Supplyline.View
         {
             Snow = snow;
             t = terrain;
+            parentT = parent; groundMat = material;
             cw = (t.W + C - 1) / C; ch = (t.H + C - 1) / C;
             meshes = new Mesh[cw * ch];
+            chunkVersion = new int[cw * ch];
             for (int cy = 0; cy < ch; cy++)
             for (int cx = 0; cx < cw; cx++)
             {
@@ -83,6 +85,130 @@ namespace Supplyline.View
             work.Clear();
             foreach (int k in pending) { work.Add(k); if (work.Count >= budget) break; }
             foreach (int k in work) { pending.Remove(k); Build(k % cw, k / cw); }
+        }
+
+
+        // ── 풀 포기 ─────────────────────────────────────────────────────────
+        // 카메라 둘레의 구획에만 풀잎 다발을 심는다. 풀잎은 바람에 흔들리고(셰이더),
+        // 둘레 가장자리에서는 땅으로 줄어들어 경계가 보이지 않는다(_SlGrass).
+        // 구획이 파이거나 타서 다시 만들어지면 그 구획의 풀도 다시 심는다.
+        readonly Transform parentT;
+        readonly Material groundMat;
+        readonly int[] chunkVersion;
+        sealed class GrassChunk { public GameObject Go; public Mesh Mesh; public int Ver; public int Seen; }
+        readonly Dictionary<int, GrassChunk> grass = new Dictionary<int, GrassChunk>();
+        readonly MeshBuilder gb = new MeshBuilder();
+        readonly List<int> grassDrop = new List<int>();
+        int grassFrame;
+        readonly Layers[] cellL = new Layers[4];
+
+        /// <summary>풀을 심을 반지름(m). 많이 물러난 시점에서는 풀잎이 보이지 않으므로 심지 않는다.</summary>
+        public static float GrassRadius(float zoom) { return zoom > 140f ? 0f : Mathf.Clamp(zoom * 1.5f, 50f, 100f); }
+
+        public void UpdateGrass(Vector3 focus, float zoom, int budget)
+        {
+            float R = Snow ? 0f : GrassRadius(zoom);
+            Shader.SetGlobalVector("_SlGrass", new Vector4(focus.x, focus.y, focus.z, R > 0 ? R : 0.001f));
+            grassFrame++;
+            if (R > 0)
+            {
+                float cs = C * SimTerrain.Cell;
+                int cx0 = Mathf.Max(0, (int)((focus.x - R) / cs)), cx1 = Mathf.Min(cw - 1, (int)((focus.x + R) / cs));
+                int cy0 = Mathf.Max(0, (int)((focus.z - R) / cs)), cy1 = Mathf.Min(ch - 1, (int)((focus.z + R) / cs));
+                for (int cy = cy0; cy <= cy1; cy++)
+                for (int cx = cx0; cx <= cx1; cx++)
+                {
+                    float nx = Mathf.Clamp(focus.x, cx * cs, (cx + 1) * cs) - focus.x, nz = Mathf.Clamp(focus.z, cy * cs, (cy + 1) * cs) - focus.z;
+                    if (nx * nx + nz * nz > R * R) continue;
+                    int key = cy * cw + cx;
+                    if (!grass.TryGetValue(key, out var g))
+                    {
+                        if (budget <= 0) continue;
+                        var go = new GameObject("Grass " + cx + "," + cy);
+                        go.transform.SetParent(parentT, false);
+                        g = new GrassChunk { Go = go, Mesh = new Mesh { name = "Grass" }, Ver = -1 };
+                        go.AddComponent<MeshFilter>().sharedMesh = g.Mesh;
+                        var mr = go.AddComponent<MeshRenderer>();
+                        mr.sharedMaterial = groundMat;
+                        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // 풀잎 그림자는 잔물결처럼 지저분해 보인다
+                        grass[key] = g;
+                    }
+                    if (g.Ver != chunkVersion[key] && budget > 0) { BuildGrass(cx, cy, g.Mesh); g.Ver = chunkVersion[key]; budget--; }
+                    g.Seen = grassFrame;
+                    if (!g.Go.activeSelf) g.Go.SetActive(true);
+                }
+            }
+            // 벗어난 구획은 숨기고, 너무 많이 쌓이면 오래된 것부터 버린다
+            grassDrop.Clear();
+            foreach (var kv in grass)
+            {
+                if (kv.Value.Seen == grassFrame) continue;
+                if (kv.Value.Go.activeSelf) kv.Value.Go.SetActive(false);
+                if (grassFrame - kv.Value.Seen > 600) grassDrop.Add(kv.Key);
+            }
+            foreach (int k in grassDrop) { Object.Destroy(grass[k].Mesh); Object.Destroy(grass[k].Go); grass.Remove(k); }
+        }
+
+        void BuildGrass(int cx, int cy, Mesh mesh)
+        {
+            gb.Clear();
+            int x0 = cx * C, y0 = cy * C;
+            int nx = Mathf.Min(C, t.W - x0), ny = Mathf.Min(C, t.H - y0);
+            float s = SimTerrain.Cell;
+            for (int y = 0; y < ny; y++)
+            for (int x = 0; x < nx; x++)
+            {
+                int gx = x0 + x, gy = y0 + y, i = gy * t.W + gx;
+                Mat m = (Mat)t.Material[i];
+                int n = m == Mat.Grass ? 6 : (m == Mat.Forest ? 3 : (m == Mat.Marsh ? 2 : 0));
+                if (n == 0 || t.Fire[i] > 0 || t.Crater[i] > 0 || t.Trench[i] > 0) continue;
+                float h00 = CornerHeight(gx, gy), h10 = CornerHeight(gx + 1, gy), h01 = CornerHeight(gx, gy + 1), h11 = CornerHeight(gx + 1, gy + 1);
+                // 칸의 네 모서리 땅 정보를 한 번만 구해 두고 다발마다 가까운 모서리 것을 쓴다
+                for (int q = 0; q < 4; q++) cellL[q] = CornerLayers(gx + (q & 1), gy + (q >> 1));
+                for (int k = 0; k < n; k++)
+                {
+                    float fx = Hash(gx * 13 + k * 7, gy * 17 + k * 3), fz = Hash(gx * 5 + k * 11 + 1, gy * 9 + k * 5 + 2);
+                    var L = cellL[(fx > 0.5f ? 1 : 0) + (fz > 0.5f ? 2 : 0)];
+                    if (L.BareW > 0.30f || L.Dry < 0.98f) continue;
+                    float hy = Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fz);
+                    Tuft(new Vector3((gx + fx) * s, hy, (gy + fz) * s), L.Veg, gx * 31 + gy * 7 + k, m == Mat.Grass ? 1f : 0.8f);
+                }
+            }
+            gb.Apply(mesh);
+        }
+
+        static readonly Vector3 ToCam = new Vector3(0f, 0.9f, -0.44f);   // 고정 사선 카메라 쪽
+
+        /// <summary>풀잎 다섯 장 남짓의 다발. 뿌리는 짙고 끝은 밝고 누렇게.</summary>
+        void Tuft(Vector3 root, Color veg, int seed, float scale)
+        {
+            int blades = 4 + (int)(Hash(seed, 3) * 3f);
+            Color baseC = (veg * 0.68f), dry = new Color(0.82f, 0.80f, 0.45f);
+            for (int b = 0; b < blades; b++)
+            {
+                float r1 = Hash(seed * 7 + b, 11), r2 = Hash(seed * 3 + b * 5, 23), r3 = Hash(seed + b * 13, 37), r4 = Hash(seed * 11 + b, b + 41);
+                float yaw = (r1 - 0.5f) * 2.4f;                            // 카메라 쪽(-z)을 중심으로 ±70도
+                var side = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
+                float h = (0.30f + 0.38f * r2) * scale, w = 0.05f + 0.04f * r3;
+                float la = r4 * Mathf.PI * 2f;
+                var off = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la)) * 0.22f * r3;
+                var lean = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la)) * h * (0.15f + 0.35f * r1);
+                Vector3 a = root + off - side * w, c0 = root + off + side * w, tip = root + off + lean + Vector3.up * h;
+                Color tipC = Color.Lerp(veg * (1.10f + 0.22f * r2), dry, r3 * r3 * 0.45f); tipC.a = 1f;
+                Color bc = baseC; bc.a = 1f;
+                var geo = Vector3.Cross(c0 - a, tip - a);
+                if (Vector3.Dot(geo, ToCam) < 0) { var tmp = a; a = c0; c0 = tmp; geo = -geo; }
+                // 법선은 위로 기울여 땅처럼 해를 받게 한다(얇은 잎이 뒷면에서 시커멓게 보이지 않게)
+                var nrm = (geo.normalized * 0.35f + Vector3.up).normalized;
+                int vi = gb.Verts.Count;
+                gb.Verts.Add(a); gb.Verts.Add(c0); gb.Verts.Add(tip);
+                gb.Normals.Add(nrm); gb.Normals.Add(nrm); gb.Normals.Add(nrm);
+                gb.Colors.Add(bc.linear); gb.Colors.Add(bc.linear); gb.Colors.Add(tipC.linear);
+                var rv = new Vector4(root.x, root.y, root.z, 0f);
+                gb.Uv0.Add(rv); gb.Uv0.Add(rv); gb.Uv0.Add(rv);
+                gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, h, 0f, 0f));
+                gb.Tris.Add(vi); gb.Tris.Add(vi + 1); gb.Tris.Add(vi + 2);
+            }
         }
 
         public float HeightAt(Vec2 p)
@@ -547,6 +673,7 @@ namespace Supplyline.View
 
         void Build(int cx, int cy)
         {
+            chunkVersion[cy * cw + cx]++;
             int x0 = cx * C, y0 = cy * C;
             int nx = Mathf.Min(C, t.W - x0), ny = Mathf.Min(C, t.H - y0);
             int hw = C + 3;

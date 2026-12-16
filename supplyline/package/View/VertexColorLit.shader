@@ -56,6 +56,25 @@ Shader "Supplyline/VertexColorLit"
             return (SlNoise(p) * 0.5 + SlNoise(p * 2.03 + 7.1) * 0.25 + SlNoise(p * 4.01 + 3.7) * 0.125 + SlNoise(p * 8.07 + 1.3) * 0.0625) / 0.9375;
         }
 
+        // 풀 포기: UV1.x 가 -1 인 꼭짓점. UV0.xyz = 다발의 뿌리(월드), UV1.y = 뿌리에서 잎끝까지 높이(m, 뿌리는 0).
+        // 바람(느린 큰 물결 + 지나가는 돌풍)에 흔들리고, 풀을 심은 둘레(_SlGrass.xz, 반지름 w)의 가장자리에서는
+        // 땅으로 줄어들어 경계가 보이지 않는다.
+        float4 _SlGrass;
+        float3 SlGrassVert(float3 ws, float4 uv0, float4 uv1)
+        {
+            if (uv1.x > -0.5) return ws;
+            float3 root = uv0.xyz;
+            float d = distance(root.xz, _SlGrass.xz);
+            float fade = saturate((_SlGrass.w - d) / max(_SlGrass.w * 0.3, 0.001));
+            float t = _Time.y;
+            float gust = SlNoise(root.xz * 0.05 + float2(t * 0.40, t * 0.15));
+            float sway = sin(t * 2.2 + root.x * 0.35 + root.z * 0.21) * 0.55 + sin(t * 4.1 + root.x * 1.3 - root.z * 0.9) * 0.20;
+            float3 o = ws - root;
+            o.xz += float2(0.94, 0.34) * (sway * 0.5 + gust * 1.1) * 0.32 * uv1.y;
+            o.y -= gust * 0.10 * uv1.y;
+            return root + o * fade;
+        }
+
         // 자갈: 칸마다 하나씩 놓인 작은 둥근 점
         float SlPebbles(float2 p)
         {
@@ -151,7 +170,7 @@ Shader "Supplyline/VertexColorLit"
             Varyings vert(Attributes i)
             {
                 Varyings o;
-                float3 ws = TransformObjectToWorld(i.positionOS.xyz);
+                float3 ws = SlGrassVert(TransformObjectToWorld(i.positionOS.xyz), i.uv0, i.uv1);
                 o.positionWS = ws;
                 o.positionCS = TransformWorldToHClip(ws);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
@@ -270,11 +289,13 @@ Shader "Supplyline/VertexColorLit"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 uv0 : TEXCOORD0;
+                float4 uv1 : TEXCOORD1;
             };
 
             float4 vert(Attributes i) : SV_POSITION
             {
-                float3 ws = TransformObjectToWorld(i.positionOS.xyz);
+                float3 ws = SlGrassVert(TransformObjectToWorld(i.positionOS.xyz), i.uv0, i.uv1);
                 float3 n = TransformObjectToWorldNormal(i.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, n, _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -299,9 +320,16 @@ Shader "Supplyline/VertexColorLit"
             #pragma vertex vert
             #pragma fragment frag
 
-            float4 vert(float4 positionOS : POSITION) : SV_POSITION
+            struct Attributes
             {
-                return TransformObjectToHClip(positionOS.xyz);
+                float4 positionOS : POSITION;
+                float4 uv0 : TEXCOORD0;
+                float4 uv1 : TEXCOORD1;
+            };
+
+            float4 vert(Attributes i) : SV_POSITION
+            {
+                return TransformWorldToHClip(SlGrassVert(TransformObjectToWorld(i.positionOS.xyz), i.uv0, i.uv1));
             }
 
             half4 frag() : SV_Target { return 0; }
@@ -321,6 +349,8 @@ Shader "Supplyline/VertexColorLit"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 uv0 : TEXCOORD0;
+                float4 uv1 : TEXCOORD1;
             };
             struct Varyings
             {
@@ -331,7 +361,7 @@ Shader "Supplyline/VertexColorLit"
             Varyings vert(Attributes i)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(i.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(SlGrassVert(TransformObjectToWorld(i.positionOS.xyz), i.uv0, i.uv1));
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 return o;
             }
