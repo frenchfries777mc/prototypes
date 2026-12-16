@@ -143,6 +143,30 @@ Shader "Supplyline/VertexColorLit"
             return c;
         }
 
+        // 평지붕: 1 m 폭으로 겹쳐 깐 방수포 줄(겹친 자리의 그늘과 밝은 턱), 줄마다 다른 이음매,
+        // 흩뿌린 자갈, 고인 물이 마른 얼룩, 새로 덧댄 짙은 조각, 이끼. tu = (월드 x m, 월드 z m, 씨앗).
+        float3 SlFlatRoof(float3 tu, float3 col)
+        {
+            float sy = tu.y, row = floor(sy), fy = frac(sy);
+            float h = SlHash(float2(row, tu.z));
+            float3 c = col * (0.90 + 0.16 * h);
+            c *= lerp(0.66, 1.0, smoothstep(0.0, 0.05, fy));
+            c *= 1.0 + 0.10 * (1.0 - smoothstep(0.05, 0.11, fy)) * smoothstep(0.0, 0.05, fy);
+            float fx = frac((tu.x + h * 5.0) / 4.5);
+            c *= lerp(0.72, 1.0, smoothstep(0.0, 0.012, fx));
+            float g = SlPebbles(tu.xy * 7.0);
+            c *= 0.90 + 0.18 * g;
+            float st = smoothstep(0.55, 0.82, SlNoise(tu.xy * 0.28 + tu.z) * 0.7 + SlNoise(tu.xy * 1.1) * 0.3);
+            c *= 1.0 - 0.28 * st;
+            float2 pc = floor(tu.xy / 3.0), pf = frac(tu.xy / 3.0);
+            float ph = SlHash(pc + tu.z * 1.7);
+            float inP = step(0.78, ph) * step(0.18, pf.x) * step(pf.x, 0.74) * step(0.25, pf.y) * step(pf.y, 0.68);
+            c *= lerp(1.0, 0.70, inP);
+            float moss = smoothstep(0.70, 0.92, SlNoise(tu.xy * 0.6 + tu.z * 2.3 + 9.0) * 0.6 + SlNoise(tu.xy * 3.0) * 0.4);
+            c = lerp(c, float3(0.20, 0.22, 0.12), moss * 0.55);
+            return c;
+        }
+
         // 회칠 벽: 얼룩, 아래쪽 흙탕, 빗물 줄, 회칠이 떨어져 드러난 벽돌. wu = (벽을 따라 m, 땅에서 높이 m, 씨앗).
         float3 SlWall(float3 wu, float3 col)
         {
@@ -399,7 +423,7 @@ Shader "Supplyline/VertexColorLit"
                 }
                 else if (i.layer.x < -2.5 && i.layer.x > -3.5)
                 {
-                    albedo = SlRoof(i.bare.xyz, i.color.rgb, n);
+                    albedo = i.layer.y > 0.5 ? SlFlatRoof(i.bare.xyz, i.color.rgb) : SlRoof(i.bare.xyz, i.color.rgb, n);
                 }
                 else if (i.layer.x < -3.5)
                 {

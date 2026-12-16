@@ -815,26 +815,63 @@ namespace Supplyline.View
             }
             if (!rect && !ruined)
             {
-                // 겹친 집채(ㄱ자·ㄷ자): 회칠 벽, 자갈 깐 평지붕, 지붕 가장자리 난간
-                Color32 rf = Tone(new Color(0.56f, 0.53f, 0.48f), 0.95f).linear, rim = Tone(wall, 0.82f).linear;
+                // 겹친 집채(ㄱ자·ㄷ자): 회칠 벽에 층마다 창(테·창살·창턱·인방), 층 사이 띠와 처마 돌림띠,
+                // 몇 칸마다 벽기둥과 빗물받이 관, 아스팔트 평지붕(칸마다 얼룩진 방수포), 갓돌 얹은 난간,
+                // 옥상에는 채광창·환기구·굴뚝·물탱크.
+                Color32 rim = Tone(wall, 0.82f).linear, cope = Tone(wall, 1.05f).linear;
                 foreach (int i in comp)
                 {
                     int gx = i % t.W, gy = i / t.W;
                     float bx = gx * s, bz = gy * s;
-                    mb.Quad(new Vector3(bx, top, bz), new Vector3(bx, top, bz + s), new Vector3(bx + s, top, bz + s), new Vector3(bx + s, top, bz), Vector3.up, rf);
-                    if (!IsBuilding(gx, gy - 1)) { PlasterQuad(new Vector3(bx, 0, bz), new Vector3(bx + s, 0, bz), Vector3.back, b0, gMin, top, wall, gx + gy * 7); mb.Box(new Vector3(bx + s * 0.5f, top, bz + 0.12f), Vector3.right, Vector3.forward, s * 0.5f, 0.12f, 0.45f, rim); }
-                    if (!IsBuilding(gx + 1, gy)) { PlasterQuad(new Vector3(bx + s, 0, bz), new Vector3(bx + s, 0, bz + s), Vector3.right, b0, gMin, top, wall, gx * 3 + gy); mb.Box(new Vector3(bx + s - 0.12f, top, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.12f, s * 0.5f, 0.45f, rim); }
-                    if (!IsBuilding(gx, gy + 1)) { PlasterQuad(new Vector3(bx + s, 0, bz + s), new Vector3(bx, 0, bz + s), Vector3.forward, b0, gMin, top, wall, gx * 5 + gy * 2); mb.Box(new Vector3(bx + s * 0.5f, top, bz + s - 0.12f), Vector3.right, Vector3.forward, s * 0.5f, 0.12f, 0.45f, rim); }
-                    if (!IsBuilding(gx - 1, gy)) { PlasterQuad(new Vector3(bx, 0, bz + s), new Vector3(bx, 0, bz), Vector3.left, b0, gMin, top, wall, gx * 9 + gy * 4); mb.Box(new Vector3(bx + 0.12f, top, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.12f, s * 0.5f, 0.45f, rim); }
-                    // 칸마다 창 하나(땅 쪽 벽만)
-                    if (Hash(gx * 5 + 3, gy * 11 + 2) > 0.93f)
-                        mb.Box(new Vector3(bx + s * 0.5f, top, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.45f, 0.35f, 0.6f, new Color(0.60f, 0.62f, 0.64f).linear);
-                    if (!IsBuilding(gx, gy - 1))
+                    float rfh = Hash(gx * 13 + 5, gy * 7 + 3);
+                    Color32 rf = Tone(new Color(0.36f, 0.35f, 0.33f), 0.97f + 0.06f * rfh).linear;
+                    FlatRoofQuad(bx, bz, bx + s, bz + s, top, rf, hs * 13f);
+                    bool sN = !IsBuilding(gx, gy - 1), sE = !IsBuilding(gx + 1, gy), sS = !IsBuilding(gx, gy + 1), sW = !IsBuilding(gx - 1, gy);
+                    if (sN) CompoundWall(new Vector3(bx, 0, bz), new Vector3(bx + s, 0, bz), Vector3.back, b0, gMin, top, floors, wall, gx + gy * 7, gx, gy, 0);
+                    if (sE) CompoundWall(new Vector3(bx + s, 0, bz), new Vector3(bx + s, 0, bz + s), Vector3.right, b0, gMin, top, floors, wall, gx * 3 + gy, gy, gx, 1);
+                    if (sS) CompoundWall(new Vector3(bx + s, 0, bz + s), new Vector3(bx, 0, bz + s), Vector3.forward, b0, gMin, top, floors, wall, gx * 5 + gy * 2, gx, gy, 2);
+                    if (sW) CompoundWall(new Vector3(bx, 0, bz + s), new Vector3(bx, 0, bz), Vector3.left, b0, gMin, top, floors, wall, gx * 9 + gy * 4, gy, gx, 3);
+                    // 난간과 갓돌
+                    if (sN) { mb.Box(new Vector3(bx + s * 0.5f, top, bz + 0.12f), Vector3.right, Vector3.forward, s * 0.5f, 0.12f, 0.50f, rim); mb.Box(new Vector3(bx + s * 0.5f, top + 0.50f, bz + 0.12f), Vector3.right, Vector3.forward, s * 0.5f + 0.02f, 0.18f, 0.07f, cope); }
+                    if (sE) { mb.Box(new Vector3(bx + s - 0.12f, top, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.12f, s * 0.5f, 0.50f, rim); mb.Box(new Vector3(bx + s - 0.12f, top + 0.50f, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.18f, s * 0.5f + 0.02f, 0.07f, cope); }
+                    if (sS) { mb.Box(new Vector3(bx + s * 0.5f, top, bz + s - 0.12f), Vector3.right, Vector3.forward, s * 0.5f, 0.12f, 0.50f, rim); mb.Box(new Vector3(bx + s * 0.5f, top + 0.50f, bz + s - 0.12f), Vector3.right, Vector3.forward, s * 0.5f + 0.02f, 0.18f, 0.07f, cope); }
+                    if (sW) { mb.Box(new Vector3(bx + 0.12f, top, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.12f, s * 0.5f, 0.50f, rim); mb.Box(new Vector3(bx + 0.12f, top + 0.50f, bz + s * 0.5f), Vector3.right, Vector3.forward, 0.18f, s * 0.5f + 0.02f, 0.07f, cope); }
+                    // 옥상 설비(가장자리 칸은 피한다)
+                    if (sN || sE || sS || sW) continue;
+                    float it = Hash(gx * 5 + 3, gy * 11 + 2);
+                    var q = new Vector3(bx + s * 0.5f, top, bz + s * 0.5f);
+                    if (it > 0.88f)
                     {
-                        Color32 glass = new Color(0.16f, 0.22f, 0.28f).linear, frame = Tone(wall, 1.12f).linear;
-                        var c = new Vector3(bx + s * 0.5f, 0, bz);
-                        WallRect(c, Vector3.right, Vector3.back, 0.42f, gMin + 1.0f, gMin + 2.3f, 0.04f, frame);
-                        WallRect(c, Vector3.right, Vector3.back, 0.34f, gMin + 1.1f, gMin + 2.2f, 0.06f, glass);
+                        // 채광창: 낮은 턱 위의 유리판과 살
+                        Color32 frameC = new Color(0.40f, 0.42f, 0.44f).linear, sky = new Color(0.22f, 0.30f, 0.36f).linear;
+                        mb.BevelBox(q, Vector3.right, Vector3.forward, 0.72f, 0.72f, 0.22f, 0.04f, frameC, frameC);
+                        mb.Quad(q + new Vector3(-0.62f, 0.23f, -0.62f), q + new Vector3(-0.62f, 0.23f, 0.62f), q + new Vector3(0.62f, 0.23f, 0.62f), q + new Vector3(0.62f, 0.23f, -0.62f), Vector3.up, sky);
+                        mb.Box(q + new Vector3(0, 0.22f, 0), Vector3.right, Vector3.forward, 0.03f, 0.64f, 0.03f, frameC);
+                        mb.Box(q + new Vector3(0, 0.22f, 0), Vector3.right, Vector3.forward, 0.64f, 0.03f, 0.03f, frameC);
+                    }
+                    else if (it > 0.83f)
+                    {
+                        // 환기구: 몸통 + 넓은 갓
+                        Color32 metal = new Color(0.58f, 0.60f, 0.62f).linear;
+                        mb.BevelBox(q, Vector3.right, Vector3.forward, 0.32f, 0.32f, 0.55f, 0.05f, Tone(new Color(0.58f, 0.60f, 0.62f), 0.8f).linear, metal);
+                        mb.BevelBox(q + Vector3.up * 0.62f, Vector3.right, Vector3.forward, 0.46f, 0.46f, 0.10f, 0.08f, metal, metal);
+                    }
+                    else if (it > 0.80f)
+                    {
+                        // 벽돌 굴뚝
+                        Color32 brick = new Color(0.55f, 0.29f, 0.21f).linear, dark = new Color(0.12f, 0.10f, 0.09f).linear;
+                        mb.BevelBox(q, Vector3.right, Vector3.forward, 0.40f, 0.40f, 1.8f, 0.03f, brick, Tone(new Color(0.55f, 0.29f, 0.21f), 0.8f).linear);
+                        mb.Box(q + Vector3.up * 1.6f, Vector3.right, Vector3.forward, 0.48f, 0.48f, 0.12f, Tone(new Color(0.55f, 0.29f, 0.21f), 0.7f).linear);
+                        mb.Quad(q + new Vector3(-0.26f, 1.81f, -0.26f), q + new Vector3(-0.26f, 1.81f, 0.26f), q + new Vector3(0.26f, 1.81f, 0.26f), q + new Vector3(0.26f, 1.81f, -0.26f), Vector3.up, dark);
+                    }
+                    else if (it > 0.78f)
+                    {
+                        // 다리 넷 위의 물탱크
+                        Color32 tank = new Color(0.46f, 0.40f, 0.33f).linear, leg = new Color(0.30f, 0.30f, 0.31f).linear;
+                        for (int lx = -1; lx <= 1; lx += 2) for (int lz = -1; lz <= 1; lz += 2)
+                            mb.Tube(q + new Vector3(lx * 0.55f, 0, lz * 0.55f), q + new Vector3(lx * 0.5f, 0.9f, lz * 0.5f), 0.05f, 0.05f, 4, leg, leg, false);
+                        mb.Tube(q + Vector3.up * 0.9f, q + Vector3.up * 2.1f, 0.78f, 0.78f, 12, tank, Tone(new Color(0.46f, 0.40f, 0.33f), 1.15f).linear, true);
+                        mb.Tube(q + Vector3.up * 2.1f, q + Vector3.up * 2.35f, 0.80f, 0.10f, 12, Tone(new Color(0.46f, 0.40f, 0.33f), 1.2f).linear, tank, true);
                     }
                 }
                 return;
@@ -890,8 +927,8 @@ namespace Supplyline.View
             float ov = 0.45f;
             if (flatRoof)
             {
-                Color32 rf = Tone(roof, 1.0f).linear, rim = Tone(wall, 0.85f).linear;
-                mb.Quad(new Vector3(X0, top, Z0), new Vector3(X0, top, Z1), new Vector3(X1, top, Z1), new Vector3(X1, top, Z0), Vector3.up, rf);
+                Color32 rf = Tone(Color.Lerp(new Color(0.36f, 0.35f, 0.33f), roof, 0.25f), 1.0f).linear, rim = Tone(wall, 0.85f).linear;
+                FlatRoofQuad(X0, Z0, X1, Z1, top, rf, hs * 13f);
                 // 난간
                 mb.Box(new Vector3((X0 + X1) * 0.5f, top, Z0 + 0.15f), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f, 0.15f, 0.5f, rim);
                 mb.Box(new Vector3((X0 + X1) * 0.5f, top, Z1 - 0.15f), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f, 0.15f, 0.5f, rim);
@@ -967,6 +1004,16 @@ namespace Supplyline.View
             mb.Tris.Add(i); mb.Tris.Add(i + 1); mb.Tris.Add(i + 2); mb.Tris.Add(i); mb.Tris.Add(i + 2); mb.Tris.Add(i + 3);
         }
 
+        // 평지붕 한 칸: 방수포 무늬는 셰이더가 그린다(UV1 = (-3, 1): 평지붕, UV0 = 월드 x, 월드 z, 씨앗).
+        void FlatRoofQuad(float x0, float z0, float x1, float z1, float y, Color32 col, float seed)
+        {
+            int i = mb.Verts.Count;
+            PadUv(i);
+            mb.Quad(new Vector3(x0, y, z0), new Vector3(x0, y, z1), new Vector3(x1, y, z1), new Vector3(x1, y, z0), Vector3.up, col);
+            mb.Uv0.Add(new Vector4(x0, z0, seed, 0)); mb.Uv0.Add(new Vector4(x0, z1, seed, 0)); mb.Uv0.Add(new Vector4(x1, z1, seed, 0)); mb.Uv0.Add(new Vector4(x1, z0, seed, 0));
+            for (int j = 0; j < 4; j++) mb.Uv1.Add(new Vector4(-3f, 1f, 0, 0));
+        }
+
         void Chimney(Vector3 p, float top, float ridge, float span, Color roof)
         {
             Color32 brick = new Color(0.58f, 0.30f, 0.22f).linear, dark = new Color(0.12f, 0.10f, 0.09f).linear;
@@ -1021,6 +1068,79 @@ namespace Supplyline.View
                         WallRect(c + dir * 0.78f, dir, n, 0.22f, y0, y1, 0.05f, shutter);
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// 겹친 집채의 바깥 벽 한 칸(a→b, 바깥 법선 n): 회칠 바탕, 굽도리, 층마다 창(테·창살·창턱·인방) 또는 문,
+        /// 층 사이 띠, 처마 돌림띠, 몇 칸마다 벽기둥과 빗물받이 관. u 는 벽을 따라 칸 번호, v 는 벽과 수직인 칸 번호.
+        /// </summary>
+        void CompoundWall(Vector3 a, Vector3 b, Vector3 n, float b0, float g, float top, float floors, Color wall, int seed, int u, int v, int side)
+        {
+            PlasterQuad(a, b, n, b0, g, top, wall, seed);
+            var along = b - a; along.y = 0; float len = along.magnitude; var dir = along / len;
+            var mid = (a + b) * 0.5f; mid.y = 0;
+            Color32 plinth = Tone(wall, 0.58f).linear, band = Tone(wall, 0.80f).linear, light = Tone(wall, 1.08f).linear;
+            Color32 glass = new Color(0.14f, 0.19f, 0.24f).linear, frame = Tone(wall, 1.15f).linear, sill = Tone(wall, 0.70f).linear;
+            // 굽도리(아래쪽 짙은 띠)
+            var o = n * 0.04f;
+            mb.Quad(new Vector3(a.x, b0, a.z) + o, new Vector3(a.x, g + 0.55f, a.z) + o, new Vector3(b.x, g + 0.55f, b.z) + o, new Vector3(b.x, b0, b.z) + o, n, plinth);
+            mb.Box(mid + n * 0.06f + Vector3.up * (g + 0.52f), dir, n, len * 0.5f, 0.06f, 0.08f, band);
+            // 처마 돌림띠(위쪽 두 단)
+            mb.Box(mid + n * 0.08f + Vector3.up * (top - 0.42f), dir, n, len * 0.5f + 0.08f, 0.08f, 0.16f, band);
+            mb.Box(mid + n * 0.14f + Vector3.up * (top - 0.26f), dir, n, len * 0.5f + 0.14f, 0.14f, 0.12f, light);
+            int fl = (int)floors;
+            for (int f = 0; f < fl; f++)
+            {
+                if (f > 0) mb.Box(mid + n * 0.06f + Vector3.up * (g + f * 3.1f - 0.12f), dir, n, len * 0.5f, 0.06f, 0.14f, band);
+                float y0 = g + 1.0f + f * 3.1f, y1 = y0 + 1.35f;
+                float h = Hash(u * 7 + side * 31 + f * 13, v * 3 + seed);
+                bool doorHere = f == 0 && h < 0.14f;
+                if (doorHere)
+                {
+                    Color32 wood = new Color(0.30f, 0.19f, 0.11f).linear, woodL = new Color(0.40f, 0.26f, 0.15f).linear;
+                    WallRect(mid, dir, n, 0.62f, g + 0.0f, g + 2.35f, 0.05f, frame);
+                    WallRect(mid, dir, n, 0.50f, g + 0.05f, g + 2.22f, 0.08f, wood);
+                    WallRect(mid, dir, n, 0.02f, g + 0.05f, g + 2.22f, 0.09f, woodL);
+                    for (int k = 0; k < 3; k++) WallRect(mid, dir, n, 0.46f, g + 0.4f + k * 0.62f, g + 0.46f + k * 0.62f, 0.09f, woodL);
+                    mb.Box(mid + n * 0.25f + Vector3.up * (g - 0.3f), dir, n, 0.75f, 0.25f, 0.32f, sill);   // 문 앞 계단
+                    mb.Box(mid + n * 0.12f + Vector3.up * (g + 2.42f), dir, n, 0.78f, 0.14f, 0.08f, band); // 문 위 차양
+                    continue;
+                }
+                if (h > 0.90f) continue;   // 창 없는 칸
+                bool boarded = h > 0.80f;
+                WallRect(mid, dir, n, 0.56f, y0 - 0.10f, y1 + 0.10f, 0.04f, frame);
+                if (boarded)
+                {
+                    // 판자로 막은 창
+                    Color32 plank = new Color(0.42f, 0.32f, 0.20f).linear, plankD = new Color(0.32f, 0.24f, 0.15f).linear;
+                    WallRect(mid, dir, n, 0.46f, y0, y1, 0.05f, Tone(new Color(0.05f, 0.05f, 0.05f), 1f).linear);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float py = Mathf.Lerp(y0 + 0.1f, y1 - 0.1f, k / 3f);
+                        WallRect(mid + dir * ((k & 1) * 0.04f - 0.02f), dir, n, 0.52f, py - 0.10f, py + 0.10f, 0.08f + k * 0.004f, (k & 1) == 0 ? plank : plankD);
+                    }
+                }
+                else
+                {
+                    WallRect(mid, dir, n, 0.46f, y0, y1, 0.06f, glass);
+                    WallRect(mid, dir, n, 0.035f, y0, y1, 0.075f, frame);
+                    WallRect(mid, dir, n, 0.46f, y0 + 0.86f, y0 + 0.92f, 0.075f, frame);
+                    // 깨진 유리 한 장(어둡게 뚫린 칸)
+                    if (h > 0.62f) WallRect(mid - dir * 0.24f, dir, n, 0.19f, y0 + 0.05f, y0 + 0.82f, 0.065f, Tone(new Color(0.03f, 0.03f, 0.03f), 1f).linear);
+                }
+                mb.Box(mid + n * 0.10f + Vector3.up * (y0 - 0.20f), dir, n, 0.64f, 0.10f, 0.09f, sill);   // 창턱
+                mb.Box(mid + n * 0.05f + Vector3.up * (y1 + 0.10f), dir, n, 0.62f, 0.05f, 0.16f, band);   // 인방
+            }
+            // 몇 칸마다 벽기둥, 가끔 빗물받이 관
+            if (((u + side) % 3) == 0)
+                mb.Box(new Vector3(a.x, b0, a.z) + n * 0.07f, dir, n, 0.20f, 0.07f, top - 0.42f - b0, light);
+            if (Hash(u * 3 + 11, v + side * 5) > 0.82f)
+            {
+                Color32 pipe = new Color(0.30f, 0.31f, 0.32f).linear;
+                var pp = new Vector3(b.x, 0, b.z) - dir * 0.30f + n * 0.12f;
+                mb.Tube(pp + Vector3.up * (b0 + 0.1f), pp + Vector3.up * (top - 0.30f), 0.06f, 0.06f, 6, pipe, pipe, true);
+                mb.Box(pp + Vector3.up * (top - 0.42f) - n * 0.02f, dir, n, 0.14f, 0.12f, 0.14f, pipe);
             }
         }
 
