@@ -280,6 +280,8 @@ namespace Supplyline.View
         public Vector3 Reticle; public float ReticleRadius; public bool ReticleHot, ShowReticle;
         /// <summary>분대 표시(연출이 아니라 조작에 필요한 표시라 늘 그린다): 분대원 발밑 고리와 "저기로" 찍은 자리.</summary>
         public readonly List<Vector3> SquadMarks = new List<Vector3>();
+        /// <summary>병사·차량 발밑의 접지 그늘(UnitView.Contacts 를 그대로 받는다). 몸이 땅에 붙어 보이게 한다.</summary>
+        public List<Vector4> Contacts;
         public bool ShowOrder; public Vector3 OrderPoint; public float OrderRadius = 9f;
         /// <summary>지금 살아 있는 입자 수(확인용).</summary>
         public int ParticleCount => parts.Count;
@@ -429,6 +431,12 @@ namespace Supplyline.View
                 Ring(Reticle + Vector3.up * 0.15f, ReticleRadius, ReticleRadius * 0.08f + 0.06f, c);
                 Ring(Reticle + Vector3.up * 0.15f, 0.25f, 0.12f, c);
             }
+            if (Contacts != null)
+                for (int i = 0; i < Contacts.Count; i++)
+                {
+                    var c4 = Contacts[i];
+                    SoftDisc(new Vector3(c4.x, c4.y + 0.06f, c4.z), c4.w, 0.55f);
+                }
             // 분대원 표시: 발밑의 가는 고리(크고 밝으면 병사 모습을 가려서 작고 옅게)
             Color squadCol = new Color(0.45f, 1f, 0.55f, 0.55f);
             for (int i = 0; i < SquadMarks.Count; i++) Ring(SquadMarks[i] + Vector3.up * 0.08f, 0.72f, 0.07f, squadCol);
@@ -469,6 +477,26 @@ namespace Supplyline.View
                 float a0 = k * Mathf.PI * 2 / n, a1 = (k + 1) * Mathf.PI * 2 / n;
                 Vector3 d0 = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1));
                 mb.Quad(c + d0 * (r - w), c + d0 * (r + w), c + d1 * (r + w), c + d1 * (r - w), Vector3.up, col);
+            }
+        }
+
+        /// <summary>가운데가 짙고 가장자리로 갈수록 투명해지는 그늘 원.</summary>
+        void SoftDisc(Vector3 c, float r, float alpha)
+        {
+            const int n = 12;
+            Color mid = new Color(0.02f, 0.02f, 0.015f, alpha), half = new Color(0.02f, 0.02f, 0.015f, alpha * 0.55f), edge = new Color(0.02f, 0.02f, 0.015f, 0f);
+            for (int k = 0; k < n; k++)
+            {
+                float a0 = k * Mathf.PI * 2 / n, a1 = (k + 1) * Mathf.PI * 2 / n;
+                Vector3 d0 = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1));
+                Vector3 i0 = c + d0 * r * 0.5f, i1 = c + d1 * r * 0.5f, o0 = c + d0 * r, o1 = c + d1 * r;
+                int i = mb.Verts.Count;
+                mb.Verts.Add(c); mb.Verts.Add(i1); mb.Verts.Add(i0); mb.Verts.Add(o1); mb.Verts.Add(o0);
+                for (int q = 0; q < 5; q++) mb.Normals.Add(Vector3.up);
+                mb.Colors.Add(mid); mb.Colors.Add(half); mb.Colors.Add(half); mb.Colors.Add(edge); mb.Colors.Add(edge);
+                mb.Tris.Add(i); mb.Tris.Add(i + 1); mb.Tris.Add(i + 2);
+                mb.Tris.Add(i + 2); mb.Tris.Add(i + 1); mb.Tris.Add(i + 3);
+                mb.Tris.Add(i + 2); mb.Tris.Add(i + 3); mb.Tris.Add(i + 4);
             }
         }
 

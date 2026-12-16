@@ -547,12 +547,18 @@ Shader "Supplyline/VertexColorLit"
                 half ndl = saturate(dot(n, l.direction));
                 float leafK = SlIsLeaf(i.layer) ? 1.0 : 0.0;
                 ndl = lerp(ndl, saturate((dot(n, l.direction) + 0.45) / 1.45), leafK);   // 잎은 빛이 스며 부드럽게 감싼다
+                // 물체(병사·차량·건물): 해 반대쪽 면도 형태가 읽히도록 빛을 조금 감싸고, 그늘 쪽엔 하늘에서 오는 보조광을 준다
+                float objK0 = (1.0 - ground) * (1.0 - leafK) * (1.0 - wk);
+                ndl = lerp(ndl, saturate((dot(n, l.direction) + 0.25) / 1.25), objK0 * 0.6);
                 float cloud = 1.0 - 0.45 * SlCloud(uv);
                 half sh = l.shadowAttenuation * cloud;
                 half3 direct = l.color * ndl * sh * lerp(1.0, ao, 0.5);
                 // 간접광: 위를 보는 면은 하늘빛, 옆·아래를 보는 면은 땅에서 튀는 따뜻한 빛
                 half3 ambient = lerp(_SlGround.rgb, _SlSky.rgb, saturate(n.y * 0.5 + 0.5));
                 if (dot(ambient, ambient) < 1e-4) ambient = half3(0.30, 0.31, 0.34);   // Look 이 아직 값을 넣지 않았을 때
+                float3 fillDir = normalize(float3(-l.direction.x, 0.55, -l.direction.z));
+                float fill = saturate(dot(n, fillDir) * 0.5 + 0.5);
+                ambient *= lerp(1.0, 0.50 + 0.90 * fill * fill, objK0);
                 half3 c = albedo * (direct + ambient * ao);
                 c += albedo * SlFlashLight(i.positionWS, n);
                 // 잎 가장자리에 비치는 햇빛(역광 투과)

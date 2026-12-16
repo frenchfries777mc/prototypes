@@ -110,6 +110,42 @@ namespace Supplyline.View
         }
 
         /// <summary>
+        /// 축을 마음대로 돌린 타원체(몸통·엉덩이·군화처럼 사람 몸의 둥근 덩어리). ax·ay·az 는 세 반지름 축(길이 = 반지름).
+        /// 색은 ay 쪽(위)으로 갈수록 top, 반대쪽은 bottom. 법선은 매끈하게 이어진다.
+        /// </summary>
+        public void Ellipsoid(Vector3 c, Vector3 ax, Vector3 ay, Vector3 az, int segs, int rings, Color32 top, Color32 bottom)
+        {
+            int start = Verts.Count;
+            Vector3 ix = ax / Mathf.Max(ax.sqrMagnitude, 1e-8f), iy = ay / Mathf.Max(ay.sqrMagnitude, 1e-8f), iz = az / Mathf.Max(az.sqrMagnitude, 1e-8f);
+            for (int r = 0; r <= rings; r++)
+            {
+                float v = r / (float)rings;
+                float phi = (v - 0.5f) * Mathf.PI;
+                float cy = Mathf.Sin(phi), cr = Mathf.Cos(phi);
+                float sh = Mathf.Clamp01(cy * 0.5f + 0.5f);
+                sh = sh * sh * (3f - 2f * sh);
+                var col = Color32.Lerp(bottom, top, sh);
+                for (int k = 0; k <= segs; k++)
+                {
+                    float a = (k % segs) * Mathf.PI * 2f / segs;
+                    float dx = Mathf.Cos(a) * cr, dz = Mathf.Sin(a) * cr;
+                    Verts.Add(c + ax * dx + ay * cy + az * dz);
+                    Normals.Add((ix * dx + iy * cy + iz * dz).normalized);
+                    Colors.Add(col);
+                }
+            }
+            bool flip = Vector3.Dot(Vector3.Cross(ax, ay), az) < 0f;
+            int row = segs + 1;
+            for (int r = 0; r < rings; r++)
+                for (int k = 0; k < segs; k++)
+                {
+                    int a = start + r * row + k, b = a + 1, d = a + row, e = d + 1;
+                    if (!flip) { Tris.Add(a); Tris.Add(d); Tris.Add(b); Tris.Add(b); Tris.Add(d); Tris.Add(e); }
+                    else { Tris.Add(a); Tris.Add(b); Tris.Add(d); Tris.Add(b); Tris.Add(e); Tris.Add(d); }
+                }
+        }
+
+        /// <summary>
         /// 매끈한 면 조각: (u,v)∈[0,1]² 격자를 pos 로 펼치고, 이웃 점으로 법선을 구해 부드럽게 칠한다.
         /// 법선은 up 쪽을 향하게 맞춘다. skip 이 참인 칸은 비운다(그물코). twoSided 면 뒷면도 그린다.
         /// </summary>

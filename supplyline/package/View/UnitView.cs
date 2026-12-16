@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Supplyline.Sim;
 
@@ -15,6 +16,8 @@ namespace Supplyline.View
         readonly MeshBuilder mb = new MeshBuilder();
         readonly Vector2[] prev;
         public int Highlight = -1;
+        /// <summary>발밑 접지 그늘(x,y,z = 자리, w = 반지름). FxView 가 부드러운 어두운 원으로 그린다.</summary>
+        public readonly List<Vector4> Contacts = new List<Vector4>();
 
         static readonly Color32 Blue = Lin(0.18f, 0.49f, 0.91f), Orange = Lin(1.00f, 0.48f, 0.12f);
         static readonly Color32 BodyA = Lin(0.30f, 0.33f, 0.38f), BodyB = Lin(0.42f, 0.34f, 0.26f);
@@ -77,6 +80,14 @@ namespace Supplyline.View
         static readonly Color32 Belt = Lin(0.22f, 0.17f, 0.11f), Glass = Lin(0.10f, 0.13f, 0.16f), Red = Lin(0.85f, 0.10f, 0.08f);
         static readonly Color32 Olive = Lin(0.27f, 0.30f, 0.18f), OliveDark = Lin(0.17f, 0.19f, 0.11f), Metal = Lin(0.38f, 0.39f, 0.40f);
         static readonly Color SkinG = new Color(0.80f, 0.62f, 0.48f), HelmetG = new Color(0.34f, 0.38f, 0.20f);
+        static readonly Color32 Mud = Lin(0.30f, 0.24f, 0.16f), PutteeK = Lin(0.40f, 0.36f, 0.26f), BootTop = Lin(0.26f, 0.18f, 0.12f), Sole = Lin(0.07f, 0.06f, 0.05f);
+        static readonly Color32 SkinD = Lin(0.68f, 0.48f, 0.36f), Strap = Lin(0.26f, 0.20f, 0.13f);
+
+        static float Hash01(int n)
+        {
+            uint h = (uint)n * 0x9E3779B1u; h ^= h >> 15; h *= 0x85EBCA77u; h ^= h >> 13;
+            return (h & 0xFFFF) / 65535f;
+        }
 
         static Color32 Mul(Color32 c, float m)
         {
@@ -108,7 +119,7 @@ namespace Supplyline.View
             mb.Tube(c - Vector3.up * 0.010f * k, c + Vector3.up * 0.008f * k, 0.205f * k, 0.190f * k, 14, rim, top, true);
         }
 
-        /// <summary>어깨에서 손까지 팔 하나(위팔은 밝은 진영색 소매, 아래팔은 군복색, 손은 살색).</summary>
+        /// <summary>어깨에서 손까지 팔 하나(위팔은 밝은 진영색 소매, 둥근 팔꿈치, 아래팔은 군복색과 접힌 소맷부리, 손은 살색).</summary>
         void Arm(Vector3 shoulder, Vector3 hand, Vector3 outward, float k, Color32 sleeve, Color32 cloth)
         {
             float l = 0.30f * k;
@@ -116,23 +127,73 @@ namespace Supplyline.View
             float half = Vector3.Distance(shoulder, hand) * 0.5f;
             float bend = Mathf.Sqrt(Mathf.Max(0f, l * l - half * half));   // 팔 길이가 남는 만큼 팔꿈치가 아래·바깥으로 굽는다
             var elbow = mid + (-Vector3.up * 0.8f + outward * 0.6f).normalized * bend;
-            mb.Tube(shoulder, elbow, 0.075f * k, 0.065f * k, 6, sleeve, sleeve, false);
-            mb.Tube(elbow, hand, 0.06f * k, 0.05f * k, 6, cloth, cloth, false);
-            mb.Blob(hand, new Vector3(0.05f, 0.05f, 0.05f) * k, 4, 2, SkinG, SkinG * 0.8f, 3, 0f);
+            mb.Tube(shoulder, elbow, 0.070f * k, 0.062f * k, 7, sleeve, Mul(sleeve, 0.86f), false);
+            mb.Ellipsoid(elbow, Vector3.right * 0.066f * k, Vector3.up * 0.066f * k, Vector3.forward * 0.066f * k, 6, 3, cloth, Mul(cloth, 0.8f));
+            mb.Tube(elbow, hand, 0.062f * k, 0.052f * k, 7, cloth, Mul(cloth, 0.9f), false);
+            // 걷어 접은 소맷부리
+            mb.Tube(Vector3.Lerp(elbow, hand, 0.74f), Vector3.Lerp(elbow, hand, 0.86f), 0.060f * k, 0.058f * k, 7, Mul(cloth, 0.78f), Mul(cloth, 0.95f), false);
+            mb.Blob(hand, new Vector3(0.055f, 0.05f, 0.055f) * k, 6, 3, SkinG, SkinG * 0.75f, 3, 0f);
         }
 
-        /// <summary>엉덩이에서 땅까지 다리 하나. swing 은 앞뒤로 벌어진 각도, bend 는 무릎 굽힘.</summary>
-        void Leg(Vector3 hip, Vector3 f, float swing, float bend, float k, Color32 trouser)
+        /// <summary>
+        /// 엉덩이에서 땅까지 다리 하나. swing 은 앞뒤로 벌어진 각도, bend 는 무릎 굽힘.
+        /// 넓적다리는 군복 바지(무릎 쪽으로 흙물이 든다), 정강이는 감아 올린 각반(감은 띠 자국), 발은 둥근 가죽 군화와 두툼한 밑창.
+        /// </summary>
+        void Leg(Vector3 hip, Vector3 f, float swing, float bend, float k, Color32 trouser, Color32 puttee)
         {
-            var thighDir = (-Vector3.up * Mathf.Cos(swing) + f * Mathf.Sin(swing));
+            var up = Vector3.up;
+            var thighDir = (-up * Mathf.Cos(swing) + f * Mathf.Sin(swing));
             var knee = hip + thighDir * 0.44f * k;
             float sa = swing - bend;
-            var shinDir = (-Vector3.up * Mathf.Cos(sa) + f * Mathf.Sin(sa));
+            var shinDir = (-up * Mathf.Cos(sa) + f * Mathf.Sin(sa));
             var ankle = knee + shinDir * 0.38f * k;
-            mb.Tube(hip, knee, 0.09f * k, 0.075f * k, 6, trouser, trouser, false);
-            mb.Tube(knee, ankle, 0.075f * k, 0.06f * k, 6, trouser, Mul(trouser, 0.85f), false);
             var r = new Vector3(f.z, 0, -f.x);
-            mb.Box(ankle - Vector3.up * 0.08f * k + f * 0.05f * k, r, f, 0.07f * k, 0.13f * k, 0.15f * k, Boots);
+            Color32 low = Color32.Lerp(trouser, Mud, 0.22f);
+            mb.Tube(hip, knee, 0.095f * k, 0.078f * k, 8, trouser, low, false);
+            mb.Ellipsoid(knee, r * 0.080f * k, up * 0.072f * k, f * 0.084f * k, 7, 3, low, Mul(low, 0.85f));
+            var pt = knee + shinDir * 0.09f * k;
+            mb.Tube(knee, pt, 0.080f * k, 0.074f * k, 8, low, low, false);   // 각반 위로 불룩하게 접힌 바짓단
+            Color32 pm = Color32.Lerp(puttee, Mud, 0.5f);
+            mb.Tube(pt, ankle, 0.066f * k, 0.058f * k, 8, puttee, pm, false);
+            for (int w = 1; w <= 3; w++)
+            {
+                float t = w / 4f;
+                var q = Vector3.Lerp(pt, ankle, t);
+                float rr = Mathf.Lerp(0.066f, 0.058f, t) * k + 0.005f * k;
+                Color32 band = Mul(Color32.Lerp(puttee, Mud, t * 0.5f), 0.78f);
+                mb.Tube(q - shinDir * 0.014f * k, q + shinDir * 0.014f * k, rr, rr, 8, band, band, false);
+            }
+            // 군화: 둥근 가죽 덩어리 + 밑창과 굽
+            var bc = ankle - up * 0.075f * k + f * 0.05f * k;
+            mb.Ellipsoid(bc, r * 0.074f * k, up * 0.072f * k, f * 0.150f * k, 8, 4, BootTop, Boots);
+            mb.Box(bc - up * 0.085f * k + f * 0.01f * k, r, f, 0.070f * k, 0.150f * k, 0.03f * k, Sole);
+        }
+
+        /// <summary>
+        /// 몸통: 엉덩이, 허리 아래로 처진 상의 자락, 배, 가슴(타원 덩어리를 겹쳐 둥글게), 가죽 허리띠와 놋쇠 버클,
+        /// 가슴 주머니 둘, 진영색 어깨. waist→shoulders 축이 앞으로 숙으면 몸통도 같이 숙는다.
+        /// </summary>
+        void Torso(Vector3 waist, Vector3 shoulders, Vector3 r, Vector3 f, float k, Color32 shirt, Color32 cloth, Color32 team, Color32 trouser)
+        {
+            var tu = (shoulders - waist).normalized;
+            var tf = Vector3.Cross(r, tu).normalized;
+            if (Vector3.Dot(tf, f) < 0f) tf = -tf;
+            mb.Ellipsoid(waist - tu * 0.04f * k, r * 0.165f * k, tu * 0.12f * k, tf * 0.116f * k, 10, 5, trouser, Mul(trouser, 0.75f));
+            mb.Ellipsoid(waist - tu * 0.035f * k, r * 0.178f * k, tu * 0.075f * k, tf * 0.124f * k, 10, 4, shirt, Mul(shirt, 0.66f));   // 허리띠 아래로 처진 자락
+            mb.Ellipsoid(waist + tu * 0.17f * k, r * 0.170f * k, tu * 0.24f * k, tf * 0.113f * k, 10, 6, shirt, Mul(shirt, 0.74f));
+            var chest = shoulders - tu * 0.17f * k + tf * 0.012f * k;
+            mb.Ellipsoid(chest, r * 0.205f * k, tu * 0.19f * k, tf * 0.128f * k, 12, 6, cloth, shirt);
+            mb.Ellipsoid(waist + tu * 0.035f * k, r * 0.183f * k, tu * 0.036f * k, tf * 0.127f * k, 12, 3, Belt, Mul(Belt, 0.7f));
+            mb.BevelBox(waist + tu * 0.012f * k + tf * 0.124f * k, r, tf, 0.032f * k, 0.012f * k, 0.048f * k, 0.006f * k, Mul(Brass, 0.8f), Brass);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                // 가슴 주머니: 덮개가 조금 더 짙다
+                var pc = chest + r * s * 0.092f * k + tf * 0.112f * k - tu * 0.02f * k;
+                mb.BevelBox(pc, r, tf, 0.050f * k, 0.016f * k, 0.075f * k, 0.010f * k, Mul(cloth, 0.86f), Mul(cloth, 0.94f));
+                mb.BevelBox(pc + tu * 0.062f * k + tf * 0.004f * k, r, tf, 0.054f * k, 0.018f * k, 0.022f * k, 0.006f * k, Mul(cloth, 0.72f), Mul(cloth, 0.82f));
+                // 어깨: 밝은 진영색(멀리서도 편이 읽힌다)
+                mb.Ellipsoid(shoulders + r * s * 0.185f * k - tu * 0.05f * k, r * 0.088f * k, tu * 0.078f * k, tf * 0.094f * k, 8, 4, team, Mul(team, 0.78f));
+            }
         }
 
         /// <summary>
@@ -148,7 +209,7 @@ namespace Supplyline.View
             if (!detail) { SoldierLow(u, id, p, r, f, moving, time, team, cloth, (Color32)helmG.linear); return; }
 
             const float k = 1.25f;   // 멀리서도 읽히도록 실제보다 조금 크게
-            Color32 trouser = Mul(cloth, 0.62f), shirt = Mul(cloth, 0.85f);
+            Color32 trouser = Mul(cloth, 0.62f), shirt = Mul(cloth, 0.85f), puttee = Color32.Lerp(Mul(cloth, 0.5f), PutteeK, 0.6f);
             float ph = time * 9f + id * 1.7f;
             bool aiming = sim.Time - u.LastFired < 1.0f && u.Role != Role.Medic && u.Role != Role.Engineer;
             float recoil = sim.Time - u.LastFired < 0.12f ? 0.07f * k : 0f;
@@ -160,17 +221,24 @@ namespace Supplyline.View
                 float crawl = moving ? Mathf.Sin(ph * 0.6f) : 0f;
                 var hip = p + up * 0.17f * k;
                 var sh = p + f * 0.58f * k + up * 0.22f * k;
-                mb.Frustum(hip, sh, r, Vector3.down, 0.15f * k, 0.10f * k, 0.20f * k, 0.12f * k, shirt, cloth);
-                mb.Box(hip + f * 0.30f * k + up * 0.10f * k, r, f, 0.14f * k, 0.16f * k, 0.14f * k, Canvas);   // 등짐
+                {
+                    var ta = (sh - hip).normalized;
+                    mb.Ellipsoid(hip, r * 0.165f * k, ta * 0.13f * k, up * 0.11f * k, 10, 5, trouser, Mul(trouser, 0.8f));
+                    mb.Ellipsoid(Vector3.Lerp(hip, sh, 0.55f), r * 0.195f * k, ta * 0.36f * k, up * 0.125f * k, 12, 6, cloth, shirt);
+                    mb.Ellipsoid(sh - ta * 0.02f * k, r * 0.20f * k, ta * 0.09f * k, up * 0.10f * k, 8, 4, team, Mul(team, 0.8f));
+                    mb.Pillow(hip + f * 0.24f * k + up * 0.17f * k, -r, f, 0.14f * k, 0.17f * k, 0.15f * k, CanvasG * 0.72f, CanvasG * 1.05f, 8, 4);   // 등짐
+                }
                 for (int s = -1; s <= 1; s += 2)
                 {
                     var h = hip + r * s * 0.10f * k;
                     float kb = 0.25f + 0.25f * s * crawl;
                     var knee = h - f * 0.42f * k + r * s * 0.08f * k + up * kb * 0.25f * k;
                     var foot = knee - f * 0.36f * k + r * s * 0.04f * k - up * 0.05f * k;
-                    mb.Tube(h, knee, 0.09f * k, 0.075f * k, 6, trouser, trouser, false);
-                    mb.Tube(knee, foot, 0.075f * k, 0.06f * k, 6, trouser, trouser, false);
-                    mb.Box(foot - f * 0.08f * k - up * 0.06f * k, r, f, 0.07f * k, 0.08f * k, 0.13f * k, Boots);
+                    mb.Tube(h, knee, 0.095f * k, 0.078f * k, 8, trouser, Color32.Lerp(trouser, Mud, 0.25f), false);
+                    mb.Tube(knee, foot, 0.070f * k, 0.058f * k, 8, puttee, Color32.Lerp(puttee, Mud, 0.5f), false);
+                    // 엎드리면 군화 바닥이 하늘을 본다
+                    mb.Ellipsoid(foot - f * 0.06f * k, r * 0.072f * k, f * 0.07f * k, -up * 0.14f * k, 8, 4, BootTop, Boots);
+                    mb.Ellipsoid(foot - f * 0.13f * k, r * 0.066f * k, f * 0.018f * k, -up * 0.13f * k, 8, 3, Sole, Sole);
                 }
                 var headP = sh + f * 0.20f * k + up * 0.06f * k;
                 mb.Blob(headP, new Vector3(0.11f, 0.12f, 0.11f) * k, 8, 5, SkinG, SkinG * 0.75f, id, 0f);
@@ -194,22 +262,35 @@ namespace Supplyline.View
             {
                 float sw = 0.42f * stride * s;
                 float bend = moving ? 0.15f + 0.45f * Mathf.Max(0f, -Mathf.Cos(ph + (s > 0 ? 0f : Mathf.PI))) : 0.05f;
-                Leg(waist + r * s * 0.11f * k, f, sw, bend, k, trouser);
+                Leg(waist + r * s * 0.11f * k, f, sw, bend, k, trouser, puttee);
             }
-            mb.Frustum(waist - up * 0.05f * k, shoulders, r, f, 0.16f * k, 0.10f * k, 0.21f * k, 0.12f * k, shirt, cloth);
-            mb.Frustum(waist - up * 0.03f * k, waist + up * 0.06f * k, r, f, 0.165f * k, 0.105f * k, 0.165f * k, 0.105f * k, Belt, Belt);
-            // 장구: 가슴을 지나 어깨로 오르는 멜빵 두 줄, 허리 앞 탄약 주머니, 왼 허리 수통, 칼집
+            Torso(waist, shoulders, r, f, k, shirt, cloth, team, trouser);
+            // 장구: 허리 앞 탄약 주머니에서 가슴을 지나 어깨로 오르는 멜빵 두 줄, 왼 허리 수통, 칼집
             Color32 web = Lin(0.36f, 0.33f, 0.22f), webD = Lin(0.24f, 0.22f, 0.15f);
-            var sF = shoulders + f * 0.10f * k - up * 0.03f * k;
+            var tu = (shoulders - waist).normalized;
+            var tf = Vector3.Cross(r, tu).normalized; if (Vector3.Dot(tf, f) < 0f) tf = -tf;
             for (int s = -1; s <= 1; s += 2)
             {
-                mb.Tube(waist + up * 0.05f * k + f * 0.112f * k + r * s * 0.085f * k, sF + r * s * 0.13f * k, 0.022f * k, 0.022f * k, 4, webD, web, false);
-                mb.BevelBox(waist + f * 0.125f * k + r * s * 0.085f * k - up * 0.02f * k, r, f, 0.050f * k, 0.032f * k, 0.085f * k, 0.012f * k, webD, web);
+                var w0 = waist + tu * 0.06f * k + tf * 0.122f * k + r * s * 0.085f * k;
+                var w1 = shoulders - tu * 0.17f * k + tf * 0.150f * k + r * s * 0.105f * k;
+                var w2 = shoulders + tu * 0.01f * k + tf * 0.045f * k + r * s * 0.125f * k;
+                var w3 = shoulders - tu * 0.12f * k - tf * 0.125f * k + r * s * 0.10f * k;
+                mb.Tube(w0, w1, 0.021f * k, 0.021f * k, 4, webD, web, false);
+                mb.Tube(w1, w2, 0.021f * k, 0.021f * k, 4, web, web, false);
+                mb.Tube(w2, w3, 0.021f * k, 0.021f * k, 4, web, webD, false);
+                // 탄약 주머니 둘씩(덮개와 똑딱단추)
+                for (int q = 0; q < 2; q++)
+                {
+                    var pc = waist + tf * 0.132f * k + r * s * (0.055f + q * 0.065f) * k - tu * 0.015f * k;
+                    mb.BevelBox(pc, r, tf, 0.030f * k, 0.026f * k, 0.072f * k, 0.010f * k, webD, web);
+                    mb.Box(pc + up * 0.074f * k + tf * 0.004f * k, r, tf, 0.031f * k, 0.027f * k, 0.012f * k, Mul(web, 1.1f));
+                }
             }
-            mb.Tube(waist - r * 0.175f * k - f * 0.03f * k - up * 0.11f * k, waist - r * 0.175f * k - f * 0.03f * k + up * 0.01f * k, 0.055f * k, 0.055f * k, 7, OliveDark, Olive, true);
-            mb.Tube(waist + r * 0.17f * k - f * 0.06f * k, waist + r * 0.15f * k - f * 0.16f * k - up * 0.30f * k, 0.018f * k, 0.014f * k, 4, Belt, Belt, true);
+            mb.Tube(waist - r * 0.185f * k - f * 0.03f * k - up * 0.11f * k, waist - r * 0.185f * k - f * 0.03f * k + up * 0.01f * k, 0.055f * k, 0.055f * k, 8, OliveDark, Olive, true);
+            mb.Tube(waist - r * 0.185f * k - f * 0.03f * k + up * 0.01f * k, waist - r * 0.185f * k - f * 0.03f * k + up * 0.035f * k, 0.018f * k, 0.018f * k, 5, Metal, Metal, true);   // 수통 마개
+            mb.Tube(waist + r * 0.18f * k - f * 0.06f * k, waist + r * 0.16f * k - f * 0.16f * k - up * 0.30f * k, 0.018f * k, 0.014f * k, 4, Belt, Belt, true);
             // 옷깃
-            mb.Frustum(shoulders - up * 0.01f * k, shoulders + up * 0.035f * k, r, f, 0.11f * k, 0.08f * k, 0.085f * k, 0.065f * k, shirt, cloth);
+            mb.Tube(shoulders - up * 0.03f * k, shoulders + up * 0.045f * k, 0.090f * k, 0.072f * k, 8, shirt, cloth, true);
             // 등짐과 가방
             var back = waist + up * 0.16f * k - f * (0.17f - lean * 0.3f) * k;
             if (u.Role == Role.Medic)
@@ -219,7 +300,16 @@ namespace Supplyline.View
                 mb.Box(back - f * 0.10f * k + up * 0.06f * k, r, f, 0.03f * k, 0.01f * k, 0.11f * k, Red);
             }
             else if (u.Role == Role.Mg) mb.Box(back, r, f, 0.17f * k, 0.09f * k, 0.36f * k, OliveDark);
-            else mb.BevelBox(back, r, f, 0.14f * k, 0.075f * k, 0.32f * k, 0.03f * k, Mul(Canvas, 0.85f), Canvas);
+            else
+            {
+                // 불룩한 천 배낭(덮개 끈 두 줄, 옆 주머니)
+                mb.Pillow(back - f * 0.01f * k, -r, f, 0.15f * k, 0.085f * k, 0.36f * k, CanvasG * 0.72f, CanvasG * 1.05f, 8, 5);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    mb.Box(back - f * 0.098f * k + r * s * 0.06f * k + up * 0.04f * k, r, f, 0.014f * k, 0.008f * k, 0.30f * k, Strap);
+                    mb.Pillow(back - f * 0.02f * k + r * s * 0.155f * k + up * 0.02f * k, f * s, r * s, 0.055f * k, 0.035f * k, 0.15f * k, CanvasG * 0.62f, CanvasG * 0.9f, 6, 3);
+                }
+            }
             if (u.Role != Role.Medic)
             {
                 // 등짐 위에 말아 얹은 담요
@@ -236,12 +326,22 @@ namespace Supplyline.View
                 mb.Tube(a0, a1, 0.025f * k, 0.025f * k, 4, Wood, Wood, false);
                 mb.Box(a0 - up * 0.22f * k, r, f, 0.09f * k, 0.02f * k, 0.24f * k, Metal);
             }
-            // 머리와 철모
+            // 머리와 철모: 코와 귀, 턱끈, 철모 덮개 끈(병사마다 철모 색이 조금씩 다르다)
             var head = shoulders + up * 0.17f * k + f * 0.03f * k;
-            mb.Tube(shoulders, head, 0.06f * k, 0.06f * k, 5, Skin, Skin, false);
-            mb.Blob(head, new Vector3(0.11f, 0.13f, 0.11f) * k, 8, 5, SkinG, SkinG * 0.75f, id, 0f);
-            mb.Blob(head + up * 0.07f * k - f * 0.01f * k, new Vector3(0.150f, 0.095f, 0.160f) * k, 10, 4, helmG, helmG * 0.55f, id + 5, 0f);
-            HelmetBrim(head + up * 0.055f * k - f * 0.01f * k, k, helmG);
+            mb.Tube(shoulders, head, 0.06f * k, 0.06f * k, 6, SkinD, Skin, false);
+            mb.Blob(head, new Vector3(0.11f, 0.13f, 0.11f) * k, 10, 6, SkinG, SkinG * 0.72f, id, 0f);
+            mb.Ellipsoid(head + f * 0.105f * k - up * 0.01f * k, r * 0.020f * k, up * 0.032f * k, f * 0.028f * k, 6, 3, Skin, SkinD);
+            for (int s = -1; s <= 1; s += 2)
+                mb.Ellipsoid(head + r * s * 0.108f * k + up * 0.005f * k, r * 0.016f * k, up * 0.034f * k, f * 0.024f * k, 6, 3, Skin, SkinD);
+            float hv = 0.90f + 0.18f * Hash01(id * 7 + 3);
+            Color hg = helmG * hv; hg.a = 1f;
+            var hc = head + up * 0.07f * k - f * 0.01f * k;
+            mb.Blob(hc, new Vector3(0.150f, 0.098f, 0.160f) * k, 12, 5, hg, hg * 0.55f, id + 5, 0f);
+            HelmetBrim(head + up * 0.055f * k - f * 0.01f * k, k, hg);
+            Color32 band = (Color32)(hg * 0.55f).linear;
+            mb.Tube(hc + up * 0.010f * k, hc + up * 0.032f * k, 0.150f * k, 0.143f * k, 12, band, band, false);
+            for (int s = -1; s <= 1; s += 2)
+                mb.Tube(head + up * 0.05f * k + r * s * 0.13f * k, head - up * 0.09f * k + f * 0.06f * k + r * s * 0.06f * k, 0.008f * k, 0.008f * k, 3, Strap, Strap, false);
 
             // 팔과 손에 든 것
             var shR = shoulders + r * 0.21f * k - up * 0.04f * k;
@@ -320,15 +420,21 @@ namespace Supplyline.View
             {
                 var hip = p + up * 0.14f * k - f * 0.2f * k;
                 var sh = hip + f * 0.58f * k + up * 0.03f * k;
-                mb.Frustum(hip, sh, -r, up, 0.15f * k, 0.10f * k, 0.20f * k, 0.11f * k, Mul(cloth, 0.8f), cloth);
+                {
+                    var ta = (sh - hip).normalized;
+                    mb.Ellipsoid(hip, r * 0.165f * k, ta * 0.13f * k, up * 0.10f * k, 10, 5, Mul(cloth, 0.62f), Mul(cloth, 0.5f));
+                    mb.Ellipsoid(Vector3.Lerp(hip, sh, 0.55f), r * 0.195f * k, ta * 0.36f * k, up * 0.115f * k, 12, 6, cloth, Mul(cloth, 0.75f));
+                    mb.Ellipsoid(Vector3.Lerp(hip, sh, 0.08f), r * 0.18f * k, ta * 0.035f * k, up * 0.118f * k, 10, 3, Belt, Mul(Belt, 0.7f));
+                }
                 for (int s = -1; s <= 1; s += 2)
                 {
                     var h = hip + r * s * 0.1f * k;
                     var knee = h - f * 0.42f * k + r * s * 0.10f * k + up * (s > 0 ? 0.18f : 0.02f) * k;
                     var foot = knee - f * 0.38f * k + r * s * 0.06f * k - up * (s > 0 ? 0.12f : 0f) * k;
                     mb.Tube(h, knee, 0.09f * k, 0.075f * k, 6, Mul(cloth, 0.62f), Mul(cloth, 0.62f), false);
-                    mb.Tube(knee, foot, 0.075f * k, 0.06f * k, 6, Mul(cloth, 0.62f), Mul(cloth, 0.55f), false);
-                    mb.Box(foot - up * 0.06f * k, r, f, 0.07f * k, 0.08f * k, 0.14f * k, Boots);
+                    Color32 pu = Color32.Lerp(Mul(cloth, 0.5f), PutteeK, 0.6f);
+                    mb.Tube(knee, foot, 0.070f * k, 0.058f * k, 8, pu, Color32.Lerp(pu, Mud, 0.5f), false);
+                    mb.Ellipsoid(foot - f * 0.04f * k, r * 0.072f * k, f * 0.06f * k, up * 0.14f * k, 8, 4, BootTop, Boots);
                     mb.Tube(sh + r * s * 0.2f * k, sh + r * s * 0.55f * k + f * (s > 0 ? 0.25f : -0.15f) * k, 0.07f * k, 0.05f * k, 6, cloth, cloth, false);
                 }
                 var head = sh + f * 0.2f * k + up * 0.02f * k;
@@ -1303,6 +1409,7 @@ namespace Supplyline.View
         public void Render(float alpha)
         {
             mb.Clear();
+            Contacts.Clear();
             float time = Time.time;
             bool far = Zoom > 260f;                 // 멀리서는 기호처럼 단순하게, 대신 크게
             float mark = Mathf.Clamp(Zoom / 110f, 1f, 6f);
@@ -1326,6 +1433,18 @@ namespace Supplyline.View
                     continue;
                 }
                 bool detail = Mathf.Abs(p.x - Eye.X) < near && Mathf.Abs(p.z - Eye.Y) < near;
+                if (u.State == UState.Downed) Contacts.Add(new Vector4(p.x, p.y, p.z, 1.0f));
+                else if (u.Role == Role.Truck)
+                {
+                    var a = p + f * 1.5f; var b = p - f * 1.6f;
+                    Contacts.Add(new Vector4(a.x, a.y, a.z, 2.0f)); Contacts.Add(new Vector4(b.x, b.y, b.z, 2.1f)); Contacts.Add(new Vector4(p.x, p.y, p.z, 2.2f));
+                }
+                else if (u.Role == Role.Mortar || u.Role == Role.Siege)
+                {
+                    var s0 = p - f * (u.Role == Role.Siege ? 2.6f : 1.4f);
+                    Contacts.Add(new Vector4(p.x, p.y, p.z, u.Role == Role.Siege ? 2.3f : 1.1f)); Contacts.Add(new Vector4(s0.x, s0.y, s0.z, 0.62f));
+                }
+                else Contacts.Add(new Vector4(p.x, p.y, p.z, u.Prone ? 0.85f : 0.62f));
                 if (u.State == UState.Downed)
                 {
                     Downed(u, i, p, r, f, time, cloth, detail);
