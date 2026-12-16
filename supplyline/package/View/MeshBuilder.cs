@@ -226,6 +226,99 @@ namespace Supplyline.View
                 }
         }
 
+        /// <summary>
+        /// 모래주머니 자루: 흙을 채운 천 자루. 가운데가 불룩하고 양 끝은 접혀 납작하게 오므라든다.
+        /// 한쪽 끝은 묶은 매듭으로 귀처럼 뾰족하고, 윗면엔 길이 방향 박음질 골이 살짝 꺼진다. 위 단의 무게로 가운데가 처진다.
+        /// right = 길이 방향, forward = 폭 방향. 법선은 면에서 모아 구한다.
+        /// </summary>
+        public void Sack(Vector3 c, Vector3 right, Vector3 forward, float halfLen, float halfWid, float height, Color col, Color topCol, int seed, int nu = 12, int nv = 10)
+        {
+            int start = Verts.Count, row = nv + 1;
+            float hh = height * 0.5f;
+            float r1 = Frac(Mathf.Sin(seed * 12.9898f + 3.1f) * 43758.55f), r2 = Frac(Mathf.Sin(seed * 78.233f + 1.7f) * 24634.63f);
+            float tied = r1 < 0.5f ? -1f : 1f;                 // 매듭 진 끝
+            float sag = 0.10f + 0.10f * r2;                      // 가운데 처짐
+            float tilt = (r2 - 0.5f) * 0.08f;                    // 흙이 한쪽으로 쏠림
+            for (int i = 0; i <= nu; i++)
+            {
+                float t = -1f + 2f * i / nu;
+                float at = Mathf.Abs(t);
+                // 끝으로 갈수록 폭은 천천히, 높이는 빨리 준다(접힌 끝이 납작하다). 매듭 쪽은 더 뾰족하다
+                bool tiedEnd = t * tied > 0f;
+                float wP = Mathf.Pow(Mathf.Max(0f, 1f - Mathf.Pow(at, tiedEnd ? 2.2f : 4.0f)), tiedEnd ? 0.55f : 0.30f);
+                float hP = Mathf.Pow(Mathf.Max(0f, 1f - Mathf.Pow(at, tiedEnd ? 1.8f : 2.6f)), 0.55f);
+                float w = halfWid * Mathf.Max(wP, 0.02f), h = hh * Mathf.Max(hP, 0.02f);
+                float mid = 1f - sag * (1f - at * at) * 0.5f + tilt * t;
+                for (int j = 0; j <= nv; j++)
+                {
+                    float ph = 2f * Mathf.PI * j / nv;
+                    float cz = Mathf.Cos(ph), sy = Mathf.Sin(ph);
+                    float z = Mathf.Sign(cz) * Mathf.Pow(Mathf.Abs(cz), 0.62f);
+                    float y = Mathf.Sign(sy) * Mathf.Pow(Mathf.Abs(sy), 0.70f);
+                    // 바닥은 아랫단 위에 눌려 납작하다
+                    float ly = y >= 0f ? y * h * 1.15f * mid : Mathf.Max(y * h, -h * 0.50f);
+                    // 흙이 고르게 차지 않아 울퉁불퉁하고, 매듭 쪽 끝은 천이 모여 잔주름이 방사형으로 진다
+                    float lump = 1f + 0.07f * Mathf.Sin(t * 4.1f + r1 * 6f) * Mathf.Cos(ph * 2f + r2 * 5f) + 0.04f * Mathf.Sin(t * 8.5f + r2 * 9f) * Mathf.Sin(ph * 3f + r1 * 4f);
+                    float gather = tiedEnd ? 0.20f * at * at * at * Mathf.Sin(ph * 7f + r1 * 20f) : 0.07f * at * at * at * at * Mathf.Sin(ph * 5f + r2 * 11f);
+                    z *= lump * (1f + gather);
+                    if (y > 0f) ly *= lump * (1f + gather * 0.6f);
+                    // 윗면 박음질 골: 가운데 줄이 조금 꺼진다
+                    float seam = y > 0f ? 0.06f * height * Mathf.Exp(-z * z * 30f) * y * (1f - at) : 0f;
+                    // 옆구리가 바깥으로 부풀어 위아래 단 사이로 비어져 나온다
+                    float side = 1f + 0.08f * (1f - Mathf.Abs(y)) * (1f - at);
+                    var p = c + right * (t * halfLen) + forward * (z * w * side) + Vector3.up * (ly - seam + hh * 0.55f);
+                    Verts.Add(p); Normals.Add(Vector3.zero); Colors.Add(Color.white);
+                }
+            }
+            for (int i = 0; i < nu; i++)
+                for (int j = 0; j < nv; j++)
+                {
+                    int a = start + i * row + j, b = a + 1, d = a + row, e = d + 1;
+                    Tris.Add(a); Tris.Add(d); Tris.Add(b); Tris.Add(b); Tris.Add(d); Tris.Add(e);
+                }
+            // 면 법선을 모은다. 이음매(j = 0 과 nv)는 같은 자리라 서로 더해 매끈하게 잇는다.
+            var acc = new Vector3[(nu + 1) * row];
+            int t0 = Tris.Count - nu * nv * 6;
+            for (int k = t0; k < Tris.Count; k += 3)
+            {
+                int a = Tris[k], b = Tris[k + 1], d = Tris[k + 2];
+                var fn = Vector3.Cross(Verts[b] - Verts[a], Verts[d] - Verts[a]);
+                acc[a - start] += fn; acc[b - start] += fn; acc[d - start] += fn;
+            }
+            for (int i = 0; i <= nu; i++)
+            {
+                var s = acc[i * row] + acc[i * row + nv];
+                acc[i * row] = s; acc[i * row + nv] = s;
+            }
+            // 끝점은 한 점으로 모여 법선이 흐트러지니 자루 길이 방향으로 둔다
+            for (int k = 0; k < acc.Length; k++)
+            {
+                int i = k / row;
+                var n = acc[k];
+                // 방향이 안쪽을 향하면 뒤집는다(감는 방향이 축 방향에 따라 바뀐다)
+                var radial = Verts[start + k] - (c + right * ((-1f + 2f * i / nu) * halfLen) + Vector3.up * (hh * 0.55f));
+                if (Vector3.Dot(n, radial) < 0f) n = -n;
+                if (i == 0 || i == nu) n = (right * (i == 0 ? -1f : 1f) + n.normalized * 0.6f);
+                n = n.sqrMagnitude > 1e-10f ? n.normalized : Vector3.up;
+                Normals[start + k] = n;
+                float kk = Mathf.SmoothStep(0f, 1f, n.y * 0.6f + 0.45f);
+                Color cc = Color.Lerp(col, topCol, kk) * (Verts[start + k].y < c.y + hh * 0.2f ? 0.80f : 1f);
+                cc.a = 1f;
+                Colors[start + k] = cc.linear;
+            }
+            // 감는 방향이 아래를 보게 되었으면 뒤집는다: 윗면 가운데 법선과 면 법선을 견준다
+            {
+                int a = start + (nu / 2) * row + nv / 4;
+                bool flip = false;
+                for (int k = t0; k < Tris.Count; k += 3)
+                    if (Tris[k] == a) { var fn = Vector3.Cross(Verts[Tris[k + 1]] - Verts[a], Verts[Tris[k + 2]] - Verts[a]); flip = Vector3.Dot(fn, Normals[a]) < 0f; break; }
+                if (flip)
+                    for (int k = t0; k < Tris.Count; k += 3) { int tmp = Tris[k + 1]; Tris[k + 1] = Tris[k + 2]; Tris[k + 2] = tmp; }
+            }
+        }
+
+        static float Frac(float x) => x - Mathf.Floor(x);
+
         /// <summary>매끈한 원기둥(위아래 반지름을 다르게 줄 수 있다). 줄기, 굴뚝, 깃대에 쓴다.</summary>
         public void Cylinder(Vector3 b, float r0, float r1, float height, int sides, Color32 col, Color32 topCol)
         {

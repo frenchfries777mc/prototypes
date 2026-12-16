@@ -1727,8 +1727,8 @@ namespace Supplyline.View
                         var q = At(u + (h1 - 0.5f) * 0.06f, y + layer * 0.21f + h2 * 0.02f) + outward * back;
                         int bv = mb.Verts.Count;
                         // 자루마다 흙을 채운 양이 달라 길이·높이가 조금씩 다르다
-                        mb.Pillow(q, al, ac, bagL * 0.5f + 0.02f - 0.04f * h2, 0.27f + 0.02f * h1, 0.22f + 0.05f * h1, bc * 0.62f, bc * 1.05f);
-                        TagCloth(bv, y, 0f);
+                        mb.Sack(q, al, ac, bagL * 0.5f + 0.04f - 0.04f * h2, 0.27f + 0.02f * h1, 0.22f + 0.05f * h1, bc * 0.62f, bc * 1.05f, bk);
+                        TagCloth(bv, y, 0f, al);
                     }
                 }
                 // 흉벽 뒤 흙 둔덕: 참호에서 퍼 올린 흙이 모래주머니 뒤로 낮고 넓게 쌓였다. 흙덩이가 둘레로 굴러 흩어져 있다.
@@ -1739,7 +1739,7 @@ namespace Supplyline.View
                     var bp = At(s * 0.5f + (h2 - 0.5f) * 0.3f, top - 0.14f) + outward * (1.05f + 0.20f * h1);
                     var ext = alongX ? new Vector3(s * 0.64f, 0.26f + 0.08f * h2, 0.66f) : new Vector3(0.66f, 0.26f + 0.08f * h2, s * 0.64f);
                     int ev = mb.Verts.Count;
-                    mb.Blob(bp, ext, 10, 5, Tone(sc, 1.08f), Tone(sc, 0.72f), hs + 3, 0.14f);
+                    mb.Blob(bp, ext, 14, 6, Tone(sc, 1.08f), Tone(sc, 0.72f), hs + 3, 0.14f);
                     for (int k = 0; k < 3; k++)
                     {
                         int ck = hs + k * 19;
@@ -2690,8 +2690,8 @@ namespace Supplyline.View
                         float h1 = Hash(seed + k * 7, layer + 5);
                         Color bc = BagColor(h1, Hash(seed + k * 3, layer + 11), layer);
                         int bv = mb.Verts.Count;
-                        mb.Pillow(q + dir * (R - layer * 0.08f) + Vector3.up * (layer * 0.21f), tan, dir, 0.36f, 0.24f, 0.23f, bc * 0.62f, bc * 1.05f, 7, 3);
-                        TagCloth(bv, q.y, 0f);
+                        mb.Sack(q + dir * (R - layer * 0.08f) + Vector3.up * (layer * 0.21f), tan, dir, 0.38f, 0.24f, 0.23f, bc * 0.62f, bc * 1.05f, seed + k * 7 + layer * 131);
+                        TagCloth(bv, q.y, 0f, tan);
                     }
                 }
                 // 기관총: 세발 받침, 몸통, 총열(냉각 덮개), 탄띠 상자
@@ -2743,11 +2743,13 @@ namespace Supplyline.View
         /// <summary>마대 빛깔: 흙물 든 삼베 갈색이 대부분, 가끔 국방색이나 햇볕에 바랜 잿빛 자루. 아래 단은 흙에 절어 짙다.</summary>
         static Color BagColor(float h1, float h2, int layer)
         {
-            float tone = 0.87f + 0.18f * h1;
-            Color bc = new Color(0.55f, 0.49f, 0.38f);
-            if (h2 > 0.86f) bc = new Color(0.46f, 0.45f, 0.34f);
-            else if (h2 < 0.14f) bc = new Color(0.53f, 0.50f, 0.44f);
-            bc *= tone * (layer == 0 ? 0.86f : 1f);
+            // 삼베 자루: 누렇게 바랜 것, 잿빛 카키, 흙물 든 짙은 것, 햇볕에 하얗게 바랜 것이 섞여 있다
+            float tone = 0.82f + 0.22f * h1;
+            Color bc = new Color(0.46f, 0.41f, 0.32f);
+            if (h2 > 0.84f) bc = new Color(0.43f, 0.42f, 0.33f);
+            else if (h2 > 0.70f) bc = new Color(0.41f, 0.35f, 0.27f);
+            else if (h2 < 0.12f) bc = new Color(0.56f, 0.53f, 0.45f);
+            bc *= tone * (layer == 0 ? 0.84f : 1f);
             bc.a = 1f;
             return bc;
         }
@@ -2770,10 +2772,13 @@ namespace Supplyline.View
         }
 
         /// <summary>마대·천막 천: 이 꼭짓점들에 UV1.x = -5 를 단다(셰이더가 거친 올, 얼룩, 땅 닿는 쪽 흙탕을 그린다). y = 땅 높이, z = 0 마대 / 1 천막.</summary>
-        void TagCloth(int from, float groundY, float kind)
+        void TagCloth(int from, float groundY, float kind, Vector3 axis = default)
         {
             while (mb.Uv1.Count < from) mb.Uv1.Add(Vector4.zero);
-            var cloth = new Vector4(-5f, groundY, kind, 0f);
+            // w = 1 + 자루 길이 방향의 각(0..π), 0 이면 방향 없음(천막)
+            float aw = 0f;
+            if (axis.sqrMagnitude > 1e-4f) aw = 1f + Mathf.Repeat(Mathf.Atan2(axis.z, axis.x), Mathf.PI);
+            var cloth = new Vector4(-5f, groundY, kind, aw);
             for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(cloth);
         }
 

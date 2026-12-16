@@ -1535,8 +1535,8 @@ namespace Supplyline.View
                     float gy = terrain.HeightAt(new Vec2(q.x, q.z));
                     Color bc = BagColor(hsh, Hn(seed * 0.53f + k, layer * 5.1f + 2.7f), layer);
                     int bv = mb.Verts.Count;
-                    mb.Pillow(new Vector3(q.x, gy + 0.11f + layer * 0.21f, q.z), tan, dir, 0.34f, 0.23f, 0.23f, bc * 0.62f, bc * 1.05f, 7, 3);
-                    TagCloth(bv, gy, 0f);
+                    mb.Sack(new Vector3(q.x, gy + 0.11f + layer * 0.21f, q.z), tan, dir, 0.36f, 0.23f, 0.23f, bc * 0.62f, bc * 1.05f, (int)(hsh * 9973f) + k * 17 + layer * 131);
+                    TagCloth(bv, gy, 0f, tan);
                 }
             if (!field)
             {
@@ -1596,8 +1596,8 @@ namespace Supplyline.View
                     float yaw = (h2 - 0.5f) * 0.18f;
                     var al = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * tng; var ac = Vector3.Cross(Vector3.up, al);
                     int bv = mb.Verts.Count;
-                    mb.Pillow(new Vector3(q.x, gy + 0.11f + layer * 0.23f + hsh * 0.02f, q.z), al, ac, bagL * 0.5f + 0.02f - 0.04f * h2, 0.27f + 0.02f * hsh, 0.22f + 0.05f * hsh, bc * 0.62f, bc * 1.05f, 7, 3);
-                    TagCloth(bv, gy, 0f);
+                    mb.Sack(new Vector3(q.x, gy + 0.11f + layer * 0.23f + hsh * 0.02f, q.z), al, ac, bagL * 0.5f + 0.04f - 0.04f * h2, 0.27f + 0.02f * hsh, 0.22f + 0.05f * hsh, bc * 0.62f, bc * 1.05f, (int)(hsh * 9973f) + layer * 131);
+                    TagCloth(bv, gy, 0f, al);
                 }
         }
 
@@ -1798,21 +1798,26 @@ namespace Supplyline.View
         /// <summary>마대 빛깔: 흙물 든 삼베 갈색이 대부분, 가끔 국방색이나 햇볕에 바랜 잿빛 자루. 아래 단은 흙에 절어 짙다.</summary>
         static Color BagColor(float h1, float h2, int layer)
         {
-            float tone = 0.87f + 0.18f * h1;
-            Color bc = new Color(0.55f, 0.49f, 0.38f);
-            if (h2 > 0.86f) bc = new Color(0.46f, 0.45f, 0.34f);
-            else if (h2 < 0.14f) bc = new Color(0.53f, 0.50f, 0.44f);
-            bc *= tone * (layer == 0 ? 0.86f : 1f);
+            // 삼베 자루: 누렇게 바랜 것, 잿빛 카키, 흙물 든 짙은 것, 햇볕에 하얗게 바랜 것이 섞여 있다
+            float tone = 0.82f + 0.22f * h1;
+            Color bc = new Color(0.46f, 0.41f, 0.32f);
+            if (h2 > 0.84f) bc = new Color(0.43f, 0.42f, 0.33f);
+            else if (h2 > 0.70f) bc = new Color(0.41f, 0.35f, 0.27f);
+            else if (h2 < 0.12f) bc = new Color(0.56f, 0.53f, 0.45f);
+            bc *= tone * (layer == 0 ? 0.84f : 1f);
             bc.a = 1f;
             return bc;
         }
 
         /// <summary>마대·천막 천: from 부터 지금까지의 꼭짓점에 UV1.x = -5 를 단다(y = 땅 높이, z = 0 마대 / 1 천막).
         /// 병사·차량 표시가 열려 있으면 그 앞 꼭짓점은 그 표시로 채운다.</summary>
-        void TagCloth(int from, float groundY, float kind)
+        void TagCloth(int from, float groundY, float kind, Vector3 axis = default)
         {
             while (mb.Uv1.Count < from) mb.Uv1.Add(tagFrom >= 0 && mb.Uv1.Count >= tagFrom ? new Vector4(0f, tagGround, tagKind, 0f) : Vector4.zero);
-            var cloth = new Vector4(-5f, groundY, kind, 0f);
+            // w = 1 + 자루 길이 방향의 각(0..π), 0 이면 방향 없음(천막)
+            float aw = 0f;
+            if (axis.sqrMagnitude > 1e-4f) aw = 1f + Mathf.Repeat(Mathf.Atan2(axis.z, axis.x), Mathf.PI);
+            var cloth = new Vector4(-5f, groundY, kind, aw);
             for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(cloth);
         }
 

@@ -775,13 +775,25 @@ Shader "Supplyline/VertexColorLit"
                     // 퍼 올린 흙 둔덕·흙덩이(UV1.x = -8, y = 땅 높이): 흙덩이 알갱이와 그 그늘, 밑동은 짙고, 비 오면 진흙처럼 짙게 번들거린다
                     float3 ws = i.positionWS;
                     float hg = ws.y - i.layer.y;
-                    float e1 = SlNoise(ws.xz * 3.1 + ws.y * 2.3);
-                    float e2 = SlNoise(ws.xz * 9.7 - ws.y * 5.0 + 3.0);
-                    float e3 = SlNoise(ws.zx * 23.0 + ws.y * 7.0 + 11.0);
-                    albedo = i.color.rgb * (0.70 + 0.38 * e1 + 0.12 * e3);
-                    albedo *= 1.0 - 0.30 * smoothstep(0.60, 0.85, e2);   // 흙덩이 사이 그늘
-                    albedo = lerp(albedo, albedo * float3(0.72, 0.60, 0.48), saturate(_SlRain * 1.5));
-                    n = normalize(n + (float3(e2 - 0.5, 0.0, e3 - 0.5) * 0.9 + float3(e1 - 0.5, 0.0, 0.0) * 0.5) * (1.0 - 0.7 * saturate(_SlRain * 1.5)));   // 젖으면 매끈해져 반짝이 점이 생기지 않게
+                    // 흙덩이: 칸(보로노이) 하나가 덩이 하나. 덩이마다 밝기·기울기가 다르고 덩이 사이 틈은 그늘진다.
+                    // 격자 값 노이즈는 네모 칸이 드러나므로 돌린 노이즈만 쓴다.
+                    float2 eq = float2(ws.x + ws.y * 0.7, ws.z - ws.y * 0.6);
+                    float e1 = SlNoiseR(eq * 1.6);
+                    float e3 = SlNoiseR(eq * 13.0 + 11.0);
+                    float2 eqw = eq + float2(SlNoiseR(eq * 2.3 + 5.0), SlNoiseR(eq * 2.3 + 9.0)) * 0.45;
+                    float4 ct = SlLeafTile(eqw * 5.0 + 1.3);
+                    float4 cs = SlLeafTile(eqw * 11.0 + 7.1);
+                    float clodAA = 1.0 - smoothstep(0.08, 0.20, fwidth(eq.x) * 5.0);
+                    float fineAA = 1.0 - smoothstep(0.08, 0.20, fwidth(eq.x) * 11.0);
+                    // 덩이는 가운데가 볼록해 밝고 가장자리로 갈수록 그늘진다(틈을 선으로 긋지 않는다)
+                    float bump = saturate(1.0 - ct.x * 1.5), bumpS = saturate(1.0 - cs.x * 1.5);
+                    float wetE = saturate(_SlRain * 1.5);
+                    float lumpy = lerp(1.0, 0.72 + 0.38 * bump + 0.10 * (ct.z - 0.5), clodAA) * lerp(1.0, 0.86 + 0.20 * bumpS, fineAA * (1.0 - 0.5 * ct.z));
+                    albedo = i.color.rgb * (0.76 + 0.30 * e1 + 0.10 * e3) * lumpy;
+                    // 볕에 마른 덩이 윗면은 희뿌옇다
+                    albedo = lerp(albedo, albedo * 1.18 + 0.010, smoothstep(0.3, 0.8, n.y) * bump * bump * 0.45 * (1.0 - wetE) * clodAA);
+                    albedo = lerp(albedo, albedo * float3(0.72, 0.60, 0.48), wetE);
+                    n = normalize(n + (float3(ct.z - 0.5, 0.0, ct.w - 0.5) * 0.40 * clodAA + float3(e3 - 0.5, 0.0, e1 - 0.5) * 0.30) * (1.0 - 0.7 * wetE));   // 젖으면 매끈해져 반짝이 점이 생기지 않게
                     ao = lerp(0.62, 1.0, smoothstep(-0.05, 0.30, hg));
                     mudK = saturate(_SlRain * 1.5) * 0.25;
                 }
@@ -869,7 +881,23 @@ Shader "Supplyline/VertexColorLit"
                     albedo *= lerp(float3(1, 1, 1), float3(0.70, 0.65, 0.60), wetC);
                     // 올과 주름: 결 따라 법선이 흔들린다
                     float c4 = SlNoise(float2(ws.z * 7.3 - ws.y * 5.1 + 4.0, ws.x * 7.3 + ws.y * 4.3));
-                    n = normalize(n + float3(c2 - 0.5, (c1 - 0.5) * 0.4, c4 - 0.5) * lerp(0.45, 0.25, canvas));
+                    float sackAx = step(0.5, i.layer.w) * (1.0 - canvas);
+                    n = normalize(n + float3(c2 - 0.5, (c1 - 0.5) * 0.4, c4 - 0.5) * lerp(lerp(0.45, 0.26, sackAx), 0.25, canvas));
+                    // 모래주머니: 자루 길이를 가로질러 접힌 주름, 가까이서 보이는 삼베 올, 실밥 같은 짙은 점
+                    if (sackAx > 0.5)
+                    {
+                        float aa = i.layer.w - 1.0;
+                        float2 ax = float2(cos(aa), sin(aa));
+                        float al = dot(ws.xz, ax), ac = dot(ws.xz, float2(-ax.y, ax.x));
+                        float wr = SlNoise(float2(al * 9.0 + SlNoise(float2(ac * 3.0, ws.y * 3.0)) * 1.6, ac * 2.2 + ws.y * 2.0));
+                        float creaseL = smoothstep(0.70, 0.95, 1.0 - abs(2.0 * wr - 1.0));
+                        albedo *= 1.0 - 0.24 * creaseL;
+                        n = normalize(n + float3(ax.x, 0.0, ax.y) * (wr - 0.5) * 0.85);
+                        float2 wq = float2(al, ac + ws.y) * 60.0;
+                        float wf = 1.0 - smoothstep(0.25, 0.60, max(fwidth(wq.x), fwidth(wq.y)));
+                        albedo *= 1.0 + 0.10 * sin(wq.x * 6.2832) * sin(wq.y * 6.2832) * wf;
+                        albedo *= 1.0 - 0.12 * smoothstep(0.80, 0.95, SlNoise(float2(al, ac + ws.y) * 31.0));
+                    }
                     ao = lerp(0.50, 1.0, smoothstep(0.0, 0.35, hg)) * lerp(0.80, 1.0, smoothstep(-0.2, 0.6, n.y));
                     mudK = lowK * saturate(_SlRain * 1.5);
                 }
