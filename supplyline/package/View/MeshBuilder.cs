@@ -303,6 +303,67 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>
+        /// 위 모서리를 비스듬히 깎은 상자(바닥 중심 c). 깎인 면이 빛을 받아 차체 윤곽이 또렷해진다.
+        /// </summary>
+        public void BevelBox(Vector3 c, Vector3 right, Vector3 forward, float halfW, float halfL, float height, float bevel, Color32 col, Color32 topCol)
+        {
+            float b = Mathf.Min(bevel, Mathf.Min(Mathf.Min(halfW, halfL), height) * 0.9f);
+            Vector3 up = Vector3.up;
+            Vector3 P(float sx, float sz, float y, float inset) => c + right * (sx * (halfW - inset)) + forward * (sz * (halfL - inset)) + up * y;
+            float hb = height - b;
+            float[] xs = { -1, 1, 1, -1 }, zs = { -1, -1, 1, 1 };
+            for (int k = 0; k < 4; k++)
+            {
+                int n = (k + 1) & 3;
+                Vector3 a0 = P(xs[k], zs[k], 0, 0), a1 = P(xs[n], zs[n], 0, 0);
+                Vector3 m0 = P(xs[k], zs[k], hb, 0), m1 = P(xs[n], zs[n], hb, 0);
+                Vector3 t0 = P(xs[k], zs[k], height, b), t1 = P(xs[n], zs[n], height, b);
+                Vector3 side = ((a0 + a1) * 0.5f - c); side.y = 0; side.Normalize();
+                QuadOut(a0, a1, m1, m0, side, col);
+                QuadOut(m0, m1, t1, t0, side + up, Color32.Lerp(col, topCol, 0.5f));
+            }
+            QuadOut(P(-1, -1, height, b), P(1, -1, height, b), P(1, 1, height, b), P(-1, 1, height, b), up, topCol);
+        }
+
+        /// <summary>
+        /// 두께 있는 판(방패, 받침판 등). a,b,c,d 는 판 가운데 면의 네 모서리, n 은 앞쪽, t 는 두께.
+        /// </summary>
+        public void Slab(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, float t, Color32 front, Color32 edge)
+        {
+            var h = n.normalized * (t * 0.5f);
+            Vector3[] f = { a + h, b + h, c + h, d + h }, k = { a - h, b - h, c - h, d - h };
+            var mid = (a + b + c + d) * 0.25f;
+            QuadOut(f[0], f[1], f[2], f[3], n, front);
+            QuadOut(k[0], k[1], k[2], k[3], -n, Color32.Lerp(front, edge, 0.5f));
+            for (int i = 0; i < 4; i++)
+            {
+                int j = (i + 1) & 3;
+                var o = (f[i] + f[j]) * 0.5f - h - mid;
+                QuadOut(f[i], f[j], k[j], k[i], o, edge);
+            }
+        }
+
+        /// <summary>
+        /// 바퀴 테(나무 바퀴의 둘레 띠, 고무 타이어 모두). c 는 가운데, axis 는 굴대 방향, rOut/rIn 바깥·안 반지름, halfW 반폭.
+        /// </summary>
+        public void WheelRim(Vector3 c, Vector3 axis, float rOut, float rIn, float halfW, int segs, Color32 tread, Color32 side)
+        {
+            axis.Normalize();
+            var u = Mathf.Abs(axis.y) < 0.95f ? Vector3.Cross(axis, Vector3.up).normalized : Vector3.Cross(axis, Vector3.right).normalized;
+            var v = Vector3.Cross(axis, u);
+            for (int k = 0; k < segs; k++)
+            {
+                float t0 = k * Mathf.PI * 2f / segs, t1 = (k + 1) * Mathf.PI * 2f / segs;
+                Vector3 d0 = u * Mathf.Cos(t0) + v * Mathf.Sin(t0), d1 = u * Mathf.Cos(t1) + v * Mathf.Sin(t1), dm = (d0 + d1).normalized;
+                Vector3 o0 = c + d0 * rOut, o1 = c + d1 * rOut, i0 = c + d0 * rIn, i1 = c + d1 * rIn, w = axis * halfW;
+                QuadOut(o0 - w, o1 - w, o1 + w, o0 + w, dm, tread);
+                QuadOut(i0 - w, i1 - w, i1 + w, i0 + w, -dm, side);
+                QuadOut(o0 + w, o1 + w, i1 + w, i0 + w, axis, side);
+                QuadOut(o0 - w, o1 - w, i1 - w, i0 - w, -axis, side);
+            }
+        }
+
         /// <summary>네 점 면. 법선이 outHint 쪽을 보도록 감는 방향을 스스로 맞춘다.</summary>
         public void QuadOut(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outHint, Color32 col)
         {

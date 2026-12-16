@@ -332,77 +332,313 @@ namespace Supplyline.View
                 if (u.Cargo > 0) mb.Box(p + up * 0.95f - f * 0.95f, r, f, 1.08f, 1.9f, 1.55f, Canvas);
                 return;
             }
+            Color32 mud = Lin(0.30f, 0.25f, 0.18f), dark = Mul(body, 0.55f), plank = Lin(0.52f, 0.40f, 0.26f), plankD = Lin(0.40f, 0.30f, 0.19f);
             float[] axles = { 1.95f, -1.35f, -2.35f };
             foreach (float az in axles)
                 for (int s = -1; s <= 1; s += 2)
                 {
                     var c = p + up * 0.5f + r * s * 0.98f + f * az;
-                    mb.Tube(c - r * 0.18f, c + r * 0.18f, 0.5f, 0.5f, 12, Tyre, Tyre, true);
-                    mb.Tube(c + r * s * 0.17f, c + r * s * 0.2f, 0.24f, 0.24f, 8, Metal, Steel, true);
+                    mb.Tube(c - r * 0.18f, c + r * 0.18f, 0.5f, 0.5f, 14, Tyre, Tyre, true);
+                    mb.Tube(c - r * 0.20f, c + r * 0.20f, 0.47f, 0.47f, 14, Mul(Tyre, 1.6f), Mul(Tyre, 1.6f), false);   // 바퀴 무늬 줄
+                    mb.Tube(c + r * s * 0.17f, c + r * s * 0.22f, 0.27f, 0.27f, 10, mud, Metal, true);
+                    mb.Tube(c + r * s * 0.22f, c + r * s * 0.26f, 0.09f, 0.09f, 6, Steel, Steel, true);
                 }
-            mb.Box(p + up * 0.55f, r, f, 0.9f, 2.95f, 0.35f, Steel);                           // 차대
-            mb.Box(p + up * 0.85f + f * 2.35f, r, f, 0.78f, 0.62f, 0.62f, body);                 // 보닛
-            mb.Box(p + up * 0.80f + f * 2.98f, r, f, 0.62f, 0.03f, 0.58f, Steel);                // 그릴
+            // 차대: 긴 쇠 들보 둘과 앞 범퍼
+            for (int s = -1; s <= 1; s += 2) mb.Box(p + up * 0.42f + r * s * 0.52f, r, f, 0.08f, 3.0f, 0.24f, Steel);
+            mb.Tube(p + up * 0.62f + f * 3.08f - r * 0.98f, p + up * 0.62f + f * 3.08f + r * 0.98f, 0.075f, 0.075f, 8, Steel, Metal, true);
+            // 보닛: 앞으로 살짝 좁아지는 둥근 상자, 옆구리 환기창
+            mb.Frustum(p + up * 1.0f + f * 1.62f, p + up * 0.98f + f * 2.95f, r, up, 0.60f, 0.30f, 0.52f, 0.27f, body, body);
+            mb.Box(p + up * 1.27f + f * 2.28f, r, f, 0.05f, 0.66f, 0.03f, dark);
+            for (int s = -1; s <= 1; s += 2)
+                for (int k = 0; k < 4; k++)
+                    mb.Box(p + up * 0.92f + f * (2.0f + k * 0.17f) + r * s * 0.60f, r, f, 0.015f, 0.04f, 0.22f, dark);
+            // 라디에이터 그릴과 세로 살
+            mb.BevelBox(p + up * 0.70f + f * 2.99f, r, f, 0.50f, 0.04f, 0.58f, 0.05f, Steel, Metal);
+            for (int k = -3; k <= 3; k++) mb.Box(p + up * 0.76f + f * 3.04f + r * k * 0.12f, r, f, 0.02f, 0.02f, 0.46f, Mul(Metal, 1.3f));
+            // 전조등: 둥근 통과 밝은 유리
             for (int s = -1; s <= 1; s += 2)
             {
-                mb.Box(p + up * 0.95f + f * 1.95f + r * s * 0.98f, r, f, 0.22f, 0.62f, 0.08f, body); // 흙받이
-                mb.Blob(p + up * 1.25f + f * 2.98f + r * s * 0.55f, new Vector3(0.12f, 0.12f, 0.06f), 6, 3, new Color(1f, 0.95f, 0.75f), new Color(0.6f, 0.55f, 0.4f), s, 0f);
+                var hl = p + up * 1.30f + f * 2.78f + r * s * 0.70f;
+                mb.Tube(hl, hl + f * 0.22f, 0.13f, 0.14f, 10, Steel, Steel, true);
+                mb.Blob(hl + f * 0.23f, new Vector3(0.11f, 0.11f, 0.04f), 8, 3, new Color(1f, 0.96f, 0.80f), new Color(0.75f, 0.70f, 0.55f), s, 0f);
             }
-            mb.Box(p + up * 0.85f + f * 1.30f, r, f, 1.0f, 0.45f, 1.30f, cab);                   // 운전석
-            for (int s = -1; s <= 1; s += 2) mb.Box(p + up * 1.05f + f * 1.22f + r * s * 1.0f, r, f, 0.02f, 0.26f, 0.32f, team);
-            mb.Box(p + up * 1.50f + f * 1.76f, r, f, 0.86f, 0.02f, 0.55f, Glass);
-            for (int s = -1; s <= 1; s += 2) mb.Box(p + up * 1.50f + f * 1.38f + r * s * 1.0f, r, f, 0.02f, 0.30f, 0.50f, Glass);
-            mb.Box(p + up * 2.15f + f * 1.30f, r, f, 0.85f, 0.40f, 0.05f, team);
+            // 앞바퀴 흙받이: 바퀴를 감싸는 둥근 판, 발판
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var wc = p + up * 0.5f + r * s * 0.98f + f * 1.95f;
+                Vector3 prev = Vector3.zero;
+                for (int k = 0; k <= 6; k++)
+                {
+                    float a = Mathf.Lerp(0.12f, 0.95f, k / 6f) * Mathf.PI;
+                    var q = wc + f * Mathf.Cos(a) * 0.66f + up * Mathf.Sin(a) * 0.66f;
+                    if (k > 0) mb.Frustum(prev, q, r, (prev + q) * 0.5f - wc, 0.22f, 0.025f, 0.22f, 0.025f, body, body);
+                    prev = q;
+                }
+                mb.Box(p + up * 0.62f + r * s * 0.96f + f * 1.05f, r, f, 0.20f, 0.42f, 0.05f, dark);   // 발판
+            }
+            // 운전석: 모서리 깎은 상자, 앞유리, 옆창, 진영색 문 표시와 지붕
+            mb.BevelBox(p + up * 0.72f + f * 1.20f, r, f, 0.98f, 0.44f, 1.42f, 0.10f, cab, cab);
+            mb.Box(p + up * 1.46f + f * 1.645f, r, f, 0.84f, 0.02f, 0.50f, Glass);
+            mb.Box(p + up * 1.46f + f * 1.66f, r, f, 0.03f, 0.02f, 0.50f, dark);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                mb.Box(p + up * 1.46f + f * 1.32f + r * s * 0.985f, r, f, 0.02f, 0.26f, 0.44f, Glass);
+                mb.Box(p + up * 0.92f + f * 1.10f + r * s * 0.985f, r, f, 0.02f, 0.30f, 0.34f, team);
+                mb.Tube(p + up * 1.62f + f * 1.62f + r * s * 0.98f, p + up * 1.62f + f * 1.66f + r * s * 1.18f, 0.02f, 0.02f, 4, Steel, Steel, false);
+                mb.Box(p + up * 1.50f + f * 1.66f + r * s * 1.20f, r, f, 0.03f, 0.05f, 0.20f, Steel);   // 거울
+            }
+            mb.BevelBox(p + up * 2.14f + f * 1.20f, r, f, 0.86f, 0.36f, 0.06f, 0.03f, cab, Mul(cab, 1.08f));
+            // 지붕 위 아군 식별 원(위에서 보면 편이 바로 읽힌다): 흰 테 + 진영색
+            mb.Tube(p + up * 2.20f + f * 1.20f, p + up * 2.208f + f * 1.20f, 0.31f, 0.31f, 16, White, White, true);
+            mb.Tube(p + up * 2.208f + f * 1.20f, p + up * 2.216f + f * 1.20f, 0.25f, 0.25f, 16, team, team, true);
+            // 운전석 뒤: 예비 바퀴, 연료통, 배기관
+            mb.Tube(p + up * 1.05f + f * 0.58f - r * 0.82f, p + up * 1.05f + f * 0.58f - r * 1.10f, 0.46f, 0.46f, 14, Tyre, Tyre, true);
+            mb.Tube(p + up * 1.05f + f * 0.58f - r * 1.10f, p + up * 1.05f + f * 0.58f - r * 1.13f, 0.22f, 0.22f, 8, Metal, Metal, true);
+            mb.Tube(p + up * 0.62f + f * 0.25f + r * 0.78f, p + up * 0.62f + f * 0.95f + r * 0.78f, 0.19f, 0.19f, 10, dark, body, true);
+            mb.Tube(p + up * 0.80f + f * 0.62f + r * 0.92f, p + up * 2.35f + f * 0.62f + r * 0.92f, 0.05f, 0.045f, 6, Steel, Mul(Steel, 0.6f), true);
+            // 짐칸: 널판 바닥, 살 사이가 뜬 옆판, 기둥
+            mb.Box(p + up * 0.78f - f * 1.15f, r, f, 1.05f, 1.88f, 0.12f, plankD);
+            for (int k = -3; k <= 3; k++) mb.Box(p + up * 0.90f - f * 1.15f + r * k * 0.28f, r, f, 0.12f, 1.84f, 0.01f, (k & 1) == 0 ? plank : plankD);
             if (u.Cargo > 0)
             {
-                mb.Box(p + up * 0.90f - f * 1.15f, r, f, 1.05f, 1.85f, 0.55f, Wood);
-                var a = p + up * 1.45f - f * 3.0f; var b = p + up * 1.45f + f * 0.70f;
-                mb.Tube(a, b, 1.0f, 1.0f, 12, Canvas, Canvas, true);
-                for (int k = 0; k < 4; k++)
+                // 덮개 친 짐칸: 천막이 뼈대 위로 늘어져 처지고 끈으로 묶였다
+                var a = p + up * 1.42f - f * 3.0f; var b = p + up * 1.42f + f * 0.70f;
+                mb.Box(p + up * 0.90f - f * 1.15f, r, f, 1.06f, 1.86f, 0.55f, Mul(Canvas, 0.85f));
+                mb.Tube(a, b, 1.0f, 1.0f, 14, Mul(Canvas, 0.92f), Canvas, true);
+                for (int k = 0; k < 5; k++)
                 {
-                    var c = Vector3.Lerp(a, b, 0.12f + k * 0.25f);
-                    mb.Tube(c - f * 0.05f, c + f * 0.05f, 1.03f, 1.03f, 12, Mul(Canvas, 0.7f), Mul(Canvas, 0.7f), false);
+                    var c = Vector3.Lerp(a, b, 0.06f + k * 0.22f);
+                    mb.Tube(c - f * 0.05f, c + f * 0.05f, 1.035f, 1.035f, 14, Mul(Canvas, 0.68f), Mul(Canvas, 0.68f), false);
                 }
+                for (int s = -1; s <= 1; s += 2)
+                    for (int k = 0; k < 4; k++)
+                        mb.Box(p + up * 0.95f - f * (0.2f + k * 0.62f) + r * s * 1.07f, r, f, 0.015f, 0.03f, 0.42f, Belt);
             }
             else
             {
-                mb.Box(p + up * 0.90f - f * 1.15f, r, f, 1.05f, 1.85f, 0.10f, Wood);
-                mb.Box(p + up * 0.95f - f * 1.15f + r * 1.0f, r, f, 0.06f, 1.85f, 0.55f, Wood);
-                mb.Box(p + up * 0.95f - f * 1.15f - r * 1.0f, r, f, 0.06f, 1.85f, 0.55f, Wood);
-                mb.Box(p + up * 0.95f - f * 2.95f, r, f, 1.0f, 0.06f, 0.55f, Wood);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    for (int k = 0; k < 2; k++) mb.Box(p + up * (1.0f + k * 0.26f) - f * 1.15f + r * s * 1.0f, r, f, 0.05f, 1.86f, 0.16f, k == 0 ? plankD : plank);
+                    for (int k = 0; k < 5; k++) mb.Box(p + up * 0.88f - f * (2.95f - k * 0.92f) + r * s * 1.02f, r, f, 0.05f, 0.05f, 0.60f, plankD);
+                }
+                for (int k = 0; k < 2; k++) mb.Box(p + up * (1.0f + k * 0.26f) - f * 2.98f, r, f, 1.0f, 0.05f, 0.16f, k == 0 ? plankD : plank);
+                mb.Box(p + up * 0.90f - f * 2.2f + r * 0.3f, r, f, 0.30f, 0.25f, 0.40f, Crate);   // 빈 짐칸에 남은 상자
+            }
+            // 짐칸 옆 기름통과 연장통
+            mb.BevelBox(p + up * 0.52f - f * 0.55f + r * 1.0f, r, f, 0.09f, 0.18f, 0.40f, 0.03f, Olive, Olive);
+            mb.BevelBox(p + up * 0.50f - f * 1.6f - r * 0.92f, r, f, 0.12f, 0.35f, 0.22f, 0.03f, dark, body);
+        }
+
+        static readonly Color32 Brass = Lin(0.62f, 0.48f, 0.20f), Iron = Lin(0.13f, 0.13f, 0.14f);
+
+        /// <summary>포탄 한 발: 몸통 b→b+dir*len, 끝은 뾰족한 탄두. fins 이면 박격포탄처럼 꼬리 날개를 단다.</summary>
+        void Round(Vector3 b, Vector3 dir, float len, float rad, Color32 body, Color32 tip, bool fins)
+        {
+            dir.Normalize();
+            var nose = b + dir * len;
+            mb.Tube(b, b + dir * len * 0.62f, rad * (fins ? 0.75f : 1f), rad, 7, body, body, true);
+            mb.Tube(b + dir * len * 0.62f, nose, rad, rad * 0.18f, 7, body, tip, true);
+            if (!fins) { mb.Tube(b - dir * 0.01f, b + dir * len * 0.12f, rad * 1.02f, rad * 1.02f, 7, Brass, Brass, true); return; }
+            var side = Mathf.Abs(dir.y) < 0.9f ? Vector3.Cross(dir, Vector3.up).normalized : Vector3.right;
+            var side2 = Vector3.Cross(dir, side);
+            mb.Tube(b - dir * len * 0.22f, b, rad * 0.35f, rad * 0.45f, 5, Steel, Steel, true);
+            mb.Slab(b - dir * len * 0.24f - side * rad * 1.1f, b - dir * len * 0.24f + side * rad * 1.1f, b - dir * len * 0.08f + side * rad * 1.1f, b - dir * len * 0.08f - side * rad * 1.1f, side2, 0.006f, Steel, Steel);
+            mb.Slab(b - dir * len * 0.24f - side2 * rad * 1.1f, b - dir * len * 0.24f + side2 * rad * 1.1f, b - dir * len * 0.08f + side2 * rad * 1.1f, b - dir * len * 0.08f - side2 * rad * 1.1f, side, 0.006f, Steel, Steel);
+        }
+
+        /// <summary>뚜껑이 열린 탄약 상자. 안에 포탄이 나란히 누워 있다.</summary>
+        void AmmoCrate(Vector3 c, Vector3 r, Vector3 f, float halfW, float halfL, int rounds, bool fins)
+        {
+            var up = Vector3.up;
+            float h = 0.24f;
+            mb.BevelBox(c, r, f, halfW, halfL, h, 0.015f, Crate, Lin(0.30f, 0.22f, 0.12f));
+            // 옆판 띠(나무 판자 이음새)와 손잡이
+            mb.Box(c + up * 0.10f, r, f, halfW + 0.006f, halfL + 0.006f, 0.02f, Lin(0.36f, 0.27f, 0.15f));
+            mb.Box(c + up * 0.14f + r * (halfW + 0.01f), r, f, 0.012f, 0.08f, 0.03f, Belt);
+            mb.Box(c + up * 0.14f - r * (halfW + 0.01f), r, f, 0.012f, 0.08f, 0.03f, Belt);
+            float sp = halfW * 2f / (rounds + 1);
+            for (int k = 0; k < rounds; k++)
+            {
+                var b = c + up * (h - 0.015f) - r * halfW + r * sp * (k + 1) - f * halfL * 0.8f;
+                Round(b, f, halfL * 1.55f, Mathf.Min(0.05f, sp * 0.42f), fins ? OliveDark : Brass, fins ? Yellow : Lin(0.30f, 0.30f, 0.26f), false);
+            }
+            // 열린 뚜껑: 뒤쪽 모서리에 기대 세움
+            var hb = c + up * h - f * halfL;
+            mb.Slab(hb - r * halfW, hb + r * halfW, hb + r * halfW - f * 0.10f + up * halfL * 1.7f, hb - r * halfW - f * 0.10f + up * halfL * 1.7f, -f + up * 0.06f, 0.025f, Crate, Lin(0.30f, 0.22f, 0.12f));
+        }
+
+        /// <summary>박격포: 갈비 달린 받침판, 굵은 포신과 포구 테, 양각대·고저 나사·조준경, 옆에 열린 탄약 상자.</summary>
+        void Mortar(Vector3 p, Vector3 r, Vector3 f, bool detail)
+        {
+            var up = Vector3.up;
+            if (!detail)
+            {
+                mb.Tube(p, p + up * 0.07f, 0.48f, 0.42f, 10, Steel, Metal, true);
+                var tp = p + up * 1.05f + f * 0.62f;
+                mb.Tube(p + up * 0.1f, tp, 0.075f, 0.07f, 8, Olive, OliveDark, true);
+                mb.Box(p + r * 0.9f - f * 0.3f, r, f, 0.25f, 0.35f, 0.3f, Crate);
+                return;
+            }
+            // 받침판: 팔각 판 + 방사형 갈비 + 가운데 공 받이
+            mb.Tube(p, p + up * 0.06f, 0.50f, 0.44f, 8, Iron, Steel, true);
+            for (int k = 0; k < 6; k++)
+            {
+                float a = k * Mathf.PI / 3f + 0.26f;
+                var d = r * Mathf.Cos(a) + f * Mathf.Sin(a); var dp = Vector3.Cross(up, d);
+                mb.Frustum(p + up * 0.06f + d * 0.25f, p + up * 0.10f + d * 0.25f, dp, d, 0.018f, 0.20f, 0.014f, 0.16f, Steel, Metal);
+            }
+            mb.Blob(p + up * 0.12f, new Vector3(0.10f, 0.07f, 0.10f), 8, 4, new Color(0.30f, 0.30f, 0.32f), new Color(0.12f, 0.12f, 0.13f), 3, 0f);
+            // 포신
+            var bot = p + up * 0.12f;
+            var top = p + up * 1.10f + f * 0.66f;
+            var ax = (top - bot).normalized;
+            mb.Tube(bot, bot + ax * 0.16f, 0.085f, 0.085f, 10, OliveDark, OliveDark, true);
+            mb.Tube(bot + ax * 0.16f, top, 0.068f, 0.064f, 12, Olive, Olive, false);
+            mb.Tube(top - ax * 0.06f, top, 0.076f, 0.076f, 12, OliveDark, OliveDark, true);
+            mb.Tube(top - ax * 0.001f, top + ax * 0.003f, 0.056f, 0.056f, 10, Hole, Hole, true);
+            // 몸통 띠(조임쇠)와 양각대
+            var col = bot + ax * 0.78f;
+            mb.Tube(col - ax * 0.06f, col + ax * 0.06f, 0.098f, 0.098f, 10, Steel, Metal, true);
+            var footL = p + f * 0.78f - r * 0.46f + up * 0.02f; var footR = p + f * 0.78f + r * 0.46f + up * 0.02f;
+            var yoke = p + f * 0.66f + up * 0.40f;
+            mb.Tube(col - r * 0.06f, yoke - r * 0.05f, 0.022f, 0.022f, 6, Steel, Steel, true);
+            mb.Tube(yoke - r * 0.05f, footL, 0.024f, 0.020f, 6, Olive, OliveDark, true);
+            mb.Tube(yoke + r * 0.05f, footR, 0.024f, 0.020f, 6, Olive, OliveDark, true);
+            mb.Tube(col + r * 0.06f, yoke + r * 0.05f, 0.022f, 0.022f, 6, Steel, Steel, true);
+            mb.Box(footL, r, f, 0.05f, 0.04f, 0.025f, Iron);
+            mb.Box(footR, r, f, 0.05f, 0.04f, 0.025f, Iron);
+            mb.Tube(Vector3.Lerp(yoke, footL, 0.55f), Vector3.Lerp(yoke, footR, 0.55f), 0.007f, 0.007f, 4, Metal, Metal, false);
+            // 고저 나사 상자와 손잡이, 좌우 회전 나사
+            mb.BevelBox(yoke - up * 0.06f, r, f, 0.07f, 0.06f, 0.13f, 0.02f, OliveDark, Olive);
+            mb.Tube(yoke - up * 0.25f, yoke, 0.020f, 0.020f, 6, Metal, Metal, true);
+            mb.Tube(yoke + r * 0.07f, yoke + r * 0.15f, 0.012f, 0.012f, 4, Metal, Metal, true);
+            mb.WheelRim(yoke + r * 0.16f, r, 0.055f, 0.042f, 0.010f, 10, Steel, Metal);
+            mb.Tube(col + r * 0.09f, col + r * 0.20f, 0.014f, 0.014f, 4, Metal, Metal, true);
+            // 조준경(왼쪽)
+            var sb = col - r * 0.13f + up * 0.02f;
+            mb.BevelBox(sb, r, f, 0.035f, 0.05f, 0.07f, 0.012f, OliveDark, Olive);
+            mb.Tube(sb + up * 0.06f, sb + up * 0.16f - f * 0.03f, 0.018f, 0.018f, 6, Iron, Iron, true);
+            mb.Tube(sb + up * 0.16f - f * 0.03f, sb + up * 0.16f - f * 0.07f, 0.02f, 0.02f, 6, Iron, Glass, true);
+            // 탄약: 열린 상자 둘과 세워 둔 포탄 몇 발
+            AmmoCrate(p + r * 0.95f - f * 0.15f, r, f, 0.20f, 0.30f, 3, true);
+            AmmoCrate(p + r * 0.98f - f * 0.82f, r, f, 0.20f, 0.30f, 3, true);
+            for (int k = 0; k < 3; k++)
+            {
+                var sp = p - r * (0.62f + k * 0.10f) - f * (0.25f + (k & 1) * 0.08f) + up * 0.08f;
+                Round(sp, up, 0.30f, 0.04f, OliveDark, Yellow, true);
             }
         }
 
-        /// <summary>박격포: 받침판, 45도로 선 포신, 두 다리.</summary>
-        void Mortar(Vector3 p, Vector3 r, Vector3 f)
+        /// <summary>야포: 쇠테 두른 나무 바퀴(바큇살), 비스듬한 방패와 날개, 주퇴기 위 긴 포신과 포구 제퇴기, 갈라진 다리와 삽.</summary>
+        void FieldGun(Vector3 p, Vector3 r, Vector3 f, Color32 cloth, bool detail)
         {
             var up = Vector3.up;
-            mb.Cylinder(p, 0.48f, 0.42f, 0.07f, 10, Steel, Metal);
-            var top = p + up * 1.05f + f * 0.62f;
-            mb.Tube(p + up * 0.1f, top, 0.075f, 0.07f, 8, Olive, OliveDark, true);
-            var mid = Vector3.Lerp(p, top, 0.6f);
-            mb.Tube(mid, p + f * 0.65f + r * 0.38f, 0.025f, 0.025f, 4, Steel, Steel, false);
-            mb.Tube(mid, p + f * 0.65f - r * 0.38f, 0.025f, 0.025f, 4, Steel, Steel, false);
-            mb.Box(p + r * 0.9f - f * 0.3f, r, f, 0.25f, 0.35f, 0.3f, Crate);
-        }
-
-        /// <summary>야포: 큰 나무 바퀴, 방패, 긴 포신과 뒤로 벌어진 다리.</summary>
-        void FieldGun(Vector3 p, Vector3 r, Vector3 f, Color32 cloth)
-        {
-            var up = Vector3.up;
+            if (!detail)
+            {
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var c = p + up * 0.72f + r * s * 1.0f;
+                    mb.Tube(c - r * 0.07f, c + r * 0.07f, 0.72f, 0.72f, 14, Tyre, Tyre, true);
+                    mb.Tube(p + up * 0.7f, p - f * 2.6f + r * s * 0.75f + up * 0.06f, 0.09f, 0.07f, 6, Olive, OliveDark, false);
+                }
+                mb.Box(p + up * 0.45f + f * 0.45f, r, f, 1.05f, 0.04f, 1.25f, Olive);
+                mb.Tube(p + up * 1.05f - f * 0.6f, p + up * 1.25f + f * 3.2f, 0.15f, 0.10f, 10, Olive, OliveDark, true);
+                return;
+            }
+            Color32 woodDark = Lin(0.30f, 0.22f, 0.13f), shieldEdge = Lin(0.20f, 0.22f, 0.13f);
+            // 바퀴: 쇠 테 + 나무 테 + 바큇살 12개 + 굴대통
             for (int s = -1; s <= 1; s += 2)
             {
-                var c = p + up * 0.72f + r * s * 1.0f;
-                mb.Tube(c - r * 0.07f, c + r * 0.07f, 0.72f, 0.72f, 14, Tyre, Tyre, true);
-                mb.Tube(c + r * s * 0.07f, c + r * s * 0.12f, 0.2f, 0.2f, 8, Metal, Steel, true);
-                mb.Tube(p + up * 0.7f, p - f * 2.6f + r * s * 0.75f + up * 0.06f, 0.09f, 0.07f, 6, Olive, OliveDark, false);
+                var c = p + up * 0.72f + r * s * 1.02f;
+                mb.WheelRim(c, r, 0.72f, 0.665f, 0.065f, 24, Metal, Iron);
+                mb.WheelRim(c, r, 0.665f, 0.585f, 0.058f, 24, Wood, woodDark);
+                for (int k = 0; k < 12; k++)
+                {
+                    float a = k * Mathf.PI / 6f + 0.13f;
+                    var d = f * Mathf.Cos(a) + up * Mathf.Sin(a);
+                    mb.Tube(c + d * 0.13f, c + d * 0.60f, 0.034f, 0.024f, 5, woodDark, Wood, false);
+                }
+                mb.Tube(c - r * s * 0.10f, c + r * s * 0.17f, 0.15f, 0.12f, 10, Olive, OliveDark, true);
+                mb.Tube(c + r * s * 0.17f, c + r * s * 0.21f, 0.07f, 0.07f, 6, Steel, Metal, true);
+                for (int k = 0; k < 6; k++)
+                {
+                    float a = k * Mathf.PI / 3f;
+                    var d = f * Mathf.Cos(a) + up * Mathf.Sin(a);
+                    mb.Box(c + r * s * 0.105f + d * 0.10f - up * 0.015f, r, f, 0.02f, 0.02f, 0.03f, Metal);
+                }
             }
-            mb.Tube(p + up * 0.72f - r * 1.0f, p + up * 0.72f + r * 1.0f, 0.06f, 0.06f, 6, Steel, Steel, false);
-            mb.Box(p + up * 0.45f + f * 0.45f, r, f, 1.05f, 0.04f, 1.25f, Olive);                // 방패
-            mb.Box(p + up * 1.25f + f * 0.50f, r, f, 0.32f, 0.02f, 0.24f, cloth);
-            mb.Tube(p + up * 1.05f - f * 0.6f, p + up * 1.25f + f * 3.2f, 0.15f, 0.10f, 10, Olive, OliveDark, true);
-            mb.Tube(p + up * 0.88f - f * 0.4f, p + up * 0.98f + f * 1.6f, 0.09f, 0.09f, 8, OliveDark, OliveDark, true);
-            mb.Tube(p + up * 1.24f + f * 3.0f, p + up * 1.27f + f * 3.4f, 0.15f, 0.15f, 8, Steel, Steel, true);
+            mb.Tube(p + up * 0.72f - r * 0.95f, p + up * 0.72f + r * 0.95f, 0.07f, 0.07f, 8, OliveDark, OliveDark, false);
+            // 포가(바퀴 사이 받침)
+            mb.BevelBox(p + up * 0.55f - f * 0.15f, r, f, 0.34f, 0.55f, 0.42f, 0.06f, Olive, Olive);
+            mb.BevelBox(p + up * 0.94f - f * 0.30f, r, f, 0.20f, 0.70f, 0.14f, 0.04f, OliveDark, Olive);
+            // 갈라진 다리(상자형 단면) + 가로대 + 삽 + 손잡이
+            Vector3 trailA = default, trailB = default;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var a = p + up * 0.62f - f * 0.55f + r * s * 0.24f;
+                var b = p + up * 0.14f - f * 2.85f + r * s * 0.95f;
+                var dir = (b - a).normalized; var side = Vector3.Cross(up, dir).normalized; var upp = Vector3.Cross(dir, side);
+                mb.Frustum(a, b, side, upp, 0.085f, 0.12f, 0.065f, 0.085f, Olive, OliveDark);
+                // 삽: 뒤를 보고 땅에 박힌 판
+                var sc = b - dir * 0.05f;
+                mb.Slab(sc - side * 0.22f - up * 0.16f, sc + side * 0.22f - up * 0.16f, sc + side * 0.24f + up * 0.24f - dir * 0.06f, sc - side * 0.24f + up * 0.24f - dir * 0.06f, -dir, 0.035f, OliveDark, Iron);
+                // 다리 끝 손잡이 고리
+                var hp = Vector3.Lerp(a, b, 0.82f) + upp * 0.08f;
+                mb.Tube(hp - dir * 0.12f, hp - dir * 0.12f + upp * 0.12f, 0.016f, 0.016f, 5, Steel, Steel, true);
+                mb.Tube(hp + dir * 0.12f, hp + dir * 0.12f + upp * 0.12f, 0.016f, 0.016f, 5, Steel, Steel, true);
+                mb.Tube(hp - dir * 0.12f + upp * 0.12f, hp + dir * 0.12f + upp * 0.12f, 0.016f, 0.016f, 5, Steel, Steel, true);
+                if (s < 0) trailA = Vector3.Lerp(a, b, 0.42f); else trailB = Vector3.Lerp(a, b, 0.42f);
+            }
+            mb.Tube(trailA, trailB, 0.04f, 0.04f, 6, OliveDark, OliveDark, true);
+            // 방패: 위가 살짝 뒤로 누운 판, 양 옆 날개, 굴대 아래 앞치마, 위 테두리 리벳
+            Vector3 sc0 = p + f * 0.42f + up * 0.52f, sc1 = p + f * 0.30f + up * 1.62f;
+            var sn = (f + up * 0.11f).normalized;
+            mb.Slab(sc0 - r * 0.92f, sc0 + r * 0.92f, sc1 + r * 0.86f, sc1 - r * 0.86f, sn, 0.04f, Olive, shieldEdge);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var w0 = sc0 + r * s * 0.92f; var w1 = sc1 + r * s * 0.86f;
+                var o0 = w0 + r * s * 0.26f - f * 0.22f; var o1 = w1 + r * s * 0.22f - f * 0.24f - up * 0.10f;
+                mb.Slab(w0, o0, o1, w1, (f + r * s * 0.9f).normalized, 0.035f, Olive, shieldEdge);
+            }
+            var ap = p + f * 0.46f;
+            mb.Slab(ap + up * 0.12f - r * 0.62f, ap + up * 0.12f + r * 0.62f, ap + up * 0.52f + r * 0.70f, ap + up * 0.52f - r * 0.70f, f, 0.03f, Olive, shieldEdge);
+            for (int k = 0; k < 11; k++)
+            {
+                var rp = Vector3.Lerp(sc1 - r * 0.80f, sc1 + r * 0.80f, k / 10f) + sn * 0.025f - up * 0.04f;
+                mb.Box(rp, r, f, 0.014f, 0.01f, 0.025f, shieldEdge);
+            }
+            // 방패 위 팀 띠(멀리서도 편이 보이게)
+            mb.Slab(sc1 - r * 0.40f - up * 0.10f + sn * 0.022f, sc1 + r * 0.40f - up * 0.10f + sn * 0.022f, sc1 + r * 0.40f - up * 0.26f + f * 0.016f + sn * 0.022f, sc1 - r * 0.40f - up * 0.26f + f * 0.016f + sn * 0.022f, sn, 0.006f, cloth, cloth);
+            // 주퇴기(아래 굵은 통)와 포신
+            var br = p + up * 1.20f - f * 0.95f;      // 포미
+            var mz = p + up * 1.40f + f * 3.25f;      // 포구
+            var bx = (mz - br).normalized;
+            mb.Tube(br + bx * 0.25f - up * 0.17f, br + bx * 2.0f - up * 0.13f, 0.12f, 0.11f, 12, OliveDark, Olive, true);
+            mb.Tube(br + bx * 1.95f - up * 0.13f, br + bx * 2.05f - up * 0.13f, 0.13f, 0.13f, 10, Steel, Steel, true);
+            mb.Tube(br, br + bx * 1.3f, 0.135f, 0.125f, 14, Olive, Olive, true);
+            mb.Tube(br + bx * 1.3f, mz - bx * 0.32f, 0.10f, 0.082f, 14, Olive, OliveDark, false);
+            mb.Tube(br + bx * 1.28f, br + bx * 1.36f, 0.14f, 0.14f, 12, Steel, Steel, true);
+            // 포구 제퇴기: 통 + 옆 구멍 두 줄
+            mb.Tube(mz - bx * 0.32f, mz, 0.12f, 0.12f, 12, OliveDark, OliveDark, true);
+            mb.Tube(mz - bx * 0.001f, mz + bx * 0.003f, 0.07f, 0.07f, 10, Hole, Hole, true);
+            for (int s = -1; s <= 1; s += 2)
+                for (int k = 0; k < 2; k++)
+                    mb.Box(mz - bx * (0.08f + k * 0.12f) + r * s * 0.118f - up * 0.035f, r, bx, 0.006f, 0.04f, 0.07f, Hole);
+            // 포미 덩어리와 손잡이
+            mb.BevelBox(br - bx * 0.18f - up * 0.16f, r, bx, 0.17f, 0.17f, 0.32f, 0.04f, Steel, Metal);
+            mb.Tube(br - bx * 0.22f + r * 0.17f + up * 0.06f, br - bx * 0.22f + r * 0.36f + up * 0.02f, 0.02f, 0.02f, 5, Metal, Metal, true);
+            mb.Blob(br - bx * 0.22f + r * 0.38f + up * 0.02f, new Vector3(0.035f, 0.035f, 0.035f), 6, 3, new Color(0.45f, 0.45f, 0.47f), new Color(0.2f, 0.2f, 0.21f), 1, 0f);
+            // 고저 핸들 바퀴와 조준경(왼쪽)
+            var hw = p + up * 0.92f - f * 0.45f - r * 0.40f;
+            mb.WheelRim(hw, r, 0.15f, 0.125f, 0.014f, 14, Steel, Metal);
+            for (int k = 0; k < 4; k++) { float a = k * Mathf.PI / 2f; var d = f * Mathf.Cos(a) + up * Mathf.Sin(a); mb.Tube(hw, hw + d * 0.13f, 0.01f, 0.01f, 4, Metal, Metal, false); }
+            mb.Tube(hw, hw + r * 0.18f, 0.025f, 0.025f, 6, Metal, Metal, true);
+            var sg = p + up * 1.22f - f * 0.25f - r * 0.30f;
+            mb.BevelBox(sg - up * 0.08f, r, f, 0.05f, 0.08f, 0.12f, 0.015f, OliveDark, Olive);
+            mb.Tube(sg + up * 0.02f, sg + up * 0.10f - f * 0.18f, 0.03f, 0.03f, 8, Iron, Iron, true);
+            mb.Tube(sg + up * 0.10f - f * 0.18f, sg + up * 0.10f - f * 0.22f, 0.034f, 0.034f, 8, Iron, Glass, true);
+            // 탄약 상자(왼쪽 다리 옆)
+            AmmoCrate(p - f * 1.8f - r * 1.55f, r, f, 0.24f, 0.42f, 3, false);
         }
 
         readonly Vector3[,] flagP = new Vector3[9, 5]; readonly Vector3[] flagN = new Vector3[9];
@@ -577,7 +813,7 @@ namespace Supplyline.View
                         break;
                     case Role.Mortar:
                     case Role.Siege:
-                        if (u.Role == Role.Siege) FieldGun(p, r, f, cloth); else Mortar(p, r, f);
+                        if (u.Role == Role.Siege) FieldGun(p, r, f, cloth, detail); else Mortar(p, r, f, detail);
                         Soldier(u, i, p - f * (u.Role == Role.Siege ? 2.6f : 1.4f), r, f, moving, time, detail);
                         break;
                     default:
