@@ -539,9 +539,9 @@ Shader "Supplyline/VertexColorLit"
             // 구멍 비탈: 해 쪽 벽은 그늘, 반대 벽은 볕을 받아 꺼진 모양이 읽힌다
             float2 hq = uv * 0.25 + 9.0 + (SlNoise(uv * 0.9) - 0.5) * 0.12;
             // 벽은 가파르고 바닥은 평평하게(매끈한 그릇처럼 보이지 않게)
-            float hgx = smoothstep(0.0, 0.35, SlHoles(hq + float2(0.03, 0))) - smoothstep(0.0, 0.35, SlHoles(hq - float2(0.03, 0)));
-            float hgz = smoothstep(0.0, 0.35, SlHoles(hq + float2(0, 0.03))) - smoothstep(0.0, 0.35, SlHoles(hq - float2(0, 0.03)));
-            n = normalize(n + float3(hgx, 0, hgz) * 0.8 * hm * (1.0 - 0.75 * saturate(_SlSnow)));   // 눈이 구멍을 메운다
+            float hgx = smoothstep(0.04, 0.24, SlHoles(hq + float2(0.03, 0))) - smoothstep(0.04, 0.24, SlHoles(hq - float2(0.03, 0)));
+            float hgz = smoothstep(0.04, 0.24, SlHoles(hq + float2(0, 0.03))) - smoothstep(0.04, 0.24, SlHoles(hq - float2(0, 0.03)));
+            n = normalize(n + float3(hgx, 0, hgz) * 0.45 * hm * (1.0 - 0.75 * saturate(_SlSnow)));   // 눈이 구멍을 메운다
             col *= 1.0 - 0.12 * hole * SlPebbles(uv * 5.0 + 3.0);   // 바닥에 드러난 자갈
             col = lerp(col, col * 1.14 + 0.01, hrim * 0.5);
             // 자갈: 바퀴 자국 사이 둔덕과 길가에 굵은 자갈이 박혀, 해 쪽은 볕을 받고 반대쪽엔 짧은 그늘이 진다
@@ -721,6 +721,46 @@ Shader "Supplyline/VertexColorLit"
                 else if (i.layer.x < -3.5 && i.layer.x > -4.5)
                 {
                     albedo = SlWall(i.bare.xyz, i.color.rgb);
+                }
+                else if (i.layer.x < -8.5)
+                {
+                    // 돌(UV1.x = -9, y = 땅 높이, z = 0 쌓은 마름돌 / 1 막돌):
+                    // 마름돌은 엇갈려 쌓은 줄눈과 돌마다 다른 빛, 모서리 이 빠짐, 위에서 흘러내린 빗물 얼룩.
+                    // 막돌은 얼룩덜룩한 결과 이끼. 둘 다 밑동은 흙물이 배어 짙고 이끼가 낀다
+                    float3 ws = i.positionWS;
+                    float hg = ws.y - i.layer.y;
+                    float3 an = abs(n);
+                    float topF = step(max(an.x, an.z), an.y);
+                    float2 sp = topF > 0.5 ? ws.xz : (an.x > an.z ? ws.zy : ws.xy);
+                    float rough = step(0.5, i.layer.z);
+                    float2 sc = topF > 0.5 ? float2(0.46, 0.40) : float2(0.46, 0.24);
+                    float row = floor(sp.y / sc.y);
+                    float bx = sp.x / sc.x + frac(row * 0.5);
+                    float2 cid = float2(floor(bx), row);
+                    float fx = frac(bx), fy = frac(sp.y / sc.y);
+                    float edge = min(min(fx, 1.0 - fx) * sc.x, min(fy, 1.0 - fy) * sc.y) + (SlNoise(sp * 11.0) - 0.5) * 0.012;
+                    float jf = (1.0 - smoothstep(0.012, 0.035, fwidth(sp.x))) * (1.0 - rough);
+                    float joint = (1.0 - smoothstep(0.008, 0.020, edge)) * jf;
+                    float bh = SlHash(cid + 7.0);
+                    float grain = SlNoise(ws.xz * 5.3 + ws.y * 4.1) * 0.6 + SlNoise(ws.zx * 17.0 - ws.y * 9.0 + 2.0) * 0.4;
+                    float mott = SlNoise(ws.xz * 1.7 + ws.y * 2.1 + 9.0);
+                    float3 col = i.color.rgb * lerp((0.62 + 0.55 * grain) * (0.80 + 0.35 * mott), (0.80 + 0.30 * bh) * (0.88 + 0.22 * grain), 1.0 - rough);
+                    col *= lerp(float3(1, 1, 1), float3(1.04, 1.00, 0.93), step(0.6, SlHash(cid + 3.0)) * (1.0 - rough));   // 누런 돌이 섞인다
+                    col *= 1.0 - 0.16 * (1.0 - smoothstep(0.02, 0.06, edge)) * jf;   // 다듬은 모서리의 이 빠진 그늘
+                    col = lerp(col, i.color.rgb * float3(0.62, 0.60, 0.56), joint);   // 줄눈 회반죽
+                    // 위에서 흘러내린 빗물 얼룩(옆면)
+                    float streak = smoothstep(0.55, 0.80, SlNoise(float2(sp.x * 7.0, sp.y * 0.7 + 3.0))) * (1.0 - topF);
+                    col *= 1.0 - 0.22 * streak;
+                    // 이끼와 지의류 반점
+                    float lich = SlPebbles(ws.xz * 2.7 + ws.y * 3.3 + 5.0) * step(0.45, SlNoise(ws.xz * 0.9 + ws.y));
+                    col = lerp(col, float3(0.30, 0.31, 0.16), lich * 0.45);
+                    float lowK = 1.0 - smoothstep(0.0, 0.22 + 0.15 * grain, hg);
+                    col = lerp(col, col * float3(0.52, 0.55, 0.40), lowK * 0.7);
+                    col *= lerp(float3(1, 1, 1), float3(0.70, 0.68, 0.64), saturate(_SlRain * 1.3));
+                    albedo = col;
+                    n = normalize(n + float3(grain - 0.5, 0.0, SlNoise(ws.xz * 8.0 + ws.y * 6.0) - 0.5) * 0.25);
+                    ao = lerp(0.62, 1.0, smoothstep(0.0, 0.25, hg)) * (1.0 - 0.35 * joint);
+                    mudK = saturate(_SlRain * 1.5) * 0.30;
                 }
                 else if (i.layer.x < -7.5)
                 {

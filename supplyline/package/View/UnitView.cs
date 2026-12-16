@@ -1262,8 +1262,14 @@ namespace Supplyline.View
             var up = Vector3.up;
             if (detail)
             {
+                // 받침: 마름돌을 쌓은 두 단(셰이더가 돌 줄눈·돌마다 다른 빛·빗물 얼룩·밑동 이끼를 그린다)
+                int sv0 = mb.Verts.Count;
                 mb.BevelBox(p - up * 0.15f, Vector3.right, Vector3.forward, 1.25f, 1.25f, 0.45f, 0.08f, Concrete, ConcreteTop);
                 mb.BevelBox(p + up * 0.30f, Vector3.right, Vector3.forward, 0.62f, 0.62f, 0.38f, 0.06f, Concrete, ConcreteTop);
+                // 윗단 머릿돌: 조금 내민 얇은 갓돌
+                mb.BevelBox(p + up * 0.52f, Vector3.right, Vector3.forward, 0.70f, 0.70f, 0.08f, 0.03f, ConcreteTop, ConcreteTop);
+                TagStone(sv0, p.y, 0f);
+                int sv1 = mb.Verts.Count;
                 // 받침 둘레의 돌(흰 칠이 벗겨진 경계석)
                 for (int k = 0; k < 10; k++)
                 {
@@ -1271,8 +1277,9 @@ namespace Supplyline.View
                     var q = p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.3f;
                     q.y = terrain.HeightAt(new Vec2(q.x, q.z));
                     float t = 0.78f + 0.22f * Mathf.Repeat(k * 0.618f + seed * 0.1f, 1f);
-                    mb.Blob(q + up * 0.08f, new Vector3(0.30f, 0.17f, 0.24f), 6, 3, new Color(0.70f * t, 0.69f * t, 0.65f * t), new Color(0.36f, 0.35f, 0.32f), seed * 13 + k, 0.25f);
+                    mb.Blob(q + up * 0.08f, new Vector3(0.30f, 0.17f, 0.24f), 6, 3, new Color(0.55f * t, 0.54f * t, 0.50f * t), new Color(0.30f, 0.29f, 0.26f), seed * 13 + k, 0.25f);
                 }
+                TagStone(sv1, p.y, 1f);
             }
             // 깃대: 아래가 굵고 위가 가늘다. 이음매마다 고리.
             Vector3 b0 = p + up * (detail ? 0.68f : 0f), b1 = p + up * poleH;
@@ -1807,6 +1814,14 @@ namespace Supplyline.View
             while (mb.Uv1.Count < from) mb.Uv1.Add(tagFrom >= 0 && mb.Uv1.Count >= tagFrom ? new Vector4(0f, tagGround, tagKind, 0f) : Vector4.zero);
             var cloth = new Vector4(-5f, groundY, kind, 0f);
             for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(cloth);
+        }
+
+        /// <summary>돌: from 부터 지금까지의 꼭짓점에 UV1.x = -9 를 단다(y = 땅 높이, z = 0 쌓은 마름돌 / 1 막돌).</summary>
+        void TagStone(int from, float groundY, float kind)
+        {
+            while (mb.Uv1.Count < from) mb.Uv1.Add(tagFrom >= 0 && mb.Uv1.Count >= tagFrom ? new Vector4(0f, tagGround, tagKind, 0f) : Vector4.zero);
+            var stone = new Vector4(-9f, groundY, kind, 0f);
+            for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(stone);
         }
 
         // 병사·차량 겉면 표시(uv1): y = 발밑 땅 높이, z = 1 병사 / 2 차량·포. 셰이더가 이것으로 발치 흙먼지·진흙과 땅 닿는 그늘을 칠한다.
