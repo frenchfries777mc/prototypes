@@ -1130,6 +1130,8 @@ namespace Supplyline.View
                     float hv = 0.90f + 0.22f * Hash(seed + k, 4) + (upper ? 0.06f : 0f);
                     mb.Blob(c, new Vector3(rr, rr * 0.82f, rr), 7, 4, Tone(lit, hv), Tone(dark, hv), seed + k * 13, 0.16f);
                 }
+                // 겉잎: 수관 껍질 위로 삐죽 나온 잎 무리. 매끈한 뭉치 윤곽을 깨고 위에서 봐도 잎이 하나하나 읽힌다
+                LeafSpray(top + Vector3.up * cr * 0.15f, new Vector3(cr * 1.18f, cr * 0.92f, cr * 1.18f), 26 + (int)(r1 * 10f), cr * 0.28f, Tone(leaf, 0.70f), lit, seed + 5);
             }
             return pine;
         }
@@ -1450,9 +1452,8 @@ namespace Supplyline.View
         {
             int v0 = mb.Verts.Count;
             var up = Vector3.up;
-            int n = 9 + (int)(Hash(seed, 1) * 5f);
+            int n = 6 + (int)(Hash(seed, 1) * 3f);
             Color baseC = new Color(0.16f, 0.27f, 0.09f), tipC = new Color(0.44f + 0.12f * Hash(seed, 2), 0.58f, 0.20f);
-            Color32 stem = new Color(0.20f, 0.28f, 0.10f).linear;
             for (int k = 0; k < n; k++)
             {
                 int sd = seed + k * 17;
@@ -1464,37 +1465,38 @@ namespace Supplyline.View
                 float bend = (Hash(sd, 9) - 0.5f) * 0.6f;
                 float tone = 0.88f + 0.24f * Hash(sd, 6);
                 System.Func<float, Vector3> at = t => p + up * 0.04f + dir * (len * t) + side * (bend * len * t * t) + up * (lift * len * t - droop * t * t);
-                // 잎줄기
-                const int pairs = 9;
-                Vector3 prev = at(0f);
-                for (int j = 1; j <= pairs + 1; j++)
+                // 깃잎 띠: 줄기 점 사이마다 양옆으로 뾰족한 깃잎 하나씩(줄기 점을 이웃 깃잎과 함께 쓴다).
+                // 정점은 마디마다 셋(줄기, 왼 끝, 오른 끝)이라 가볍고, 윤곽은 톱니처럼 깃잎이 줄지어 보인다.
+                const int segs = 8;
+                int baseV = mb.Verts.Count;
+                for (int j = 0; j <= segs; j++)
                 {
-                    float t = j / (float)(pairs + 1);
+                    float t = j / (float)segs;
                     var c = at(t);
-                    var fwd = (c - prev).normalized;
+                    var fwd = (at(Mathf.Min(1f, t + 0.05f)) - at(Mathf.Max(0f, t - 0.05f))).normalized;
                     var nrm = Vector3.Cross(fwd, side).normalized; if (nrm.y < 0) nrm = -nrm;
-                    var w = side * 0.012f * size;
-                    mb.Tri(prev - w, prev + w, c, nrm, nrm, nrm, stem, stem, stem);
-                    // 깃잎 한 쌍: 앞으로 비스듬히, 끝은 살짝 처진다. 가운데가 가장 길고 끝으로 갈수록 짧다
-                    float tm = t - 0.5f / (pairs + 1);
-                    if (tm > 0.08f)
+                    Color32 cs = Tone(Color.Lerp(baseC, tipC, t * 0.5f), tone * 0.80f).linear;
+                    mb.Verts.Add(c); mb.Normals.Add(nrm); mb.Colors.Add(cs);
+                    if (j == segs) break;
+                    // 이 마디와 다음 마디 사이의 깃잎 한 쌍(가운데가 가장 길다)
+                    float tm = (j + 0.5f) / segs;
+                    var pc = at(tm);
+                    var pf = (at(Mathf.Min(1f, tm + 0.05f)) - at(Mathf.Max(0f, tm - 0.05f))).normalized;
+                    float pl = size * 0.30f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, 0.12f + tm * 1.0f)) * (1f - 0.30f * tm);
+                    Color32 ct = Tone(Color.Lerp(baseC, tipC, 0.40f + tm * 0.60f), tone * (1.04f + 0.10f * Hash(sd + j, 3))).linear;
+                    for (int s2 = -1; s2 <= 1; s2 += 2)
                     {
-                        var pc = at(tm);
-                        float pl = size * 0.30f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, tm * 1.15f)) * (1f - 0.35f * tm);
-                        float bw = pl * 0.24f;
-                        Color32 cb = Tone(Color.Lerp(baseC, tipC, tm * 0.6f), tone).linear;
-                        Color32 ct = Tone(Color.Lerp(baseC, tipC, 0.35f + tm * 0.65f), tone * (1.05f + 0.10f * Hash(sd + j, 3))).linear;
-                        for (int s2 = -1; s2 <= 1; s2 += 2)
-                        {
-                            var pd = (side * s2 * 0.85f + fwd * 0.42f - up * 0.18f).normalized;
-                            var tip = pc + pd * pl;
-                            var b0 = pc - fwd * bw; var b1 = pc + fwd * bw;
-                            var nn = (nrm + side * s2 * 0.15f).normalized;
-                            if (Vector3.Dot(Vector3.Cross(b1 - b0, tip - b0), up) > 0f) mb.Tri(b0, b1, tip, nn, nn, nn, cb, cb, ct);
-                            else mb.Tri(b0, tip, b1, nn, nn, nn, cb, ct, cb);
-                        }
+                        var tip = pc + (side * s2 * 0.86f + pf * 0.40f - up * 0.20f).normalized * pl;
+                        mb.Verts.Add(tip); mb.Normals.Add((nrm + side * s2 * 0.2f).normalized); mb.Colors.Add(ct);
                     }
-                    prev = c;
+                }
+                for (int j = 0; j < segs; j++)
+                {
+                    int a0 = baseV + j * 3, a1 = a0 + 3, l = a0 + 1, r = a0 + 2;
+                    // 위에서 볼 때 앞면이 되도록 감는다(왼쪽 깃잎: 줄기 다음 점, 줄기 점, 끝 / 오른쪽은 반대)
+                    var A = mb.Verts[a0]; var B = mb.Verts[a1];
+                    AddTriUp(a0, a1, l, A, B, mb.Verts[l]);
+                    AddTriUp(a0, a1, r, A, B, mb.Verts[r]);
                 }
             }
             MarkSway(v0, p, size * 0.6f, 0.06f * size, 0f, 0.05f, 0f);
@@ -1659,7 +1661,7 @@ namespace Supplyline.View
                 mb.Blob(p + o, new Vector3(rr, rr * 0.80f, rr), 7, 4, Tone(lit, hv), Tone(c, 0.50f * hv), seed + k * 11, 0.18f);
             }
             // 겉잎: 덩어리 겉에 작은 잎을 비늘처럼 꽂아 윤곽을 들쭉날쭉하게 만든다(매끈한 공처럼 보이지 않게)
-            LeafSpray(p + Vector3.up * size * 0.40f, new Vector3(size * 1.12f, size * 0.72f, size * 1.12f), 56 + (int)(Hash(seed, 8) * 24f), size * 0.26f, c, lit, seed);
+            LeafSpray(p + Vector3.up * size * 0.40f, new Vector3(size * 1.12f, size * 0.72f, size * 1.12f), 22 + (int)(Hash(seed, 8) * 10f), size * 0.34f, c, lit, seed);
         }
 
         /// <summary>둥근 잎 덩어리 겉면에 바깥으로 살짝 들린 작은 잎(마름모 두 삼각형)을 흩뿌린다. 위쪽 잎은 밝고 아래·안쪽은 짙다.</summary>
@@ -1685,9 +1687,20 @@ namespace Supplyline.View
                 var nn = (d * 0.7f + Vector3.up * 0.5f).normalized;
                 float lk = Mathf.Clamp01(d.y * 0.6f + 0.45f) * (0.85f + 0.30f * Hash(seed + k, 83));
                 Color32 cb = Tone(Color.Lerp(dark, lit, lk * 0.7f), 0.85f).linear, ct = Tone(Color.Lerp(dark, lit, lk), 1.05f).linear;
-                TriFacing(b0, mid + side, tip, nn, cb, ct, d);
-                TriFacing(b0, tip, mid - side, nn, cb, ct, d);
+                int vi = mb.Verts.Count;
+                mb.Verts.Add(b0); mb.Verts.Add(mid + side); mb.Verts.Add(tip); mb.Verts.Add(mid - side);
+                mb.Normals.Add(nn); mb.Normals.Add(nn); mb.Normals.Add(nn); mb.Normals.Add(nn);
+                mb.Colors.Add(cb); mb.Colors.Add(Color32.Lerp(cb, ct, 0.5f)); mb.Colors.Add(ct); mb.Colors.Add(Color32.Lerp(cb, ct, 0.5f));
+                if (Vector3.Dot(Vector3.Cross(mid + side - b0, tip - b0), d) >= 0f) { mb.Tris.Add(vi); mb.Tris.Add(vi + 1); mb.Tris.Add(vi + 2); mb.Tris.Add(vi); mb.Tris.Add(vi + 2); mb.Tris.Add(vi + 3); }
+                else { mb.Tris.Add(vi); mb.Tris.Add(vi + 2); mb.Tris.Add(vi + 1); mb.Tris.Add(vi); mb.Tris.Add(vi + 3); mb.Tris.Add(vi + 2); }
             }
+        }
+
+        /// <summary>이미 넣은 세 정점으로 위(하늘)를 보는 삼각형을 만든다.</summary>
+        void AddTriUp(int i0, int i1, int i2, Vector3 a, Vector3 b, Vector3 c)
+        {
+            if (Vector3.Cross(b - a, c - a).y >= 0f) { mb.Tris.Add(i0); mb.Tris.Add(i1); mb.Tris.Add(i2); }
+            else { mb.Tris.Add(i0); mb.Tris.Add(i2); mb.Tris.Add(i1); }
         }
 
         void TriFacing(Vector3 a, Vector3 b, Vector3 tip, Vector3 n, Color32 ca, Color32 ct, Vector3 outHint)
@@ -2681,7 +2694,7 @@ namespace Supplyline.View
                         if (gx % 3 != 1 || gy % 3 != 1)
                         {
                             // 숲 바닥: 고사리 덤불, 가끔 쓰러진 통나무
-                            if (m == Mat.Forest && r2 > 0.58f) Fern(new Vector3(bx + s * (0.2f + 0.6f * r1), g, bz + s * (0.2f + 0.6f * r3)), 1.0f + 0.6f * r3, gx * 7 + gy * 13);
+                            if (m == Mat.Forest && r2 > 0.79f) Fern(new Vector3(bx + s * (0.2f + 0.6f * r1), g, bz + s * (0.2f + 0.6f * r3)), 1.0f + 0.6f * r3, gx * 7 + gy * 13);
                             else if (r2 < (ShellHits(gx, gy, 1) > 0 ? 0.22f : 0.035f)) FallenLog(new Vector3(bx + s * 0.5f, g, bz + s * 0.5f), r1, r3, m == Mat.Burnt);   // 포탄 맞은 숲엔 쓰러진 줄기가 많다
                             break;
                         }
