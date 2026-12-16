@@ -679,11 +679,14 @@ Shader "Supplyline/VertexColorLit"
                     }
                 }
 
-                // 눈: 지붕과 나뭇잎 윗면에도 쌓인다
-                if (_SlSnow > 0.001 && ground < 0.5 && (i.layer.x < -2.5 || SlIsLeaf(i.layer)))
+                // 눈: 지붕과 나뭇잎·맨가지 윗면에도 쌓인다
+                if (_SlSnow > 0.001 && ground < 0.5 && i.layer.x < -1.5)   // 지붕·벽, 나뭇잎, 잎 진 가지(위를 보는 면)
                 {
                     float top = smoothstep(0.30, 0.65, n.y) * smoothstep(0.18, 0.40, SlNoise(i.positionWS.xz * 1.6 + i.positionWS.y * 2.0) * 0.7 + SlNoise(i.positionWS.xz * 5.0) * 0.3);
-                    albedo = lerp(albedo, SlSnowCol(uv) * 0.97, top * _SlSnow * (SlIsLeaf(i.layer) ? 0.75 : 0.9));
+                    float snowK = SlIsLeaf(i.layer) ? 0.75 : 0.9;
+                    // 바늘잎: 눈은 가지 위에 덩이로 얹히고 그 사이로 짙은 초록이 드러난다
+                    if (i.layer.w > 0.5) { top *= smoothstep(0.42, 0.62, SlNoise(i.positionWS.xz * 2.6 + i.positionWS.y * 1.4)); snowK = 0.92; }
+                    albedo = lerp(albedo, SlSnowCol(uv) * 0.97, top * _SlSnow * snowK);
                 }
 
                 // 물: 얕은 곳은 청록, 깊은 곳은 짙은 파랑, 물가에는 흰 거품. 물가 비탈은 젖은 모래로 남긴다.

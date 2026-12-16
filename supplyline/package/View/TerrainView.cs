@@ -1248,7 +1248,7 @@ namespace Supplyline.View
             {
                 // 활엽수: 줄기와 굵은 가지 위에 잎 뭉치 여러 개를 둥근 수관 껍질 위에 얹는다(위에서 보면 꽃양배추처럼 울퉁불퉁).
                 // 속 뭉치는 짙게, 바깥 위쪽 뭉치는 볕을 받아 밝게. 나무마다 잎빛이 조금씩 다르다.
-                Color leaf = new Color(0.22f + 0.08f * r2, 0.37f + 0.10f * r1, 0.12f + 0.05f * r3);
+                Color leaf = new Color(0.18f + 0.07f * r2, 0.31f + 0.08f * r1, 0.11f + 0.05f * r3);   // 짙고 차분한 여름 잎(연두 장난감빛이 아니게)
                 float autumn = Hash(gx + 7, gy + 3);
                 if (autumn > 0.965f) leaf = new Color(0.58f, 0.40f, 0.14f);        // 가끔 물든 나무
                 else if (autumn > 0.93f) leaf = new Color(0.44f, 0.45f, 0.16f);
@@ -1259,6 +1259,15 @@ namespace Supplyline.View
                 var top = p + Vector3.up * (trunkH + cr * 0.75f);
                 totalH = trunkH + cr * 1.6f; leafFrom = trunkH;
                 int seed = gx * 97 + gy * 31;
+                if (Snow)
+                {
+                    // 혹한: 잎이 다 진 맨가지. 위를 보는 가지 면엔 셰이더가 눈을 얹는다. 참나무 몇 그루는 마른 갈잎이 남아 있다.
+                    BareCrown(p + Vector3.up * (trunkH + 0.9f * size), cr, size, bark0, bark1, seed);
+                    if (Hash(seed, 77) < 0.28f)
+                        LeafSpray(top, new Vector3(cr * 0.95f, cr * 0.75f, cr * 0.95f), 16 + (int)(r1 * 8f), cr * 0.22f, new Color(0.34f, 0.22f, 0.11f), new Color(0.56f, 0.38f, 0.18f), seed + 5);
+                    leafFrom = totalH + 10f;   // 가지는 잎처럼 떨거나 잎 무늬를 받지 않는다
+                    return pine;
+                }
                 // 굵은 가지 셋: 줄기 위에서 수관 속으로 비스듬히
                 for (int k = 0; k < 3; k++)
                 {
@@ -1266,7 +1275,7 @@ namespace Supplyline.View
                     var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                     mb.Tube(p + Vector3.up * (trunkH * 0.85f), top + o * cr * 0.55f - Vector3.up * cr * 0.1f, 0.14f * size, 0.06f * size, 5, bark0.linear, bark1.linear, false);
                 }
-                Color warm = new Color(1.08f, 1.06f, 0.82f);
+                Color warm = new Color(1.05f, 1.04f, 0.88f);
                 Color lit = Tone(leaf, 1.12f) * warm, dark = Tone(leaf, 0.42f); lit.a = 1f;
                 // 속 덩어리(그늘)
                 mb.Blob(top, new Vector3(cr * 0.82f, cr * 0.68f, cr * 0.82f), 9, 5, Tone(leaf, 0.85f), dark, seed, 0.10f);
@@ -1288,6 +1297,50 @@ namespace Supplyline.View
                 LeafSpray(top + Vector3.up * cr * 0.15f, new Vector3(cr * 1.18f, cr * 0.92f, cr * 1.18f), 26 + (int)(r1 * 10f), cr * 0.28f, Tone(leaf, 0.70f), lit, seed + 5);
             }
             return pine;
+        }
+
+        /// <summary>
+        /// 잎 진 활엽수의 수관: 줄기 위에서 굵은 가지 대여섯이 비스듬히 위로 갈라지고, 가지마다 곁가지와 잔가지가 바깥으로 뻗는다.
+        /// 끝으로 갈수록 가늘고 밝은 회갈색. 가지 끝은 수관 둘레(반지름 cr)에 고르게 퍼진다.
+        /// </summary>
+        void BareCrown(Vector3 fork, float cr, float size, Color bark0, Color bark1, int seed)
+        {
+            Color32 c0 = bark0.linear, c1 = bark1.linear, c2 = Color.Lerp(bark1, new Color(0.55f, 0.50f, 0.44f), 0.5f).linear;
+            int limbs = 6 + (int)(Hash(seed, 41) * 3f);
+            for (int k = 0; k < limbs; k++)
+            {
+                float a = (k / (float)limbs + Hash(seed, 43)) * 6.283f + (Hash(seed + k, 45) - 0.5f) * 0.6f;
+                float el = 0.55f + 0.45f * Hash(seed + k, 47);   // 위로 선 각도
+                var d = new Vector3(Mathf.Cos(a) * Mathf.Cos(el), Mathf.Sin(el), Mathf.Sin(a) * Mathf.Cos(el));
+                var limbEnd = fork + d * cr * (0.80f + 0.25f * Hash(seed + k, 49));
+                mb.Tube(fork, limbEnd, 0.16f * size, 0.07f * size, 5, c0, c1, false);
+                int subs = 3 + (int)(Hash(seed + k, 51) * 2f);
+                for (int j = 0; j < subs; j++)
+                {
+                    int sd = seed + k * 13 + j * 5;
+                    float tt = 0.45f + 0.5f * (j + 0.5f) / subs;
+                    var sp = Vector3.Lerp(fork, limbEnd, tt);
+                    float sa = a + (Hash(sd, 53) - 0.5f) * 1.8f;
+                    float se = el * 0.6f + (Hash(sd, 55) - 0.3f) * 0.6f;
+                    var sdir = new Vector3(Mathf.Cos(sa) * Mathf.Cos(se), Mathf.Sin(se), Mathf.Sin(sa) * Mathf.Cos(se));
+                    var se1 = sp + sdir * cr * (0.45f + 0.25f * Hash(sd, 57));
+                    mb.Tube(sp, se1, 0.07f * size, 0.03f * size, 4, c1, c1, false);
+                    for (int q = 0; q < 3; q++)
+                    {
+                        float ta = sa + (q - 1) * 0.65f + (Hash(sd + q, 59) - 0.5f) * 0.5f;
+                        var tdir = new Vector3(Mathf.Cos(ta), 0.55f + 0.5f * Hash(sd + q, 61), Mathf.Sin(ta)).normalized;
+                        var tp = Vector3.Lerp(sp, se1, 0.40f + 0.28f * q);
+                        mb.Tube(tp, tp + tdir * cr * (0.28f + 0.16f * Hash(sd + q, 63)), 0.03f * size, 0.012f * size, 3, c1, c2, false);
+                    }
+                }
+                // 가지 끝 잔가지 다발
+                for (int q = 0; q < 2; q++)
+                {
+                    float ta = a + (q == 0 ? -0.45f : 0.45f);
+                    var tdir = new Vector3(Mathf.Cos(ta) * 0.7f, 0.7f, Mathf.Sin(ta) * 0.7f).normalized;
+                    mb.Tube(limbEnd, limbEnd + tdir * cr * 0.30f, 0.04f * size, 0.012f * size, 3, c1, c2, false);
+                }
+            }
         }
 
         bool IsLand(int x, int y)
