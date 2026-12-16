@@ -28,7 +28,7 @@ namespace Supplyline.View
         // 화면 모양 B: 장난감 모형 같은 선명한 색(시안 B 의 풀·흙길·물·지붕 색에 맞췄다)
         static readonly Color[] MatColor =
         {
-            new Color(0.40f, 0.54f, 0.22f), // 풀
+            new Color(0.40f, 0.51f, 0.24f), // 풀(형광 연두가 아니게 조금 누그러뜨림)
             new Color(0.67f, 0.54f, 0.36f), // 흙
             new Color(0.47f, 0.34f, 0.20f), // 진창
             new Color(0.30f, 0.40f, 0.17f), // 숲 바닥

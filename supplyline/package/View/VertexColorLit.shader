@@ -457,6 +457,16 @@ Shader "Supplyline/VertexColorLit"
             grass *= lerp(float3(0.84, 0.94, 0.92), float3(1.10, 1.03, 0.84), big);
             float clump = smoothstep(0.50, 0.78, SlNoiseR(uv * 0.9 + 5.3));
             grass *= 1.0 - 0.22 * clump;
+            // 풀잎 결: 포기마다 누운 방향으로 가는 줄이 나 있어 가까이서 매끈한 칠이 아니라 풀밭으로 읽힌다(멀면 흐려진다)
+            float bA = SlNoise(float2(uv.x * 2.0, uv.y * 12.0)), bB = SlNoise(float2(uv.y * 2.0 + 9.0, uv.x * 12.0 + 3.0));
+            float bC = SlNoise(float2((uv.x + uv.y) * 1.4 + 4.0, (uv.x - uv.y) * 8.5));
+            float bsel = SlNoise(uv * 0.55 + 6.0);
+            float blades = lerp(lerp(bA, bB, smoothstep(0.35, 0.50, bsel)), bC, smoothstep(0.55, 0.70, bsel));
+            float bfine = 1.0 - smoothstep(0.35, 0.80, fwidth(uv.x) * 12.0);
+            grass *= lerp(1.0, 0.84 + 0.28 * blades, bfine);
+            // 바람 결: 바람에 눕은 풀이 볕을 되비쳐 밝은 띠가 들판을 천천히 지나간다
+            float windB = SlNoise(float2(dot(uv, float2(0.8, 0.6)) * 0.10 - _Time.y * 0.12, dot(uv, float2(-0.6, 0.8)) * 0.04 + 2.0));
+            grass *= 1.0 + 0.10 * smoothstep(0.55, 0.85, windB);
             // 들꽃: 드문드문 노랑·흰 점
             float fl = SlPebbles(uv * 1.6 + 31.0) * step(0.80, SlNoiseR(uv * 0.12 + 9.0));
             grass = lerp(grass, lerp(float3(0.95, 0.80, 0.20), float3(0.92, 0.92, 0.88), step(0.5, SlHash(floor(uv * 1.6 + 31.0)))), fl * 0.8);
