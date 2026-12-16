@@ -323,6 +323,27 @@ namespace Supplyline.View
                 Tris.Add(a + 1); Tris.Add(a + 2); Tris.Add(b + 1);
                 Tris.Add(a + 2); Tris.Add(b + 2); Tris.Add(b + 1);
             }
+            // 잔가지: 마디마다 양옆으로 비스듬히 앞을 향해 삐죽 나온 잔가지 끝(톱니 윤곽).
+            // 매끈한 잎판이 아니라 바늘잎 달린 잔가지가 줄지어 난 전나무 가지처럼 보이게 한다.
+            for (int j = 0; j < seg; j++)
+            {
+                int a = start + j * 3, b = a + 3;
+                float t = (j + 0.55f) / seg;
+                var c = root + dir * (len * t) + side * (bend * len * t * t) + Vector3.up * (lift * len * t - droop * t * t);
+                float w = width * Mathf.Sin(Mathf.PI * Mathf.Min(1f, 0.25f + t * 0.85f)) * (1f - 0.75f * t * t);
+                Color32 tc = Color32.Lerp(baseCol, tipCol, Mathf.Min(1f, t * 1.3f + 0.25f));
+                for (int sgn = -1; sgn <= 1; sgn += 2)
+                {
+                    int e0 = sgn < 0 ? a : a + 2, e1 = sgn < 0 ? b : b + 2;
+                    float tl = w * (0.85f + 0.5f * Hash01(seed * 7 + j * 3 + sgn + 9));
+                    var tip = c + (side * sgn * 0.80f + dir * 0.60f).normalized * (w + tl) - Vector3.up * (tl * 0.35f);
+                    int ti = Verts.Count;
+                    Verts.Add(tip); Normals.Add((Vector3.up + side * sgn * 0.6f).normalized); Colors.Add(tc);
+                    // 위에서 볼 때 앞면이 되게 감는다
+                    if (Vector3.Cross(Verts[e1] - Verts[e0], tip - Verts[e0]).y >= 0f) { Tris.Add(e0); Tris.Add(e1); Tris.Add(ti); }
+                    else { Tris.Add(e0); Tris.Add(ti); Tris.Add(e1); }
+                }
+            }
         }
 
         static float Hash01(int n)

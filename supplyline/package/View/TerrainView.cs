@@ -1218,7 +1218,7 @@ namespace Supplyline.View
                 // 속 원뿔: 가지 사이로 보이는 어두운 속
                 mb.ConeSmooth(p + Vector3.up * (h * 0.14f), 1.15f * size, h * 0.86f, 7, Tone(baseG, 0.42f).linear, Tone(baseG, 0.70f).linear, 0f);
                 int seed = gx * 131 + gy * 17;
-                Color tipTint = new Color(1.10f, 1.16f, 0.78f);
+                Color tipTint = new Color(1.02f, 1.08f, 0.90f);   // 새순 끝도 누렇지 않고 푸른 기가 도는 초록
                 const int tiers = 8;
                 for (int k = 0; k < tiers; k++)
                 {
@@ -1228,7 +1228,7 @@ namespace Supplyline.View
                     float len0 = (2.75f - 2.15f * f) * size;
                     float tw = r1 * 6.283f + k * 2.39996f;   // 단마다 황금각만큼 돌려 위아래 가지가 겹치지 않는다
                     Color dark = Tone(baseG, 0.62f + 0.10f * f);
-                    Color lit = Tone(baseG, 1.35f + 0.30f * f) * tipTint; lit.a = 1f;
+                    Color lit = Tone(baseG, 1.12f + 0.26f * f) * tipTint; lit.a = 1f;
                     for (int b = 0; b < nb; b++)
                     {
                         int sd = seed + k * 31 + b * 7;
