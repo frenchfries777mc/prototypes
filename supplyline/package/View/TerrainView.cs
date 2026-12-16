@@ -34,7 +34,7 @@ namespace Supplyline.View
             new Color(0.30f, 0.40f, 0.17f), // 숲 바닥
             new Color(0.20f, 0.16f, 0.13f), // 불탄 땅
             new Color(0.38f, 0.48f, 0.27f), // 습지
-            new Color(0.80f, 0.69f, 0.50f), // 도로
+            new Color(0.58f, 0.51f, 0.40f), // 도로(모래빛이 아니라 다져진 흙빛)
             new Color(0.38f, 0.76f, 0.84f), // 얕은 물
             new Color(0.15f, 0.55f, 0.76f), // 깊은 물
             new Color(0.72f, 0.47f, 0.25f), // 다리

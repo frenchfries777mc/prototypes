@@ -544,6 +544,16 @@ Shader "Supplyline/VertexColorLit"
             n = normalize(n + float3(hgx, 0, hgz) * 0.8 * hm * (1.0 - 0.75 * saturate(_SlSnow)));   // 눈이 구멍을 메운다
             col *= 1.0 - 0.12 * hole * SlPebbles(uv * 5.0 + 3.0);   // 바닥에 드러난 자갈
             col = lerp(col, col * 1.14 + 0.01, hrim * 0.5);
+            // 자갈: 바퀴 자국 사이 둔덕과 길가에 굵은 자갈이 박혀, 해 쪽은 볕을 받고 반대쪽엔 짧은 그늘이 진다
+            float gz = smoothstep(0.45, 0.80, SlNoise(uv * 0.35 + 21.0)) * (1.0 - rutRaw) * k * (1.0 - hole) * (1.0 - saturate(_SlSnow * 2.0));
+            float2 gq = uv * 6.5 + 17.0;
+            float gp = SlPebbles(gq), gs = SlPebbles(gq + float2(0.07, 0.07));
+            float gAA = 1.0 - smoothstep(0.25, 0.60, fwidth(uv.x) * 6.5);
+            col = lerp(col, lerp(bare, float3(0.46, 0.45, 0.43), 0.55) * (0.70 + 0.55 * SlHash(floor(gq))), gp * gz * 0.40 * gAA);
+            col *= 1.0 - 0.45 * saturate(gs - gp) * gz * gAA;
+            // 마른 철 바퀴 자국 바닥: 진흙이 말라 껍질처럼 갈라졌다
+            float crk = smoothstep(0.80, 0.95, 1.0 - SlLeafCells(uv * 1.6 + 5.0)) * smoothstep(0.35, 0.80, rutRaw) * k * (1.0 - saturate(_SlRain * 2.0)) * (1.0 - saturate(_SlSnow * 2.0));
+            col *= 1.0 - 0.35 * crk * (1.0 - smoothstep(0.30, 0.70, fwidth(uv.x) * 6.4));
             float pn = SlNoise(float2(along * 0.33, a * 0.8 + 11.0)) * 0.75 + SlNoise(uv * 1.7) * 0.25;
             puddle = smoothstep(0.48, 0.80, rutRaw * (pn * 1.7 - 0.30)) * k;
             puddle = max(puddle, smoothstep(0.30, 0.65, cells) * hm);
