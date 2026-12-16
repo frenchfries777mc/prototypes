@@ -76,6 +76,8 @@ namespace Supplyline.View
             unitView = new UnitView(sim, terrainView, world.transform, units);
             fxView = new FxView(terrainView, world.transform, fx, particles);
             fxView.Contacts = unitView.Contacts;
+            fxView.Movers = unitView.Movers;
+            fxView.Rainy = sim.Season == Season.Rain; fxView.Snowy = sim.Season == Season.Frost;
             acc = 0; spectate = false; downSince = -1f;
             myDowns = myKills = myCaps = myEvac = 0;
             // 가운데 전선에서 적에게 가장 가까운 청군 병사의 몸을 넘겨받아 시작한다

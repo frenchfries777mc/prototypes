@@ -298,8 +298,74 @@ Shader "Supplyline/VertexColorLit"
             }
         }
 
+        // 밭 배치: 살짝 돌린 격자를 줄마다 엇갈리게 놓는다(TerrainView.FieldAt 과 같은 계산).
+        // 돌려주는 값 = (종류 0 풀밭·1 밀밭·2 갈아엎은 밭·3 묵정밭·4 줄 작물, 밭 가장자리까지 m, 고랑을 가로지르는 좌표 m, 씨앗)
+        // dir = 고랑을 가로지르는 좌표가 커지는 땅 위 방향
+        float4 SlFieldAt(float2 p, out float2 dir)
+        {
+            const float ca = 0.94604, sa = 0.32404;   // 0.33 rad
+            float2 q = float2(ca * p.x + sa * p.y, -sa * p.x + ca * p.y);
+            float j = floor(q.y / 36.0);
+            float qx = q.x + SlHash(float2(j, 7.0)) * 48.0;
+            float i = floor(qx / 48.0);
+            float lx = qx - i * 48.0, ly = q.y - j * 36.0;
+            float2 id = float2(i, j);
+            float h = SlHash(id + float2(3.1, 5.7));
+            float kind = h < 0.40 ? 0.0 : (h < 0.55 ? 1.0 : (h < 0.70 ? 2.0 : (h < 0.84 ? 3.0 : 4.0)));
+            float edge = min(min(lx, 48.0 - lx), min(ly, 36.0 - ly));
+            bool alongX = SlHash(id + float2(11.0, 2.0)) > 0.5;
+            dir = alongX ? float2(ca, sa) : float2(-sa, ca);
+            return float4(kind, edge, alongX ? lx : ly, SlHash(id + float2(1.7, 9.2)));
+        }
+
+        // 밭 겉면. fw = 밭으로 써도 되는 땅 정도(TerrainView 가 풀밭 한가운데만 1 로 준다).
+        float3 SlField(float2 uv, float3 grass, float3 veg, float3 bare, float wet, float fw, inout float3 n)
+        {
+            float2 fd;
+            float4 f = SlFieldAt(uv, fd);
+            float k = fw * smoothstep(1.5, 2.0, f.y);
+            if (k < 0.001 || f.x < 0.5) return grass;
+            float r = f.z;
+            float3 fc = grass;
+            if (f.x > 3.5)
+            {
+                // 줄 작물: 맨흙 위에 짙은 초록 포기가 줄지어 난다
+                float row = 1.0 - smoothstep(0.10, 0.26, abs(frac(r / 0.9) - 0.5) * 0.9);
+                float3 soilF = bare * (0.70 + 0.20 * SlNoise(uv * 1.7) + 0.08 * SlNoise(uv * 6.0)) * (1.0 - 0.3 * wet);
+                float plant = smoothstep(0.30, 0.60, SlNoise(uv * 2.4 + f.w * 40.0));
+                fc = lerp(soilF, veg * float3(0.72, 0.88, 0.62) * (0.80 + 0.35 * SlNoise(uv * 3.3)), row * (0.35 + 0.65 * plant));
+            }
+            else if (f.x > 2.5)
+            {
+                // 묵정밭: 누렇게 바랜 풀, 군데군데 푸른 얼룩
+                float3 straw = float3(0.34, 0.33, 0.11) * (0.85 + 0.30 * SlNoise(uv * 0.7));
+                fc = lerp(grass, straw, 0.50 + 0.35 * SlNoise(uv * 0.15 + f.w * 9.0));
+            }
+            else if (f.x > 1.5)
+            {
+                // 갈아엎은 밭: 볕 받은 이랑과 그늘진 고랑, 흙덩이
+                float ph = r / 0.75 * 6.2832;
+                float rid = sin(ph);
+                fc = bare * float3(0.92, 0.84, 0.78) * (0.68 + 0.16 * rid + 0.10 * SlNoise(uv * 2.5) + 0.08 * SlNoise(uv * 0.3)) * (1.0 - 0.35 * wet);
+                n = normalize(n + float3(fd.x, 0, fd.y) * cos(ph) * 0.40 * k);
+            }
+            else
+            {
+                // 밀밭: 금빛, 기계가 지나간 두 줄 자국, 바람에 이삭이 물결친다
+                float t = _Time.y;
+                float d = abs(frac(r / 12.0) - 0.5) * 12.0;
+                float tram = 1.0 - smoothstep(0.10, 0.28, abs(d - 0.9));
+                float wave = SlNoise(uv * 0.07 + float2(t * 0.30, t * 0.11)) * 0.6 + SlNoise(uv * 0.19 + float2(t * 0.55, t * 0.2)) * 0.4;
+                float3 gold = lerp(float3(0.60, 0.40, 0.10), float3(0.50, 0.42, 0.13), SlNoise(uv * 0.05 + f.w * 7.0));
+                gold = lerp(gold, float3(0.36, 0.38, 0.10), smoothstep(0.55, 0.85, f.w));   // 덜 익은 보리밭은 푸르스름하다
+                fc = gold * (0.80 + 0.06 * sin(r * 25.0) + 0.24 * wave + 0.10 * SlNoise(uv * 1.3)) * (0.90 + 0.18 * SlNoise(uv * 0.45));
+                fc = lerp(fc, bare * 0.75, tram * 0.55);
+            }
+            return lerp(grass, fc, k);
+        }
+
         // 땅 겹 섞기. 돌려주는 값: 바탕색. m = 맨흙 정도(경계 포함).
-        float3 SlGround(float2 uv, float3 veg, float3 bare, float bareW, float wet, out float m)
+        float3 SlGround(float2 uv, float3 veg, float3 bare, float bareW, float wet, float fw, inout float3 n, out float m)
         {
             float e = SlFbm(uv * 0.45) * 0.6 + SlNoiseR(uv * 0.11) * 0.4;
             m = smoothstep(0.42, 0.58, bareW + (e - 0.5) * 0.95);
@@ -316,6 +382,7 @@ Shader "Supplyline/VertexColorLit"
             // 들꽃: 드문드문 노랑·흰 점
             float fl = SlPebbles(uv * 1.6 + 31.0) * step(0.80, SlNoiseR(uv * 0.12 + 9.0));
             grass = lerp(grass, lerp(float3(0.95, 0.80, 0.20), float3(0.92, 0.92, 0.88), step(0.5, SlHash(floor(uv * 1.6 + 31.0)))), fl * 0.8);
+            grass = SlField(uv, grass, veg, bare, wet, fw, n);
 
             float s1 = SlNoiseR(uv * 0.3), s2 = SlNoise(uv * 2.2), s3 = SlNoise(uv * 7.5);
             float3 soil = bare * (0.80 + 0.26 * s1 + 0.10 * s2 + 0.08 * s3);
@@ -434,7 +501,7 @@ Shader "Supplyline/VertexColorLit"
                 float m = 0, pk = 0;
                 if (ground > 0.5)
                 {
-                    albedo = SlGround(uv, i.color.rgb, i.bare.rgb, i.bare.w, wet, m);
+                    albedo = SlGround(uv, i.color.rgb, i.bare.rgb, i.bare.w, wet, saturate(i.layer.z - 1.0), n, m);
                     float flatK = saturate((n.y - 0.55) / 0.35);
                     albedo = lerp(SlBank(i.positionWS, n, i.bare.rgb, i.color.rgb), albedo, flatK);   // 가파른 비탈은 흙켜 무늬
                     if (i.layer.z < -0.5)

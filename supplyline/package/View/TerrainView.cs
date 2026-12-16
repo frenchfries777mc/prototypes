@@ -164,6 +164,16 @@ namespace Supplyline.View
                 Mat m = (Mat)t.Material[i];
                 int n = m == Mat.Grass ? 9 : (m == Mat.Forest ? 4 : (m == Mat.Marsh ? 2 : 0));
                 if (n == 0 || t.Fire[i] > 0 || t.Crater[i] > 0 || t.Trench[i] > 0) continue;
+                // 밭: 갈아엎은 밭과 줄 작물엔 풀이 없고, 밀밭엔 금빛 이삭이 빽빽하고, 묵정밭 풀은 누렇고 짧다
+                int fk = 0; float fScale = 1f; Color fCol = default;
+                if (m == Mat.Grass && FieldGate(gx + 1, gy + 1) > 0.5f)
+                {
+                    fk = FieldAt((gx + 0.5f) * s, (gy + 0.5f) * s, out float fe, out float fsd);
+                    if (fe < 2.0f) fk = 0;
+                    if (fk == 2 || fk == 4) continue;
+                    if (fk == 1) { n = 12; fScale = 1.45f; fCol = Color.Lerp(new Color(0.80f, 0.64f, 0.30f), new Color(0.74f, 0.66f, 0.36f), Hash(gx, gy)); fCol = Color.Lerp(fCol, new Color(0.62f, 0.64f, 0.30f), Mathf.SmoothStep(0f, 1f, (fsd - 0.55f) / 0.30f)); }
+                    if (fk == 3) fScale = 0.85f;
+                }
                 float h00 = CornerHeight(gx, gy), h10 = CornerHeight(gx + 1, gy), h01 = CornerHeight(gx, gy + 1), h11 = CornerHeight(gx + 1, gy + 1);
                 // 칸의 네 모서리 땅 정보를 한 번만 구해 두고 다발마다 가까운 모서리 것을 쓴다
                 for (int q = 0; q < 4; q++) cellL[q] = CornerLayers(gx + (q & 1), gy + (q >> 1));
@@ -173,7 +183,8 @@ namespace Supplyline.View
                     var L = cellL[(fx > 0.5f ? 1 : 0) + (fz > 0.5f ? 2 : 0)];
                     if (L.BareW > 0.30f || L.Dry < 0.98f) continue;
                     float hy = Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fz);
-                    Tuft(new Vector3((gx + fx) * s, hy, (gy + fz) * s), L.Veg, gx * 31 + gy * 7 + k, m == Mat.Grass ? 1f : 0.8f);
+                    Color tv = fk == 1 ? fCol : (fk == 3 ? Color.Lerp(L.Veg, new Color(0.66f, 0.62f, 0.36f), 0.6f) : L.Veg);
+                    Tuft(new Vector3((gx + fx) * s, hy, (gy + fz) * s), tv, gx * 31 + gy * 7 + k, (m == Mat.Grass ? 1f : 0.8f) * fScale);
                 }
             }
             gb.Apply(mesh);
@@ -273,6 +284,46 @@ namespace Supplyline.View
         static readonly Color CraterSoot = new Color(0.16f, 0.13f, 0.11f);
         static readonly Color SnowCol = new Color(0.86f, 0.88f, 0.90f);
         static readonly Color FireCol = new Color(0.15f, 0.12f, 0.10f);   // 불타는 땅: 숯처럼 검고 셰이더가 잉걸불을 그린다
+
+        // 셰이더의 SlHash 와 같은 계산(밭 배치를 셰이더와 맞추려고)
+        static float SlHash(float px, float py)
+        {
+            px *= 0.1031f; px -= Mathf.Floor(px); py *= 0.1030f; py -= Mathf.Floor(py);
+            float d = px * (py + 33.33f) + py * (px + 33.33f);
+            px += d; py += d;
+            float v = (px + py) * px;
+            return v - Mathf.Floor(v);
+        }
+
+        /// <summary>셰이더 SlFieldAt 과 같은 밭 배치. kind 0 풀밭, 1 밀밭, 2 갈아엎은 밭, 3 묵정밭, 4 줄 작물. edge = 밭 가장자리까지 m.</summary>
+        public static int FieldAt(float x, float z, out float edge, out float seed)
+        {
+            const float ca = 0.94604f, sa = 0.32404f;
+            float qx = ca * x + sa * z, qy = -sa * x + ca * z;
+            float j = Mathf.Floor(qy / 36f);
+            qx += SlHash(j, 7f) * 48f;
+            float i = Mathf.Floor(qx / 48f);
+            float lx = qx - i * 48f, ly = qy - j * 36f;
+            float h = SlHash(i + 3.1f, j + 5.7f);
+            edge = Mathf.Min(Mathf.Min(lx, 48f - lx), Mathf.Min(ly, 36f - ly));
+            seed = SlHash(i + 1.7f, j + 9.2f);
+            return h < 0.40f ? 0 : (h < 0.55f ? 1 : (h < 0.70f ? 2 : (h < 0.84f ? 3 : 4)));
+        }
+
+        // 밭으로 써도 되는 풀밭인지(0..1): 꼭짓점 둘레 4x4 칸이 모두 풀밭이고 다니던 자국·구덩이·참호가 없어야 한다.
+        // 눈 덮인 철에는 고랑만 희미하게 비친다.
+        float FieldGate(int vx, int vy)
+        {
+            for (int dy = -2; dy <= 1; dy++)
+            for (int dx = -2; dx <= 1; dx++)
+            {
+                int x = vx + dx, y = vy + dy;
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) return 0f;
+                int i = y * t.W + x;
+                if ((Mat)t.Material[i] != Mat.Grass || t.Wear[i] > 20 || t.Crater[i] > 0 || t.Trench[i] > 0 || t.Fire[i] > 0) return 0f;
+            }
+            return Snow ? 0.3f : 1f;
+        }
 
         Layers CornerLayers(int vx, int vy)
         {
@@ -2261,8 +2312,9 @@ namespace Supplyline.View
                 // UV0 = 맨흙 겹(선형 rgb, 비율), UV1 = (땅 표시, 그늘, 깊은 물, 젖은 땅). 나무·건물은 0 이라 꼭짓점 색 그대로 그린다.
                 mb.Uv0.Add(new Vector4(bl.r, bl.g, bl.b, L.BareW));
                 // UV1.x = 1 + 구덩이 깊이(0..0.98): 1 보다 크면 땅이라는 표시는 그대로다
+                // UV1.z = 깊은 물 비율, 밭으로 쓸 수 있는 풀밭이면 2 를 더한다(셰이더는 z-1 을 밭 세기로 읽는다)
                 // w: 젖은 땅 정도, 불타는 중이면 음수(-불 비율)
-                mb.Uv1.Add(new Vector4(1f + L.Crater * 0.98f, CornerAO(x0 + x, y0 + y, h, hl, hr, hd, hu), L.Deep, L.Fire > 0f ? -Mathf.Max(0.05f, L.Fire) : L.Wet));
+                mb.Uv1.Add(new Vector4(1f + L.Crater * 0.98f, CornerAO(x0 + x, y0 + y, h, hl, hr, hd, hu), L.Deep + 2f * FieldGate(x0 + x, y0 + y), L.Fire > 0f ? -Mathf.Max(0.05f, L.Fire) : L.Wet));
                 mb.Uv2.Add(RoadUv(x0 + x, y0 + y));
             }
             int row = nx + 1;

@@ -18,6 +18,9 @@ namespace Supplyline.View
         public int Highlight = -1;
         /// <summary>발밑 접지 그늘(x,y,z = 자리, w = 반지름). FxView 가 부드러운 어두운 원으로 그린다.</summary>
         public readonly List<Vector4> Contacts = new List<Vector4>();
+        /// <summary>움직이는 것들(FxView 가 흙먼지·배기 연기·바퀴 자국을 낸다). Kind 0 병사, 1 트럭, 2 끄는 포.</summary>
+        public struct Mover { public Vector3 P, F; public float Speed; public int Id; public byte Kind; }
+        public readonly List<Mover> Movers = new List<Mover>();
 
         static readonly Color32 Blue = Lin(0.18f, 0.49f, 0.91f), Orange = Lin(1.00f, 0.48f, 0.12f);
         static readonly Color32 BodyA = Lin(0.30f, 0.33f, 0.38f), BodyB = Lin(0.42f, 0.34f, 0.26f);
@@ -1410,6 +1413,7 @@ namespace Supplyline.View
         {
             mb.Clear();
             Contacts.Clear();
+            Movers.Clear();
             float time = Time.time;
             bool far = Zoom > 260f;                 // 멀리서는 기호처럼 단순하게, 대신 크게
             float mark = Mathf.Clamp(Zoom / 110f, 1f, 6f);
@@ -1433,6 +1437,11 @@ namespace Supplyline.View
                     continue;
                 }
                 bool detail = Mathf.Abs(p.x - Eye.X) < near && Mathf.Abs(p.z - Eye.Y) < near;
+                if (detail && u.State != UState.Downed && (u.Role == Role.Truck || moving))
+                {
+                    float spd = (new Vector2(u.Pos.X, u.Pos.Y) - prev[i]).magnitude / Mathf.Max(sim.Cfg.Dt, 1e-3f);
+                    Movers.Add(new Mover { P = p, F = f, Speed = spd, Id = i, Kind = (byte)(u.Role == Role.Truck ? 1 : u.Role == Role.Siege ? 2 : 0) });
+                }
                 if (u.State == UState.Downed) Contacts.Add(new Vector4(p.x, p.y, p.z, 1.0f));
                 else if (u.Role == Role.Truck)
                 {

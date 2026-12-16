@@ -282,6 +282,10 @@ namespace Supplyline.View
         public readonly List<Vector3> SquadMarks = new List<Vector3>();
         /// <summary>병사·차량 발밑의 접지 그늘(UnitView.Contacts 를 그대로 받는다). 몸이 땅에 붙어 보이게 한다.</summary>
         public List<Vector4> Contacts;
+        /// <summary>움직이는 병사·트럭·포(UnitView.Movers 를 그대로 받는다): 흙먼지, 배기 연기, 바퀴 자국.</summary>
+        public List<UnitView.Mover> Movers;
+        /// <summary>계절: 비 오는 철이면 먼지 대신 흙탕이 튀고, 혹한이면 눈가루가 날린다.</summary>
+        public bool Rainy, Snowy;
         public bool ShowOrder; public Vector3 OrderPoint; public float OrderRadius = 9f;
         /// <summary>지금 살아 있는 입자 수(확인용).</summary>
         public int ParticleCount => parts.Count;
@@ -294,10 +298,128 @@ namespace Supplyline.View
             float dt = lastNow < 0 ? 0f : Mathf.Clamp(now - lastNow, 0f, 0.1f);
             lastNow = now;
             FireScan(now);
+            MoverFx(now, dt);
             Step(now, dt);
             RenderParticles(now, cr, cu, cf);
             UpdateLights(now);
             RenderFlat(now);
+        }
+
+        // ───── 움직이는 것들이 남기는 것 ─────
+        struct TrackSeg { public Vector3 A, B; public float Born, Dark, W; }
+        const int MaxTracks = 3000;
+        const float TrackLife = 150f;
+        readonly List<TrackSeg> tracks = new List<TrackSeg>(MaxTracks);
+        readonly Dictionary<int, Vector3> lastTrack = new Dictionary<int, Vector3>();
+
+        Mat GroundMat(Vector3 p)
+        {
+            var t = terrain.Sim;
+            int cx = Mathf.Clamp((int)(p.x / CellSize), 0, t.W - 1), cy = Mathf.Clamp((int)(p.z / CellSize), 0, t.H - 1);
+            return (Mat)t.Material[cy * t.W + cx];
+        }
+
+        /// <summary>트럭 뒷바퀴의 흙먼지(마른 땅)·흙탕 튐(진창·비)·눈가루, 배기관 연기, 달리는 병사 발밑 먼지, 바퀴 자국.</summary>
+        void MoverFx(float now, float dt)
+        {
+            if (Movers == null || dt <= 0f) return;
+            for (int m = 0; m < Movers.Count; m++)
+            {
+                var v = Movers[m];
+                if (Flat2(v.P, focus) > 140f * 140f) continue;
+                Vector3 f = v.F, r = new Vector3(f.z, 0, -f.x);
+                if (v.Kind == 0)
+                {
+                    // 병사: 뛸 때만, 마른 흙길에서 발밑에 작은 먼지
+                    if (v.Speed < 2.2f || Rainy || Snowy) continue;
+                    var gm = GroundMat(v.P);
+                    if (gm != Mat.Dirt && gm != Mat.Road && gm != Mat.Burnt) continue;
+                    if (Rnd() > 3.5f * dt) continue;
+                    Add(new Part { P = v.P + Vector3.up * 0.15f - f * 0.2f, V = -f * 0.6f + Vector3.up * 0.4f, Born = now, Life = Rnd(0.8f, 1.3f), S0 = 0.15f, S1 = Rnd(0.55f, 0.8f), Drag = 2f, Wind = 0.5f, Edge = 0.6f, Hard = 0.1f, SoftD = 0.4f, Seed = Rnd() * 50f, FadeIn = 0.1f, C0 = new Color(0.50f, 0.42f, 0.30f, 0.30f), C1 = new Color(0.56f, 0.50f, 0.40f, 0f) });
+                    continue;
+                }
+                bool truck = v.Kind == 1;
+                float k = Mathf.Clamp01((v.Speed - 0.6f) / 6f);
+                float halfW = truck ? 0.98f : 0.85f;
+                Vector3 axle = v.P - f * (truck ? 1.85f : 0.4f);
+                // 바퀴 자국: 바퀴 줄마다 0.7 m 마다 한 토막
+                for (int sd = -1; sd <= 1; sd += 2)
+                {
+                    var w = axle + r * sd * halfW;
+                    w.y = GroundY(w);
+                    int key = v.Id * 2 + (sd > 0 ? 1 : 0);
+                    if (!lastTrack.TryGetValue(key, out var lp) || Flat2(lp, w) > 16f) { lastTrack[key] = w; continue; }
+                    if (Flat2(lp, w) < 0.49f) continue;
+                    lastTrack[key] = w;
+                    var gm = GroundMat(w);
+                    if (gm == Mat.Deep || gm == Mat.Shallow || gm == Mat.Bridge || gm == Mat.Building || gm == Mat.Ice) continue;
+                    float dark = gm == Mat.Mud || gm == Mat.Marsh ? 1f : gm == Mat.Grass || gm == Mat.Forest ? 0.70f : gm == Mat.Road ? 0.45f : 0.75f;
+                    if (Rainy) dark = Mathf.Min(1f, dark * 1.35f);
+                    if (Snowy) dark = Mathf.Max(dark, 0.8f);
+                    if (tracks.Count >= MaxTracks) tracks.RemoveAt(0);
+                    tracks.Add(new TrackSeg { A = lp, B = w, Born = now, Dark = dark, W = truck ? 0.19f : 0.13f });
+                }
+                if (k <= 0.01f) { if (truck && Rnd() < 1.5f * dt) Exhaust(v, f, r, now, 0f); continue; }
+                if (truck && Rnd() < (3f + 5f * k) * dt) Exhaust(v, f, r, now, k);
+                var g0 = GroundMat(axle);
+                bool wetG = Rainy || g0 == Mat.Mud || g0 == Mat.Marsh || g0 == Mat.Shallow;
+                for (int sd = -1; sd <= 1; sd += 2)
+                {
+                    var w = axle + r * sd * (halfW + 0.1f) + Vector3.up * 0.25f;
+                    if (Snowy)
+                    {
+                        if (Rnd() < 8f * k * dt)
+                            Add(new Part { P = w, V = -f * Rnd(1f, 2.5f) + r * sd * Rnd(0.2f, 0.8f) + Vector3.up * Rnd(0.5f, 1.2f), Born = now, Life = Rnd(1.6f, 2.6f), S0 = 0.35f, S1 = Rnd(1.6f, 2.4f), Drag = 1.4f, Wind = 0.9f, Edge = 0.6f, Hard = 0.05f, SoftD = 0.8f, Seed = Rnd() * 50f, FadeIn = 0.08f, C0 = new Color(0.86f, 0.89f, 0.93f, 0.40f), C1 = new Color(0.90f, 0.92f, 0.95f, 0f) });
+                    }
+                    else if (wetG)
+                    {
+                        // 흙탕 튐: 무거운 흙덩이가 뒤로 튀어 떨어진다
+                        if (Rnd() < 10f * k * dt)
+                            Add(new Part { P = w, V = -f * Rnd(1.5f, 3.5f) + r * sd * Rnd(0.3f, 1.2f) + Vector3.up * Rnd(1.5f, 3f), Born = now, Life = 0.8f, S0 = 0.07f, S1 = 0.06f, Grav = 12f, Hard = 0.9f, Edge = 0.2f, SoftD = 0.05f, FadeIn = 0.01f, Ground = true, C0 = new Color(0.14f, 0.11f, 0.08f, 1f), C1 = new Color(0.14f, 0.11f, 0.08f, 0.8f) });
+                    }
+                    else
+                    {
+                        // 마른 땅의 흙먼지: 바퀴 뒤로 굴러 나와 부풀며 바람에 밀린다. 풀밭에선 엷다
+                        float amt = g0 == Mat.Grass || g0 == Mat.Forest ? 0.3f : g0 == Mat.Road ? 1.0f : 0.85f;
+                        if (Rnd() < 7f * k * amt * dt)
+                            Add(new Part { P = w, V = -f * Rnd(1.5f, 3f) * k + r * sd * Rnd(0.2f, 0.9f) + Vector3.up * Rnd(0.4f, 1.0f), Born = now, Life = Rnd(3.0f, 5.0f), S0 = 0.6f, S1 = Rnd(3.2f, 4.6f) * (0.6f + 0.4f * k), Drag = 1.1f, Grav = -0.06f, Wind = 1.2f, Edge = 0.75f, Hard = 0.05f, SoftD = 1.2f, Seed = Rnd() * 50f, FadeIn = 0.10f, C0 = new Color(0.62f, 0.55f, 0.43f, 0.50f * (0.5f + 0.5f * k)), C1 = new Color(0.70f, 0.65f, 0.56f, 0f) });
+                    }
+                }
+            }
+        }
+
+        /// <summary>트럭 배기관(운전석 뒤로 선 관) 끝에서 오르는 엷은 잿빛 연기. 세게 달릴수록 짙고 잦다.</summary>
+        void Exhaust(UnitView.Mover v, Vector3 f, Vector3 r, float now, float k)
+        {
+            var tip = v.P + Vector3.up * 2.40f + f * 0.62f + r * 0.92f;
+            Add(new Part { P = tip, V = Vector3.up * Rnd(0.9f, 1.5f) - f * (0.5f + 2f * k), Born = now, Life = Rnd(1.4f, 2.2f), S0 = 0.12f, S1 = Rnd(0.8f, 1.2f), Drag = 1.2f, Grav = -0.1f, Wind = 1.2f, Edge = 0.7f, Hard = 0.1f, SoftD = 0.3f, Seed = Rnd() * 50f, FadeIn = 0.05f, C0 = new Color(0.16f, 0.16f, 0.17f, 0.30f + 0.25f * k), C1 = new Color(0.40f, 0.40f, 0.42f, 0f) });
+        }
+
+        /// <summary>바퀴 자국 한 토막: 짙은 띠(가장자리는 엷게), 오래될수록 흐려진다.</summary>
+        void TrackStrip(TrackSeg s, float now)
+        {
+            float age = now - s.Born, fade = 1f - age / TrackLife;
+            if (fade <= 0f) return;
+            fade = fade * fade * (3f - 2f * fade);
+            var d = s.B - s.A; d.y = 0;
+            if (d.sqrMagnitude < 1e-4f) return;
+            var side = new Vector3(d.z, 0, -d.x).normalized;
+            float a = 0.55f * s.Dark * fade;
+            Color mid = new Color(0.07f, 0.055f, 0.04f, a), edge = new Color(0.07f, 0.055f, 0.04f, 0f), rim = new Color(0.12f, 0.10f, 0.07f, a * 0.45f);
+            var up = Vector3.up * 0.07f;
+            Vector3 a0 = s.A + up, b0 = s.B + up;
+            int i = mb.Verts.Count;
+            // 단면: 바깥 테(밀려난 흙, 엷게) - 가운데 짙은 홈 - 바깥 테
+            float w = s.W;
+            Vector3[] off = { -side * (w * 1.6f), -side * w * 0.6f, side * w * 0.6f, side * (w * 1.6f) };
+            Color[] cs = { edge, mid, mid, edge };
+            for (int e = 0; e < 4; e++) { mb.Verts.Add(a0 + off[e]); mb.Verts.Add(b0 + off[e]); mb.Normals.Add(Vector3.up); mb.Normals.Add(Vector3.up); mb.Colors.Add(cs[e]); mb.Colors.Add(cs[e]); }
+            for (int e = 0; e < 3; e++)
+            {
+                int q = i + e * 2;
+                mb.Tris.Add(q); mb.Tris.Add(q + 1); mb.Tris.Add(q + 3);
+                mb.Tris.Add(q); mb.Tris.Add(q + 3); mb.Tris.Add(q + 2);
+            }
         }
 
         void Step(float now, float dt)
@@ -430,6 +552,13 @@ namespace Supplyline.View
                 Color c = ReticleHot ? new Color(1f, 0.25f, 0.2f, 0.95f) : new Color(1f, 1f, 1f, 0.6f);
                 Ring(Reticle + Vector3.up * 0.15f, ReticleRadius, ReticleRadius * 0.08f + 0.06f, c);
                 Ring(Reticle + Vector3.up * 0.15f, 0.25f, 0.12f, c);
+            }
+            // 바퀴 자국은 접지 그늘보다 먼저(아래에) 그린다
+            for (int i = tracks.Count - 1; i >= 0; i--)
+            {
+                if (now - tracks[i].Born > TrackLife) { tracks.RemoveAt(i); continue; }
+                if (Flat2(tracks[i].A, focus) > 160f * 160f) continue;
+                TrackStrip(tracks[i], now);
             }
             if (Contacts != null)
                 for (int i = 0; i < Contacts.Count; i++)
