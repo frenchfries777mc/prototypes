@@ -931,12 +931,13 @@ namespace Supplyline.View
                 // 몇 칸마다 벽기둥과 빗물받이 관, 아스팔트 평지붕(칸마다 얼룩진 방수포), 갓돌 얹은 난간,
                 // 옥상에는 채광창·환기구·굴뚝·물탱크.
                 Color32 rim = Tone(wall, 0.82f).linear, cope = Tone(wall, 1.05f).linear;
+                bool nestUsed = false, hutUsed = false; int warItems = 0;   // 한 채에 둥지·계단실은 하나씩, 전쟁 물건은 셋까지
                 foreach (int i in comp)
                 {
                     int gx = i % t.W, gy = i / t.W;
                     float bx = gx * s, bz = gy * s;
                     float rfh = Hash(gx * 13 + 5, gy * 7 + 3);
-                    Color32 rf = Tone(new Color(0.36f, 0.35f, 0.33f), 0.97f + 0.06f * rfh).linear;
+                    Color32 rf = Tone(new Color(0.47f, 0.46f, 0.43f), 0.95f + 0.08f * rfh).linear;
                     FlatRoofQuad(bx, bz, bx + s, bz + s, top, rf, hs * 13f);
                     bool sN = !IsBuilding(gx, gy - 1), sE = !IsBuilding(gx + 1, gy), sS = !IsBuilding(gx, gy + 1), sW = !IsBuilding(gx - 1, gy);
                     if (sN) CompoundWall(new Vector3(bx, 0, bz), new Vector3(bx + s, 0, bz), Vector3.back, b0, gMin, top, floors, wall, gx + gy * 7, gx, gy, 0);
@@ -953,6 +954,13 @@ namespace Supplyline.View
                     float it = Hash(gx * 5 + 3, gy * 11 + 2);
                     var q = new Vector3(bx + s * 0.5f, top, bz + s * 0.5f);
                     RoofItem(q, it);
+                    if (warItems < 3)
+                    {
+                        int kind = RoofWarItem(q, it, gx * 29 + gy * 13, wall, !nestUsed, !hutUsed);
+                        if (kind == 1) nestUsed = true;
+                        if (kind == 2) hutUsed = true;
+                        if (kind != 0) warItems++;
+                    }
                 }
                 return;
             }
@@ -1018,7 +1026,7 @@ namespace Supplyline.View
             float ov = 0.45f;
             if (flatRoof)
             {
-                Color32 rf = Tone(Color.Lerp(new Color(0.36f, 0.35f, 0.33f), roof, 0.25f), 1.0f).linear, rim = Tone(wall, 0.85f).linear;
+                Color32 rf = Tone(Color.Lerp(new Color(0.47f, 0.46f, 0.43f), roof, 0.20f), 1.0f).linear, rim = Tone(wall, 0.85f).linear;
                 FlatRoofQuad(X0, Z0, X1, Z1, top, rf, hs * 13f);
                 // 난간
                 mb.Box(new Vector3((X0 + X1) * 0.5f, top, Z0 + 0.15f), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f, 0.15f, 0.5f, rim);
@@ -1037,6 +1045,9 @@ namespace Supplyline.View
                     float u = 0.2f + 0.6f * Hash(minX + k * 3, minY + 7), v = 0.2f + 0.6f * Hash(minX + 5, minY + k * 11);
                     RoofItem(new Vector3(Mathf.Lerp(X0, X1, u), top, Mathf.Lerp(Z0, Z1, v)), 0.781f + 0.218f * Hash(k + minX, minY - k));
                 }
+                // 전쟁 통의 옥상: 계단실, 모래주머니 기관총 둥지, 보급 상자 중 하나쯤
+                if (X1 - X0 > 5f && Z1 - Z0 > 5f)
+                    RoofWarItem(new Vector3(Mathf.Lerp(X0, X1, 0.3f + 0.4f * hs2), top, Mathf.Lerp(Z0, Z1, 0.35f + 0.3f * hs)), hs2 * 0.30f, minX * 29 + minY * 13, wall);
                 return;
             }
             GableRoof(X0, Z0, X1, Z1, top, gMin, wall, roof, hs, minX, minY);
@@ -1185,6 +1196,83 @@ namespace Supplyline.View
                 mb.Tube(q + Vector3.up * 0.9f, q + Vector3.up * 2.1f, 0.78f, 0.78f, 12, tank, Tone(new Color(0.46f, 0.40f, 0.33f), 1.15f).linear, true);
                 mb.Tube(q + Vector3.up * 2.1f, q + Vector3.up * 2.35f, 0.80f, 0.10f, 12, Tone(new Color(0.46f, 0.40f, 0.33f), 1.2f).linear, tank, true);
             }
+        }
+
+        static readonly Color32 GunMetal = new Color(0.16f, 0.17f, 0.17f).linear, AmmoBox = new Color(0.34f, 0.36f, 0.22f).linear;
+
+        /// <summary>
+        /// 전쟁 중인 마을 옥상의 것들. it 가 작을수록 드물다.
+        /// it &lt; 0.07: 모래주머니 기관총 둥지(두 단 고리, 앞쪽 총구 틈, 세발 받침 위 기관총, 탄약 상자).
+        /// it &lt; 0.15: 계단실(벽색 작은 집채, 덮개 판, 문).
+        /// it &lt; 0.22: 방수포 덮은 보급 상자 무더기.
+        /// </summary>
+        int RoofWarItem(Vector3 q, float it, int seed, Color wall, bool allowNest = true, bool allowHut = true)
+        {
+            if (it < 0.07f && !allowNest) return 0;
+            if (it >= 0.07f && it < 0.11f && !allowHut) return 0;
+            if (it < 0.07f)
+            {
+                float face = Hash(seed, 3) * 6.283f;
+                const float R = 1.15f;
+                for (int layer = 0; layer < 2; layer++)
+                {
+                    int n = 9;
+                    for (int k = 0; k < n; k++)
+                    {
+                        float a = face + (k + 0.5f * layer) / n * 6.283f;
+                        float fr0 = (k + 0.5f * layer) / n;
+                        if (layer == 1 && (fr0 < 0.07f || fr0 > 0.93f)) continue;   // 총구 틈
+                        var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                        var tan = new Vector3(-dir.z, 0, dir.x);
+                        float h1 = Hash(seed + k * 7, layer + 5);
+                        Color bc = new Color(0.70f, 0.63f, 0.46f) * (0.80f + 0.30f * h1);
+                        mb.Pillow(q + dir * (R - layer * 0.08f) + Vector3.up * (layer * 0.21f), tan, dir, 0.36f, 0.24f, 0.23f, bc * 0.62f, bc * 1.05f, 7, 3);
+                    }
+                }
+                // 기관총: 세발 받침, 몸통, 총열(냉각 덮개), 탄띠 상자
+                var fd = new Vector3(Mathf.Cos(face), 0, Mathf.Sin(face));
+                var fr = new Vector3(-fd.z, 0, fd.x);
+                var gp = q + fd * 0.35f + Vector3.up * 0.45f;
+                for (int k = 0; k < 3; k++)
+                {
+                    float a = face + 3.14f + (k - 1) * 0.9f;
+                    mb.Tube(gp, q + fd * 0.35f + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 0.5f, 0.025f, 0.025f, 4, GunMetal, GunMetal, false);
+                }
+                mb.BevelBox(gp - fd * 0.25f, fd, fr, 0.22f, 0.08f, 0.14f, 0.02f, GunMetal, GunMetal);
+                mb.Tube(gp + Vector3.up * 0.07f, gp + Vector3.up * 0.07f + fd * 0.85f, 0.06f, 0.05f, 8, GunMetal, GunMetal, true);
+                mb.Tube(gp + Vector3.up * 0.07f + fd * 0.85f, gp + Vector3.up * 0.07f + fd * 1.05f, 0.02f, 0.02f, 5, GunMetal, GunMetal, true);
+                for (int k = 0; k < 2; k++)
+                    mb.BevelBox(q - fd * 0.4f + fr * (k * 0.32f - 0.16f), fd, fr, 0.14f, 0.09f, 0.17f, 0.02f, AmmoBox, AmmoBox);
+                return 1;
+            }
+            else if (it < 0.11f)
+            {
+                float yaw = Hash(seed, 9) > 0.5f ? 0f : 90f;
+                var r = Quaternion.Euler(0, yaw, 0) * Vector3.right;
+                var f = Vector3.Cross(r, Vector3.up) * -1f;
+                Color32 wl = Tone(wall, 0.95f).linear, cap = Tone(new Color(0.50f, 0.49f, 0.46f), 1f).linear;
+                mb.BevelBox(q, r, f, 0.95f, 0.80f, 2.2f, 0.03f, wl, wl);
+                mb.BevelBox(q + Vector3.up * 2.2f, r, f, 1.05f, 0.90f, 0.12f, 0.03f, cap, cap);
+                Color32 door = new Color(0.36f, 0.25f, 0.16f).linear;
+                mb.Box(q + f * 0.81f, r, f, 0.42f, 0.03f, 1.95f, door);
+                return 2;
+            }
+            else if (it < 0.22f)
+            {
+                float yaw = Hash(seed, 4) * 40f - 20f;
+                var r = Quaternion.Euler(0, yaw, 0) * Vector3.right;
+                var f = Vector3.Cross(r, Vector3.up) * -1f;
+                Color32 crate = new Color(0.50f, 0.38f, 0.22f).linear, crateTop = new Color(0.60f, 0.47f, 0.29f).linear;
+                for (int k = 0; k < 3; k++)
+                {
+                    var c = q + r * ((k % 2) * 0.62f - 0.31f) + Vector3.up * (k / 2) * 0.5f + f * (k == 2 ? 0f : 0.05f);
+                    mb.BevelBox(c, r, f, 0.30f, 0.26f, 0.48f, 0.03f, crate, crateTop);
+                }
+                Color tarp = new Color(0.36f, 0.40f, 0.28f);
+                mb.Pillow(q + Vector3.up * 0.48f + r * 0.0f, r, f, 0.72f, 0.36f, 0.30f, tarp * 0.7f, tarp, 8, 3);
+                return 3;
+            }
+            return 0;
         }
 
         /// <summary>앞서 쌓은 꼭짓점은 UV 를 0 으로 채우고, 이번 꼭짓점의 UV 를 단다.</summary>
