@@ -45,6 +45,12 @@ namespace Supplyline.View
                     case EventKind.Explosion:
                         blasts.Add(new Blast { P = W(e.A, 0.3f), Radius = e.B.X, Born = now });
                         break;
+                    case EventKind.PlayerHit:
+                    case EventKind.PlayerDown:
+                    case EventKind.PlayerKill:
+                        // 시안: 맞은 자리에 작은 흙먼지
+                        if (Feel) blasts.Add(new Blast { P = W(e.A, 1.0f), Radius = e.Kind == EventKind.PlayerHit ? 0.9f : 1.6f, Born = now });
+                        break;
                     case EventKind.ShellFired:
                         incoming.Add(new Incoming { P = W(e.B, 0.25f), Born = now, Until = now + 4f });
                         break;
@@ -52,9 +58,20 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>손맛 연출 시안이 켜져 있는지. 켜져 있으면 조준선과 명중 흙먼지를 그린다.</summary>
+        public bool Feel;
+        public Vector3 Reticle; public float ReticleRadius; public bool ReticleHot, ShowReticle;
+
         public void Render(float now, Vector3 cameraRight)
         {
             mb.Clear();
+            if (Feel && ShowReticle)
+            {
+                // 조준선: 맞힐 수 있는 적이 원 안에 있으면 붉어진다
+                Color c = ReticleHot ? new Color(1f, 0.25f, 0.2f, 0.95f) : new Color(1f, 1f, 1f, 0.6f);
+                Ring(Reticle + Vector3.up * 0.15f, ReticleRadius, ReticleRadius * 0.08f + 0.06f, c);
+                Ring(Reticle + Vector3.up * 0.15f, 0.25f, 0.12f, c);
+            }
             for (int i = tracers.Count - 1; i >= 0; i--)
             {
                 var t = tracers[i];
@@ -98,6 +115,17 @@ namespace Supplyline.View
             }
             mb.Apply(mesh);
             mesh.bounds = new Bounds(new Vector3(MapData.SizeX / 2, 0, MapData.SizeY / 2), new Vector3(MapData.SizeX * 2, 400, MapData.SizeY * 2));
+        }
+
+        void Ring(Vector3 c, float r, float w, Color col)
+        {
+            const int n = 28;
+            for (int k = 0; k < n; k++)
+            {
+                float a0 = k * Mathf.PI * 2 / n, a1 = (k + 1) * Mathf.PI * 2 / n;
+                Vector3 d0 = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1));
+                mb.Quad(c + d0 * (r - w), c + d0 * (r + w), c + d1 * (r + w), c + d1 * (r - w), Vector3.up, col);
+            }
         }
 
         void Disc(Vector3 c, float r, Color col)

@@ -14,6 +14,9 @@ namespace Supplyline.View
         readonly Text top, bottom, center, help;
         readonly StringBuilder sb = new StringBuilder();
         public string Season = "";
+        public float Redeploy = -1f;   // 옮겨 타기까지 남은 초(쓰러졌을 때)
+        public string Tally = "";
+        public bool FeelOn;
 
         public Hud()
         {
@@ -29,7 +32,7 @@ namespace Supplyline.View
             bottom = Make(go.transform, font, 24, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(24, 20), new Vector2(900, 160));
             center = Make(go.transform, font, 54, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(1400, 200));
             help = Make(go.transform, font, 18, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-24, 20), new Vector2(700, 160));
-            help.text = "WASD 이동 · 좌클릭 사격/포격 · 휠 확대/축소\nE 행동(업기·후송·탈것·싣기·내리기·복구) · Q 참호 파기(삽)\n거점에서 1 소총 2 기관총 3 구급낭 4 삽\nF 가까운 아군으로 옮겨 타기 · Tab 관전 · -/= 속도 · R 새 판";
+            help.text = "WASD 이동 · 좌클릭 사격/포격 · 휠 확대/축소\nE 행동(업기·후송·탈것·싣기·내리기·복구) · Q 참호 파기(삽)\n거점에서 1 소총 2 기관총 3 구급낭 4 삽\nF 가까운 아군으로 옮겨 타기 · Space 쓰러졌을 때 바로 옮겨 타기\nTab 관전 · -/= 속도 · R 새 판 · F1 손맛 연출 시안";
         }
 
         static Text Make(Transform parent, Font font, int size, TextAnchor anchor, Vector2 pivot, Vector2 pos, Vector2 dim)
@@ -93,12 +96,15 @@ namespace Supplyline.View
             sb.Append("      ").Append(sec / 60).Append(':').Append((sec % 60).ToString("00"));
             if (speed != 1f) sb.Append("  x").Append(speed.ToString("0.#"));
             sb.Append("      <color=#ffaa44>기술 ").Append(b.Tech).Append("  증원권 ").Append(b.Tickets).Append("  황군</color>\n");
+            int goal = (!spectate && sim.Units[unitId].Team == 0) ? sim.Teams[0].Target[sim.Units[unitId].Lane] : -1;
             for (int r = 0; r < MapData.Rows; r++)
             {
                 for (int c = 0; c < MapData.Cols; c++)
                 {
-                    int o = sim.Sectors[MapData.Sector(c, r)].Owner;
-                    sb.Append(o == 0 ? "<color=#66aaff>■</color>" : (o == 1 ? "<color=#ffaa44>■</color>" : "<color=#bbbbbb>□</color>"));
+                    int s = MapData.Sector(c, r), o = sim.Sectors[s].Owner;
+                    string col = o == 0 ? "#66aaff" : (o == 1 ? "#ffaa44" : "#bbbbbb");
+                    // 내 목표 구역은 ◆ 로 표시한다
+                    sb.Append("<color=").Append(col).Append('>').Append(s == goal ? "◆" : (o >= 0 ? "■" : "□")).Append("</color>");
                 }
                 sb.Append(r < MapData.Rows - 1 ? "   " : "");
             }
@@ -113,8 +119,11 @@ namespace Supplyline.View
                 string role = u.Role == Role.Rifle ? "소총수" : u.Role == Role.Mg ? "기관총" : u.Role == Role.Medic ? "구급낭" : u.Role == Role.Engineer ? "삽" : u.Role == Role.Truck ? "보급 트럭" : u.Role == Role.Mortar ? "박격포" : "공성포";
                 sb.Append(role).Append("  ");
                 if (u.State == UState.Alive) sb.Append("체력 ").Append((int)u.Hp).Append("  탄 ").Append(u.Ammo);
-                else if (u.State == UState.Downed) sb.Append("쓰러짐 — 위생병을 기다리는 중");
-                else sb.Append(sim.Teams[u.Team].Tickets > 0 ? "전사 — 재투입 대기" : "전사 — 증원권이 없다");
+                else
+                {
+                    sb.Append(u.State == UState.Downed ? "<color=#ff7766>쓰러졌다</color>" : "<color=#ff7766>전사</color>");
+                    if (Redeploy >= 0) sb.Append(" — ").Append(Mathf.CeilToInt(Redeploy)).Append("초 뒤 가까운 아군 병사로 옮겨 탄다 (Space 바로)");
+                }
                 if (u.Role == Role.Truck) sb.Append("  짐 ").Append((int)u.Cargo).Append('/').Append((int)sim.Cfg.TruckCapacity);
                 if (u.State == UState.Alive && u.Ammo == 0 && (u.Role == Role.Rifle || u.Role == Role.Mg || u.Role == Role.Mortar || u.Role == Role.Siege)) sb.Append("  (아군 거점 깃발 옆에서 탄 보급)");
                 if (u.State == UState.Alive)
@@ -124,13 +133,45 @@ namespace Supplyline.View
                     if (p != null) sb.Append("\n<color=#ffee88>").Append(p).Append("</color>");
                     else if (u.Role == Role.Engineer) sb.Append("\n<color=#ffee88>Q 를 누르고 있으면 참호를 판다</color>");
                 }
+                if (u.State == UState.Alive) Objective(sim, u);
+                sb.Append("\n<size=20>").Append(Tally).Append("</size>");
                 if (notice != null) sb.Append("\n").Append(notice);
             }
             bottom.text = sb.ToString();
+            help.color = FeelOn ? new Color(1f, 0.92f, 0.6f) : Color.white;
 
             if (sim.Winner >= 0)
                 center.text = (sim.Winner == 0 ? "<color=#66aaff>청군 승리</color>" : "<color=#ffaa44>황군 승리</color>") + "\n<size=30>" + (sim.WinCause == "hq" ? "적 본영 함락" : "적 병력 소진") + " · " + (sec / 60) + "분 " + (sec % 60) + "초 · R 로 새 판</size>";
             else center.text = "";
+        }
+
+        static readonly string[] Arrows = { "→", "↗", "↑", "↖", "←", "↙", "↓", "↘" };
+        static string Name(int s) { return (char)('A' + MapData.ColOf(s)) + (MapData.RowOf(s) + 1).ToString(); }
+
+        /// <summary>지금 무엇을 해야 하는지: 내 전선의 목표 구역과 방향·거리, 점령 반경 안이면 점령 진행도.</summary>
+        void Objective(Simulation sim, Unit u)
+        {
+            // 점령 반경 안에 있으면 그 구역의 진행도를 보여 준다
+            for (int s = 0; s < MapData.SectorCount; s++)
+            {
+                var ss = sim.Sectors[s];
+                if (ss.IsHq || Vec2.Dist(u.Pos, sim.Point(s)) > sim.Cfg.CaptureRadius) continue;
+                float prog = u.Team == 0 ? (ss.Capture + 1f) / 2f : (1f - ss.Capture) / 2f;
+                int filled = Mathf.Clamp(Mathf.RoundToInt(prog * 12), 0, 12);
+                int mine = sim.CountNear(u.Team, sim.Point(s), sim.Cfg.CaptureRadius), theirs = sim.CountNear(1 - u.Team, sim.Point(s), sim.Cfg.CaptureRadius);
+                sb.Append("\n<color=#aaddff>구역 ").Append(Name(s)).Append(ss.Owner == u.Team ? " 지키는 중 " : " 점령 중 ")
+                  .Append('[').Append(new string('|', filled)).Append(new string('.', 12 - filled)).Append("] ")
+                  .Append(Mathf.RoundToInt(prog * 100)).Append("%  아군 ").Append(mine).Append(" : 적 ").Append(theirs)
+                  .Append("  (사람은 ").Append(sim.Cfg.PlayerCaptureWeight).Append("명 몫)</color>");
+                return;
+            }
+            int goal = sim.Teams[u.Team].Target[u.Lane];
+            var d = sim.Point(goal) - u.Pos;
+            float ang = Mathf.Atan2(d.Y, d.X) * Mathf.Rad2Deg;
+            int k = ((Mathf.RoundToInt(ang / 45f) % 8) + 8) % 8;
+            int owner = sim.Sectors[goal].Owner;
+            string what = owner == u.Team ? " 지키기" : (sim.Sectors[goal].IsHq ? " 적 본영 치기" : " 빼앗기");
+            sb.Append("\n<color=#aaddff>목표 ◆ ").Append(Name(goal)).Append(what).Append("  ").Append(Arrows[k]).Append(' ').Append((int)d.Length).Append("m</color>");
         }
 
         public void Destroy() { Object.Destroy(top.transform.parent.gameObject); }

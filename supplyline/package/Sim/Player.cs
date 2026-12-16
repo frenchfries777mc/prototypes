@@ -129,8 +129,36 @@ namespace Supplyline.Sim
             return true;
         }
 
+        /// <summary>
+        /// 사람이 겨눈 적. 조준점 둘레(PlayerAimAssist) 안에서 사거리·시야선이 닿는 적 가운데 조준점에 가장 가까운 적.
+        /// 화면은 이것으로 조준선 색을 바꾼다(맞힐 수 있는 적이 조준선 안에 있다는 표시).
+        /// </summary>
+        public int AimTarget(Unit u)
+        {
+            var aim = u.Input.Aim;
+            float r = Cfg.PlayerAimAssist, bd = r * r, range = WeaponRange(u);
+            int best = -1;
+            int x0 = Math.Max(0, (int)((aim.X - r) / HashCell)), x1 = Math.Min(gw - 1, (int)((aim.X + r) / HashCell));
+            int y0 = Math.Max(0, (int)((aim.Y - r) / HashCell)), y1 = Math.Min(gh - 1, (int)((aim.Y + r) / HashCell));
+            for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                var g = grid[1 - u.Team][y * gw + x];
+                for (int k = 0; k < g.Count; k++)
+                {
+                    var e = Units[g[k]];
+                    float dd = Vec2.DistSq(e.Pos, aim);
+                    if (dd >= bd || e.State != UState.Alive) continue;
+                    if (Vec2.Dist(u.Pos, e.Pos) > range || !Terrain.Los(u.Pos, e.Pos)) continue;
+                    bd = dd; best = g[k];
+                }
+            }
+            return best;
+        }
+
         void UpdatePlayer(Unit u, float dt)
         {
+            if (Time - u.LastHurt > Cfg.PlayerRegenDelay && u.Hp < 100) u.Hp = MathF.Min(100, u.Hp + Cfg.PlayerRegenPerSecond * dt);
             var mv = u.Input.Move;
             if (mv.LengthSq > 1) mv = mv.Normalized;
             if (mv.LengthSq > 0.01f) Step(u, mv.Normalized, dt * MathF.Min(1, mv.Length));
@@ -163,21 +191,14 @@ namespace Supplyline.Sim
                 return;
             }
             if (maxAmmo == 0) return;
-            // 조준점 가까이에 있는 적을 맞힌다
-            int best = -1; float bd = 9f;
-            var g = grid[1 - u.Team][GridIndex(u.Input.Aim)];
-            for (int k = 0; k < g.Count; k++)
-            {
-                float dd = Vec2.DistSq(Units[g[k]].Pos, u.Input.Aim);
-                if (dd < bd) { bd = dd; best = g[k]; }
-            }
-            if (best >= 0 && Vec2.Dist(u.Pos, Units[best].Pos) <= WeaponRange(u) && Terrain.Los(u.Pos, Units[best].Pos))
+            int best = AimTarget(u);
+            if (best >= 0)
             {
                 u.Target = best; Fire(u, Units[best]);
             }
             else
             {
-                u.Ammo--; u.NextShot = Time + 1.3f; u.LastFired = Time;
+                u.Ammo--; u.NextShot = Time + (u.Role == Role.Mg ? 0.3f : Cfg.PlayerRifleCooldown); u.LastFired = Time;
                 Events.Add(new SimEvent { Kind = EventKind.Shot, A = u.Pos, B = u.Input.Aim, Team = u.Team });
             }
         }

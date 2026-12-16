@@ -22,6 +22,7 @@ namespace Supplyline.View
         TerrainView terrainView;
         UnitView unitView;
         FxView fxView;
+        FeelFx feel;
         Hud hud;
         GameObject world;
         Camera cam;
@@ -30,6 +31,8 @@ namespace Supplyline.View
 
         float acc, speed = 1f, zoom = 20f;
         int unitId;
+        float downSince = -1f;
+        int myDowns, myKills, myCaps, myEvac;
         bool spectate;
         Vector3 focus;
         uint seed;
@@ -62,6 +65,7 @@ namespace Supplyline.View
                 RenderSettings.sun.shadows = LightShadows.Soft;
             }
             hud = new Hud();
+            feel = new FeelFx(cam);
             NewMatch((uint)Random.Range(1, 1000000));
         }
 
@@ -71,14 +75,18 @@ namespace Supplyline.View
             if (world != null) Destroy(world);
             world = new GameObject("World (seed " + seed + ")");
             sim = new Simulation(seed);
+            // 본영에서 전선까지 2분 넘게 걷기만 하던 시작을 없앤다: 첫 교전까지 봇끼리 미리 돌리고 거기에 난입한다
+            sim.RunUntilContact();
             terrainView = new TerrainView(sim.Terrain, world.transform, lit, sim.Season == Season.Frost);
             unitView = new UnitView(sim, terrainView, world.transform, units);
             fxView = new FxView(terrainView, world.transform, fx);
-            acc = 0; spectate = false;
-            // 청군 소총수 한 명의 몸을 넘겨받아 시작한다
-            unitId = 0;
-            for (int i = 0; i < sim.Cfg.UnitsPerTeam; i++) if (sim.Units[i].Role == Role.Rifle && sim.Units[i].Lane == 1) { unitId = i; break; }
+            acc = 0; spectate = false; downSince = -1f;
+            myDowns = myKills = myCaps = myEvac = 0;
+            // 가운데 전선에서 적에게 가장 가까운 청군 병사의 몸을 넘겨받아 시작한다
+            unitId = sim.PickBody(0, 1);
+            if (unitId < 0) { unitId = 0; for (int i = 0; i < sim.Cfg.UnitsPerTeam; i++) if (sim.Units[i].State == UState.Alive && sim.Units[i].Role == Role.Rifle) { unitId = i; break; } }
             sim.Possess(unitId);
+            Notice("교전 중인 전선에 들어왔다 — 화면 아래의 목표를 따라가라");
             focus = unitView.WorldPos(unitId, 1f);
         }
 
@@ -93,6 +101,29 @@ namespace Supplyline.View
                 if (spectate) sim.Release(unitId); else sim.Possess(unitId);
             }
             if (GameInput.NextUnit() && !spectate) SwitchUnit();
+            if (GameInput.ToggleFeel())
+            {
+                feel.On = !feel.On;
+                Notice(feel.On ? "손맛 연출 시안 켜짐 (소리·흔들림·명중 표시) — F1 로 끄기" : "손맛 연출 시안 꺼짐");
+            }
+
+            // 쓰러지거나 죽으면 70초를 기다리지 않고 3초 뒤(Space 면 바로) 가까운 아군으로 옮겨 탄다
+            if (!spectate && sim.Units[unitId].State != UState.Alive && sim.Winner < 0)
+            {
+                if (downSince < 0) downSince = sim.Time;
+                if (GameInput.Redeploy() || sim.Time - downSince >= 3f)
+                {
+                    var me = sim.Units[unitId];
+                    int next = sim.PickBody(0, me.Lane, me.Pos, unitId);
+                    if (next >= 0)
+                    {
+                        sim.Release(unitId); unitId = next; sim.Possess(unitId);
+                        downSince = -1f;
+                        Notice("가까운 아군 병사로 옮겨 탔다");
+                    }
+                }
+            }
+            else downSince = -1f;
             zoom = Mathf.Clamp(zoom * (1f - GameInput.Scroll() * 0.12f), 10f, 900f);
 
             Vector2 mv = GameInput.Move();
@@ -105,6 +136,7 @@ namespace Supplyline.View
                     PlayerAction done;
                     unitId = sim.Use(unitId, out done);
                     if (done != PlayerAction.None) Notice(Hud.Done(done));
+                    if (done == PlayerAction.Evacuate) myEvac++;
                 }
                 int eq = GameInput.Equip();
                 if (eq > 0)
@@ -123,7 +155,10 @@ namespace Supplyline.View
                 acc -= dt;
                 unitView.Snapshot();
                 sim.Tick();
+                fxView.Feel = feel.On;
                 fxView.Consume(sim.Events, Time.time);
+                feel.Consume(sim.Events, sim.Units[unitId].Pos, spectate ? -1 : unitId);
+                Tally();
             }
             if (acc > dt) acc = 0;
             float alpha = Mathf.Clamp01(acc / dt);
@@ -145,7 +180,7 @@ namespace Supplyline.View
             }
             // 수직에서 30도 기울인 고정 사선 시점. 회전하지 않으므로 모두가 같은 방위로 본다.
             Quaternion rot = Quaternion.Euler(64f, 0f, 0f);
-            cam.transform.SetPositionAndRotation(focus - rot * Vector3.forward * (zoom * 2.2f), rot);
+            cam.transform.SetPositionAndRotation(focus + feel.ShakeOffset(zoom) - rot * Vector3.forward * (zoom * 2.2f), rot);
 
             // 카메라가 멀어지면 그림자와 안개 범위도 따라 넓힌다
             float camDist = zoom * 2.2f;
@@ -174,9 +209,36 @@ namespace Supplyline.View
             unitView.Zoom = zoom;
             unitView.Highlight = spectate ? -1 : unitId;
             unitView.Render(alpha);
+            // 시안: 조준선. 맞힐 수 있는 적이 원 안에 있으면 붉어진다
+            var meU = sim.Units[unitId];
+            fxView.ShowReticle = !spectate && meU.State == UState.Alive && (meU.Role == Role.Rifle || meU.Role == Role.Mg);
+            fxView.Reticle = new Vector3(aim.X, terrainView.HeightAt(aim), aim.Y);
+            fxView.ReticleRadius = sim.Cfg.PlayerAimAssist;
+            fxView.ReticleHot = fxView.ShowReticle && sim.AimTarget(meU) >= 0;
             fxView.Render(Time.time, cam.transform.right);
+            feel.Update(GameInput.Pointer(), meU.State == UState.Alive ? meU.Hp : 0f);
             hud.Season = sim.Season == Season.Dry ? "건기 — 불이 잘 번진다" : sim.Season == Season.Rain ? "우기 — 길이 빨리 진창이 된다" : sim.Season == Season.Frost ? "혹한 — 강이 얼었다. 포격으로 깰 수 있다" : "안개 — 시야와 사거리가 짧다";
+            hud.Redeploy = downSince >= 0 ? Mathf.Max(0f, 3f - (sim.Time - downSince)) : -1f;
+            hud.Tally = "내 전과  쓰러뜨림 " + myDowns + " · 사살 " + myKills + " · 점령 " + myCaps + " · 후송 " + myEvac;
+            hud.FeelOn = feel.On;
             hud.Render(sim, unitId, spectate, speed, Time.time < noticeUntil ? notice : null);
+        }
+
+        // 내 병사가 한 일을 센다(화면 아래 "내 전과")
+        void Tally()
+        {
+            var ev = sim.Events;
+            for (int i = 0; i < ev.Count; i++)
+            {
+                var e = ev[i];
+                if (e.Kind == EventKind.PlayerDown) { myDowns++; Notice("적을 쓰러뜨렸다 (" + (myDowns + myKills) + ")"); }
+                else if (e.Kind == EventKind.PlayerKill) { myKills++; Notice("적을 사살했다 (" + (myDowns + myKills) + ")"); }
+                if (feel.On && (e.Kind == EventKind.PlayerHit || e.Kind == EventKind.PlayerDown || e.Kind == EventKind.PlayerKill) && e.Ref >= 0)
+                    unitView.FlashUntil[e.Ref] = Time.time + 0.12f;
+                if (e.Kind == EventKind.Capture && e.Team == 0 && !spectate && sim.Units[unitId].State == UState.Alive
+                    && Vec2.Dist(sim.Units[unitId].Pos, e.A) <= sim.Cfg.CaptureRadius * 1.5f)
+                { myCaps++; Notice("거점을 점령했다!"); }
+            }
         }
 
         string notice; float noticeUntil;

@@ -172,4 +172,40 @@ public class SimTests
         Assert.Equal(PlayerAction.Unload, done);
         Assert.Equal(before + cargo, sim.Sectors[fob].Stock, 3);
     }
+
+    [Fact]
+    public void 사람은_교전이_붙은_전선에_난입하고_쓰러지면_가까운_아군으로_옮겨_탄다()
+    {
+        var sim = new Simulation(5);
+        sim.RunUntilContact();
+        Assert.True(sim.Time > 30 && sim.Time < 240);
+        int me = sim.PickBody(0, 1);
+        Assert.True(me >= 0);
+        var u = sim.Units[me];
+        Assert.Equal(UState.Alive, u.State);
+        Assert.True(u.Role == Role.Rifle || u.Role == Role.Mg);
+        // 본영보다 전선 쪽에 있다
+        Assert.True(u.Pos.X > sim.Point(Simulation.HqSector(0)).X + 150);
+        sim.Possess(me);
+        u.Hp = -1; u.State = UState.Downed;
+        int next = sim.PickBody(0, u.Lane, u.Pos, me);
+        Assert.True(next >= 0 && next != me);
+        Assert.True(Vec2.Dist(sim.Units[next].Pos, u.Pos) < 300);
+    }
+
+    [Fact]
+    public void 조준점_둘레의_적을_겨눈다()
+    {
+        var sim = new Simulation(3);
+        sim.Tick();
+        var me = sim.Units[0]; var foe = sim.Units[sim.Cfg.UnitsPerTeam];
+        sim.Possess(0);
+        foreach (var x in sim.Units) if (x != me && x != foe) { x.State = UState.Dead; x.RespawnAt = float.PositiveInfinity; }
+        me.Pos = new Vec2(1000, 750); foe.Pos = new Vec2(1040, 750);
+        sim.Tick();
+        sim.SetInput(0, new PlayerInput { Aim = new Vec2(1040 + sim.Cfg.PlayerAimAssist * 0.8f, 750) });
+        if (sim.Terrain.Los(me.Pos, foe.Pos)) Assert.Equal(foe.Id, sim.AimTarget(me));
+        sim.SetInput(0, new PlayerInput { Aim = new Vec2(1040 + sim.Cfg.PlayerAimAssist * 1.5f, 750) });
+        Assert.Equal(-1, sim.AimTarget(me));
+    }
 }

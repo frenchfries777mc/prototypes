@@ -35,7 +35,7 @@ namespace Supplyline.Sim
         public int Task, TaskRef; public Vec2 TaskPos; public float WorkUntil, TaskSince; public bool Working;
         public Vec2 CoverPos; public float CoverUntil;
         public Vec2 Jitter;         // 같은 목표를 받은 병사들이 한 점에 겹치지 않게 하는 개인 편차
-        public bool Controlled; public PlayerInput Input;
+        public bool Controlled; public PlayerInput Input; public float LastHurt = -100;
         public bool Moved, WantMove, Stuck;
         public Vec2 ProgressPos; public float ProgressAt;
         public int LastCell = -1;
@@ -72,7 +72,12 @@ namespace Supplyline.Sim
         public List<Vec2> RepairQueue = new List<Vec2>();
     }
 
-    public enum EventKind : byte { Shot, Explosion, Down, Death, Spawn, Capture, HqHit, BridgeDown, BridgeUp, ShellFired }
+    public enum EventKind : byte
+    {
+        Shot, Explosion, Down, Death, Spawn, Capture, HqHit, BridgeDown, BridgeUp, ShellFired,
+        // 사람이 조종하는 병사에게만 생기는 사건(화면의 손맛 연출용). A = 맞은 자리, B = 쏜 자리
+        PlayerHit, PlayerDown, PlayerKill, PlayerHurt
+    }
 
     /// <summary>화면 쪽이 연출에 쓰는 사건 기록. 매 틱 비워진다.</summary>
     public struct SimEvent

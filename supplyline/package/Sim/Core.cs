@@ -95,6 +95,16 @@ namespace Supplyline.Sim
         public float HqHp = 5000;
         public float HqDefenseRange = 110;
 
+        // 사람이 조종하는 병사. 봇 499명 사이에서 한 사람이 판을 움직일 수 있게 봇보다 조금 낫다.
+        public float PlayerHitNear = 0.60f, PlayerHitFar = 0.18f;
+        public float PlayerMoveAccuracy = 0.8f;   // 걸으며 쏠 때 명중률 배수(봇은 0.5)
+        public float PlayerRifleCooldown = 0.85f;
+        public float PlayerAimAssist = 5f;        // 조준점에서 이 거리 안의 적을 겨눈 것으로 친다(m)
+        public int PlayerCaptureWeight = 3;       // 점령할 때 사람 한 명은 병사 몇 명 몫인가
+        public float PlayerIncomingHit = 0.5f;    // 봇이 사람을 맞힐 확률 배수
+        public float PlayerDamageTaken = 0.65f;   // 사람이 받는 피해 배수(소총 세 발에 쓰러진다)
+        public float PlayerRegenDelay = 5f, PlayerRegenPerSecond = 12f;   // 한동안 안 맞으면 체력이 돌아온다
+
         // 이동(m/s)
         public float InfantrySpeed = 4.5f;
         public float CarrySpeed = 2.5f;

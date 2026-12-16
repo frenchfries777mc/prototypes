@@ -7,6 +7,7 @@ using Supplyline.Sim;
 
 // 무인 시뮬레이션: 봇 대 봇으로 여러 판을 돌려 판 길이와 승패 분포를 잰다.
 // 사용법: dotnet run -c Release -- [판 수=8] [첫 시드=1] [--trace]
+//         dotnet run -c Release -- 8 100 --player [분=10]   (사람 자리에서 처음 몇 분을 잰다)
 // 주의: 아래 90분 상한은 측정을 끝내기 위한 실행기의 안전장치일 뿐, 게임 규칙에는 제한시간이 없다.
 static class Program
 {
@@ -88,6 +89,11 @@ static class Program
         int count = pos.Length > 0 ? int.Parse(pos[0]) : 8;
         uint first = pos.Length > 1 ? uint.Parse(pos[1]) : 1;
         bool trace = args.Contains("--trace");
+        if (args.Contains("--player"))
+        {
+            PlayerProbe.Report(first, count, pos.Length > 2 ? float.Parse(pos[2]) : 10f);
+            return;
+        }
         var results = new Result[count];
         if (trace) for (int i = 0; i < count; i++) results[i] = Run(first + (uint)i, true);
         else Parallel.For(0, count, i => results[i] = Run(first + (uint)i, false));

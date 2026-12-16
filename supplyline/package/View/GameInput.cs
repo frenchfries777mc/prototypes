@@ -28,6 +28,8 @@ namespace Supplyline.View
         public static bool Slower() { return Down(UnityEngine.InputSystem.Key.Minus); }
         public static bool Use() { return Down(UnityEngine.InputSystem.Key.E); }
         public static bool Work() { return Key(UnityEngine.InputSystem.Key.Q); }
+        public static bool Redeploy() { return Down(UnityEngine.InputSystem.Key.Space); }
+        public static bool ToggleFeel() { return Down(UnityEngine.InputSystem.Key.F1); }
         public static int Equip()
         {
             if (Down(UnityEngine.InputSystem.Key.Digit1)) return 1;
@@ -53,6 +55,8 @@ namespace Supplyline.View
         public static bool Slower() { return Input.GetKeyDown(KeyCode.Minus); }
         public static bool Use() { return Input.GetKeyDown(KeyCode.E); }
         public static bool Work() { return Input.GetKey(KeyCode.Q); }
+        public static bool Redeploy() { return Input.GetKeyDown(KeyCode.Space); }
+        public static bool ToggleFeel() { return Input.GetKeyDown(KeyCode.F1); }
         public static int Equip()
         {
             if (Input.GetKeyDown(KeyCode.Alpha1)) return 1;

@@ -107,6 +107,45 @@ namespace Supplyline.Sim
         public void Release(int unitId) { DropCarried(Units[unitId]); Units[unitId].Controlled = false; }
         public void SetInput(int unitId, PlayerInput input) { Units[unitId].Input = input; }
 
+        /// <summary>
+        /// 봇끼리 첫 교전이 벌어질 때까지 판을 미리 돌린다. 사람은 이미 싸움이 붙은 전장에 난입한다
+        /// (본영에서 전선까지 2분 넘게 걷기만 하는 시작을 없앤다).
+        /// </summary>
+        public void RunUntilContact(float maxSeconds = 240f, int shots = 60)
+        {
+            int seen = 0;
+            while (Time < maxSeconds && Winner < 0 && seen < shots)
+            {
+                Tick();
+                for (int i = 0; i < Events.Count; i++) if (Events[i].Kind == EventKind.Shot) seen++;
+            }
+            Events.Clear();
+        }
+
+        /// <summary>
+        /// 넘겨받을 아군 병사를 고른다. near 를 주면 그 자리에서 가까운 병사, 없으면 그 전선에서 적에게 가장 가까운 병사.
+        /// 사람이 쓰러지면 70초를 기다리는 대신 가까운 아군으로 옮겨 탄다(쓰러진 몸은 봇이 되어 위생병을 기다린다).
+        /// </summary>
+        public int PickBody(int team, int lane, Vec2? near = null, int exclude = -1)
+        {
+            int n = Cfg.UnitsPerTeam, best = -1; float bd = float.MaxValue;
+            Vec2 front = Point(Teams[team].Target[lane]);
+            for (int pass = 0; pass < 2 && best < 0; pass++)
+                for (int i = team * n; i < (team + 1) * n; i++)
+                {
+                    var u = Units[i];
+                    if (i == exclude || u.State != UState.Alive || u.Controlled || u.Carrying >= 0) continue;
+                    if (u.Role != Role.Rifle && u.Role != Role.Mg) continue;
+                    if (pass == 0 && u.Lane != lane) continue;
+                    float d = near.HasValue ? Vec2.DistSq(u.Pos, near.Value) : Vec2.DistSq(u.Pos, front);
+                    // 바로 옆에 적이 몰려 있는 몸은 넘겨받자마자 쓰러지므로 조금 피한다
+                    int foes = CountNear(1 - team, u.Pos, 50);
+                    if (foes >= 2) d += foes * 40 * 40;
+                    if (d < bd) { bd = d; best = i; }
+                }
+            return best;
+        }
+
         // ───────── 한 틱 ─────────
         public void Tick()
         {
@@ -426,30 +465,46 @@ namespace Supplyline.Sim
             float range = WeaponRange(u), dist = Vec2.Dist(u.Pos, e.Pos);
             u.NextShot = Time + (mg ? 0.3f : 1.3f + rng.Float() * 0.4f);
             u.Ammo--; u.LastFired = Time;
-            float p = Cfg.HitNear - (Cfg.HitNear - Cfg.HitFar) * MathF.Min(1, dist / range);
+            bool human = u.Controlled;
+            float near = human ? Cfg.PlayerHitNear : Cfg.HitNear, far = human ? Cfg.PlayerHitFar : Cfg.HitFar;
+            float p = near - (near - far) * MathF.Min(1, dist / range);
             if (mg) p *= 0.6f;
             p *= Terrain.CoverAt(Terrain.IndexAt(e.Pos));
-            if (u.Suppression > 0.5f) p *= 0.5f;
-            if (u.Moved) p *= 0.5f;
+            if (u.Suppression > 0.5f) p *= human ? 0.75f : 0.5f;
+            if (u.Moved) p *= human ? Cfg.PlayerMoveAccuracy : 0.5f;
+            if (human && !mg) u.NextShot = Time + Cfg.PlayerRifleCooldown;
+            if (e.Controlled) p *= Cfg.PlayerIncomingHit;
             bool hit = rng.Float() < p;
-            if (hit) Damage(e, mg ? Cfg.MgDamage : Cfg.RifleDamage);
+            int result = 0;
+            if (hit) result = Damage(e, mg ? Cfg.MgDamage : Cfg.RifleDamage, u);
             else e.Suppression = MathF.Min(1, e.Suppression + (mg ? 0.3f : 0.2f));
             Events.Add(new SimEvent { Kind = EventKind.Shot, A = u.Pos, B = e.Pos, Team = u.Team, Hit = hit, Ref = e.Id });
+            if (u.Controlled && hit)
+                Events.Add(new SimEvent { Kind = result == 3 ? EventKind.PlayerKill : result == 2 ? EventKind.PlayerDown : EventKind.PlayerHit, A = e.Pos, B = u.Pos, Team = u.Team, Ref = e.Id });
         }
 
-        void Damage(Unit e, float dmg)
+        /// <summary>피해를 준다. 0 없음 · 1 다침 · 2 쓰러짐 · 3 전사.</summary>
+        int Damage(Unit e, float dmg, Unit from = null)
         {
-            if (e.State == UState.Dead) return;
+            if (e.State == UState.Dead) return 0;
+            if (e.Controlled) dmg *= Cfg.PlayerDamageTaken;
             e.Hp -= dmg;
-            if (e.Hp > 0) return;
+            if (e.Controlled && e.State == UState.Alive)
+            {
+                e.LastHurt = Time;
+                Events.Add(new SimEvent { Kind = EventKind.PlayerHurt, A = e.Pos, B = from != null ? from.Pos : e.Pos, Team = e.Team, Ref = e.Id });
+            }
+            if (e.Hp > 0) return 1;
             if (e.State == UState.Alive && e.Role != Role.Truck && rng.Float() < Cfg.DownedChance)
             {
                 // 즉사가 아니라 쓰러진다. 위생병이 후송하면 증원권을 아낀다.
                 e.State = UState.Downed; e.BleedAt = Time + Cfg.BleedOutSeconds;
                 DropCarried(e);
                 Events.Add(new SimEvent { Kind = EventKind.Down, A = e.Pos, Team = e.Team, Ref = e.Id });
+                return 2;
             }
-            else Kill(e);
+            Kill(e);
+            return 3;
         }
 
         void DropCarried(Unit u)
@@ -575,6 +630,7 @@ namespace Supplyline.Sim
                 var ss = Sectors[s];
                 if (ss.IsHq) continue;
                 int n0 = CountNear(0, Point(s), Cfg.CaptureRadius), n1 = CountNear(1, Point(s), Cfg.CaptureRadius);
+                n0 += HumanBonus(0, s); n1 += HumanBonus(1, s);
                 int diff = n0 - n1;
                 float delta = 0;
                 if (diff > 0 && (ss.Owner == 0 || CanCapture(0, s))) delta = Math.Min(diff, Cfg.CaptureMaxAdvantage) * Cfg.CaptureRate * dt;
@@ -595,6 +651,19 @@ namespace Supplyline.Sim
                     nextStaff = Time;                   // 전선이 움직였으니 참모가 바로 다시 판단한다
                 }
             }
+        }
+
+        /// <summary>점령 반경 안의 사람 조종 병사는 여러 명 몫으로 센다.</summary>
+        int HumanBonus(int team, int sector)
+        {
+            int bonus = 0, n = Cfg.UnitsPerTeam;
+            float r2 = Cfg.CaptureRadius * Cfg.CaptureRadius;
+            for (int i = team * n; i < (team + 1) * n; i++)
+            {
+                var u = Units[i];
+                if (u.Controlled && u.State == UState.Alive && Vec2.DistSq(u.Pos, Point(sector)) <= r2) bonus += Cfg.PlayerCaptureWeight - 1;
+            }
+            return bonus;
         }
 
         /// <summary>수비대가 무너진 본영은 보병이 밀고 들어가 점거할 수 있다. 공성포를 기다리지 않아도 판이 끝난다.</summary>

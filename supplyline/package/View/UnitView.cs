@@ -33,6 +33,7 @@ namespace Supplyline.View
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = material;
             prev = new Vector2[sim.Units.Length];
+            FlashUntil = new float[sim.Units.Length];
             Snapshot();
         }
 
@@ -69,9 +70,13 @@ namespace Supplyline.View
         static readonly Color32 FlameA = Lin(1f, 0.45f, 0.05f), FlameB = Lin(1f, 0.85f, 0.25f), Smoke = Lin(0.16f, 0.15f, 0.15f);
         static readonly Color32 Tyre = Lin(0.07f, 0.07f, 0.07f), Sandbag = Lin(0.60f, 0.54f, 0.40f), Crate = Lin(0.50f, 0.38f, 0.22f);
 
+        /// <summary>손맛 연출 시안: 맞은 병사가 잠깐 하얗게 번쩍이는 시각(Time.time). 0 이면 없음.</summary>
+        public float[] FlashUntil;
+
         void Soldier(Unit u, int id, Vector3 p, Vector3 r, Vector3 f, bool moving, float time)
         {
             Color32 team = u.Team == 0 ? Blue : Orange, cloth = u.Team == 0 ? UniformA : UniformB;
+            if (FlashUntil != null && FlashUntil[id] > time) { team = White; cloth = White; }
             const float k = 1.3f;   // 멀리서도 읽히도록 실제보다 조금 크게
             float swing = moving ? Mathf.Sin(time * 11f + id) * 0.24f * k : 0f;
             // 다리(걸을 때 앞뒤로 엇갈린다)
