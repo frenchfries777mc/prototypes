@@ -280,6 +280,271 @@ namespace Supplyline.View
             return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
         }
 
+        readonly HashSet<int> visited = new HashSet<int>();
+        readonly List<int> comp = new List<int>();
+        readonly Stack<int> stack = new Stack<int>();
+
+        static Color Tone(Color c, float v) { return new Color(c.r * v, c.g * v, c.b * v, 1f); }
+
+        // 활엽수: 줄기 + 잎 뭉치 3~5개. 아래는 짙고 위는 밝아 둥글게 보인다.
+        void Tree(Vector3 p, float r1, float r2, float r3, int gx, int gy)
+        {
+            bool pine = Hash(gx / 14 + 3, gy / 14 + 9) > 0.62f ? r3 > 0.2f : r3 > 0.85f;
+            float size = 0.80f + 0.45f * r1;
+            if (pine)
+            {
+                // 바늘잎나무: 원뿔 네 층, 짙은 청록
+                float h = (7.5f + 3f * r2) * size;
+                Color baseG = new Color(0.16f + 0.05f * r2, 0.36f + 0.08f * r1, 0.20f + 0.04f * r3);
+                mb.Cylinder(p, 0.22f * size, 0.12f * size, h * 0.35f, 6, new Color(0.36f, 0.24f, 0.14f).linear, new Color(0.42f, 0.29f, 0.17f).linear);
+                for (int k = 0; k < 4; k++)
+                {
+                    float f = k / 4f;
+                    float rad = (2.3f - 1.6f * f) * size, ch = (2.6f - 0.5f * f) * size;
+                    var b = p + Vector3.up * (h * 0.22f + h * 0.62f * f);
+                    mb.ConeSmooth(b, rad, ch, 10, Tone(baseG, 0.70f + 0.15f * f).linear, Tone(baseG, 1.25f + 0.25f * f).linear, 0.35f * size);
+                }
+            }
+            else
+            {
+                // 활엽수
+                Color leaf = new Color(0.24f + 0.10f * r2, 0.45f + 0.12f * r1, 0.14f + 0.06f * r3);
+                float autumn = Hash(gx + 7, gy + 3);
+                if (autumn > 0.965f) leaf = new Color(0.66f, 0.46f, 0.16f);        // 가끔 물든 나무
+                else if (autumn > 0.93f) leaf = new Color(0.50f, 0.52f, 0.18f);
+                float trunkH = (2.6f + 1.2f * r3) * size;
+                mb.Cylinder(p, 0.30f * size, 0.18f * size, trunkH + 1.2f * size, 6, new Color(0.34f, 0.23f, 0.13f).linear, new Color(0.40f, 0.28f, 0.16f).linear);
+                float cr = (2.4f + 0.8f * r2) * size;
+                var top = p + Vector3.up * (trunkH + cr * 0.75f);
+                int seed = gx * 97 + gy * 31;
+                Color lit = Tone(leaf, 1.22f), dark = Tone(leaf, 0.50f);
+                mb.Blob(top, new Vector3(cr, cr * 0.82f, cr), 9, 5, lit, dark, seed, 0.12f);
+                int extra = 2 + (int)(r1 * 3f);
+                for (int k = 0; k < extra; k++)
+                {
+                    float a = (k / (float)extra + r3) * 6.283f;
+                    float rr = cr * (0.50f + 0.25f * Hash(seed + k, k * 7));
+                    var o = new Vector3(Mathf.Cos(a) * cr * 0.65f, (Hash(seed, k) - 0.35f) * cr * 0.7f, Mathf.Sin(a) * cr * 0.65f);
+                    mb.Blob(top + o, new Vector3(rr, rr * 0.85f, rr), 7, 4, Tone(leaf, 1.15f + 0.08f * k), dark, seed + k * 13, 0.15f);
+                }
+            }
+        }
+
+        void DeadTree(Vector3 p, float r1, float r2, float r3)
+        {
+            Color32 charA = new Color(0.10f, 0.08f, 0.07f).linear, charB = new Color(0.18f, 0.15f, 0.13f).linear;
+            float h = 3.5f + r1 * 3f;
+            mb.Cylinder(p, 0.26f, 0.10f, h, 6, charA, charB);
+            for (int k = 0; k < 2; k++)
+            {
+                float a = (r2 + k * 0.45f) * 6.283f;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var b = p + Vector3.up * (h * (0.45f + 0.2f * k));
+                mb.Box(b, d, new Vector3(-d.z, 0, d.x), 0.7f + r3 * 0.5f, 0.06f, 0.12f, charA);
+            }
+        }
+
+        void Bush(Vector3 p, float size, int gx, int gy)
+        {
+            Color c = new Color(0.26f + 0.10f * Hash(gx, gy + 3), 0.46f + 0.10f * Hash(gx + 5, gy), 0.16f);
+            int seed = gx * 53 + gy * 19;
+            mb.Blob(p + Vector3.up * size * 0.35f, new Vector3(size, size * 0.70f, size), 8, 4, Tone(c, 1.3f), Tone(c, 0.55f), seed, 0.18f);
+            mb.Blob(p + new Vector3(size * 0.7f, size * 0.25f, size * 0.3f), new Vector3(size * 0.65f, size * 0.5f, size * 0.65f), 7, 4, Tone(c, 1.2f), Tone(c, 0.5f), seed + 5, 0.2f);
+        }
+
+        // 건물 한 채(이어진 건물 칸 묶음). 묶음의 가장 앞 칸이 있는 구획에서만 만든다.
+        void BuildHouse(int start, int cx, int cy)
+        {
+            comp.Clear(); stack.Clear(); stack.Push(start); visited.Add(start);
+            int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1, anchor = int.MaxValue;
+            float gMin = float.MaxValue, gMax = float.MinValue;
+            while (stack.Count > 0 && comp.Count < 600)
+            {
+                int i = stack.Pop(); comp.Add(i);
+                int x = i % t.W, y = i / t.W;
+                if (i < anchor) anchor = i;
+                minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
+                gMin = Mathf.Min(gMin, t.Height[i]); gMax = Mathf.Max(gMax, t.Height[i]);
+                if (x > 0 && IsBuilding(x - 1, y) && visited.Add(i - 1)) stack.Push(i - 1);
+                if (x < t.W - 1 && IsBuilding(x + 1, y) && visited.Add(i + 1)) stack.Push(i + 1);
+                if (y > 0 && IsBuilding(x, y - 1) && visited.Add(i - t.W)) stack.Push(i - t.W);
+                if (y < t.H - 1 && IsBuilding(x, y + 1) && visited.Add(i + t.W)) stack.Push(i + t.W);
+            }
+            int ax = anchor % t.W, ay = anchor / t.W;
+            if (ax / C != cx || ay / C != cy) return;   // 다른 구획이 만든다
+            float s = SimTerrain.Cell;
+            int w = maxX - minX + 1, l = maxY - minY + 1;
+            bool rect = comp.Count == w * l;
+            float hs = Hash(minX * 3 + 1, minY * 5 + 2), hs2 = Hash(minX + 9, minY + 4);
+            float tone = 0.92f + 0.10f * hs2;
+            Color wall = hs > 0.66f ? new Color(0.90f, 0.84f, 0.70f) : hs > 0.33f ? new Color(0.94f, 0.90f, 0.82f) : new Color(0.86f, 0.74f, 0.58f);
+            wall = Tone(wall, tone);
+            Color roof = hs2 > 0.5f ? new Color(0.78f, 0.30f, 0.18f) : hs2 > 0.2f ? new Color(0.62f, 0.26f, 0.18f) : new Color(0.36f, 0.38f, 0.42f);
+            float b0 = gMin - 1f;
+            float floors = (w * l >= 30 && hs > 0.4f) ? 2 : 1;
+            float top = gMax + 3.1f * floors;
+            float X0 = minX * s, X1 = (maxX + 1) * s, Z0 = minY * s, Z1 = (maxY + 1) * s;
+            if (!rect)
+            {
+                // 모양이 반듯하지 않으면(일부 무너짐) 칸마다 벽을 세우고 평지붕
+                Color32 wl = wall.linear, rf = Tone(new Color(0.55f, 0.50f, 0.44f), 0.9f).linear;
+                foreach (int i in comp)
+                {
+                    int gx = i % t.W, gy = i / t.W;
+                    float bx = gx * s, bz = gy * s, tp = top - 0.6f * Hash(gx, gy);
+                    Vector3 a = new Vector3(bx, tp, bz), b = new Vector3(bx + s, tp, bz), c = new Vector3(bx + s, tp, bz + s), d = new Vector3(bx, tp, bz + s);
+                    mb.Quad(a, d, c, b, Vector3.up, rf);
+                    if (!IsBuilding(gx, gy - 1)) mb.Quad(new Vector3(bx, b0, bz), a, b, new Vector3(bx + s, b0, bz), Vector3.back, wl);
+                    if (!IsBuilding(gx + 1, gy)) mb.Quad(new Vector3(bx + s, b0, bz), b, c, new Vector3(bx + s, b0, bz + s), Vector3.right, wl);
+                    if (!IsBuilding(gx, gy + 1)) mb.Quad(new Vector3(bx + s, b0, bz + s), c, d, new Vector3(bx, b0, bz + s), Vector3.forward, wl);
+                    if (!IsBuilding(gx - 1, gy)) mb.Quad(new Vector3(bx, b0, bz + s), d, a, new Vector3(bx, b0, bz), Vector3.left, wl);
+                }
+                return;
+            }
+            // 반듯한 집: 벽 네 면 + 창문 + 문 + 박공지붕 + 굴뚝
+            Color32 wallL = wall.linear, plinth = Tone(wall, 0.62f).linear;
+            WallSide(new Vector3(X0, 0, Z0), new Vector3(X1, 0, Z0), Vector3.back, b0, gMin, top, wall, floors, minX * 7 + minY, true);
+            WallSide(new Vector3(X1, 0, Z0), new Vector3(X1, 0, Z1), Vector3.right, b0, gMin, top, wall, floors, minX * 5 + minY * 3, false);
+            WallSide(new Vector3(X1, 0, Z1), new Vector3(X0, 0, Z1), Vector3.forward, b0, gMin, top, wall, floors, minX + minY * 11, false);
+            WallSide(new Vector3(X0, 0, Z1), new Vector3(X0, 0, Z0), Vector3.left, b0, gMin, top, wall, floors, minX * 13 + minY * 2, false);
+            bool flatRoof = hs2 < 0.2f;
+            float ov = 0.45f;
+            if (flatRoof)
+            {
+                Color32 rf = Tone(roof, 1.0f).linear, rim = Tone(wall, 0.85f).linear;
+                mb.Quad(new Vector3(X0, top, Z0), new Vector3(X0, top, Z1), new Vector3(X1, top, Z1), new Vector3(X1, top, Z0), Vector3.up, rf);
+                // 난간
+                mb.Box(new Vector3((X0 + X1) * 0.5f, top, Z0 + 0.15f), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f, 0.15f, 0.5f, rim);
+                mb.Box(new Vector3((X0 + X1) * 0.5f, top, Z1 - 0.15f), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f, 0.15f, 0.5f, rim);
+                mb.Box(new Vector3(X0 + 0.15f, top, (Z0 + Z1) * 0.5f), Vector3.right, Vector3.forward, 0.15f, (Z1 - Z0) * 0.5f, 0.5f, rim);
+                mb.Box(new Vector3(X1 - 0.15f, top, (Z0 + Z1) * 0.5f), Vector3.right, Vector3.forward, 0.15f, (Z1 - Z0) * 0.5f, 0.5f, rim);
+                // 옥상의 환기구·물탱크·채광창
+                Color32 metal = new Color(0.62f, 0.64f, 0.66f).linear, tank = new Color(0.50f, 0.44f, 0.36f).linear, sky = new Color(0.30f, 0.40f, 0.48f).linear;
+                int items = 2 + (int)(hs * 3f);
+                for (int k = 0; k < items; k++)
+                {
+                    float u = 0.2f + 0.6f * Hash(minX + k * 3, minY + 7), v = 0.2f + 0.6f * Hash(minX + 5, minY + k * 11);
+                    var q = new Vector3(Mathf.Lerp(X0, X1, u), top, Mathf.Lerp(Z0, Z1, v));
+                    int kind = (int)(Hash(k + minX, minY - k) * 3f);
+                    if (kind == 0) mb.Box(q, Vector3.right, Vector3.forward, 0.6f, 0.45f, 0.7f, metal);
+                    else if (kind == 1) mb.Cylinder(q, 0.7f, 0.7f, 1.3f, 8, tank, tank);
+                    else mb.Box(q, Vector3.right, Vector3.forward, 1.1f, 0.7f, 0.15f, sky);
+                }
+                return;
+            }
+            bool alongX = (X1 - X0) >= (Z1 - Z0);
+            float span = alongX ? (Z1 - Z0) : (X1 - X0);
+            float ridge = top + span * 0.42f;
+            Color rLo = Tone(roof, 0.80f), rHi = Tone(roof, 1.12f);
+            Color32 rl = rLo.linear, rh = rHi.linear, cap = Tone(roof, 0.6f).linear;
+            if (alongX)
+            {
+                float zm = (Z0 + Z1) * 0.5f;
+                var e0 = new Vector3(X0 - ov, top - ov * 0.8f, Z0 - ov); var e1 = new Vector3(X1 + ov, top - ov * 0.8f, Z0 - ov);
+                var r0 = new Vector3(X0 - ov, ridge, zm); var r1 = new Vector3(X1 + ov, ridge, zm);
+                var f0 = new Vector3(X0 - ov, top - ov * 0.8f, Z1 + ov); var f1 = new Vector3(X1 + ov, top - ov * 0.8f, Z1 + ov);
+                RoofPlane(e0, r0, r1, e1, rl, rh);
+                RoofPlane(f1, r1, r0, f0, rl, rh);
+                // 박공 삼각형(벽색)
+                mb.Tri(new Vector3(X0, top, Z0), new Vector3(X0, top, Z1), new Vector3(X0, ridge - 0.05f, zm), Vector3.left, Vector3.left, Vector3.left, wallL, wallL, wallL);
+                mb.Tri(new Vector3(X1, top, Z1), new Vector3(X1, top, Z0), new Vector3(X1, ridge - 0.05f, zm), Vector3.right, Vector3.right, Vector3.right, wallL, wallL, wallL);
+                mb.Box(new Vector3((X0 + X1) * 0.5f, ridge - 0.08f, zm), Vector3.right, Vector3.forward, (X1 - X0) * 0.5f + ov, 0.16f, 0.22f, cap);
+                Chimney(new Vector3(X0 + (X1 - X0) * (0.25f + 0.5f * hs), 0, zm + span * 0.22f), top, ridge, span, roof);
+            }
+            else
+            {
+                float xm = (X0 + X1) * 0.5f;
+                var e0 = new Vector3(X0 - ov, top - ov * 0.8f, Z1 + ov); var e1 = new Vector3(X0 - ov, top - ov * 0.8f, Z0 - ov);
+                var r0 = new Vector3(xm, ridge, Z1 + ov); var r1 = new Vector3(xm, ridge, Z0 - ov);
+                var f0 = new Vector3(X1 + ov, top - ov * 0.8f, Z0 - ov); var f1 = new Vector3(X1 + ov, top - ov * 0.8f, Z1 + ov);
+                RoofPlane(e0, r0, r1, e1, rl, rh);
+                RoofPlane(f0, r1, r0, f1, rl, rh);
+                mb.Tri(new Vector3(X1, top, Z0), new Vector3(X0, top, Z0), new Vector3(xm, ridge - 0.05f, Z0), Vector3.back, Vector3.back, Vector3.back, wallL, wallL, wallL);
+                mb.Tri(new Vector3(X0, top, Z1), new Vector3(X1, top, Z1), new Vector3(xm, ridge - 0.05f, Z1), Vector3.forward, Vector3.forward, Vector3.forward, wallL, wallL, wallL);
+                mb.Box(new Vector3(xm, ridge - 0.08f, (Z0 + Z1) * 0.5f), Vector3.right, Vector3.forward, 0.16f, (Z1 - Z0) * 0.5f + ov, 0.22f, cap);
+                Chimney(new Vector3(xm + span * 0.22f, 0, Z0 + (Z1 - Z0) * (0.25f + 0.5f * hs)), top, ridge, span, roof);
+            }
+        }
+
+        // 지붕 한 면: 처마 a-d, 용마루 b-c. 기와 줄을 띠 모양으로 나눠 위로 갈수록 밝게 칠한다.
+        void RoofPlane(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color32 lo, Color32 hi)
+        {
+            var n = Vector3.Cross(b - a, d - a).normalized;
+            const int rows = 6;
+            for (int k = 0; k < rows; k++)
+            {
+                float f0 = k / (float)rows, f1 = (k + 1) / (float)rows;
+                var p0 = Vector3.Lerp(a, b, f0); var p1 = Vector3.Lerp(a, b, f1);
+                var q0 = Vector3.Lerp(d, c, f0); var q1 = Vector3.Lerp(d, c, f1);
+                // 기와 줄마다 아래 끝을 살짝 내려 그림자 띠를 만든다
+                var drop = -n * 0.06f;
+                Color32 cl = Color32.Lerp(lo, hi, f0 * 0.8f), ch = Color32.Lerp(lo, hi, f1 * 0.8f + 0.1f);
+                Color32 seam = Color32.Lerp(new Color32(0, 0, 0, 255), cl, 0.55f);
+                int i = mb.Verts.Count;
+                mb.Verts.Add(p0 + drop); mb.Verts.Add(p1); mb.Verts.Add(q1); mb.Verts.Add(q0 + drop);
+                for (int j = 0; j < 4; j++) mb.Normals.Add(n);
+                mb.Colors.Add(seam); mb.Colors.Add(ch); mb.Colors.Add(ch); mb.Colors.Add(seam);
+                mb.Tris.Add(i); mb.Tris.Add(i + 1); mb.Tris.Add(i + 2); mb.Tris.Add(i); mb.Tris.Add(i + 2); mb.Tris.Add(i + 3);
+            }
+        }
+
+        void Chimney(Vector3 p, float top, float ridge, float span, Color roof)
+        {
+            Color32 brick = new Color(0.58f, 0.30f, 0.22f).linear, dark = new Color(0.12f, 0.10f, 0.09f).linear;
+            float h = ridge + 1.0f - (top - 0.5f);
+            p.y = top - 0.5f;
+            mb.Box(p, Vector3.right, Vector3.forward, 0.42f, 0.42f, h, brick);
+            mb.Quad(new Vector3(p.x - 0.28f, p.y + h + 0.01f, p.z - 0.28f), new Vector3(p.x - 0.28f, p.y + h + 0.01f, p.z + 0.28f), new Vector3(p.x + 0.28f, p.y + h + 0.01f, p.z + 0.28f), new Vector3(p.x + 0.28f, p.y + h + 0.01f, p.z - 0.28f), Vector3.up, dark);
+        }
+
+        // 벽 한 면(a→b 방향, 바깥 법선 n): 바탕 벽, 아래 띠, 창문(테 + 유리 + 덧문), 앞면이면 문
+        void WallSide(Vector3 a, Vector3 b, Vector3 n, float b0, float g, float top, Color wall, float floors, int seed, bool door)
+        {
+            Color32 wl = wall.linear, plinth = Tone(wall, 0.60f).linear;
+            mb.Quad(new Vector3(a.x, b0, a.z), new Vector3(a.x, top, a.z), new Vector3(b.x, top, b.z), new Vector3(b.x, b0, b.z), n, wl);
+            var o = n * 0.03f;
+            mb.Quad(new Vector3(a.x, b0, a.z) + o, new Vector3(a.x, g + 0.55f, a.z) + o, new Vector3(b.x, g + 0.55f, b.z) + o, new Vector3(b.x, b0, b.z) + o, n, plinth);
+            var along = b - a; along.y = 0; float len = along.magnitude; var dir = along / len;
+            int count = Mathf.Max(1, Mathf.FloorToInt((len - 0.8f) / 2.4f));
+            float step = len / count;
+            Color32 glass = new Color(0.16f, 0.22f, 0.28f).linear, frame = Tone(wall, 1.12f).linear;
+            Color32 shutter = (Hash(seed, 3) > 0.5f ? new Color(0.24f, 0.42f, 0.30f) : new Color(0.46f, 0.30f, 0.18f)).linear;
+            bool shutters = Hash(seed, 5) > 0.45f;
+            int doorAt = door ? Mathf.Min(count - 1, (int)(Hash(seed, 9) * count)) : -1;
+            for (int f = 0; f < (int)floors; f++)
+            {
+                float y0 = g + 1.05f + f * 3.1f, y1 = y0 + 1.25f;
+                for (int k = 0; k < count; k++)
+                {
+                    var c = a + dir * (step * (k + 0.5f));
+                    if (f == 0 && k == doorAt)
+                    {
+                        Color32 wood = new Color(0.34f, 0.20f, 0.11f).linear;
+                        WallRect(c, dir, n, 0.55f, g + 0.1f, g + 2.2f, 0.05f, frame);
+                        WallRect(c, dir, n, 0.45f, g + 0.1f, g + 2.1f, 0.08f, wood);
+                        continue;
+                    }
+                    WallRect(c, dir, n, 0.55f, y0 - 0.1f, y1 + 0.1f, 0.04f, frame);
+                    WallRect(c, dir, n, 0.45f, y0, y1, 0.06f, glass);
+                    // 창살 십자
+                    WallRect(c, dir, n, 0.04f, y0, y1, 0.07f, frame);
+                    WallRect(c + Vector3.up * 0f, dir, n, 0.45f, (y0 + y1) * 0.5f - 0.03f, (y0 + y1) * 0.5f + 0.03f, 0.07f, frame);
+                    if (shutters)
+                    {
+                        WallRect(c - dir * 0.78f, dir, n, 0.22f, y0, y1, 0.05f, shutter);
+                        WallRect(c + dir * 0.78f, dir, n, 0.22f, y0, y1, 0.05f, shutter);
+                    }
+                }
+            }
+        }
+
+        void WallRect(Vector3 c, Vector3 dir, Vector3 n, float halfW, float y0, float y1, float off, Color32 col)
+        {
+            var o = n * off;
+            Vector3 l = c - dir * halfW + o, r = c + dir * halfW + o;
+            mb.Quad(new Vector3(l.x, y0, l.z), new Vector3(l.x, y1, l.z), new Vector3(r.x, y1, r.z), new Vector3(r.x, y0, r.z), n, col);
+        }
+
         void Build(int cx, int cy)
         {
             int x0 = cx * C, y0 = cy * C;
@@ -318,6 +583,7 @@ namespace Supplyline.View
             }
 
             // 지형 위에 서는 것들: 건물, 잔해, 나무, 덤불, 갈대, 바위
+            visited.Clear();
             for (int y = 0; y < ny; y++)
             for (int x = 0; x < nx; x++)
             {
@@ -329,64 +595,84 @@ namespace Supplyline.View
                 switch (m)
                 {
                     case Mat.Building:
-                    {
-                        // 칸마다 벽과 지붕을 세운다. 이웃이 건물이면 그쪽 벽은 생략한다.
-                        float tone = 0.90f + 0.12f * Hash(gx / 5, gy / 5);
-                        Color32 wall = new Color(0.93f * tone, 0.86f * tone, 0.72f * tone).linear;
-                        Color32 roof = (Hash(gx / 5 + 9, gy / 5 + 4) > 0.5f ? new Color(0.85f, 0.28f, 0.18f) : new Color(0.91f, 0.39f, 0.25f)).linear;
-                        float top = g + 5.2f + 1.6f * Hash(gx / 5 + 2, gy / 5 + 8), b0 = g - 1f;
-                        Vector3 a = new Vector3(bx, top, bz), b = new Vector3(bx + s, top, bz), c = new Vector3(bx + s, top, bz + s), d = new Vector3(bx, top, bz + s);
-                        mb.Quad(a, d, c, b, Vector3.up, roof);
-                        if (!IsBuilding(gx, gy - 1)) mb.Quad(new Vector3(bx, b0, bz), a, b, new Vector3(bx + s, b0, bz), Vector3.back, wall);
-                        if (!IsBuilding(gx + 1, gy)) mb.Quad(new Vector3(bx + s, b0, bz), b, c, new Vector3(bx + s, b0, bz + s), Vector3.right, wall);
-                        if (!IsBuilding(gx, gy + 1)) mb.Quad(new Vector3(bx + s, b0, bz + s), c, d, new Vector3(bx, b0, bz + s), Vector3.forward, wall);
-                        if (!IsBuilding(gx - 1, gy)) mb.Quad(new Vector3(bx, b0, bz + s), d, a, new Vector3(bx, b0, bz), Vector3.left, wall);
+                        if (!visited.Contains(i)) BuildHouse(i, cx, cy);
                         break;
-                    }
                     case Mat.Rubble:
                     {
-                        Color32 stone = new Color(0.60f + 0.12f * r1, 0.56f + 0.10f * r1, 0.50f + 0.10f * r1).linear;
+                        // 무너진 벽 조각과 돌무더기
+                        Color stone = new Color(0.66f + 0.10f * r1, 0.61f + 0.08f * r1, 0.53f + 0.08f * r1);
                         var p = new Vector3(bx + 0.4f + r1 * 1.2f, g, bz + 0.4f + r2 * 1.2f);
-                        mb.Box(p, Vector3.right, Vector3.forward, 0.3f + r2 * 0.5f, 0.3f + r3 * 0.5f, 0.4f + r1 * 1.3f, stone);
-                        if (r3 > 0.5f) mb.Box(p + new Vector3(0.6f - r1, 0, r2 - 0.5f), Vector3.right, Vector3.forward, 0.25f, 0.4f, 0.3f + r2 * 0.6f, stone);
+                        mb.Blob(p, new Vector3(0.7f + r2 * 0.6f, 0.35f + r1 * 0.4f, 0.6f + r3 * 0.6f), 6, 3, stone, stone * 0.6f, gx * 13 + gy, 0.35f);
+                        if (r3 > 0.55f)
+                        {
+                            Color32 brick = new Color(0.80f, 0.42f, 0.28f).linear;
+                            var dir = new Vector3(Mathf.Cos(r1 * 6.28f), 0, Mathf.Sin(r1 * 6.28f));
+                            mb.Box(p + new Vector3(r2 - 0.5f, 0, r3 - 0.5f), dir, new Vector3(-dir.z, 0, dir.x), 0.7f + r2 * 0.5f, 0.15f, 0.5f + r1 * 1.4f, brick);
+                        }
                         break;
                     }
                     case Mat.Forest:
                     case Mat.Burnt:
-                        if (gx % 3 == 1 && gy % 3 == 1)
-                        {
-                            var p = new Vector3((gx + 0.5f + (r1 - 0.5f) * 1.5f) * s, g, (gy + 0.5f + (r2 - 0.5f) * 1.5f) * s);
-                            if (m == Mat.Forest)
-                            {
-                                // 줄기 + 세 겹 잎
-                                float h = 6f + r1 * 4f, rad = 2.0f + r3 * 0.9f;
-                                Color32 trunk = new Color(0.42f, 0.27f, 0.14f).linear;
-                                Color green = new Color(0.22f + 0.08f * r3, 0.50f + 0.14f * r1, 0.13f + 0.05f * r2);
-                                mb.Box(p, Vector3.right, Vector3.forward, 0.22f, 0.22f, h * 0.35f, trunk);
-                                mb.Cone(p + Vector3.up * h * 0.22f, rad, h * 0.42f, 6, Shade(green, 0.82f));
-                                mb.Cone(p + Vector3.up * h * 0.45f, rad * 0.74f, h * 0.36f, 6, green.linear);
-                                mb.Cone(p + Vector3.up * h * 0.68f, rad * 0.46f, h * 0.32f, 6, Shade(green, 1.18f));
-                            }
-                            else if (r3 > 0.35f)
-                            {
-                                mb.Box(p, Vector3.right, Vector3.forward, 0.16f, 0.16f, 2f + r1 * 3f, new Color(0.07f, 0.06f, 0.05f).linear);
-                            }
-                        }
+                    {
+                        // 3x3 칸 묶음마다 나무 하나. 자리를 크게 흔들어 줄 맞춘 느낌을 없앤다.
+                        if (gx % 3 != 1 || gy % 3 != 1) break;
+                        var p = new Vector3((gx + 0.5f + (r1 - 0.5f) * 2.6f) * s, 0, (gy + 0.5f + (r2 - 0.5f) * 2.6f) * s);
+                        int pi = t.IndexAt(new Vec2(p.x, p.z));
+                        p.y = t.Height[pi] - 0.1f;
+                        if (m == Mat.Forest) Tree(p, r1, r2, r3, gx, gy);
+                        else if (r3 > 0.3f) DeadTree(p, r1, r2, r3);
+                        // 숲 가장자리에는 덤불
+                        if (m == Mat.Forest && r3 > 0.6f) Bush(new Vector3(bx + s * (r2 + 0.2f), g, bz + s * (1.2f - r1)), 0.8f + r1 * 0.5f, gx, gy);
                         break;
+                    }
                     case Mat.Grass:
-                        if (r1 > 0.988f)
-                        {
-                            Color bush = new Color(0.32f + 0.10f * r2, 0.58f + 0.12f * r3, 0.20f);
-                            mb.Cone(new Vector3(bx + r2 * s, g, bz + r3 * s), 0.7f + r2 * 0.6f, 0.7f + r3 * 0.7f, 5, bush.linear);
-                        }
+                        if (r1 > 0.986f) Bush(new Vector3(bx + r2 * s, g, bz + r3 * s), 0.7f + r2 * 0.6f, gx, gy);
+                        else if (r1 < 0.004f) Tree(new Vector3(bx + r2 * s, g - 0.1f, bz + r3 * s), r2, r3, r1 * 200f, gx, gy);
                         break;
                     case Mat.Marsh:
-                        if (r1 > 0.93f)
-                            mb.Cone(new Vector3(bx + r2 * s, g, bz + r3 * s), 0.25f, 1.1f + r2, 4, new Color(0.74f, 0.68f, 0.34f).linear);
+                        if (r1 > 0.90f)
+                        {
+                            // 갈대 다발
+                            Color32 reedA = new Color(0.62f, 0.62f, 0.30f).linear, reedB = new Color(0.86f, 0.80f, 0.46f).linear;
+                            for (int k = 0; k < 5; k++)
+                            {
+                                float a = Hash(gx * 5 + k, gy * 3 - k) * 6.28f, d = 0.25f + 0.35f * Hash(gx + k, gy * 7 + k);
+                                mb.ConeSmooth(new Vector3(bx + r2 * s + Mathf.Cos(a) * d, g, bz + r3 * s + Mathf.Sin(a) * d), 0.06f, 1.1f + r2 * 0.8f + 0.3f * k / 5f, 3, reedA, reedB, 0);
+                            }
+                        }
+                        break;
+                    case Mat.Bridge:
+                    {
+                        // 난간: 다리 가장자리 칸에 기둥과 가로대
+                        bool ax = BridgeAlongX(i);
+                        Color32 post = new Color(0.40f, 0.26f, 0.14f).linear, rail = new Color(0.52f, 0.35f, 0.19f).linear;
+                        float deck = 3.2f;
+                        if (ax)
+                        {
+                            if (gy > 0 && t.Material[i - t.W] != (byte)Mat.Bridge) { mb.Box(new Vector3(bx + 1f, deck, bz + 0.15f), Vector3.right, Vector3.forward, 0.12f, 0.12f, 1.0f, post); mb.Box(new Vector3(bx + 1f, deck + 0.85f, bz + 0.15f), Vector3.right, Vector3.forward, 1.02f, 0.07f, 0.12f, rail); }
+                            if (gy < t.H - 1 && t.Material[i + t.W] != (byte)Mat.Bridge) { mb.Box(new Vector3(bx + 1f, deck, bz + s - 0.15f), Vector3.right, Vector3.forward, 0.12f, 0.12f, 1.0f, post); mb.Box(new Vector3(bx + 1f, deck + 0.85f, bz + s - 0.15f), Vector3.right, Vector3.forward, 1.02f, 0.07f, 0.12f, rail); }
+                        }
+                        else
+                        {
+                            if (gx > 0 && t.Material[i - 1] != (byte)Mat.Bridge) { mb.Box(new Vector3(bx + 0.15f, deck, bz + 1f), Vector3.right, Vector3.forward, 0.12f, 0.12f, 1.0f, post); mb.Box(new Vector3(bx + 0.15f, deck + 0.85f, bz + 1f), Vector3.right, Vector3.forward, 0.07f, 1.02f, 0.12f, rail); }
+                            if (gx < t.W - 1 && t.Material[i + 1] != (byte)Mat.Bridge) { mb.Box(new Vector3(bx + s - 0.15f, deck, bz + 1f), Vector3.right, Vector3.forward, 0.12f, 0.12f, 1.0f, post); mb.Box(new Vector3(bx + s - 0.15f, deck + 0.85f, bz + 1f), Vector3.right, Vector3.forward, 0.07f, 1.02f, 0.12f, rail); }
+                        }
+                        break;
+                    }
+                    case Mat.Shallow:
+                        if (r1 > 0.94f)
+                        {
+                            Color rock = new Color(0.58f, 0.57f, 0.54f) * (0.85f + 0.3f * r2); rock.a = 1;
+                            mb.Blob(new Vector3(bx + r2 * s, 1.3f, bz + r3 * s), new Vector3(0.5f + r2 * 0.5f, 0.35f + r3 * 0.3f, 0.45f + r3 * 0.4f), 7, 4, rock, rock * 0.5f, gx * 5 + gy * 9, 0.25f);
+                        }
                         break;
                     case Mat.Dirt:
-                        if (r1 > 0.992f && t.Crater[i] == 0)
-                            mb.Box(new Vector3(bx + r2 * s, g - 0.1f, bz + r3 * s), Vector3.right, Vector3.forward, 0.3f + r2 * 0.4f, 0.3f + r3 * 0.3f, 0.35f + r2 * 0.4f, new Color(0.62f, 0.60f, 0.56f).linear);
+                    case Mat.Road:
+                        if (r1 > 0.990f && t.Crater[i] == 0 && t.Trench[i] == 0)
+                        {
+                            Color rock = new Color(0.64f, 0.62f, 0.58f) * (0.85f + 0.3f * r2); rock.a = 1;
+                            mb.Blob(new Vector3(bx + r2 * s, g - 0.05f, bz + r3 * s), new Vector3(0.35f + r2 * 0.35f, 0.22f + r3 * 0.2f, 0.3f + r3 * 0.3f), 6, 3, rock, rock * 0.55f, gx * 3 + gy * 7, 0.25f);
+                        }
                         break;
                 }
             }

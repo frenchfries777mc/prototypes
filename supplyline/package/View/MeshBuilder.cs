@@ -54,6 +54,114 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>삼각형 하나(바깥 법선 = (b-a)x(c-a)). 법선은 꼭짓점마다 따로 줄 수 있다.</summary>
+        public void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc, Color32 ca, Color32 cb, Color32 cc)
+        {
+            int i = Verts.Count;
+            Verts.Add(a); Verts.Add(b); Verts.Add(c);
+            Normals.Add(na); Normals.Add(nb); Normals.Add(nc);
+            Colors.Add(ca); Colors.Add(cb); Colors.Add(cc);
+            Tris.Add(i); Tris.Add(i + 1); Tris.Add(i + 2);
+        }
+
+        static float H(int a, int b)
+        {
+            uint h = (uint)(a * 374761393) ^ (uint)(b * 668265263);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
+        }
+
+        /// <summary>
+        /// 울퉁불퉁한 둥근 덩어리(나뭇잎 뭉치, 덤불, 바위). 법선은 매끈한 구의 것이라 부드럽게 그늘진다.
+        /// 아래쪽은 bottom 색, 위쪽은 top 색으로 칠해 스스로 그늘진 것처럼 보이게 한다.
+        /// </summary>
+        public void Blob(Vector3 c, Vector3 radius, int segs, int rings, Color top, Color bottom, int seed, float bumpy)
+        {
+            int start = Verts.Count;
+            for (int r = 0; r <= rings; r++)
+            {
+                float v = r / (float)rings;              // 0 = 아래, 1 = 위
+                float phi = (v - 0.5f) * Mathf.PI;
+                float cy = Mathf.Sin(phi), cr = Mathf.Cos(phi);
+                for (int k = 0; k <= segs; k++)
+                {
+                    float a = (k % segs) * Mathf.PI * 2f / segs;
+                    var dir = new Vector3(Mathf.Cos(a) * cr, cy, Mathf.Sin(a) * cr);
+                    int kk = k % segs;
+                    float j = (r == 0 || r == rings) ? 1f : 1f + (H(seed * 31 + kk, seed * 17 + r) - 0.5f) * 2f * bumpy;
+                    Verts.Add(c + new Vector3(dir.x * radius.x, dir.y * radius.y, dir.z * radius.z) * j);
+                    var nrm = new Vector3(dir.x / radius.x, dir.y / radius.y, dir.z / radius.z).normalized;
+                    Normals.Add(nrm);
+                    float sh = Mathf.Clamp01(dir.y * 0.5f + 0.5f);
+                    sh = sh * sh * (3f - 2f * sh);
+                    float spot = 0.90f + 0.20f * H(seed * 7 + kk * 3, r * 11 + seed);
+                    Color col = Color.Lerp(bottom, top, sh) * spot; col.a = 1;
+                    Colors.Add(col.linear);
+                }
+            }
+            int row = segs + 1;
+            for (int r = 0; r < rings; r++)
+            for (int k = 0; k < segs; k++)
+            {
+                int a = start + r * row + k, b = a + 1, d = a + row, e = d + 1;
+                Tris.Add(a); Tris.Add(d); Tris.Add(b);
+                Tris.Add(b); Tris.Add(d); Tris.Add(e);
+            }
+        }
+
+        /// <summary>매끈한 원기둥(위아래 반지름을 다르게 줄 수 있다). 줄기, 굴뚝, 깃대에 쓴다.</summary>
+        public void Cylinder(Vector3 b, float r0, float r1, float height, int sides, Color32 col, Color32 topCol)
+        {
+            int start = Verts.Count;
+            float slope = (r0 - r1) / Mathf.Max(height, 1e-3f);
+            for (int k = 0; k <= sides; k++)
+            {
+                float a = (k % sides) * Mathf.PI * 2f / sides;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var n = new Vector3(d.x, slope, d.z).normalized;
+                Verts.Add(b + d * r0); Normals.Add(n); Colors.Add(col);
+                Verts.Add(b + d * r1 + Vector3.up * height); Normals.Add(n); Colors.Add(topCol);
+            }
+            for (int k = 0; k < sides; k++)
+            {
+                int a = start + k * 2;
+                Tris.Add(a); Tris.Add(a + 1); Tris.Add(a + 2);
+                Tris.Add(a + 2); Tris.Add(a + 1); Tris.Add(a + 3);
+            }
+        }
+
+        /// <summary>매끈한 원뿔(바늘잎나무의 한 층). 끝으로 갈수록 밝아진다.</summary>
+        public void ConeSmooth(Vector3 b, float radius, float height, int sides, Color32 baseCol, Color32 tipCol, float droop)
+        {
+            int start = Verts.Count;
+            Vector3 tip = b + Vector3.up * height;
+            for (int k = 0; k <= sides; k++)
+            {
+                float a = (k % sides) * Mathf.PI * 2f / sides;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var n = new Vector3(d.x * height, radius, d.z * height).normalized;
+                Verts.Add(b + d * radius - Vector3.up * droop); Normals.Add(n); Colors.Add(baseCol);
+                float am = a + Mathf.PI / sides;
+                Verts.Add(tip); Normals.Add(new Vector3(Mathf.Cos(am) * 0.3f, 1f, Mathf.Sin(am) * 0.3f).normalized); Colors.Add(tipCol);
+            }
+            for (int k = 0; k < sides; k++)
+            {
+                int a = start + k * 2;
+                Tris.Add(a); Tris.Add(a + 1); Tris.Add(a + 2);
+            }
+            // 아래 판
+            int c0 = Verts.Count;
+            Verts.Add(b - Vector3.up * droop * 0.6f); Normals.Add(Vector3.down); Colors.Add(baseCol);
+            for (int k = 0; k < sides; k++)
+            {
+                float a0 = k * Mathf.PI * 2f / sides, a1 = (k + 1) * Mathf.PI * 2f / sides;
+                int i = Verts.Count;
+                Verts.Add(b + new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)) * radius - Vector3.up * droop); Normals.Add(Vector3.down); Colors.Add(baseCol);
+                Verts.Add(b + new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1)) * radius - Vector3.up * droop); Normals.Add(Vector3.down); Colors.Add(baseCol);
+                Tris.Add(c0); Tris.Add(i); Tris.Add(i + 1);
+            }
+        }
+
         public void Apply(Mesh mesh)
         {
             mesh.Clear();
