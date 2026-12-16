@@ -162,6 +162,114 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>a 에서 b 로 가는 둥근 관(팔다리, 총열, 바퀴). 양 끝 마개 포함.</summary>
+        public void Tube(Vector3 a, Vector3 b, float r0, float r1, int sides, Color32 ca, Color32 cb, bool caps = true)
+        {
+            var ax = b - a; float len = ax.magnitude; if (len < 1e-4f) return;
+            ax /= len;
+            var u = Mathf.Abs(ax.y) < 0.95f ? Vector3.Cross(ax, Vector3.up).normalized : Vector3.Cross(ax, Vector3.right).normalized;
+            var v = Vector3.Cross(u, ax);
+            int start = Verts.Count;
+            float slope = (r0 - r1) / len;
+            for (int k = 0; k <= sides; k++)
+            {
+                float t = (k % sides) * Mathf.PI * 2f / sides;
+                var d = u * Mathf.Cos(t) + v * Mathf.Sin(t);
+                var n = (d + ax * slope).normalized;
+                Verts.Add(a + d * r0); Normals.Add(n); Colors.Add(ca);
+                Verts.Add(b + d * r1); Normals.Add(n); Colors.Add(cb);
+            }
+            for (int k = 0; k < sides; k++)
+            {
+                int i = start + k * 2;
+                // 바깥 법선 = (b-a)x(c-a): 아래(i) → 위(i+1) → 다음 아래(i+2) 순서가 바깥을 향한다
+                Tris.Add(i); Tris.Add(i + 1); Tris.Add(i + 2);
+                Tris.Add(i + 1); Tris.Add(i + 3); Tris.Add(i + 2);
+            }
+            if (!caps) return;
+            Cap(a, -ax, u, v, r0, sides, ca, true);
+            Cap(b, ax, u, v, r1, sides, cb, false);
+        }
+
+        void Cap(Vector3 c, Vector3 n, Vector3 u, Vector3 v, float r, int sides, Color32 col, bool flip)
+        {
+            int c0 = Verts.Count;
+            Verts.Add(c); Normals.Add(n); Colors.Add(col);
+            for (int k = 0; k <= sides; k++)
+            {
+                float t = (k % sides) * Mathf.PI * 2f / sides;
+                Verts.Add(c + (u * Mathf.Cos(t) + v * Mathf.Sin(t)) * r); Normals.Add(n); Colors.Add(col);
+            }
+            for (int k = 0; k < sides; k++)
+            {
+                if (flip) { Tris.Add(c0); Tris.Add(c0 + 1 + k); Tris.Add(c0 + 2 + k); }
+                else { Tris.Add(c0); Tris.Add(c0 + 2 + k); Tris.Add(c0 + 1 + k); }
+            }
+        }
+
+        /// <summary>
+        /// 아래·위 크기가 다른 사각 기둥(몸통). 아래 중심 a, 위 중심 b, 가로축 right, 앞축 fwd(수평이 아니어도 된다).
+        /// </summary>
+        public void Frustum(Vector3 a, Vector3 b, Vector3 right, Vector3 fwd, float bw, float bd, float tw, float td, Color32 ca, Color32 cb)
+        {
+            Vector3 a0 = a - right * bw - fwd * bd, a1 = a + right * bw - fwd * bd, a2 = a + right * bw + fwd * bd, a3 = a - right * bw + fwd * bd;
+            Vector3 b0 = b - right * tw - fwd * td, b1 = b + right * tw - fwd * td, b2 = b + right * tw + fwd * td, b3 = b - right * tw + fwd * td;
+            Side(a0, b0, b1, a1, ca, cb);
+            Side(a1, b1, b2, a2, ca, cb);
+            Side(a2, b2, b3, a3, ca, cb);
+            Side(a3, b3, b0, a0, ca, cb);
+            var up = (b - a).normalized;
+            Quad(b0, b3, b2, b1, up, cb);
+            Quad(a0, a1, a2, a3, -up, ca);
+        }
+
+        void Side(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Color32 lo, Color32 hi)
+        {
+            var n = Vector3.Cross(p1 - p0, p3 - p0).normalized;
+            int i = Verts.Count;
+            Verts.Add(p0); Verts.Add(p1); Verts.Add(p2); Verts.Add(p3);
+            Normals.Add(n); Normals.Add(n); Normals.Add(n); Normals.Add(n);
+            Colors.Add(lo); Colors.Add(hi); Colors.Add(hi); Colors.Add(lo);
+            Tris.Add(i); Tris.Add(i + 1); Tris.Add(i + 2); Tris.Add(i); Tris.Add(i + 2); Tris.Add(i + 3);
+        }
+
+        /// <summary>땅에 눕힌 고리(선택 표시).</summary>
+        public void Ring(Vector3 c, float r0, float r1, int segs, Color32 col)
+        {
+            int start = Verts.Count;
+            for (int k = 0; k <= segs; k++)
+            {
+                float t = (k % segs) * Mathf.PI * 2f / segs;
+                var d = new Vector3(Mathf.Cos(t), 0, Mathf.Sin(t));
+                Verts.Add(c + d * r0); Normals.Add(Vector3.up); Colors.Add(col);
+                Verts.Add(c + d * r1); Normals.Add(Vector3.up); Colors.Add(col);
+            }
+            for (int k = 0; k < segs; k++)
+            {
+                int i = start + k * 2;
+                // 위를 보는 면: 안(i) → 다음 안(i+2) → 바깥(i+1)
+                Tris.Add(i); Tris.Add(i + 2); Tris.Add(i + 1);
+                Tris.Add(i + 1); Tris.Add(i + 2); Tris.Add(i + 3);
+            }
+        }
+
+        /// <summary>네 점 면. 법선이 outHint 쪽을 보도록 감는 방향을 스스로 맞춘다.</summary>
+        public void QuadOut(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outHint, Color32 col)
+        {
+            var n = Vector3.Cross(b - a, c - a);
+            if (Vector3.Dot(n, outHint) < 0) { n = -n; Quad(a, d, c, b, n.normalized, col); }
+            else Quad(a, b, c, d, n.normalized, col);
+        }
+
+        /// <summary>세 점 면. 법선이 outHint 쪽을 보도록 감는 방향을 스스로 맞춘다.</summary>
+        public void TriOut(Vector3 a, Vector3 b, Vector3 c, Vector3 outHint, Color32 col)
+        {
+            var n = Vector3.Cross(b - a, c - a);
+            if (Vector3.Dot(n, outHint) < 0) { var t = b; b = c; c = t; n = -n; }
+            n.Normalize();
+            Tri(a, b, c, n, n, n, col, col, col);
+        }
+
         public void Apply(Mesh mesh)
         {
             mesh.Clear();
