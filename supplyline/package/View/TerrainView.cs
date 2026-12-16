@@ -355,7 +355,7 @@ namespace Supplyline.View
 
         /// <summary>
         /// 들꽃: 풀밭의 큰 얼룩마다 한 가지 꽃이 무리 지어 핀다(붉은 양귀비, 흰 데이지, 노란 미나리아재비, 보라 엉겅퀴).
-        /// 꽃마다 가는 줄기 하나와 꽃잎 다섯 장(별 모양), 가운데는 짙거나 노랗다. 줄기 끝과 함께 바람에 흔들린다.
+        /// 꽃마다 가는 줄기 하나와 종류별 꽃잎(밑동 좁고 끝 둥근 잎을 컵 모양으로), 가운데 꽃술 원반. 몇 포기엔 작은 봉오리가 곁에 달린다. 줄기 끝과 함께 바람에 흔들린다.
         /// </summary>
         void Wildflowers(int gx, int gy, float h00, float h10, float h01, float h11)
         {
@@ -387,29 +387,82 @@ namespace Supplyline.View
                 gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, h, 0f, 0f));
                 if (Vector3.Dot(Vector3.Cross(gb.Verts[vi + 1] - gb.Verts[vi], head - gb.Verts[vi]), ToCam) >= 0f) { gb.Tris.Add(vi); gb.Tris.Add(vi + 1); gb.Tris.Add(vi + 2); }
                 else { gb.Tris.Add(vi); gb.Tris.Add(vi + 2); gb.Tris.Add(vi + 1); }
-                // 꽃: 가운데 + 꽃잎 끝 다섯 + 꽃잎 사이 다섯, 카메라 쪽으로 조금 기운다
-                float r = (kind == 3 ? 0.075f : 0.090f) + 0.030f * Hash(sd, 5);   // 위에서 내려다보는 거리라 실제보다 조금 크게
+                // 꽃: 종류마다 꽃잎 수·모양·오목함이 다르다(양귀비 넓은 넉 장 컵, 데이지 가는 열 장, 미나리아재비 둥근 다섯 장 컵, 엉겅퀴 솔)
+                float r = (kind == 3 ? 0.070f : kind == 1 ? 0.085f : kind == 2 ? 0.078f : 0.095f) + 0.030f * Hash(sd, 5);   // 위에서 내려다보는 거리라 실제보다 조금 크게
+                float open = Hash(sd, 8);
+                if (open < 0.16f) r *= 0.55f;   // 덜 핀 봉오리
                 var nrm = (Vector3.up * 0.8f + ToCam * 0.5f + lean.normalized * 0.2f).normalized;
-                var u = Vector3.Cross(nrm, Vector3.right).normalized; var v = Vector3.Cross(nrm, u);
-                Color pc = petal * (0.88f + 0.22f * Hash(sd, 6));
-                Color32 pcl = pc.linear, mcl = mid.linear, inl = Color.Lerp(pc, mid, 0.35f).linear;
-                int ci = gb.Verts.Count;
-                gb.Verts.Add(head + nrm * 0.006f); gb.Normals.Add(nrm); gb.Colors.Add(mcl); gb.Uv0.Add(rv); gb.Uv1.Add(new Vector4(-1f, h, 0f, 0f));
-                float rot = Hash(sd, 7) * 6.283f;
-                for (int q = 0; q < 10; q++)
+                Color pc = petal * (0.86f + 0.24f * Hash(sd, 6));
+                FlowerHead(head, nrm, r, kind, pc, mid, Hash(sd, 7) * 6.283f, open < 0.16f ? 1.6f : 1f, rv, h);
+                // 몇 포기는 옆에 짧은 줄기로 작은 봉오리가 하나 더 달린다
+                if (Hash(sd, 9) < 0.30f)
                 {
-                    float ang = rot + q * 0.6283f;
-                    float rr = (q & 1) == 0 ? r : r * 0.42f;
-                    gb.Verts.Add(head + (u * Mathf.Cos(ang) + v * Mathf.Sin(ang)) * rr);
-                    gb.Normals.Add(nrm); gb.Colors.Add((q & 1) == 0 ? pcl : inl); gb.Uv0.Add(rv); gb.Uv1.Add(new Vector4(-1f, h, 0f, 0f));
-                }
-                for (int q = 0; q < 10; q++)
-                {
-                    int a = ci + 1 + q, b = ci + 1 + (q + 1) % 10;
-                    if (Vector3.Dot(Vector3.Cross(gb.Verts[a] - gb.Verts[ci], gb.Verts[b] - gb.Verts[ci]), nrm) >= 0f) { gb.Tris.Add(ci); gb.Tris.Add(a); gb.Tris.Add(b); }
-                    else { gb.Tris.Add(ci); gb.Tris.Add(b); gb.Tris.Add(a); }
+                    var bh = root + new Vector3(Mathf.Cos(la + 2.2f), 0f, Mathf.Sin(la + 2.2f)) * h * 0.22f + Vector3.up * h * 0.62f;
+                    var bside = Vector3.Cross(bh - root, ToCam).normalized * 0.010f;
+                    int bi = gb.Verts.Count;
+                    gb.Verts.Add(root - bside); gb.Verts.Add(root + bside); gb.Verts.Add(bh);
+                    for (int q = 0; q < 3; q++) { gb.Normals.Add(sn); gb.Colors.Add(stemC); gb.Uv0.Add(rv); }
+                    gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, h * 0.62f, 0f, 0f));
+                    if (Vector3.Dot(Vector3.Cross(gb.Verts[bi + 1] - gb.Verts[bi], bh - gb.Verts[bi]), ToCam) >= 0f) { gb.Tris.Add(bi); gb.Tris.Add(bi + 1); gb.Tris.Add(bi + 2); }
+                    else { gb.Tris.Add(bi); gb.Tris.Add(bi + 2); gb.Tris.Add(bi + 1); }
+                    FlowerHead(bh, nrm, r * 0.45f, kind, Color.Lerp(pc, new Color(0.30f, 0.42f, 0.16f), 0.45f), new Color(0.26f, 0.38f, 0.14f), Hash(sd, 10) * 6.283f, 1.8f, rv, h * 0.62f);
                 }
             }
+        }
+
+        /// <summary>
+        /// 꽃송이 하나: 꽃잎마다 밑동이 좁고 끝이 둥근 여섯 점 잎을 부채꼴로 붙이고, 끝을 법선 쪽으로 들어 오목한 컵을 만든다.
+        /// 꽃잎 밑동은 짙고 끝은 밝다. 가운데엔 살짝 솟은 꽃술 원반. cupMul 이 크면 오므린 봉오리.
+        /// </summary>
+        void FlowerHead(Vector3 head, Vector3 nrm, float r, int kind, Color pc, Color mid, float rot, float cupMul, Vector4 rv, float h)
+        {
+            int petals = kind == 0 ? 4 : kind == 1 ? 10 : kind == 2 ? 5 : 9;
+            float w = kind == 0 ? 0.62f : kind == 1 ? 0.15f : kind == 2 ? 0.42f : 0.10f;   // 꽃잎 반폭(반지름 비)
+            float cup = (kind == 0 ? 0.28f : kind == 1 ? 0.04f : kind == 2 ? 0.42f : 0.85f) * cupMul;
+            float cen = kind == 1 ? 0.30f : kind == 3 ? 0.42f : 0.20f;
+            var u = Vector3.Cross(nrm, Vector3.right).normalized; var v = Vector3.Cross(nrm, u);
+            var uv1 = new Vector4(-1f, h, 0f, 0f);
+            Color32 baseC = Color.Lerp(pc, mid, kind == 0 ? 0.70f : 0.30f).linear;
+            Color32 bodyC = pc.linear;
+            Color32 tipC = Color.Lerp(pc, Color.white, kind == 1 ? 0.10f : 0.06f).linear;
+            for (int q = 0; q < petals; q++)
+            {
+                float ang = rot + q * 6.2832f / petals;
+                var d = u * Mathf.Cos(ang) + v * Mathf.Sin(ang);
+                var pp = Vector3.Cross(nrm, d);
+                float pr = r * (kind == 3 ? 1f : 0.90f + 0.20f * Mathf.Abs(Mathf.Sin(ang * 3.7f + rot)));
+                float ww = pr * w;
+                var p0 = head + d * pr * 0.10f;
+                var p1 = head + d * pr * 0.52f + pp * ww + nrm * pr * cup * 0.45f;
+                var p2 = head + d * pr * 0.90f + pp * ww * 0.60f + nrm * pr * cup;
+                var p3 = head + d * pr + nrm * pr * cup * 1.05f;
+                var p4 = head + d * pr * 0.90f - pp * ww * 0.60f + nrm * pr * cup;
+                var p5 = head + d * pr * 0.52f - pp * ww + nrm * pr * cup * 0.45f;
+                var pn = (nrm - d * cup * 0.6f).normalized;   // 컵 안쪽을 보는 면이라 가운데 쪽으로 기운다
+                int vi = gb.Verts.Count;
+                gb.Verts.Add(p0); gb.Verts.Add(p1); gb.Verts.Add(p2); gb.Verts.Add(p3); gb.Verts.Add(p4); gb.Verts.Add(p5);
+                gb.Colors.Add(baseC); gb.Colors.Add(bodyC); gb.Colors.Add(tipC); gb.Colors.Add(tipC); gb.Colors.Add(tipC); gb.Colors.Add(bodyC);
+                for (int k = 0; k < 6; k++) { gb.Normals.Add(pn); gb.Uv0.Add(rv); gb.Uv1.Add(uv1); }
+                for (int k = 1; k < 5; k++) FlowerTri(vi, vi + k, vi + k + 1, nrm);
+            }
+            // 꽃술 원반(데이지·미나리아재비는 노랗게, 양귀비는 검게, 엉겅퀴는 짙은 보라 솔)
+            float cr = r * cen;
+            int ci = gb.Verts.Count;
+            Color32 mc = mid.linear, mrim = Color.Lerp(mid, pc, 0.25f).linear;
+            gb.Verts.Add(head + nrm * (r * 0.10f + r * cup * (kind == 3 ? 0.9f : 0.25f))); gb.Normals.Add(nrm); gb.Colors.Add(mc); gb.Uv0.Add(rv); gb.Uv1.Add(uv1);
+            for (int q = 0; q < 6; q++)
+            {
+                float ang = rot * 1.3f + q * 1.0472f;
+                gb.Verts.Add(head + (u * Mathf.Cos(ang) + v * Mathf.Sin(ang)) * cr + nrm * r * (0.03f + cup * (kind == 3 ? 0.7f : 0.15f)));
+                gb.Normals.Add(nrm); gb.Colors.Add(mrim); gb.Uv0.Add(rv); gb.Uv1.Add(uv1);
+            }
+            for (int q = 0; q < 6; q++) FlowerTri(ci, ci + 1 + q, ci + 1 + (q + 1) % 6, nrm);
+        }
+
+        void FlowerTri(int a, int b, int c, Vector3 n)
+        {
+            if (Vector3.Dot(Vector3.Cross(gb.Verts[b] - gb.Verts[a], gb.Verts[c] - gb.Verts[a]), n) >= 0f) { gb.Tris.Add(a); gb.Tris.Add(b); gb.Tris.Add(c); }
+            else { gb.Tris.Add(a); gb.Tris.Add(c); gb.Tris.Add(b); }
         }
 
         static readonly Vector3 ToCam = new Vector3(0f, 0.9f, -0.44f);   // 고정 사선 카메라 쪽
