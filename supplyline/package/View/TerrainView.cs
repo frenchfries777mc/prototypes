@@ -527,7 +527,7 @@ namespace Supplyline.View
 
         // 밭으로 써도 되는 풀밭인지(0..1): 꼭짓점 둘레 8x8 칸 가운데 맨 풀밭(다니던 자국·구덩이·참호·불 없는)의 비율로 정한다.
         // 넓게 세어 부드럽게 바뀌므로 밭 가장자리가 칸 계단 모양이 아니라 둥글게 잦아든다. 눈 덮인 철에는 고랑만 희미하게 비친다.
-        float FieldGate(int vx, int vy)
+        float FieldGate(int vx, int vy, bool raw = false)
         {
             int ok = 0, n = 0;
             for (int dy = -4; dy <= 3; dy++)
@@ -542,7 +542,7 @@ namespace Supplyline.View
             }
             float f = Mathf.Clamp01((ok / (float)n - 0.72f) / 0.22f);
             f = f * f * (3f - 2f * f);
-            return Snow ? f * 0.3f : f;
+            return Snow && !raw ? f * 0.3f : f;   // raw: 울타리·산울타리는 눈 속에도 그대로 선다
         }
 
         /// <summary>
@@ -585,7 +585,7 @@ namespace Supplyline.View
         // 밭 둘레: 산울타리(덤불이 줄지어 이어지고 가끔 큰 나무), 기둥과 가로대 둘인 목장 울타리, 묵정밭엔 둥근 건초더미
         void FieldEdgeProps(int gx, int gy)
         {
-            if (FieldGate(gx + 1, gy + 1) < 0.5f) return;
+            if (FieldGate(gx + 1, gy + 1, true) < 0.5f) return;
             float s = SimTerrain.Cell;
             float cxw = (gx + 0.5f) * s, czw = (gy + 0.5f) * s;
             int seed = gx * 131 + gy * 71;
@@ -634,7 +634,11 @@ namespace Supplyline.View
                     }
                     // 기둥 밑 웃자란 풀
                     var gp = a + outN * 0.1f;
-                    mb.Blob(gp + Vector3.up * 0.12f, new Vector3(0.28f, 0.18f, 0.28f), 6, 3, new Color(0.40f, 0.50f, 0.20f), new Color(0.20f, 0.26f, 0.10f), seed, 0.35f);
+                    Color gTop = new Color(0.40f, 0.50f, 0.20f), gBot = new Color(0.20f, 0.26f, 0.10f);
+                    if (Snow) { gTop = Color.Lerp(gTop, SnowCol, 0.80f); gBot = Color.Lerp(new Color(0.42f, 0.38f, 0.30f), SnowCol, 0.35f); }   // 겨울: 마른 풀이 눈에 묻힌다
+                    mb.Blob(gp + Vector3.up * 0.12f, new Vector3(0.28f, 0.18f, 0.28f), 6, 3, gTop, gBot, seed, 0.35f);
+                    // 겨울: 기둥 머리에 눈이 소복이 얹힌다
+                    if (Snow) mb.Blob(a + Vector3.up * 1.22f + outN * lean, new Vector3(0.12f, 0.06f, 0.12f), 6, 3, SnowCol, Color.Lerp(SnowCol, new Color(0.62f, 0.66f, 0.74f), 0.4f), seed + 5, 0.25f);
                 }
             }
             // 묵정밭 한가운데 둥근 건초더미(가끔 두셋이 모여 있다)
@@ -3102,7 +3106,7 @@ namespace Supplyline.View
                     case Mat.Grass:
                         if (t.Trench[i] == 0 && t.Crater[i] == 0 && t.Fire[i] == 0) FieldEdgeProps(gx, gy);
                         // 밭 한가운데엔 덤불·나무를 두지 않는다(농부가 베어 냈다)
-                        if ((r1 > 0.986f || r1 < 0.004f) && FieldGate(gx + 1, gy + 1) > 0.5f && FieldAt((gx + 0.5f) * s, (gy + 0.5f) * s, out float ife, out _) != 0 && ife > 2.5f) break;
+                        if ((r1 > 0.986f || r1 < 0.004f) && FieldGate(gx + 1, gy + 1, true) > 0.5f && FieldAt((gx + 0.5f) * s, (gy + 0.5f) * s, out float ife, out _) != 0 && ife > 2.5f) break;
                         if (r1 > 0.986f) Bush(new Vector3(bx + r2 * s, g, bz + r3 * s), 0.7f + r2 * 0.6f, gx, gy);
                         else if (r1 < 0.004f) Tree(new Vector3(bx + r2 * s, g - 0.1f, bz + r3 * s), r2, r3, r1 * 200f, gx, gy);
                         break;

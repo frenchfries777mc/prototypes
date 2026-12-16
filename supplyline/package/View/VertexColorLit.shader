@@ -708,6 +708,37 @@ Shader "Supplyline/VertexColorLit"
                         albedo = lerp(albedo, packed, slush * 0.75 * _SlSnow);
                         albedo = lerp(albedo, SlSnowCol(uv), cover * _SlSnow);
                         m *= 1.0 - cover * _SlSnow;
+                        // 눈 덮인 밭: 갈아엎은 이랑 마루와 작물 줄은 검은 흙이 드러나고, 밀 그루터기·묵은 풀포기는 눈 위로 삐죽 솟는다
+                        float fwS = smoothstep(0.3, 0.7, saturate(i.layer.z / 0.3 - 1.0) + (SlNoise(uv * 0.3) - 0.5) * 0.5);
+                        float2 sfd;
+                        float4 sf = SlFieldAt(uv, sfd);
+                        float fk = fwS * smoothstep(1.5, 2.0, sf.y) * step(0.5, sf.x) * cover * _SlSnow;
+                        if (fk > 0.001)
+                        {
+                            float brk = 0.55 + 0.45 * smoothstep(0.30, 0.65, SlNoise(uv * 0.8 + sf.w * 17.0));   // 바람에 눈이 덜 쌓인 곳
+                            float peek, avgP; float3 peekC;
+                            if (sf.x > 3.5)
+                            {
+                                peek = 1.0 - smoothstep(0.08, 0.22, abs(frac(sf.z / 0.9) - 0.5) * 0.9); avgP = 0.30;
+                                peekC = i.bare.rgb * 0.50 + float3(0.05, 0.05, 0.02);
+                            }
+                            else if (sf.x > 1.5 && sf.x < 2.5)
+                            {
+                                float ph = sf.z / 0.75 * 6.2832;
+                                peek = smoothstep(0.30, 0.95, sin(ph)); avgP = 0.30;
+                                peekC = i.bare.rgb * float3(0.92, 0.84, 0.78) * 0.58;
+                                n = normalize(n + float3(sfd.x, 0, sfd.y) * cos(ph) * 0.30 * fk);
+                            }
+                            else
+                            {
+                                peek = SlPebbles(uv * 7.0 + sf.w * 9.0) * 0.85; avgP = 0.18;
+                                peekC = sf.x < 1.5 ? float3(0.40, 0.34, 0.17) : float3(0.30, 0.28, 0.14);
+                            }
+                            float ffine = 1.0 - smoothstep(0.25, 0.70, fwidth(uv.x) * 3.0);
+                            peek = lerp(avgP, peek, ffine) * brk * fk;
+                            albedo = lerp(albedo, peekC, peek * 0.85);
+                            m = max(m, peek * 0.6);
+                        }
                     }
                     // 비에 젖은 땅: 흙은 짙게, 풀은 조금 짙고 촉촉하게
                     albedo *= 1.0 - _SlRain * lerp(0.10, 0.30, m);
