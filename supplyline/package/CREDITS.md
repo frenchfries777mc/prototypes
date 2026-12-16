@@ -7,6 +7,10 @@ FFTT 화면에 들어간 남의 에셋을 모두 적는다. 유료 에셋은 없
 | Microsoft Rocketbox Avatar Library: Military_Male_01, 03, 04 (모델, 노멀맵) | `View/Resources/FFTTArt/Soldiers` | Microsoft | MIT (전문은 아래) | github.com/microsoft/Microsoft-Rocketbox (커밋 0943055) |
 | 위 모델의 색 텍스처 | 같은 곳 | Microsoft 원본을 FFTT 가 고침 | MIT | 위와 같음. 1024 px 로 줄이고, 디지털 위장무늬를 진영색 모직 군복(파랑/주황)으로 바꾸고, 철모·장구류는 무채색으로 바꿈 |
 | Universal Animation Library (Standard, 무료판) 동작 45가지 | `View/Resources/FFTTArt/Anim/UAL1_Standard.fbx` | Quaternius | CC0 1.0 | 원 배포처 quaternius.com / quaternius.itch.io. 이 클라우드 작업 환경에서는 그 사이트가 막혀 있어, CC0 원본을 그대로 올려 둔 github.com/IAFahim/quaternius.universalAnimationLibrary.standard (커밋 8456155) 에서 받음 |
+| Poly Haven 텍스처: brown_mud_02(흙), brown_mud_03(진창), burned_ground_01(탄 땅) | `View/Resources/FFTTArt/Ground` | Poly Haven (polyhaven.com) | CC0 1.0 | polyhaven.com 이 이 작업 환경에서 막혀 있어, Poly Haven 파일을 그대로 옮겨 둔 github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain (커밋 66e5a39) 에서 받음. 그 저장소 목록의 SHA-256 과 맞춰 봄 |
+| Poly Haven 텍스처: excavated_soil_wall(참호·물가 흙벽) | 같은 곳 | Poly Haven | CC0 1.0 | github.com/zuujis-cc0/polyhaven-textures-ground-and-terrain-2 (커밋 55bd14a) |
+| ambientCG 텍스처: Grass004(풀밭) | 같은 곳 | ambientCG (ambientcg.com) | CC0 1.0 | 같은 이유로 github.com/zuujis-cc0/ambientcg-materials-grass (커밋 17bf05d) 에서 받음 |
+| 위 바닥 텍스처 손질 | 같은 곳 | FFTT | CC0 원본을 고침 | 1024 px, 색에 AO 를 반쯤 구워 넣음, 법선은 OpenGL(Unity) 방식 그대로. 게임에서는 평균색을 지형 색에 맞춰 칠한다 |
 
 쓰는 동작: Idle_Loop, Walk_Loop, Jog_Fwd_Loop, Sprint_Loop, Pistol_Aim_Neutral, Pistol_Shoot, Swim_Fwd_Loop(엎드려 기기로 씀), Death01(쓰러짐).
 

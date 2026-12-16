@@ -76,6 +76,8 @@ cd sim/tests && dotnet test
 처음 열 때 Unity 가 모델과 동작을 사람(Humanoid) 뼈대로 가져오느라 잠깐 걸린다(`package/Editor/ArtImport.cs` 가 설정한다).
 Play 를 누르면 콘솔에 `[FFTT art] soldiers: on (...)` 이 떠야 한다. 다른 말이 뜨면 모델 대신 예전처럼 코드로 그린 몸이 나온다.
 카메라 가까운 병사 140명까지만 모델로 그리고, 나머지는 코드 몸으로 그린다.
+바닥(풀밭, 흙, 진창, 탄 땅, 참호·물가 흙벽)은 진짜 사진 재질(Poly Haven, ambientCG, CC0)로 그린다.
+색은 예전 지형 색에 맞춰 칠하고 결과 요철만 사진에서 온다. 콘솔에 `[FFTT art] ground: on (...)` 이 떠야 한다.
 
 ## 화면 모양
 

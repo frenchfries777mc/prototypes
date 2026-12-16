@@ -201,6 +201,38 @@ Shader "Supplyline/VertexColorLit"
             return c;
         }
 
+        // 진짜 사진 재질(PBR, CC0): GroundArt.cs 가 불러와 전역으로 넘긴다. _SlPbr = 0 이면 예전 절차적 무늬만 쓴다.
+        // 재질의 색은 평균색(_SlMean*)으로 나눠 꼭짓점 색(풀빛·흙빛)을 곱한다. 그래서 철·지역마다 정한 색은 그대로이고 결만 사진이 된다.
+        float _SlPbr;
+        float4 _SlMeanGrass, _SlMeanSoil, _SlMeanMud, _SlMeanBurn, _SlMeanBank;
+        TEXTURE2D(_SlGrassAlb); TEXTURE2D(_SlGrassNrm);
+        TEXTURE2D(_SlSoilAlb);  TEXTURE2D(_SlSoilNrm);
+        TEXTURE2D(_SlMudAlb);   TEXTURE2D(_SlMudNrm);
+        TEXTURE2D(_SlBurnAlb);
+        TEXTURE2D(_SlBankAlb);  TEXTURE2D(_SlBankNrm);
+        SAMPLER(sampler_SlGrassAlb);   // 모든 바닥 사진이 풀 사진의 표본기(반복·삼선형·비등방 4)를 함께 쓴다
+
+        // 같은 사진을 두 크기·두 방향으로 깔고 잡음으로 섞어 바둑판처럼 되풀이되는 티가 안 나게 한다.
+        // alb = 색, nxy = 법선의 (월드 x, 월드 z) 기울기.
+        void SlPbrSample(TEXTURE2D_PARAM(ta, sa), TEXTURE2D_PARAM(tn, sn), float2 p, float size, out float3 alb, out float2 nxy)
+        {
+            const float2x2 R = float2x2(0.799, -0.602, 0.602, 0.799);
+            float2 u1 = p / size;
+            float2 u2 = mul(R, p) / (size * 2.63) + float2(0.37, 0.71);
+            float w = smoothstep(0.28, 0.72, SlNoiseR(p / (size * 3.7) + 1.9));
+            float3 a1 = SAMPLE_TEXTURE2D(ta, sa, u1).rgb, a2 = SAMPLE_TEXTURE2D(ta, sa, u2).rgb;
+            alb = lerp(a1, a2, w);
+            float2 n1 = UnpackNormal(SAMPLE_TEXTURE2D(tn, sn, u1)).xy;
+            float2 n2 = UnpackNormal(SAMPLE_TEXTURE2D(tn, sn, u2)).xy;
+            n2 = mul(n2, R);   // 돌려 깐 겹의 기울기를 월드 방향으로 되돌린다
+            nxy = lerp(n1, n2, w);
+        }
+        // 사진 색을 지형 색에 맞춘다: 평균이 꼭짓점 색이 되도록 채널마다 곱한다
+        float3 SlPbrTint(float3 alb, float3 mean, float3 target)
+        {
+            return alb * clamp(target / max(mean, 1e-3), 0.15, 6.0);
+        }
+
         // 가파른 물가 비탈: 가로로 쌓인 흙켜(짙은 진흙 층과 밝은 모래 층), 박힌 자갈, 위에서 늘어진 풀.
         // 비탈이 보는 쪽에 따라 (x, y) 와 (z, y) 무늬를 섞는다(늘어진 무늬가 생기지 않게).
         float3 SlBankPat(float2 q, float3 bare, float3 veg)
@@ -223,6 +255,14 @@ Shader "Supplyline/VertexColorLit"
             float wx = n.z * n.z, wz = n.x * n.x;
             float3 a = SlBankPat(wp.xy, bare, veg), b = SlBankPat(wp.zy + 17.0, bare, veg);
             float3 c = (a * wx + b * wz) / max(wx + wz, 1e-3);
+            if (_SlPbr > 0.001)
+            {
+                // 사진 재질: 파낸 흙벽(세로로 긁힌 결)을 두 방향에서 비춰 섞는다
+                float3 pa = SAMPLE_TEXTURE2D(_SlBankAlb, sampler_SlGrassAlb, wp.xy / 2.6).rgb;
+                float3 pb = SAMPLE_TEXTURE2D(_SlBankAlb, sampler_SlGrassAlb, (wp.zy + 17.0) / 2.6).rgb;
+                float3 pc = SlPbrTint((pa * wx + pb * wz) / max(wx + wz, 1e-3), _SlMeanBank.rgb, bare * 0.85);
+                c = lerp(c, pc, _SlPbr * 0.85);
+            }
             // 물가 띠: 물 높이(1.5 m) 바로 위는 물이 스며 짙고 차가운 진흙
             float wetK = 1.0 - smoothstep(1.5, 1.95 + SlNoise(wp.xz * 0.6) * 0.35, wp.y);
             return lerp(c, c * float3(0.58, 0.56, 0.54), wetK * 0.65);
@@ -593,6 +633,18 @@ Shader "Supplyline/VertexColorLit"
             // 꽃송이는 작게(지름 10~15cm): 멀리서는 점이 뭉개지기 전에 옅어진다
             float fl = SlPebbles(uv * 4.5 + 31.0) * step(0.80, SlNoiseR(uv * 0.12 + 9.0)) * (1.0 - smoothstep(0.3, 0.8, fwidth(uv.x) * 4.5));
             grass = lerp(grass, lerp(float3(0.95, 0.80, 0.20), float3(0.92, 0.92, 0.88), step(0.5, SlNoise(uv * 0.9 + 31.0))), fl * 0.8);
+            float2 gN = 0, sN = 0;
+            if (_SlPbr > 0.001)
+            {
+                // 사진 재질 풀밭: 결은 사진, 색과 큰 얼룩(마른 풀·누런 들판)은 예전 그대로
+                float3 ga;
+                SlPbrSample(TEXTURE2D_ARGS(_SlGrassAlb, sampler_SlGrassAlb), TEXTURE2D_ARGS(_SlGrassNrm, sampler_SlGrassAlb), uv, 2.2, ga, gN);
+                float3 gp = SlPbrTint(ga, _SlMeanGrass.rgb, veg) * (0.86 + 0.26 * g1);
+                gp = lerp(gp, gp * float3(1.20, 1.02, 0.60), dry * 0.65);
+                gp *= lerp(float3(0.84, 0.94, 0.92), float3(1.10, 1.03, 0.84), big);
+                gp *= 1.0 - 0.18 * clump;
+                grass = lerp(grass, gp, _SlPbr * (1.0 - fl * 0.8));   // 들꽃 점은 남긴다
+            }
             grass = SlField(uv, grass, veg, bare, wet, fw, n);
 
             float s1 = SlNoiseR(uv * 0.3), s2 = SlNoise(uv * 2.2), s3 = SlNoise(uv * 7.5);
@@ -613,6 +665,21 @@ Shader "Supplyline/VertexColorLit"
             soil = lerp(soil, soil * 1.16, cp * 0.40 * cF * cm);
             soil *= 1.0 - 0.40 * saturate(cs2 - cp) * cF * cm;
             soil *= 1.0 - 0.35 * wet;
+            if (_SlPbr > 0.001)
+            {
+                // 사진 재질 흙: 밟혀 다져진 흙, 젖으면 발자국 팬 진창으로 넘어간다
+                float3 sa, ma;
+                float2 mN;
+                SlPbrSample(TEXTURE2D_ARGS(_SlSoilAlb, sampler_SlGrassAlb), TEXTURE2D_ARGS(_SlSoilNrm, sampler_SlGrassAlb), uv, 3.0, sa, sN);
+                SlPbrSample(TEXTURE2D_ARGS(_SlMudAlb, sampler_SlGrassAlb), TEXTURE2D_ARGS(_SlMudNrm, sampler_SlGrassAlb), uv + 31.7, 2.6, ma, mN);
+                float3 sp = SlPbrTint(sa, _SlMeanSoil.rgb, bare);
+                float3 mp = SlPbrTint(ma, _SlMeanMud.rgb, bare * 0.78);
+                float wk = smoothstep(0.25, 0.85, wet + (SlNoise(uv * 0.4) - 0.5) * 0.3);
+                sp = lerp(sp, mp, wk);
+                sN = lerp(sN, mN, wk);
+                sp *= (0.88 + 0.24 * s1) * (1.0 - 0.22 * wet);
+                soil = lerp(soil, sp, _SlPbr);
+            }
             // 풀포기 밑동 그늘: 풀 바로 바깥 흙에 얕은 그늘이 져 풀밭이 흙 위로 도톰하게 솟아 보인다
             float gsh = m * (1.0 - smoothstep(0.57, 0.68, mv)) * bandW;
             soil *= 1.0 - 0.20 * gsh;
@@ -624,6 +691,11 @@ Shader "Supplyline/VertexColorLit"
             soil = lerp(soil, soil * float3(0.80, 0.77, 0.72), vs * 0.55);
             // 풀포기 둘레: 포기 밑동 그늘이 흙에 살짝 지고, 포기 끝은 볕에 바래 밝다
             grass *= 1.0 + 0.12 * tEdge * (1.0 - m);
+            if (_SlPbr > 0.001)
+            {
+                float2 pn = lerp(gN, sN, m) * _SlPbr;
+                n = normalize(n + float3(pn.x, 0.0, pn.y) * 0.9);
+            }
             return lerp(grass, soil, m) * (1.0 - 0.12 * tEdge * m);
         }
 
@@ -798,6 +870,7 @@ Shader "Supplyline/VertexColorLit"
                     float e = 0.12;
                     float h0 = SlBumpH(uv, m), hx = SlBumpH(uv + float2(e, 0), m), hz = SlBumpH(uv + float2(0, e), m);
                     float k = lerp(0.9, 1.25, m) * (1.0 - water) * flatK * (i.layer.z < -0.5 ? 0.0 : 1.0);
+                    k *= 1.0 - 0.75 * _SlPbr;   // 사진 재질이 있으면 그 법선이 요철을 맡는다
                     k *= 1.0 - 0.75 * saturate(i.road.y) * m;   // 다져진 길은 흙덩이 요철이 거의 없다
                     n = normalize(n + float3(-(hx - h0) / e, 0, -(hz - h0) / e) * k * 0.12);
                     // 포탄이 떨어진 자리는 다져진 길이 부서져 없어진다: 구덩이 안은 길 무늬 대신 뒤집힌 흙
@@ -888,7 +961,9 @@ Shader "Supplyline/VertexColorLit"
                         ao *= 1.0 - 0.30 * bowl;
                         pk = max(pk, smoothstep(0.60, 0.80, cd + cn));
                     }
-                    albedo = lerp(albedo, float3(0.05, 0.045, 0.04), smoothstep(0.05, 0.5, burn) * 0.85);   // 숯
+                    float3 charC = float3(0.05, 0.045, 0.04);
+                    if (_SlPbr > 0.001) charC = lerp(charC, SAMPLE_TEXTURE2D(_SlBurnAlb, sampler_SlGrassAlb, uv / 2.8).rgb * 0.55, _SlPbr);   // 사진 재질: 타고 남은 풀과 재
+                    albedo = lerp(albedo, charC, smoothstep(0.05, 0.5, burn) * 0.85);   // 숯
                     pk *= 1.0 - saturate(burn * 4.0);
                     // 젖은 땅(진흙, 깊은 구덩이 바닥)의 물웅덩이
                     float pudN = SlNoise(uv * 0.35) * 0.6 + SlNoise(uv * 1.3) * 0.4 + (SlNoise(uv * 5.0 + 3.0) - 0.5) * 0.05;   // 물가가 매끈한 곡선이 아니라 들쭉날쭉하게

@@ -13,7 +13,7 @@ namespace Supplyline.EditorTools
         static bool IsAnim(string path) { return path.Replace('\\', '/').Contains("/FFTTArt/Anim/"); }
 
         // 설정을 바꾸면 이 숫자를 올려 다시 가져오게 한다
-        public override uint GetVersion() { return 3; }
+        public override uint GetVersion() { return 4; }
 
         void OnPreprocessModel()
         {
@@ -57,6 +57,13 @@ namespace Supplyline.EditorTools
             var ti = (TextureImporter)assetImporter;
             ti.maxTextureSize = 1024;
             ti.mipmapEnabled = true;
+            if (assetPath.Replace('\\', '/').Contains("/FFTTArt/Ground/"))
+            {
+                // 바닥 사진: 비스듬히 내려다보는 카메라라 비등방 거르기로 멀리까지 또렷하게, 이음매 없이 반복
+                ti.anisoLevel = 4;
+                ti.wrapMode = TextureWrapMode.Repeat;
+                ti.filterMode = FilterMode.Trilinear;
+            }
             if (assetPath.Contains("_normal"))
             {
                 ti.textureType = TextureImporterType.NormalMap;

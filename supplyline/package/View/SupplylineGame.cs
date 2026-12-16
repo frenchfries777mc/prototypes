@@ -50,6 +50,7 @@ namespace Supplyline.View
         void Start()
         {
             Application.targetFrameRate = 120;
+            GroundArt.Load();   // 바닥 사진 재질(없으면 예전 무늬)
             lit = new Material(Shader.Find("Supplyline/VertexColorLit"));
             units = new Material(Shader.Find("Supplyline/VertexColorLit"));
             units.SetFloat("_Detail", 0f);   // 병사·차량에는 지면 잔무늬를 입히지 않는다
