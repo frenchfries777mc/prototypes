@@ -1188,7 +1188,7 @@ namespace Supplyline.View
         }
 
         const int FlagNx = 14, FlagNy = 8;
-        readonly Vector3[,] flagP = new Vector3[FlagNx + 1, FlagNy + 1]; readonly float[,] flagS = new float[FlagNx + 1, FlagNy + 1];
+        readonly Vector3[,] flagP = new Vector3[FlagNx + 1, FlagNy + 1], flagN = new Vector3[FlagNx + 1, FlagNy + 1]; readonly float[,] flagS = new float[FlagNx + 1, FlagNy + 1];
 
         /// <summary>
         /// 바람에 펄럭이는 천 깃발(앞뒤 두 면). top 은 깃대 쪽 위 모서리.
@@ -1199,6 +1199,7 @@ namespace Supplyline.View
         void Flag(Vector3 top, float w, float h, Color32 col, float time, int seed, float tatter = 0f, bool emblem = true)
         {
             const int nx = FlagNx, ny = FlagNy;
+            int fv = mb.Verts.Count;
             var right = Vector3.right; var fw = Vector3.forward; var up = Vector3.up;
             var P = flagP; var S = flagS;
             float sd = seed * 1.37f;
@@ -1218,9 +1219,20 @@ namespace Supplyline.View
                     float droop = u * u * 0.22f * h * (0.6f + 0.4f * Mathf.Sin(time * 0.7f + sd));
                     P[x, y] = top + right * (X - pull) - up * (v * h + droop * (0.4f + 0.6f * v)) + fw * wave;
                     // 접힘 그늘: 물결의 기울기가 볼록한 쪽은 밝게, 골은 어둡게
-                    S[x, y] = 0.90f + 0.20f * Mathf.Cos(t1) * Mathf.Min(1f, u * 3f) + 0.05f * Mathf.Cos(t2);
+                    S[x, y] = 0.95f + 0.30f * Mathf.Cos(t1) * Mathf.Min(1f, u * 3f) + 0.08f * Mathf.Cos(t2);
                 }
             }
+            // 꼭짓점마다 둘레 점으로 천의 실제 휜 방향(앞면 법선)을 구한다: 접힌 골과 마루가 해를 다르게 받아 천이 부드럽게 굽어 보인다
+            var N = flagN;
+            for (int x = 0; x <= nx; x++)
+                for (int y = 0; y <= ny; y++)
+                {
+                    Vector3 du = P[Mathf.Min(x + 1, nx), y] - P[Mathf.Max(x - 1, 0), y];
+                    Vector3 dv = P[x, Mathf.Min(y + 1, ny)] - P[x, Mathf.Max(y - 1, 0)];
+                    Vector3 nn = Vector3.Cross(dv, du);
+                    if (nn.z > 0) nn = -nn;
+                    N[x, y] = nn.sqrMagnitude > 1e-8f ? nn.normalized : Vector3.back;
+                }
             Color32 hoist = Mul(col, 0.70f), band = Color32.Lerp(col, new Color32(240, 236, 220, 255), 0.72f), seam = Mul(col, 0.78f);
             for (int x = 0; x < nx; x++)
             {
@@ -1238,17 +1250,18 @@ namespace Supplyline.View
                     else if (emblem && (y == 2 || y == 5) && x >= 2) c = seam;  // 띠 테두리
                     else if (y == ny - 1 || y == 0) c = seam;               // 위아래 단 바느질
                     Vector3 a = P[x, y], b = P[x + 1, y], cc = P[x, y + 1], d = P[x + 1, y + 1];
-                    Vector3 nf = Vector3.Cross(cc - a, b - a).normalized;   // 앞면(-z 쪽, 카메라 쪽) 법선
-                    if (nf.z > 0) nf = -nf;
-                    // 천은 얇아 빛이 비친다: 양면 모두 법선을 위로 기울여 해를 받게 한다
-                    Vector3 fa = (nf * 0.45f + up).normalized, ba = (-nf * 0.45f + up).normalized;
+                    // 천은 얇아 빛이 비친다: 법선을 위로 조금만 기울여(예전 0.45 대 1 → 이제 1 대 1.6, 꼭짓점마다 따로) 접힌 결이 살아 있게 한다
+                    Vector3 fa = (N[x, y] + up * 1.6f).normalized, fb = (N[x + 1, y] + up * 1.6f).normalized, fc = (N[x, y + 1] + up * 1.6f).normalized, fd = (N[x + 1, y + 1] + up * 1.6f).normalized;
+                    Vector3 ba = (-N[x, y] + up * 1.6f).normalized, bb = (-N[x + 1, y] + up * 1.6f).normalized, bc = (-N[x, y + 1] + up * 1.6f).normalized, bd = (-N[x + 1, y + 1] + up * 1.6f).normalized;
                     Color32 ka = Mul(c, S[x, y]), kb = Mul(c, S[x + 1, y]), kc = Mul(c, S[x, y + 1]), kd = Mul(c, S[x + 1, y + 1]);
-                    mb.Tri(a, b, cc, fa, fa, fa, ka, kb, kc);
-                    mb.Tri(b, d, cc, fa, fa, fa, kb, kd, kc);
-                    mb.Tri(a, cc, b, ba, ba, ba, ka, kc, kb);
-                    mb.Tri(b, cc, d, ba, ba, ba, kb, kc, kd);
+                    mb.Tri(a, b, cc, fa, fb, fc, ka, kb, kc);
+                    mb.Tri(b, d, cc, fb, fd, fc, kb, kd, kc);
+                    mb.Tri(a, cc, b, ba, bc, bb, ka, kc, kb);
+                    mb.Tri(b, cc, d, bb, bc, bd, kb, kc, kd);
                 }
             }
+            // 천막 천처럼 굵은 올·바랜 얼룩·빗물 자국이 비친다(땅은 한참 아래라 흙 튐은 없다)
+            TagCloth(fv, top.y - 30f, 1f);
         }
 
         static readonly Color32 Concrete = Lin(0.50f, 0.49f, 0.46f), ConcreteTop = Lin(0.58f, 0.57f, 0.53f), PoleSteel = Lin(0.34f, 0.35f, 0.37f), FinialBrass = Lin(0.80f, 0.64f, 0.28f), Rope = Lin(0.62f, 0.56f, 0.42f);

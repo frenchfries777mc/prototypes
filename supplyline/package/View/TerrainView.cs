@@ -1296,7 +1296,7 @@ namespace Supplyline.View
             float s = SimTerrain.Cell, W = t.W * s, H = t.H * s;
             const float Spacing = 28f, Off = 5.6f;
             Color pole = new Color(0.30f, 0.23f, 0.16f), poleTop = new Color(0.42f, 0.35f, 0.27f);
-            Color32 porcelain = new Color(0.86f, 0.86f, 0.82f).linear, wire = new Color(0.10f, 0.10f, 0.10f).linear, arm = new Color(0.36f, 0.28f, 0.20f).linear;
+            Color32 porcelain = new Color(0.86f, 0.86f, 0.82f).linear, wire = new Color(0.17f, 0.16f, 0.15f).linear, arm = new Color(0.36f, 0.28f, 0.20f).linear;
             for (int half = 0; half < 2; half++)
             {
                 float acc = 0f;
@@ -1375,7 +1375,7 @@ namespace Supplyline.View
                                     {
                                         float f = u / (float)seg;
                                         var pt = Vector3.Lerp(w0, w1, f) - Vector3.up * (4f * f * (1f - f) * 0.9f);
-                                        mb.Tube(last, pt, 0.025f, 0.025f, 3, wire, wire, false);
+                                        mb.Tube(last, pt, 0.016f, 0.016f, 3, wire, wire, false);
                                         last = pt;
                                     }
                                 }
