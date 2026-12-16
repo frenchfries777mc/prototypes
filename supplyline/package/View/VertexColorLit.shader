@@ -1038,11 +1038,20 @@ Shader "Supplyline/VertexColorLit"
                 // 눈: 지붕과 나뭇잎·맨가지 윗면에도 쌓인다
                 if (_SlSnow > 0.001 && ground < 0.5 && i.layer.x < -1.5)   // 지붕·벽, 나뭇잎, 잎 진 가지(위를 보는 면)
                 {
-                    float top = smoothstep(0.30, 0.65, n.y) * smoothstep(0.18, 0.40, SlNoise(i.positionWS.xz * 1.6 + i.positionWS.y * 2.0) * 0.7 + SlNoise(i.positionWS.xz * 5.0) * 0.3);
+                    float3 sw = i.positionWS;
+                    bool earthS = i.layer.x < -7.5 && i.layer.x > -8.5;   // 흙 둔덕
+                    bool clothS = i.layer.x < -4.5 && i.layer.x > -5.5;   // 모래주머니·천막
+                    // 둥근 흙 둔덕과 자루는 맨 윗면에만 눈이 얹히고 옆구리는 흙빛·삼베빛이 드러난다
+                    float nLo = earthS ? 0.40 : (clothS ? 0.55 : 0.30), nHi = earthS ? 0.75 : (clothS ? 0.90 : 0.65);
+                    float top = smoothstep(nLo, nHi, n.y) * smoothstep(0.18, 0.40, SlNoise(sw.xz * 1.6 + sw.y * 2.0) * 0.7 + SlNoise(sw.xz * 5.0) * 0.3);
                     float snowK = SlIsLeaf(i.layer) ? 0.75 : 0.9;
-                    // 바늘잎: 눈은 가지 위에 덩이로 얹히고 그 사이로 짙은 초록이 드러난다
-                    if (i.layer.w > 0.5) { top *= smoothstep(0.42, 0.62, SlNoise(i.positionWS.xz * 2.6 + i.positionWS.y * 1.4)); snowK = 0.92; }
+                    // 바늘잎: 눈은 가지 위에 덩이로 얹히고 그 사이로 짙은 초록이 드러난다(자루도 UV1.w 를 쓰므로 잎에만)
+                    if (SlIsLeaf(i.layer) && i.layer.w > 0.5) { top *= smoothstep(0.42, 0.62, SlNoise(sw.xz * 2.6 + sw.y * 1.4)); snowK = 0.92; }
+                    // 흙 둔덕: 바람에 쓸린 데와 흙덩이 마루는 맨흙이 드러나고, 밑동은 녹아 질척하다
+                    if (earthS) top *= smoothstep(0.22, 0.48, SlNoise(sw.xz * 3.1 + 4.0) * 0.6 + SlNoise(sw.xz * 9.0) * 0.4 + 0.10) * smoothstep(0.0, 0.12, sw.y - i.layer.y);
                     albedo = lerp(albedo, SlSnowCol(uv) * 0.97, top * _SlSnow * snowK);
+                    // 쌓인 눈은 덩이 사이 골을 메워 매끈하다: 각진 면이 드러나지 않게 법선을 위로 끈다
+                    if (earthS || clothS) n = normalize(lerp(n, float3(0, 1, 0), top * _SlSnow * 0.45));
                 }
 
                 // 물: 얕은 곳은 청록, 깊은 곳은 짙은 파랑, 물가에는 흰 거품. 물가 비탈은 젖은 모래로 남긴다.

@@ -1744,7 +1744,7 @@ namespace Supplyline.View
                 {
                     float h1 = Hash(hs, 41), h2 = Hash(hs, 43);
                     Color sc = Tone(SpoilSoil, 1.05f + 0.25f * h1);
-                    if (Snow) sc = Color.Lerp(sc, SnowCol, 0.55f);
+                    if (Snow) sc = Tone(sc, 0.92f);   // 얼어 짙어진 흙. 눈은 셰이더가 윗면에 얹는다
                     var bp = At(s * 0.5f + (h2 - 0.5f) * 0.3f, top - 0.14f) + outward * (1.05f + 0.20f * h1);
                     var ext = alongX ? new Vector3(s * 0.64f, 0.26f + 0.08f * h2, 0.66f) : new Vector3(0.66f, 0.26f + 0.08f * h2, s * 0.64f);
                     int ev = mb.Verts.Count;
