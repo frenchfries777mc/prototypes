@@ -128,18 +128,44 @@ Shader "Supplyline/VertexColorLit"
 
         // 기와 지붕: 엇갈린 기와 줄, 윗 기와가 드리운 그늘, 기와마다 다른 색, 이끼와 깨진 기와.
         // tu = (처마를 따라 m, 비탈을 따라 m, 씨앗). n 은 기와 굴곡만큼 살짝 기운다.
-        float3 SlRoof(float3 tu, float3 col, inout float3 n)
+        // 기와 지붕: 줄마다 엇갈린 기와, 기와마다 다른 색(가끔 새로 갈아 끼운 밝은 기와·그을린 기와),
+        // 비탈을 따라 흘러내린 빗물 줄, 처마 쪽에 짙은 이끼, 둥근 기와의 그늘.
+        // tu = (처마를 따라 m, 비탈을 따라 m, 씨앗, 처마 길이: 0 이 아니면 가끔 포탄에 뚫린 구멍과 드러난 서까래).
+        float3 SlRoof(float4 tu, float3 col, inout float3 n)
         {
-            float rowF = tu.y * 2.2, row = floor(rowF), fy = frac(rowF);
-            float colF = tu.x * 1.8 + row * 0.5, cid = floor(colF), fx = frac(colF);
+            float rowF = tu.y * 3.3, row = floor(rowF), fy = frac(rowF);
+            float colF = tu.x * 4.2 + row * 0.5, cid = floor(colF), fx = frac(colF);
             float h = SlHash(float2(cid, row) + tu.z * 7.31);
-            float3 c = col * (0.80 + 0.32 * h);
+            float h2 = SlHash(float2(row, cid) * 1.37 + tu.z * 3.1);
+            float3 c = col * (0.78 + 0.34 * h);
+            c = h2 > 0.94 ? col * float3(1.20, 1.08, 0.98) : c;
+            c = h2 < 0.015 ? c * 0.55 : c;
+            float streak = SlNoise(float2(tu.x * 3.0, tu.y * 0.25) + tu.z);
+            c *= 0.88 + 0.18 * streak;
             float moss = smoothstep(0.56, 0.86, SlNoise(tu.xy * 0.45 + tu.z * 3.1) * 0.7 + SlNoise(tu.xy * 2.1) * 0.3);
+            moss = saturate(moss + (1.0 - smoothstep(0.0, 1.3, tu.y)) * 0.45 * smoothstep(0.35, 0.7, SlNoise(tu.xy * 1.7 + 5.0)));
             c = lerp(c, c * float3(0.52, 0.60, 0.40), moss * 0.75);
-            float lip = smoothstep(0.0, 0.25, fy);
-            float edge = smoothstep(0.0, 0.08, fx) * smoothstep(1.0, 0.92, fx);
-            c *= lerp(0.45, 1.0, lip) * lerp(0.78, 1.0, edge) * (0.90 + 0.14 * fy) * (0.86 + 0.14 * sin(fx * 3.14159));
-            c *= h > 0.985 ? 0.22 : 1.0;
+            float lip = smoothstep(0.0, 0.35, fy);
+            float barrel = sin(fx * 3.14159);
+            c *= lerp(0.42, 1.0, lip) * (0.86 + 0.18 * fy) * (0.62 + 0.42 * barrel);
+            c *= h > 0.996 ? 0.22 : 1.0;
+            if (tu.w > 3.0 && SlHash(float2(tu.z * 1.31, 4.7)) > 0.76)
+            {
+                float2 hc = float2(tu.w * (0.2 + 0.6 * SlHash(float2(tu.z, 8.1))), 0.9 + 1.1 * SlHash(float2(tu.z, 2.3)));
+                float2 hr = float2(1.0 + 0.8 * SlHash(float2(tu.z, 5.5)), 0.7 + 0.4 * SlHash(float2(tu.z, 6.6)));
+                float r = length((tu.xy - hc) / hr) + (SlNoise(tu.xy * 2.2 + tu.z) - 0.5) * 0.55 + (SlNoise(tu.xy * 7.0) - 0.5) * 0.25;
+                float3 wood = float3(0.20, 0.14, 0.09);
+                float raf = 1.0 - smoothstep(0.035, 0.06, abs(frac(tu.x / 0.6) - 0.5) * 0.6);
+                float bat = (1.0 - smoothstep(0.02, 0.035, abs(frac(tu.y / 0.33) - 0.5) * 0.33)) * step(0.62, r);
+                float3 inside = float3(0.05, 0.045, 0.04);
+                inside = lerp(inside, wood * 0.75, bat);
+                inside = lerp(inside, wood, raf);
+                float soot = 1.0 - smoothstep(1.0, 2.2, r);
+                float rim = smoothstep(0.90, 1.0, r) * (1.0 - smoothstep(1.0, 1.12, r));
+                c *= 1.0 - 0.55 * soot;
+                c = lerp(c, c * 0.35, rim);
+                c = r < 1.0 ? inside : c;
+            }
             return c;
         }
 
@@ -423,7 +449,7 @@ Shader "Supplyline/VertexColorLit"
                 }
                 else if (i.layer.x < -2.5 && i.layer.x > -3.5)
                 {
-                    albedo = i.layer.y > 0.5 ? SlFlatRoof(i.bare.xyz, i.color.rgb) : SlRoof(i.bare.xyz, i.color.rgb, n);
+                    albedo = i.layer.y > 0.5 ? SlFlatRoof(i.bare.xyz, i.color.rgb) : SlRoof(i.bare, i.color.rgb, n);
                 }
                 else if (i.layer.x < -3.5)
                 {
