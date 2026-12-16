@@ -670,36 +670,208 @@ namespace Supplyline.View
             AmmoCrate(p - f * 1.8f - r * 1.55f, r, f, 0.24f, 0.42f, 3, false);
         }
 
-        readonly Vector3[,] flagP = new Vector3[9, 5]; readonly Vector3[] flagN = new Vector3[9];
+        const int FlagNx = 14, FlagNy = 8;
+        readonly Vector3[,] flagP = new Vector3[FlagNx + 1, FlagNy + 1]; readonly float[,] flagS = new float[FlagNx + 1, FlagNy + 1];
 
-        /// <summary>바람에 펄럭이는 천 깃발(앞뒤 두 면). top 은 깃대 쪽 위 모서리.</summary>
-        void Flag(Vector3 top, float w, float h, Color32 col, float time, int seed)
+        /// <summary>
+        /// 바람에 펄럭이는 천 깃발(앞뒤 두 면). top 은 깃대 쪽 위 모서리.
+        /// 물결이 깃대에서 끝으로 흘러가고, 끝으로 갈수록 크게 접히며 아래로 처진다.
+        /// 깃대 쪽에 짙은 띠, 가운데 밝은 가로띠(문장 띠), 접힌 골은 어둡게.
+        /// tatter 가 크면 끝단이 찢어져 들쭉날쭉하다(중립·부서진 본부).
+        /// </summary>
+        void Flag(Vector3 top, float w, float h, Color32 col, float time, int seed, float tatter = 0f, bool emblem = true)
         {
-            const int nx = 8, ny = 4;
+            const int nx = FlagNx, ny = FlagNy;
             var right = Vector3.right; var fw = Vector3.forward; var up = Vector3.up;
-            var P = flagP; var N = flagN;
+            var P = flagP; var S = flagS;
+            float sd = seed * 1.37f;
             for (int x = 0; x <= nx; x++)
             {
-                float X = x / (float)nx * w, t = X * 2.0f / Mathf.Max(1f, w * 0.5f) - time * 5f + seed;
-                float A = 0.32f * X / w * Mathf.Max(1f, w * 0.25f);
-                float wave = A * Mathf.Sin(t), dw = 0.32f / w * Mathf.Max(1f, w * 0.25f) * Mathf.Sin(t) + A * Mathf.Cos(t) * 2.0f / Mathf.Max(1f, w * 0.5f);
-                N[x] = (fw - right * dw).normalized;
-                for (int y = 0; y <= ny; y++) P[x, y] = top + right * X - up * (y / (float)ny * h) + fw * wave - up * 0.04f * X * (y / (float)ny);
+                float u = x / (float)nx, X = u * w;
+                for (int y = 0; y <= ny; y++)
+                {
+                    float v = y / (float)ny;
+                    // 두 물결을 겹친다: 긴 물결(흐름)과 짧은 물결(잔주름), 둘 다 끝으로 갈수록 커진다
+                    float t1 = u * 5.2f - time * 5.5f + sd + v * 0.9f;
+                    float t2 = u * 11f - time * 8.3f + sd * 2f - v * 1.7f;
+                    float amp = u * (0.36f + 0.10f * Mathf.Sin(time * 1.3f + sd));
+                    float wave = amp * Mathf.Sin(t1) + amp * 0.28f * Mathf.Sin(t2);
+                    // 바람 방향(+x)으로 되밀려 들어오는 양: 깊이 접힌 곳은 천이 짧아 보인다
+                    float pull = u * u * 0.10f * w * (0.5f + 0.5f * Mathf.Cos(t1));
+                    float droop = u * u * 0.22f * h * (0.6f + 0.4f * Mathf.Sin(time * 0.7f + sd));
+                    P[x, y] = top + right * (X - pull) - up * (v * h + droop * (0.4f + 0.6f * v)) + fw * wave;
+                    // 접힘 그늘: 물결의 기울기가 볼록한 쪽은 밝게, 골은 어둡게
+                    S[x, y] = 0.90f + 0.20f * Mathf.Cos(t1) * Mathf.Min(1f, u * 3f) + 0.05f * Mathf.Cos(t2);
+                }
             }
-            Color32 dark = Mul(col, 0.8f);
+            Color32 hoist = Mul(col, 0.70f), band = Color32.Lerp(col, new Color32(240, 236, 220, 255), 0.72f), seam = Mul(col, 0.78f);
             for (int x = 0; x < nx; x++)
+            {
+                // 찢어진 끝: 행마다 길이가 다르다
                 for (int y = 0; y < ny; y++)
                 {
-                    Vector3 a = P[x, y], b = P[x + 1, y], c = P[x, y + 1], d = P[x + 1, y + 1];
-                    Vector3 na = N[x], nb = N[x + 1];
-                    Color32 ca = ((x + y) & 1) == 0 ? col : col, cb = y == ny - 1 ? dark : col;
+                    if (tatter > 0f)
+                    {
+                        float hsh = Mathf.Repeat(Mathf.Sin((y + 1) * 12.9898f + seed * 78.233f) * 43758.55f, 1f);
+                        if (x >= nx - Mathf.RoundToInt(tatter * nx * (0.15f + 0.85f * hsh))) continue;
+                    }
+                    Color32 c = col;
+                    if (x == 0) c = hoist;                                  // 깃대에 감는 통(두 겹 천)
+                    else if (emblem && (y == 3 || y == 4) && x >= 2) c = band;  // 가운데 밝은 띠
+                    else if (emblem && (y == 2 || y == 5) && x >= 2) c = seam;  // 띠 테두리
+                    else if (y == ny - 1 || y == 0) c = seam;               // 위아래 단 바느질
+                    Vector3 a = P[x, y], b = P[x + 1, y], cc = P[x, y + 1], d = P[x + 1, y + 1];
+                    Vector3 nf = Vector3.Cross(cc - a, b - a).normalized;   // 앞면(-z 쪽, 카메라 쪽) 법선
+                    if (nf.z > 0) nf = -nf;
                     // 천은 얇아 빛이 비친다: 양면 모두 법선을 위로 기울여 해를 받게 한다
-                    Vector3 fa = (na + up).normalized, fb = (nb + up).normalized, ba = (-na + up).normalized, bb = (-nb + up).normalized;
-                    mb.Tri(a, c, b, fa, fa, fb, ca, cb, ca);
-                    mb.Tri(b, c, d, fb, fa, fb, ca, cb, cb);
-                    mb.Tri(a, b, c, ba, bb, ba, ca, ca, cb);
-                    mb.Tri(b, d, c, bb, bb, ba, ca, cb, cb);
+                    Vector3 fa = (nf * 0.45f + up).normalized, ba = (-nf * 0.45f + up).normalized;
+                    Color32 ka = Mul(c, S[x, y]), kb = Mul(c, S[x + 1, y]), kc = Mul(c, S[x, y + 1]), kd = Mul(c, S[x + 1, y + 1]);
+                    mb.Tri(a, b, cc, fa, fa, fa, ka, kb, kc);
+                    mb.Tri(b, d, cc, fa, fa, fa, kb, kd, kc);
+                    mb.Tri(a, cc, b, ba, ba, ba, ka, kc, kb);
+                    mb.Tri(b, cc, d, ba, ba, ba, kb, kc, kd);
                 }
+            }
+        }
+
+        static readonly Color32 Concrete = Lin(0.50f, 0.49f, 0.46f), ConcreteTop = Lin(0.58f, 0.57f, 0.53f), PoleSteel = Lin(0.34f, 0.35f, 0.37f), FinialBrass = Lin(0.80f, 0.64f, 0.28f), Rope = Lin(0.62f, 0.56f, 0.42f);
+
+        /// <summary>
+        /// 깃대 한 벌: 두 단 콘크리트 받침과 둘레 돌, 가늘어지는 강철 깃대(이음 고리), 꼭대기 황동 공과 창끝,
+        /// 깃발 끈과 감는 고리, 세 방향 버팀줄과 말뚝.
+        /// </summary>
+        void FlagPole(Vector3 p, float poleH, int seed, bool detail)
+        {
+            var up = Vector3.up;
+            if (detail)
+            {
+                mb.BevelBox(p - up * 0.15f, Vector3.right, Vector3.forward, 1.25f, 1.25f, 0.45f, 0.08f, Concrete, ConcreteTop);
+                mb.BevelBox(p + up * 0.30f, Vector3.right, Vector3.forward, 0.62f, 0.62f, 0.38f, 0.06f, Concrete, ConcreteTop);
+                // 받침 둘레의 돌(흰 칠이 벗겨진 경계석)
+                for (int k = 0; k < 10; k++)
+                {
+                    float a = k / 10f * Mathf.PI * 2f + seed * 0.3f;
+                    var q = p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.3f;
+                    q.y = terrain.HeightAt(new Vec2(q.x, q.z));
+                    float t = 0.78f + 0.22f * Mathf.Repeat(k * 0.618f + seed * 0.1f, 1f);
+                    mb.Blob(q + up * 0.08f, new Vector3(0.30f, 0.17f, 0.24f), 6, 3, new Color(0.70f * t, 0.69f * t, 0.65f * t), new Color(0.36f, 0.35f, 0.32f), seed * 13 + k, 0.25f);
+                }
+            }
+            // 깃대: 아래가 굵고 위가 가늘다. 이음매마다 고리.
+            Vector3 b0 = p + up * (detail ? 0.68f : 0f), b1 = p + up * poleH;
+            mb.Tube(b0, b1, detail ? 0.14f : 0.16f, 0.07f, 8, PoleSteel, Lin(0.55f, 0.56f, 0.58f), false);
+            if (detail)
+                for (float y = 2.6f; y < poleH - 1f; y += 2.8f)
+                {
+                    float r = Mathf.Lerp(0.14f, 0.07f, (y - 0.68f) / (poleH - 0.68f)) + 0.03f;
+                    mb.Tube(p + up * y, p + up * (y + 0.12f), r, r, 8, Lin(0.24f, 0.24f, 0.26f), Lin(0.24f, 0.24f, 0.26f), true);
+                }
+            // 꼭대기: 황동 공과 짧은 창끝
+            mb.Blob(b1 + up * 0.14f, new Vector3(0.22f, 0.20f, 0.22f), 8, 4, new Color(0.95f, 0.80f, 0.40f), new Color(0.45f, 0.34f, 0.12f), seed, 0f);
+            mb.ConeSmooth(b1 + up * 0.30f, 0.07f, 0.45f, 6, FinialBrass, Lin(0.95f, 0.85f, 0.55f), 0f);
+            if (!detail) return;
+            // 깃발 끈: 꼭대기 도르래에서 아래 감는 고리까지
+            Vector3 cleat = p + up * 1.35f + Vector3.right * 0.17f;
+            mb.Tube(b1 - up * 0.1f + Vector3.right * 0.09f, cleat + up * 0.08f, 0.012f, 0.012f, 3, Rope, Rope, false);
+            mb.Box(cleat, Vector3.right, Vector3.forward, 0.05f, 0.03f, 0.16f, Lin(0.20f, 0.20f, 0.21f));
+            // 버팀줄 세 개와 말뚝
+            for (int k = 0; k < 3; k++)
+            {
+                float a = (k / 3f + 0.08f) * Mathf.PI * 2f + seed * 0.21f;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var g = p + d * (poleH * 0.42f);
+                g.y = terrain.HeightAt(new Vec2(g.x, g.z));
+                mb.Tube(p + up * (poleH * 0.62f), g + up * 0.25f, 0.014f, 0.014f, 3, Lin(0.30f, 0.30f, 0.30f), Lin(0.30f, 0.30f, 0.30f), false);
+                mb.Tube(g - up * 0.05f, g + up * 0.32f, 0.045f, 0.035f, 4, Wood, Mul(Wood, 1.2f), true);
+            }
+        }
+
+        /// <summary>
+        /// 점령 구역 경계: 반지름 R 둘레에 말뚝을 박고 위에 진영 색 천 조각을 묶었다.
+        /// 물·건물 칸에는 박지 않는다. 멀리서도 구역이 어디까지인지 읽힌다.
+        /// </summary>
+        void CaptureRing(Vector3 p, float R, Color32 col, float time, int seed)
+        {
+            var T = sim.Terrain; var up = Vector3.up;
+            int n = Mathf.Max(16, Mathf.RoundToInt(R * Mathf.PI * 2f / 4.6f));
+            Color32 tape = Color32.Lerp(col, new Color32(230, 226, 210, 255), 0.10f), white = Lin(0.82f, 0.80f, 0.74f);
+            for (int k = 0; k < n; k++)
+            {
+                float a = (k + 0.5f) / n * Mathf.PI * 2f + seed * 0.05f;
+                var q = p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * R;
+                int cx = T.CellX(q.x), cy = T.CellY(q.z);
+                var m = (Mat)T.Material[cy * T.W + cx];
+                if (m == Mat.Deep || m == Mat.Shallow || m == Mat.Building || m == Mat.Bridge || m == Mat.Road) continue;
+                q.y = terrain.HeightAt(new Vec2(q.x, q.z));
+                float tilt = (Mathf.Repeat(k * 0.733f + seed, 1f) - 0.5f) * 0.22f;
+                var topP = q + new Vector3(tilt, 1.45f, tilt * 0.6f);
+                var mid = Vector3.Lerp(q, topP, 0.62f);
+                // 말뚝: 아래는 흙 묻은 나무, 위 1/3 은 흰 칠, 맨 위에 진영 색 띠
+                mb.Tube(q - up * 0.1f, mid, 0.09f, 0.085f, 5, Mul(Wood, 0.7f), Wood, false);
+                mb.Tube(mid, topP - up * 0.18f, 0.085f, 0.08f, 5, white, white, false);
+                mb.Tube(topP - up * 0.18f, topP, 0.08f, 0.078f, 5, tape, tape, true);
+                // 묶은 천 조각: 바람에 흔들리는 삼각기
+                float sw = Mathf.Sin(time * 4.3f + k * 1.7f) * 0.18f;
+                var t0 = topP - up * 0.02f; var t1 = topP - up * 0.48f; var tip = topP - up * 0.25f + new Vector3(0.95f, -0.08f, sw);
+                Vector3 nb = (Vector3.back + up).normalized, nf = (Vector3.forward + up).normalized;
+                mb.Tri(t0, tip, t1, nb, nb, nb, tape, Mul(tape, 0.8f), tape);
+                mb.Tri(t0, t1, tip, nf, nf, nf, tape, tape, Mul(tape, 0.8f));
+            }
+        }
+
+        static readonly Color32 BarrelRust = Lin(0.36f, 0.20f, 0.11f), BarrelGreen = Lin(0.22f, 0.27f, 0.16f);
+
+        /// <summary>쇠 드럼통. 위아래 테와 뚜껑. tipped 면 옆으로 누워 있다.</summary>
+        void Barrel(Vector3 g, float yaw, bool tipped, Color32 body)
+        {
+            var up = Vector3.up; var d = new Vector3(Mathf.Cos(yaw), 0, Mathf.Sin(yaw));
+            Vector3 a = tipped ? g + up * 0.30f - d * 0.45f : g, b = tipped ? g + up * 0.30f + d * 0.45f : g + up * 0.9f;
+            var ax = (b - a).normalized;
+            mb.Tube(a, b, 0.30f, 0.30f, 10, Mul(body, 0.85f), body, true);
+            mb.Tube(a + ax * 0.28f, a + ax * 0.34f, 0.315f, 0.315f, 10, Mul(body, 0.7f), Mul(body, 0.7f), false);
+            mb.Tube(b - ax * 0.34f, b - ax * 0.28f, 0.315f, 0.315f, 10, Mul(body, 0.7f), Mul(body, 0.7f), false);
+            mb.Tube(b - ax * 0.01f, b + ax * 0.015f, 0.27f, 0.27f, 10, Mul(body, 1.15f), Mul(body, 1.15f), true);
+        }
+
+        /// <summary>
+        /// 아무도 차지하지 않은 거점: 버려진 검문소. 무너진 모래주머니 몇 개, 드럼통, 쓰러진 바리케이드 기둥,
+        /// 방향 표지판.
+        /// </summary>
+        void AbandonedPost(Vector3 p, int seed)
+        {
+            var up = Vector3.up;
+            float h(float x, float z) => terrain.HeightAt(new Vec2(x, z));
+            float r(int k) => Mathf.Repeat(Mathf.Sin(k * 12.9898f + seed * 4.1f) * 43758.55f, 1f);
+            // 흩어진 모래주머니(한 단, 군데군데 빠짐)
+            for (int k = 0; k < 9; k++)
+            {
+                if (r(k) < 0.3f) continue;
+                float a = 0.6f + k * 0.16f + seed * 0.4f;
+                var q = p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 6.5f;
+                mb.Blob(new Vector3(q.x, h(q.x, q.z) + 0.18f, q.z), new Vector3(0.62f, 0.20f, 0.42f), 8, 4, SandbagG * 0.92f, SandbagG * 0.6f, seed + k * 7, 0.06f);
+            }
+            // 드럼통 셋(하나는 누움)
+            var bq = p + new Vector3(-4.2f, 0, -3.0f);
+            Barrel(new Vector3(bq.x, h(bq.x, bq.z), bq.z), 0.3f, false, BarrelRust);
+            Barrel(new Vector3(bq.x + 0.68f, h(bq.x + 0.68f, bq.z + 0.2f), bq.z + 0.2f), 0f, false, BarrelGreen);
+            Barrel(new Vector3(bq.x + 0.5f, h(bq.x + 0.5f, bq.z - 1.0f), bq.z - 1.0f), 0.9f + seed, true, BarrelRust);
+            // 쓰러진 바리케이드: 줄무늬 칠한 가로대
+            var s0 = p + new Vector3(3.6f, 0, -4.0f);
+            float g0 = h(s0.x, s0.z);
+            mb.Tube(new Vector3(s0.x, g0, s0.z), new Vector3(s0.x, g0 + 1.0f, s0.z), 0.07f, 0.06f, 5, Wood, Wood, true);
+            for (int k = 0; k < 6; k++)
+            {
+                var c0 = new Vector3(s0.x + 0.1f + k * 0.55f, g0 + 0.14f + k * 0.02f, s0.z - 0.25f - k * 0.18f);
+                var c1 = new Vector3(s0.x + 0.1f + (k + 1) * 0.55f, g0 + 0.14f + (k + 1) * 0.02f, s0.z - 0.25f - (k + 1) * 0.18f);
+                var stripe = (k & 1) == 0 ? Lin(0.78f, 0.76f, 0.70f) : Lin(0.55f, 0.12f, 0.08f);
+                mb.Tube(c0, c1, 0.075f, 0.075f, 6, stripe, stripe, k == 0 || k == 5);
+            }
+            // 표지판: 기둥 하나에 화살표 판 둘
+            var sg = p + new Vector3(-2.2f, 0, 3.4f); float gs = h(sg.x, sg.z);
+            mb.Tube(new Vector3(sg.x, gs, sg.z), new Vector3(sg.x, gs + 2.2f, sg.z), 0.06f, 0.05f, 5, Wood, Wood, true);
+            mb.Box(new Vector3(sg.x + 0.55f, gs + 1.75f, sg.z), Vector3.right, Vector3.forward, 0.55f, 0.03f, 0.26f, Lin(0.70f, 0.66f, 0.55f));
+            var dr = new Vector3(Mathf.Cos(2.4f), 0, Mathf.Sin(2.4f)); var dl = Vector3.Cross(up, dr);
+            mb.Box(new Vector3(sg.x, gs + 1.35f, sg.z) + dr * 0.5f, dr, dl, 0.5f, 0.03f, 0.24f, Lin(0.58f, 0.52f, 0.40f));
         }
 
         static readonly Color32 TentCloth = Lin(0.56f, 0.55f, 0.40f);
@@ -708,35 +880,121 @@ namespace Supplyline.View
         void Tent(Vector3 c, float L, float w, float h)
         {
             var up = Vector3.up;
-            Vector3 g0 = c + new Vector3(-w, 0, -L), g1 = c + new Vector3(-w, 0, L), g2 = c + new Vector3(w, 0, L), g3 = c + new Vector3(w, 0, -L);
+            Color top = new Color(0.60f, 0.59f, 0.43f), low = new Color(0.40f, 0.40f, 0.27f);
+            // 옆면 두 장: 기둥 사이 천이 안으로 처진다(가운데가 오목). 위는 햇빛에 바래 밝고 아래는 흙물이 들어 어둡다.
+            const int nu = 5, nv = 3;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 outN = new Vector3(side * h, w, 0).normalized;
+                for (int i = 0; i < nu; i++)
+                    for (int j = 0; j < nv; j++)
+                    {
+                        Vector3 V(int ii, int jj)
+                        {
+                            float u = ii / (float)nu, v = jj / (float)nv;     // u: 용마루 방향, v: 용마루(0)→땅(1)
+                            var q = c + new Vector3(side * w * v, h * (1f - v), -L + 2f * L * u);
+                            float sag = Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * Mathf.Min(1f, v * 1.15f)) * 0.16f;
+                            return q - outN * sag + (jj == nv ? new Vector3(side * 0.08f, 0, 0) : Vector3.zero);
+                        }
+                        Color32 Cv(int ii, int jj)
+                        {
+                            float v = jj / (float)nv, patch = Mathf.Repeat(Mathf.Sin(ii * 3.1f + jj * 7.7f + c.x) * 917.3f, 1f);
+                            var k = Color.Lerp(top, low, v * v) * (0.94f + 0.10f * patch);
+                            return k.linear;
+                        }
+                        Vector3 a0 = V(i, j), a1 = V(i + 1, j), a2 = V(i + 1, j + 1), a3 = V(i, j + 1);
+                        var n = Vector3.Cross(a1 - a0, a3 - a0).normalized; if (Vector3.Dot(n, outN) < 0) n = -n;
+                        var nn = (n * 0.7f + outN * 0.3f).normalized;
+                        if (Vector3.Dot(Vector3.Cross(a1 - a0, a2 - a0), nn) > 0)
+                        { mb.Tri(a0, a1, a2, nn, nn, nn, Cv(i, j), Cv(i + 1, j), Cv(i + 1, j + 1)); mb.Tri(a0, a2, a3, nn, nn, nn, Cv(i, j), Cv(i + 1, j + 1), Cv(i, j + 1)); }
+                        else
+                        { mb.Tri(a0, a2, a1, nn, nn, nn, Cv(i, j), Cv(i + 1, j + 1), Cv(i + 1, j)); mb.Tri(a0, a3, a2, nn, nn, nn, Cv(i, j), Cv(i, j + 1), Cv(i + 1, j + 1)); }
+                    }
+                // 아랫단 흙받이 천(짙은 띠)
+                mb.QuadOut(c + new Vector3(side * w * 0.97f, 0.02f, -L), c + new Vector3(side * w * 0.97f, 0.02f, L), c + new Vector3(side * w * 0.86f, h * 0.11f, L), c + new Vector3(side * w * 0.86f, h * 0.11f, -L), new Vector3(side, 0.5f, 0), Lin(0.26f, 0.25f, 0.17f));
+            }
             Vector3 r0 = c + new Vector3(0, h, -L), r1 = c + new Vector3(0, h, L);
-            mb.QuadOut(g0, g1, r1, r0, new Vector3(-1f, 0.6f, 0), TentCloth);
-            mb.QuadOut(g3, r0, r1, g2, new Vector3(1f, 0.6f, 0), TentCloth);
-            mb.TriOut(g0, r0, g3, Vector3.back, Mul(TentCloth, 0.9f));
-            mb.TriOut(g1, g2, r1, Vector3.forward, Mul(TentCloth, 0.9f));
-            mb.TriOut(c + new Vector3(-w * 0.45f, 0, -L - 0.02f), c + new Vector3(w * 0.45f, 0, -L - 0.02f), c + new Vector3(0, h * 0.55f, -L - 0.02f), Vector3.back, Lin(0.06f, 0.06f, 0.05f));
-            mb.Tube(r0 - up * h, r0 + up * 0.25f, 0.05f, 0.05f, 4, Wood, Wood, false);
-            mb.Tube(r1 - up * h, r1 + up * 0.25f, 0.05f, 0.05f, 4, Wood, Wood, false);
-            // 줄과 말뚝
+            // 뒷면 삼각형
+            mb.TriOut(c + new Vector3(-w, 0, L), c + new Vector3(w, 0, L), r1, Vector3.forward, Lin(0.42f, 0.42f, 0.29f));
+            // 앞면(카메라 쪽): 가운데가 열린 문, 양쪽 문자락은 걷어 묶었다. 안은 어둡고 바닥에 깔개.
+            mb.TriOut(c + new Vector3(-w * 0.62f, 0, -L + 0.25f), c + new Vector3(w * 0.62f, 0, -L + 0.25f), c + new Vector3(0, h * 0.62f, -L + 0.25f), Vector3.back, Lin(0.035f, 0.035f, 0.03f));
+            mb.Box(c + new Vector3(0, 0.01f, -L + 0.9f), Vector3.right, Vector3.forward, w * 0.55f, 0.7f, 0.04f, Lin(0.22f, 0.18f, 0.12f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                mb.TriOut(c + new Vector3(side * w, 0, -L), c + new Vector3(side * w * 0.55f, 0, -L), r0, Vector3.back, Lin(0.47f, 0.46f, 0.32f));
+                mb.TriOut(c + new Vector3(side * w * 0.55f, 0, -L), c + new Vector3(side * w * 0.14f, h * 0.62f, -L - 0.01f), r0, Vector3.back, Lin(0.47f, 0.46f, 0.32f));
+                // 걷어 올린 문자락: 둘둘 만 천 뭉치와 묶은 끈
+                var roll0 = c + new Vector3(side * w * 0.20f, h * 0.70f, -L - 0.06f); var roll1 = c + new Vector3(side * w * 0.62f, h * 0.30f, -L - 0.06f);
+                mb.Tube(roll0, roll1, 0.10f, 0.12f, 6, Lin(0.50f, 0.49f, 0.35f), Lin(0.44f, 0.43f, 0.30f), true);
+            }
+            // 용마루 장대와 양 끝 기둥(기둥은 천 위로 솟는다)
+            mb.Tube(r0 + up * 0.04f - Vector3.forward * 0.1f, r1 + up * 0.04f + Vector3.forward * 0.1f, 0.045f, 0.045f, 5, Mul(Wood, 0.9f), Mul(Wood, 0.9f), true);
+            mb.Tube(r0 - up * h, r0 + up * 0.28f, 0.05f, 0.05f, 5, Wood, Wood, true);
+            mb.Tube(r1 - up * h, r1 + up * 0.28f, 0.05f, 0.05f, 5, Wood, Wood, true);
+            // 줄과 말뚝: 양 끝에서 비스듬히, 옆면 가운데에서 하나씩
             for (int s = -1; s <= 1; s += 2)
             {
-                mb.Tube(r0 + up * 0.1f, r0 - up * h + new Vector3(0, 0.05f, -1.2f) + Vector3.right * s * 0.6f, 0.015f, 0.015f, 3, Wood, Wood, false);
-                mb.Tube(r1 + up * 0.1f, r1 - up * h + new Vector3(0, 0.05f, 1.2f) + Vector3.right * s * 0.6f, 0.015f, 0.015f, 3, Wood, Wood, false);
+                mb.Tube(r0 + up * 0.2f, r0 - up * h + new Vector3(s * 0.7f, 0.05f, -1.4f), 0.015f, 0.015f, 3, Rope, Rope, false);
+                mb.Tube(r1 + up * 0.2f, r1 - up * h + new Vector3(s * 0.7f, 0.05f, 1.4f), 0.015f, 0.015f, 3, Rope, Rope, false);
+                var mid = c + new Vector3(s * w * 0.5f, h * 0.5f, 0); var stake = c + new Vector3(s * (w + 1.1f), 0.05f, 0);
+                mb.Tube(mid, stake, 0.014f, 0.014f, 3, Rope, Rope, false);
+                mb.Tube(stake - up * 0.05f, stake + up * 0.22f, 0.035f, 0.03f, 4, Wood, Wood, true);
             }
         }
 
-        /// <summary>둥근 모래주머니를 엇갈려 두 단으로 쌓은 반원.</summary>
+        /// <summary>보급 상자 한 개: 판자 몸통, 모서리 덧대, 두 줄 쇠띠, 뚜껑, 앞면 흰 표식.</summary>
+        void SupplyCrate(Vector3 g, float yaw, float s, Color32 body, int seed)
+        {
+            var r = new Vector3(Mathf.Cos(yaw), 0, Mathf.Sin(yaw)); var f = new Vector3(-r.z, 0, r.x); var up = Vector3.up;
+            float hw = 0.48f * s, hh = 0.82f * s;
+            float t = 0.88f + 0.2f * Mathf.Repeat(seed * 0.618f, 1f);
+            var b = Mul(body, t);
+            mb.BevelBox(g, r, f, hw, hw, hh, 0.035f * s, b, Mul(b, 1.18f));
+            var dk = Mul(b, 0.62f);
+            for (int i = -1; i <= 1; i += 2)
+                for (int j = -1; j <= 1; j += 2)
+                    mb.Box(g + r * (i * (hw - 0.03f * s)) + f * (j * (hw - 0.03f * s)), r, f, 0.05f * s, 0.05f * s, hh, dk);
+            for (int k = 0; k < 2; k++)
+                mb.Box(g + up * (hh * (k == 0 ? 0.18f : 0.72f)), r, f, hw + 0.012f, hw + 0.012f, 0.05f * s, Lin(0.18f, 0.18f, 0.19f));
+            // 앞면(카메라 쪽 -z 에 가까운 면) 흰 표식
+            var fr = Mathf.Abs(f.z) > Mathf.Abs(r.z) ? (f.z < 0 ? f : -f) : (r.z < 0 ? r : -r);
+            var side = Vector3.Cross(up, fr);
+            mb.Box(g + fr * (hw + 0.005f) + up * hh * 0.36f, side, fr, 0.22f * s, 0.006f, 0.18f * s, Lin(0.80f, 0.78f, 0.70f));
+            mb.Box(g + fr * (hw + 0.011f) + up * hh * 0.40f, side, fr, 0.15f * s, 0.006f, 0.05f * s, Lin(0.10f, 0.10f, 0.09f));
+        }
+
+        /// <summary>나무 팔레트: 깔판 다섯 장과 받침목 셋.</summary>
+        void Pallet(Vector3 g, float half)
+        {
+            var dk = Mul(Wood, 0.75f);
+            for (int k = -1; k <= 1; k++) mb.Box(g + new Vector3(k * (half - 0.08f), 0, 0), Vector3.right, Vector3.forward, 0.06f, half, 0.10f, dk);
+            for (int k = 0; k < 5; k++) mb.Box(g + new Vector3(0, 0.10f, -half + 0.1f + k * (2f * half - 0.2f) / 4f), Vector3.right, Vector3.forward, half, 0.08f, 0.035f, Mul(Wood, 1.05f + 0.05f * (k & 1)));
+        }
+
+        /// <summary>
+        /// 모래주머니를 벽돌처럼 엇갈려 세 단 쌓은 반원. 주머니마다 둥글린 상자를 둘레 방향으로 눕히고,
+        /// 색과 높이를 조금씩 흩는다. 맨 윗단은 군데군데 비어 있다.
+        /// </summary>
         void SandbagArc(Vector3 p, float baseAng, float radius, int seed)
         {
-            for (int layer = 0; layer < 2; layer++)
-                for (int kk = -6; kk <= 6; kk++)
+            const float span = 1.9f, bagL = 0.62f;
+            int n = Mathf.RoundToInt(span * radius / bagL);
+            // 단마다 줄 수: 아래 두 줄, 가운데 두 줄(조금 안쪽으로), 맨 위 한 줄 → 사다리꼴 단면
+            float[][] rows = { new[] { -0.30f, 0.30f }, new[] { -0.20f, 0.24f }, new[] { 0.02f } };
+            for (int layer = 0; layer < 3; layer++)
+                foreach (float off in rows[layer])
+                for (int k = 0; k < n; k++)
                 {
-                    if (layer == 1 && kk == 6) continue;
-                    float a = baseAng + (kk + layer * 0.5f) * 0.15f;
-                    var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                    var q = p + d * radius;
+                    float hsh = Mathf.Repeat(Mathf.Sin(k * 12.9898f + layer * 78.233f + off * 31.7f + seed) * 43758.55f, 1f);
+                    if (layer == 2 && hsh < 0.3f) continue;
+                    float a = baseAng - span * 0.5f + (k + 0.5f + ((layer + (off > 0 ? 1 : 0)) & 1) * 0.5f) / n * span;
+                    var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); var tng = new Vector3(-d.z, 0, d.x);
+                    float rr = radius + off;
+                    var q = p + d * rr;
                     float gy = terrain.HeightAt(new Vec2(q.x, q.z));
-                    mb.Blob(new Vector3(q.x, gy + 0.2f + layer * 0.36f, q.z), new Vector3(0.64f, 0.21f, 0.64f), 8, 4, SandbagG, SandbagG * 0.68f, seed + kk * 3 + layer, 0.04f);
+                    float tone = 0.84f + 0.24f * hsh;
+                    var col = Lin(0.55f * tone, 0.50f * tone, 0.36f * tone);
+                    mb.BevelBox(new Vector3(q.x, gy - 0.02f + layer * 0.25f + hsh * 0.03f, q.z), tng, d, bagL * 0.5f, 0.27f, 0.27f, 0.10f, Mul(col, 0.86f), col);
                 }
         }
 
@@ -861,12 +1119,17 @@ namespace Supplyline.View
                 Vector3 p = new Vector3(sp.X, terrain.HeightAt(sp), sp.Y);
                 float poleH = (ss.IsHq ? 16f : 11f) * (far ? mark * 0.6f : 1f);
                 Color32 col = ss.Owner == 0 ? Blue : (ss.Owner == 1 ? Orange : Neutral);
-                mb.Cylinder(p, 0.16f, 0.10f, poleH, 6, Lin(0.45f, 0.45f, 0.46f), Lin(0.62f, 0.62f, 0.64f));
-                mb.Blob(p + Vector3.up * poleH, new Vector3(0.22f, 0.22f, 0.22f), 6, 3, new Color(0.85f, 0.75f, 0.35f), new Color(0.45f, 0.38f, 0.15f), s, 0f);
+                // 눈에서 먼 거점은 깃대와 깃발만: 매 프레임 다시 짓는 메시라 정점 수를 아낀다
+                float ex = sp.X - Eye.X, ey = sp.Y - Eye.Y;
+                bool closeUp = !far && ex * ex + ey * ey < 170f * 170f;
+                FlagPole(p, poleH, s, closeUp);
                 float raise = ss.IsHq ? Mathf.Clamp01(ss.HqHp / sim.Cfg.HqHp) : Mathf.Abs(ss.Capture);
-                float fh = far ? 2.4f * mark * 0.6f : 2.4f, fwid = far ? 4f * mark : 4f;
-                Flag(p + Vector3.up * (2f + (poleH - 5f) * raise + fh) + Vector3.right * 0.12f, fwid, fh, col, time, s * 7);
-                if (far) continue;
+                float fh = far ? 2.4f * mark * 0.6f : 2.4f, fwid = far ? 4f * mark : 4.2f;
+                // 중립 깃발은 바랜 흰 천에 끝이 찢겼다. 본부 깃발은 체력이 줄수록 찢긴다.
+                float tatter = ss.Owner < 0 ? 0.35f : (ss.IsHq ? 0.5f * (1f - raise) : 0f);
+                Flag(p + Vector3.up * (2.4f + (poleH - 5.2f) * raise + fh) + Vector3.right * 0.13f, fwid, fh, col, time, s * 7, tatter, ss.Owner >= 0);
+                if (!closeUp) continue;
+                CaptureRing(p, ss.IsHq ? 22f : sim.Cfg.CaptureRadius, col, time, s);
                 if (ss.IsHq)
                 {
                     HqBunker(p + Vector3.forward * 7f, s * 17);
@@ -874,19 +1137,35 @@ namespace Supplyline.View
                 }
                 else if (ss.Owner >= 0)
                 {
-                    Tent(p + new Vector3(-6f, 0, 4f), 2.4f, 2.0f, 2.2f);
+                    Tent(p + new Vector3(ss.Owner == 1 ? -4.4f : -6f, 0, 4.6f), 2.4f, 2.0f, 2.2f);
                 }
+                else AbandonedPost(p, s * 11);
                 if (ss.Owner >= 0)
                 {
                     // 모래주머니 반원(적 방향)
                     SandbagArc(p, ss.Owner == 0 ? 0f : Mathf.PI, 9f, s * 31);
                     // 비축 상자: 거점에 쌓인 양이 그대로 보인다
                     int crates = Mathf.Clamp((int)(ss.Stock / 25f), 0, 24);
-                    for (int c = 0; c < crates; c++)
+                    // 팔레트 하나에 2×2×2 단으로 쌓고, 팔레트는 한 줄로 놓는다. 가득 찬 팔레트 하나는 방수포를 덮었다.
+                    for (int pal = 0; pal * 8 < crates; pal++)
                     {
-                        int layer = c / 8, slot = c % 8;
-                        mb.Box(p + new Vector3(3f + (slot % 4) * 1.3f, layer * 1.0f, -6f + (slot / 4) * 1.3f), Vector3.right, Vector3.forward, 0.55f, 0.55f, 0.95f, ((c * 7) % 3) == 0 ? OliveDark : Crate);
-                        mb.Box(p + new Vector3(3f + (slot % 4) * 1.3f, layer * 1.0f + 0.95f, -6f + (slot / 4) * 1.3f), Vector3.right, Vector3.forward, 0.45f, 0.45f, 0.03f, Mul(Crate, 1.25f));
+                        var g = p + new Vector3(3.4f + pal * 2.6f, 0, -6.2f + (pal & 1) * 0.3f);
+                        g.y = terrain.HeightAt(new Vec2(g.x, g.z));
+                        Pallet(g, 1.1f);
+                        int here = Mathf.Min(8, crates - pal * 8);
+                        bool tarp = here == 8 && ((pal + s) % 3) == 1;
+                        for (int c = 0; c < here; c++)
+                        {
+                            int layer = c / 4, slot = c % 4;
+                            var q = g + new Vector3(-0.52f + (slot & 1) * 1.04f, 0.135f + layer * 0.83f, -0.52f + (slot >> 1) * 1.04f);
+                            if (tarp) continue;
+                            SupplyCrate(q, (c * 37 % 7 - 3) * 0.03f, 1f, ((c * 7 + pal) % 4) == 0 ? Olive : Crate, c + pal * 9 + s);
+                        }
+                        if (tarp)
+                        {
+                            mb.Blob(g + Vector3.up * 0.95f, new Vector3(1.22f, 0.92f, 1.22f), 10, 5, new Color(0.30f, 0.33f, 0.20f), new Color(0.18f, 0.20f, 0.12f), pal + s * 3, 0.06f);
+                            for (int k = -1; k <= 1; k += 2) mb.Tube(g + new Vector3(k * 0.6f, 1.84f, -1.2f), g + new Vector3(k * 0.6f, 0.05f, -1.45f), 0.02f, 0.02f, 3, Rope, Rope, false);
+                        }
                     }
                 }
             }
