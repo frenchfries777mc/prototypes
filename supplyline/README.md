@@ -69,6 +69,14 @@ cd sim/tests && dotnet test
 - 판의 끝: 적 본영 함락(공성포 또는 수비대가 무너진 뒤 돌입) 또는 적 병력 소진. 타이머는 없다.
 - 봇: 진영 참모(전선 판단, 역할 편성, 자원 배분, 공격조 비율)와 역할별 개별 행동 7종. 사람은 봇의 몸을 넘겨받아 난입한다.
 
+## 진짜 에셋 (무료만)
+
+병사는 진짜 3D 사람 모델(Microsoft Rocketbox, MIT)에 진짜 동작(Quaternius Universal Animation Library, CC0)을 입혀 그린다.
+에셋은 `package/View/Resources/FFTTArt` 에 들어 있고, 출처와 라이선스는 `package/CREDITS.md` 에 있다.
+처음 열 때 Unity 가 모델과 동작을 사람(Humanoid) 뼈대로 가져오느라 잠깐 걸린다(`package/Editor/ArtImport.cs` 가 설정한다).
+Play 를 누르면 콘솔에 `[FFTT art] soldiers: on (...)` 이 떠야 한다. 다른 말이 뜨면 모델 대신 예전처럼 코드로 그린 몸이 나온다.
+카메라 가까운 병사 140명까지만 모델로 그리고, 나머지는 코드 몸으로 그린다.
+
 ## 화면 모양
 
 "낮은 해 디오라마"(시안 B): 늦은 오후의 따뜻한 해가 왼쪽 위에서 비춰 그림자가 길게 눕고, 색은 장난감 병정 모형처럼 선명하다.

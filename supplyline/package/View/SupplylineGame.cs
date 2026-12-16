@@ -42,6 +42,11 @@ namespace Supplyline.View
         uint seed;
         DayTime dayTime;
 
+        void OnDestroy()
+        {
+            if (unitView != null && unitView.Models != null) unitView.Models.Dispose();
+        }
+
         void Start()
         {
             Application.targetFrameRate = 120;
@@ -68,6 +73,7 @@ namespace Supplyline.View
         void NewMatch(uint newSeed)
         {
             seed = newSeed;
+            if (unitView != null && unitView.Models != null) unitView.Models.Dispose();   // 동작 그래프는 직접 지운다
             if (world != null) Destroy(world);
             world = new GameObject("World (seed " + seed + ")");
             sim = new Simulation(seed, skirmish ? SimConfig.SquadSkirmish() : null);
@@ -75,6 +81,7 @@ namespace Supplyline.View
             sim.RunUntilContact();
             terrainView = new TerrainView(sim.Terrain, world.transform, lit, sim.Season == Season.Frost);
             unitView = new UnitView(sim, terrainView, world.transform, units);
+            unitView.Models = new ModelSoldiers(world.transform);   // 진짜 3D 병사(에셋이 없으면 코드 몸 그대로)
             fxView = new FxView(terrainView, world.transform, fx, particles);
             fxView.Contacts = unitView.Contacts;
             fxView.Movers = unitView.Movers;

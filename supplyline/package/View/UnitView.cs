@@ -532,7 +532,7 @@ namespace Supplyline.View
         /// 철모와 총이 곁에 떨어져 있고, 몸 아래로 피가 번진다. 숨을 가쁘게 쉬고, 도와줄 의무병이 오지 않으면 손을 들어 부른다.
         /// 피를 흘린 시간이 길수록 얼굴이 창백해진다. 머리 위 표시는 둥근 판의 적십자와 남은 시간을 보여 주는 고리.
         /// </summary>
-        void Downed(Unit u, int id, Vector3 p, Vector3 r0, Vector3 f0, float time, Color32 cloth, bool detail)
+        void Downed(Unit u, int id, Vector3 p, Vector3 r0, Vector3 f0, float time, Color32 cloth, bool detail, bool bodyless = false)
         {
             const float k = 1.25f;
             var up = Vector3.up;
@@ -556,10 +556,15 @@ namespace Supplyline.View
                 Splat(pc + Vector3.up * 0.017f + b * 0.06f * k, b, r, pool * 0.72f, id + 7, BloodT, Mul(BloodT, 0.8f));
             }
 
-            if (!detail)
+            if (!detail || bodyless)
             {
-                mb.Box(p - b * 0.2f, r, b, 0.30f, 0.55f, 0.26f, cloth);
-                mb.Box(p + b * 0.55f, r, b, 0.14f, 0.14f, 0.24f, Skin);
+                // bodyless: 몸은 3D 모델이 쓰러진 동작으로 그리고, 여기서는 피와 표시만
+                if (!bodyless)
+                {
+                    mb.Box(p - b * 0.2f, r, b, 0.30f, 0.55f, 0.26f, cloth);
+                    mb.Box(p + b * 0.55f, r, b, 0.14f, 0.14f, 0.24f, Skin);
+                }
+                else if (id == Highlight) Mark(p, k, time);
                 DownedMark(u, id, p, time, left, help);
                 return;
             }
@@ -1895,6 +1900,69 @@ namespace Supplyline.View
             untag.Clear(); tagFrom = -1;
         }
 
+        /// <summary>진짜 3D 병사(있으면). UnitView 가 코드로 그리던 몸 대신 모델을 세우고, 소총·표시만 여기서 덧그린다.</summary>
+        public ModelSoldiers Models;
+
+        bool ModelBody(Unit u, int i, Vector3 p, Vector3 r, Vector3 f, bool moving, float time)
+        {
+            if (u.Carrying >= 0) return false;   // 부상병을 둘러멘 병사는 코드 몸(멘 자세 동작이 없다)
+            const float k = 1.25f;
+            bool down = u.State == UState.Downed;
+            var face = f;
+            if (down)
+            {
+                // Downed() 와 같은 흩음: 엉덩이→머리 방향 b. 모델은 뒤로 넘어지므로 b 의 반대를 바라보게 세운다
+                float ang = (Hash01(i * 13 + 5) - 0.5f) * 2.6f;
+                var b = (f * Mathf.Cos(ang) + r * Mathf.Sin(ang)).normalized;
+                face = -b;
+            }
+            bool gun = u.Role == Role.Rifle || u.Role == Role.Mg;
+            bool aiming = gun && sim.Time - u.LastFired < 1.0f;
+            float spd = (new Vector2(u.Pos.X, u.Pos.Y) - prev[i]).magnitude / Mathf.Max(sim.Cfg.Dt, 1e-3f);
+            Color helm = u.Role == Role.Medic ? new Color(0.92f, 0.92f, 0.90f) : (u.Role == Role.Engineer ? new Color(0.92f, 0.78f, 0.20f) : HelmetG);
+            var pose = new ModelSoldiers.Pose
+            {
+                P = p, F = face, Speed = spd, Moving = moving, Prone = u.Prone, Aiming = aiming, Down = down,
+                LastFired = u.LastFired, SimTime = sim.Time, Team = u.Team, Helmet = helm,
+                Flash = FlashUntil != null && FlashUntil[i] > time,
+            };
+            if (!Models.Place(i, pose, Time.deltaTime)) return false;
+            if (down)
+            {
+                Downed(u, i, p, r, f, time, u.Team == 0 ? UniformA : UniformB, true, bodyless: true);
+                return true;
+            }
+            if (gun && Models.Hands(i, out var rh, out var lh, out var chest, out var head))
+            {
+                bool mg = u.Role == Role.Mg;
+                float len = (mg ? 1.25f : 1.0f) * k;
+                if (u.Prone)
+                {
+                    // 엎드려 머리 옆으로 총을 앞으로 내민다
+                    var butt = head + r * 0.14f * k - f * 0.25f * k;
+                    butt.y = Mathf.Max(p.y + 0.12f, head.y - 0.08f);
+                    Gun(butt, f, k, mg);
+                }
+                else if (aiming && !moving)
+                {
+                    // 두 손 앞으로: 총구는 바라보는 쪽, 개머리는 오른손 뒤 어깨 쪽
+                    var grip = (rh + lh) * 0.5f;
+                    var dir = (f + Vector3.down * 0.04f).normalized;
+                    float kick = sim.Time - u.LastFired < 0.12f ? 0.07f * k : 0f;
+                    Gun(grip - dir * (len * 0.42f + kick), dir, k, mg);
+                }
+                else
+                {
+                    // 등에 비스듬히 멘 총: 오른쪽 어깨 위로 총구
+                    var dir = (Vector3.up * 0.85f + r * 0.45f - f * 0.12f).normalized;
+                    var back = chest - f * 0.17f * k;
+                    Gun(back - dir * len * 0.55f, dir, k, mg);
+                }
+            }
+            if (i == Highlight) Mark(p, k, time);
+            return true;
+        }
+
         public void Render(float alpha)
         {
             mb.Clear();
@@ -1905,6 +1973,8 @@ namespace Supplyline.View
             bool far = Zoom > 260f;                 // 멀리서는 기호처럼 단순하게, 대신 크게
             float mark = Mathf.Clamp(Zoom / 110f, 1f, 6f);
             float near = Mathf.Max(60f, Zoom * 3f);   // 이 거리 안의 병사만 관절 있는 몸으로 그린다
+            float modelNear = Mathf.Max(45f, Zoom * 1.6f);   // 이 거리 안은 진짜 3D 모델(자리가 남는 만큼)
+            if (Models != null && !far) Models.Begin();
             for (int i = 0; i < sim.Units.Length; i++)
             {
                 FlushTag();
@@ -1943,9 +2013,10 @@ namespace Supplyline.View
                     Contacts.Add(new Vector4(p.x, p.y, p.z, u.Role == Role.Siege ? 2.3f : 1.1f)); Contacts.Add(new Vector4(s0.x, s0.y, s0.z, 0.62f));
                 }
                 else Contacts.Add(new Vector4(p.x, p.y, p.z, u.Prone ? 0.85f : 0.62f));
+                bool model = detail && Models != null && Models.Ready && Mathf.Abs(p.x - Eye.X) < modelNear && Mathf.Abs(p.z - Eye.Y) < modelNear;
                 if (u.State == UState.Downed)
                 {
-                    Downed(u, i, p, r, f, time, cloth, detail);
+                    if (!(model && ModelBody(u, i, p, r, f, moving, time))) Downed(u, i, p, r, f, time, cloth, detail);
                     continue;
                 }
                 switch (u.Role)
@@ -1957,15 +2028,20 @@ namespace Supplyline.View
                     case Role.Siege:
                         if (u.Role == Role.Siege) FieldGun(p, r, f, cloth, detail); else Mortar(p, r, f, detail);
                         if (detail && !moving) GunPit(u.Role == Role.Siege, p, r, f, i);
-                        Soldier(u, i, p - f * (u.Role == Role.Siege ? 2.6f : 1.4f), r, f, moving, time, detail);
+                        {
+                            var crew = p - f * (u.Role == Role.Siege ? 2.6f : 1.4f);
+                            if (!(model && ModelBody(u, i, crew, r, f, moving, time))) Soldier(u, i, crew, r, f, moving, time, detail);
+                        }
                         break;
                     default:
-                        Soldier(u, i, p, r, f, moving, time, detail);
+                        if (!(model && ModelBody(u, i, p, r, f, moving, time))) Soldier(u, i, p, r, f, moving, time, detail);
                         break;
                 }
             }
 
             FlushTag();
+            if (Models != null && !far) Models.End();
+            else if (Models != null && far) { Models.Begin(); Models.End(); }   // 멀리 보면 모델은 모두 숨긴다
             // 불꽃과 연기는 FxView 의 입자가 그린다.
 
             // 거점: 깃대와 깃발(점령 진행도만큼 오르내린다), 천막, 모래주머니, 쌓인 보급 상자

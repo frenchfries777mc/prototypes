@@ -1,0 +1,9 @@
+{
+  "name": "Supplyline.Editor",
+  "rootNamespace": "Supplyline.EditorTools",
+  "references": [],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": false
+}

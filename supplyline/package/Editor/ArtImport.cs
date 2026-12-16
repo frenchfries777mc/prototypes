@@ -1,0 +1,67 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace Supplyline.EditorTools
+{
+    /// <summary>
+    /// 패키지에 든 진짜 에셋(Resources/FFTTArt)의 가져오기 설정.
+    /// 병사 모델과 동작 파일을 모두 사람(Humanoid) 뼈대로 읽어, 다른 뼈대끼리도 동작을 옮겨 입힐 수 있게 한다.
+    /// </summary>
+    sealed class ArtImport : AssetPostprocessor
+    {
+        static bool Ours(string path) { return path.Replace('\\', '/').Contains("/Resources/FFTTArt/"); }
+        static bool IsAnim(string path) { return path.Replace('\\', '/').Contains("/FFTTArt/Anim/"); }
+
+        // 설정을 바꾸면 이 숫자를 올려 다시 가져오게 한다
+        public override uint GetVersion() { return 3; }
+
+        void OnPreprocessModel()
+        {
+            if (!Ours(assetPath)) return;
+            var mi = (ModelImporter)assetImporter;
+            mi.animationType = ModelImporterAnimationType.Human;
+            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            mi.importAnimation = IsAnim(assetPath);
+            mi.importBlendShapes = false;
+            mi.importCameras = false;
+            mi.importLights = false;
+            mi.importVisibility = false;
+            mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;   // 재질 이름(sm002_body 등)을 남긴다. 실제 재질은 게임이 만든다
+            mi.isReadable = false;
+            mi.optimizeGameObjects = false;   // 손 뼈 자리를 읽어 총을 쥐여 준다
+        }
+
+        void OnPreprocessAnimation()
+        {
+            if (!Ours(assetPath) || !IsAnim(assetPath)) return;
+            var mi = (ModelImporter)assetImporter;
+            var clips = mi.defaultClipAnimations;
+            if (clips == null || clips.Length == 0) return;
+            foreach (var c in clips)
+            {
+                string n = c.name; int bar = n.LastIndexOf('|'); if (bar >= 0) n = n.Substring(bar + 1);
+                c.name = n;
+                c.loopTime = n.EndsWith("_Loop");
+                c.loopPose = c.loopTime;
+                // 뿌리 움직임은 자세에 굽는다(게임이 자리를 정한다)
+                c.lockRootRotation = true; c.keepOriginalOrientation = true;
+                c.lockRootHeightY = true; c.keepOriginalPositionY = true; c.heightFromFeet = false;
+                c.lockRootPositionXZ = true; c.keepOriginalPositionXZ = true;
+            }
+            mi.clipAnimations = clips;
+        }
+
+        void OnPreprocessTexture()
+        {
+            if (!Ours(assetPath)) return;
+            var ti = (TextureImporter)assetImporter;
+            ti.maxTextureSize = 1024;
+            ti.mipmapEnabled = true;
+            if (assetPath.Contains("_normal"))
+            {
+                ti.textureType = TextureImporterType.NormalMap;
+                ti.sRGBTexture = false;
+            }
+        }
+    }
+}

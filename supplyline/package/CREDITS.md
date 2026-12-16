@@ -1,0 +1,41 @@
+# 쓴 에셋과 출처 (모두 무료)
+
+FFTT 화면에 들어간 남의 에셋을 모두 적는다. 유료 에셋은 없다.
+
+| 에셋 | 어디에 | 만든 이 | 라이선스 | 받은 곳 |
+|---|---|---|---|---|
+| Microsoft Rocketbox Avatar Library: Military_Male_01, 03, 04 (모델, 노멀맵) | `View/Resources/FFTTArt/Soldiers` | Microsoft | MIT (전문은 아래) | github.com/microsoft/Microsoft-Rocketbox (커밋 0943055) |
+| 위 모델의 색 텍스처 | 같은 곳 | Microsoft 원본을 FFTT 가 고침 | MIT | 위와 같음. 1024 px 로 줄이고, 디지털 위장무늬를 진영색 모직 군복(파랑/주황)으로 바꾸고, 철모·장구류는 무채색으로 바꿈 |
+| Universal Animation Library (Standard, 무료판) 동작 45가지 | `View/Resources/FFTTArt/Anim/UAL1_Standard.fbx` | Quaternius | CC0 1.0 | 원 배포처 quaternius.com / quaternius.itch.io. 이 클라우드 작업 환경에서는 그 사이트가 막혀 있어, CC0 원본을 그대로 올려 둔 github.com/IAFahim/quaternius.universalAnimationLibrary.standard (커밋 8456155) 에서 받음 |
+
+쓰는 동작: Idle_Loop, Walk_Loop, Jog_Fwd_Loop, Sprint_Loop, Pistol_Aim_Neutral, Pistol_Shoot, Swim_Fwd_Loop(엎드려 기기로 씀), Death01(쓰러짐).
+
+## Microsoft Rocketbox 라이선스 전문
+
+```
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Quaternius Universal Animation Library
+
+CC0 1.0 Universal (퍼블릭 도메인). 출처 표시는 의무가 아니지만 고마움을 담아 적는다.
