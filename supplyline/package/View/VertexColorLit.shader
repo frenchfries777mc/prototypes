@@ -332,10 +332,14 @@ Shader "Supplyline/VertexColorLit"
         // 도로 바퀴 자국 깊이 0..1. a = 중심선에서 가로 거리(m). 차선 둘에 자국 두 줄씩, 살짝 구불구불하다.
         float SlRutDepth(float a, float along)
         {
-            float aa = abs(a + (SlNoise(float2(along * 0.05, 3.1)) - 0.5) * 0.8);
-            float r1 = 1.0 - smoothstep(0.16, 0.46, abs(aa - 0.85));
-            float r2 = 1.0 - smoothstep(0.16, 0.46, abs(aa - 2.60));
-            return max(r1, r2 * 0.6);
+            // 바퀴 자국은 길 따라 크게·잘게 굽이치고, 다른 차가 조금 비켜 지나간 두 번째 자국이 엇갈린다.
+            // 깊이는 길 따라 짙어졌다 옅어진다(곧은 철길처럼 보이지 않게).
+            float aa = abs(a + (SlNoise(float2(along * 0.05, 3.1)) - 0.5) * 0.8 + (SlNoise(float2(along * 0.21, 5.3)) - 0.5) * 0.22);
+            float r1 = 1.0 - smoothstep(0.10, 0.36, abs(aa - 0.85));
+            float r1b = (1.0 - smoothstep(0.08, 0.28, abs(aa - 1.22 - (SlNoise(float2(along * 0.13, 8.1)) - 0.5) * 0.35))) * smoothstep(0.35, 0.65, SlNoise(float2(along * 0.07, 4.4)));
+            float r2 = 1.0 - smoothstep(0.12, 0.40, abs(aa - 2.60));
+            float fade = 0.55 + 0.45 * SlNoise(float2(along * 0.09, 2.2));
+            return max(max(r1, r1b * 0.7), r2 * 0.55) * fade;
         }
 
         // 도로 겉면: 자갈 알갱이, 차선 가운데 풀 띠, 눌려 짙은 바퀴 자국(법선까지), 자국에 고인 물웅덩이 비율.
@@ -571,7 +575,9 @@ Shader "Supplyline/VertexColorLit"
                 c = lerp(c, _SlSky.rgb * 1.5, wk * (0.08 + 0.35 * fres));
                 // 물웅덩이: 하늘이 비치고 해가 반짝인다
                 c += pk * l.color * pow(nh, 180.0) * 0.9 * sh;
-                c = lerp(c, _SlSky.rgb * 1.5, smoothstep(0.2, 0.6, pk) * (0.26 + 0.5 * fres));
+                // 흙탕물 웅덩이: 비스듬히 볼수록 흐린 낮 하늘이 밝게 비치고, 가운데는 누런 흙탕물이 비친다
+                float3 skyRefl = lerp(float3(0.15, 0.13, 0.10), float3(0.50, 0.51, 0.52), saturate(0.30 + 0.70 * fres));
+                c = lerp(c, skyRefl, smoothstep(0.2, 0.6, pk) * 0.70);
                 // 불타는 땅: 숯 덩이 사이 틈과 알갱이가 주황빛으로 일렁인다
                 if (burn > 0.001)
                 {

@@ -717,6 +717,108 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>
+        /// 길가 전신주: 길 한쪽 갓길을 따라 28m 마다 나무 기둥(가로대 둘, 흰 사기 애자), 기둥 사이에 처진 전선 넷.
+        /// 지도 위쪽 절반은 아래쪽을 180도 돌린 복사본이라 기둥도 돌려 놓는다. 포탄 구덩이 위 기둥은 부러진 밑동만 남는다.
+        /// 기둥은 그 자리가 든 구획이, 다음 기둥까지의 전선은 앞 기둥 구획이 만든다.
+        /// </summary>
+        void TelegraphPoles(int x0, int y0, int nx, int ny)
+        {
+            if (t.RoadSegs.Count < 2) return;
+            float s = SimTerrain.Cell, W = t.W * s, H = t.H * s;
+            const float Spacing = 28f, Off = 5.6f;
+            Color pole = new Color(0.30f, 0.23f, 0.16f), poleTop = new Color(0.42f, 0.35f, 0.27f);
+            Color32 porcelain = new Color(0.86f, 0.86f, 0.82f).linear, wire = new Color(0.10f, 0.10f, 0.10f).linear, arm = new Color(0.36f, 0.28f, 0.20f).linear;
+            for (int half = 0; half < 2; half++)
+            {
+                float acc = 0f;
+                Vector3? prevTop = null; Vector3 prevSide = Vector3.zero; bool prevOk = false; bool prevMine = false;
+                for (int j = 0; j + 1 < t.RoadSegs.Count; j += 2)
+                {
+                    Vec2 a = t.RoadSegs[j], b = t.RoadSegs[j + 1];
+                    if (half == 1) { a = new Vec2(W - a.X, H - a.Y); b = new Vec2(W - b.X, H - b.Y); }
+                    Vec2 ab = b - a; float len = ab.Length; if (len < 0.01f) continue;
+                    Vec2 dir = ab * (1f / len), perp = new Vec2(-dir.Y, dir.X);
+                    // 앞 선분과 이어지지 않으면(다른 길) 기둥 간격과 전선을 새로 시작한다
+                    if (j == 0 || (t.RoadSegs[j - 1] - t.RoadSegs[j]).Length > 0.5f) { acc = 0f; prevTop = null; prevOk = false; }
+                    for (float d = (Spacing - acc) % Spacing; d < len; d += Spacing)
+                    {
+                        Vec2 q = a + dir * d + perp * Off;
+                        int gx = (int)(q.X / s), gy = (int)(q.Y / s);
+                        bool mine = gx >= x0 && gx < x0 + nx && gy >= y0 && gy < y0 + ny;
+                        bool ok = gx > 0 && gy > 0 && gx < t.W - 1 && gy < t.H - 1;
+                        int i = ok ? gy * t.W + gx : 0;
+                        Mat m = ok ? (Mat)t.Material[i] : Mat.Deep;
+                        ok = ok && m != Mat.Deep && m != Mat.Shallow && m != Mat.Bridge && m != Mat.Building && m != Mat.Road && t.Trench[i] == 0;
+                        var side = new Vector3(perp.X, 0, perp.Y);
+                        Vector3 top = Vector3.zero;
+                        bool standing = false;
+                        if (ok)
+                        {
+                            float g = t.Height[i];
+                            var p = new Vector3(q.X, g - 0.3f, q.Y);
+                            int seed = gx * 37 + gy * 11;
+                            float lean = (Hash(seed, 1) - 0.5f) * 0.25f;
+                            if (t.Crater[i] > 0)
+                            {
+                                // 부러진 밑동과 쓰러진 기둥 토막
+                                if (mine)
+                                {
+                                    mb.Tube(p, p + Vector3.up * 1.5f, 0.15f, 0.12f, 6, pole.linear, Tone(pole, 0.6f).linear);
+                                    var fall = new Vector3(dir.X, 0, dir.Y) * (Hash(seed, 2) > 0.5f ? 1f : -1f);
+                                    mb.Tube(p + Vector3.up * 0.3f + fall * 0.6f, p + Vector3.up * 0.25f + fall * 5.5f + side * 0.8f, 0.13f, 0.10f, 6, Tone(pole, 0.7f).linear, poleTop.linear);
+                                }
+                            }
+                            else
+                            {
+                                standing = true;
+                                top = p + Vector3.up * 7.3f + side * lean;
+                                if (mine)
+                                {
+                                    mb.Tube(p, top, 0.15f, 0.11f, 7, pole.linear, poleTop.linear);
+                                    var al = new Vector3(dir.X, 0, dir.Y);
+                                    for (int k = 0; k < 2; k++)
+                                    {
+                                        var c = Vector3.Lerp(p, top, 0.93f - 0.07f * k);
+                                        mb.Box(c - Vector3.up * 0.06f, al, side, 0.06f, 0.75f, 0.12f, arm);
+                                        for (int e = -1; e <= 1; e += 2)
+                                        {
+                                            var ins = c + side * (0.55f * e) + Vector3.up * 0.06f;
+                                            mb.Cylinder(ins, 0.05f, 0.035f, 0.13f, 6, porcelain, porcelain);
+                                        }
+                                    }
+                                    // 버팀 줄
+                                    if (Hash(seed, 3) > 0.6f) mb.Tube(Vector3.Lerp(p, top, 0.75f), p + side * 3.2f + Vector3.up * 0.3f, 0.015f, 0.015f, 3, wire, wire, false);
+                                }
+                            }
+                        }
+                        // 앞 기둥에서 이 기둥까지 전선 넷(앞 기둥 구획이 만든다)
+                        if (prevTop.HasValue && prevOk && standing && prevMine && (top - prevTop.Value).magnitude < Spacing * 1.5f)
+                        {
+                            for (int k = 0; k < 2; k++)
+                                for (int e = -1; e <= 1; e += 2)
+                                {
+                                    float drop = 0.07f * k;
+                                    Vector3 w0 = prevTop.Value + prevSide * (0.55f * e) + Vector3.up * (0.13f - 7.3f * drop);
+                                    Vector3 w1 = top + side * (0.55f * e) + Vector3.up * (0.13f - 7.3f * drop);
+                                    const int seg = 6;
+                                    Vector3 last = w0;
+                                    for (int u = 1; u <= seg; u++)
+                                    {
+                                        float f = u / (float)seg;
+                                        var pt = Vector3.Lerp(w0, w1, f) - Vector3.up * (4f * f * (1f - f) * 0.9f);
+                                        mb.Tube(last, pt, 0.025f, 0.025f, 3, wire, wire, false);
+                                        last = pt;
+                                    }
+                                }
+                        }
+                        prevTop = standing ? top : (Vector3?)null; prevSide = side; prevOk = standing; prevMine = mine;
+                    }
+                    acc = (acc + len) % Spacing;
+                }
+            }
+        }
+
         bool IsBuilding(int x, int y)
         {
             return x >= 0 && y >= 0 && x < t.W && y < t.H && t.Material[y * t.W + x] == (byte)Mat.Building;
@@ -1981,6 +2083,8 @@ namespace Supplyline.View
                 int gx = x0 + x, gy = y0 + y;
                 if (IsCraterCenter(gx, gy)) CraterLip(gx, gy);
             }
+
+            TelegraphPoles(x0, y0, nx, ny);
 
             // 지형 위에 서는 것들: 건물, 잔해, 나무, 덤불, 갈대, 바위
             visited.Clear();
