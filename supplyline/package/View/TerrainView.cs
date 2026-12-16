@@ -559,7 +559,7 @@ namespace Supplyline.View
             return true;
         }
 
-        static readonly Color HayCol = new Color(0.78f, 0.68f, 0.40f);
+        static readonly Color HayCol = new Color(0.74f, 0.64f, 0.40f);
 
         // 밭 둘레: 산울타리(덤불이 줄지어 이어지고 가끔 큰 나무), 기둥과 가로대 둘인 목장 울타리, 묵정밭엔 둥근 건초더미
         void FieldEdgeProps(int gx, int gy)
@@ -597,7 +597,9 @@ namespace Supplyline.View
                     var a = on - dir * 1.05f; a.y = GroundAt(a.x, a.z);
                     var b = on + dir * 1.05f; b.y = GroundAt(b.x, b.z);
                     float lean = (Hash(seed, 14) - 0.5f) * 0.12f;
+                    int fv = mb.Verts.Count;
                     mb.Tube(a, a + Vector3.up * 1.20f + outN * lean, 0.10f, 0.085f, 5, dark.linear, Tone(grey, 0.9f).linear);
+                    TagWood(fv, a.y, Vector3.zero);
                     for (int k = 0; k < 2; k++)
                     {
                         if (Hash(seed, 15 + k) < 0.10f) continue;
@@ -605,7 +607,9 @@ namespace Supplyline.View
                         var ra = a + Vector3.up * y0 + outN * (lean * y0 / 1.15f);
                         var rb = b + Vector3.up * (y0 + sag);
                         Color rc = Tone(Color.Lerp(wood, grey, Hash(seed, 19 + k)), 0.85f + 0.2f * k);
+                        int rv1 = mb.Verts.Count;
                         mb.Tube(ra, rb, 0.065f, 0.06f, 5, rc.linear, Tone(rc, 0.85f).linear, false);
+                        TagWood(rv1, a.y, dir);
                     }
                     // 기둥 밑 웃자란 풀
                     var gp = a + outN * 0.1f;
@@ -627,9 +631,20 @@ namespace Supplyline.View
                     float r = 0.68f + 0.08f * Hash(seed, 29 + k);
                     Color hc = Tone(Color.Lerp(HayCol, new Color(0.62f, 0.56f, 0.38f), Hash(seed, 32 + k) * 0.7f), 0.92f + 0.16f * Hash(seed, 35 + k));
                     var mid = c + Vector3.up * r;
-                    mb.Tube(mid - ax * 0.62f, mid + ax * 0.62f, r, r, 12, hc.linear, Tone(hc, 0.92f).linear);
-                    // 바닥에 흘린 짚
-                    mb.Blob(c + Vector3.up * 0.04f, new Vector3(1.1f, 0.05f, 1.1f), 7, 2, Tone(HayCol, 0.95f), Tone(HayCol, 0.7f), seed + k, 0.4f);
+                    int hv = mb.Verts.Count;
+                    mb.Tube(mid - ax * 0.62f, mid + ax * 0.62f, r, r, 16, hc.linear, Tone(hc, 0.92f).linear);
+                    // 짚 결은 셰이더가 그린다(UV1.x = -7, UV0 = 가운데)
+                    PadUv(hv);
+                    for (int q = hv; q < mb.Verts.Count; q++) { mb.Uv0.Add(new Vector4(mid.x, mid.y, mid.z, 0f)); mb.Uv1.Add(new Vector4(-7f, c.y, ax.x, ax.z)); }
+                    // 바닥에 흘린 짚: 가는 짚 가닥이 둘레에 흩어져 있다
+                    for (int q = 0; q < 10; q++)
+                    {
+                        float qa = Hash(seed + k * 13 + q, 41) * 6.283f, qd = r * 0.7f + 0.9f * Hash(seed + k * 13 + q, 43);
+                        var sp = mid + new Vector3(Mathf.Cos(qa), 0f, Mathf.Sin(qa)) * qd; sp.y = GroundAt(sp.x, sp.z) + 0.02f;
+                        float sy = Hash(seed + k * 13 + q, 47) * 6.283f;
+                        var sa = new Vector3(Mathf.Cos(sy), 0f, Mathf.Sin(sy));
+                        mb.Box(sp, sa, Vector3.Cross(Vector3.up, sa), 0.16f + 0.10f * Hash(seed + q, 49), 0.012f, 0.015f, Tone(HayCol, 0.80f + 0.25f * Hash(seed + q, 51)).linear);
+                    }
                 }
             }
         }
@@ -1589,7 +1604,7 @@ namespace Supplyline.View
         static readonly Color BagTop = new Color(0.70f, 0.63f, 0.46f), BagLow = new Color(0.44f, 0.38f, 0.27f);
         static readonly Color32 Plank = new Color(0.62f, 0.48f, 0.31f).linear, PlankDark = new Color(0.50f, 0.38f, 0.24f).linear;
 
-        static readonly Color BoardA = new Color(0.66f, 0.53f, 0.35f), BoardB = new Color(0.52f, 0.41f, 0.27f);
+        static readonly Color BoardA = new Color(0.53f, 0.46f, 0.37f), BoardB = new Color(0.41f, 0.35f, 0.28f);
         static readonly Color32 PostC = new Color(0.34f, 0.26f, 0.17f).linear, PostTop = new Color(0.50f, 0.40f, 0.27f).linear;
         static readonly Color32 PuddleC = new Color(0.16f, 0.18f, 0.18f).linear;
 
@@ -1630,13 +1645,17 @@ namespace Supplyline.View
                     float h1 = Hash(hs + r * 3, 7), h2 = Hash(hs + r * 5, 13);
                     Color c = Color.Lerp(BoardA, BoardB, h1) * (0.80f + 0.30f * h2);
                     var cc = At(s * 0.5f + (h2 - 0.5f) * 0.06f, bottom + r * rh) - outward * (0.05f + 0.02f * h1);
+                    int wv = mb.Verts.Count;
                     mb.BevelBox(cc, right, outward, s * 0.5f - 0.015f, 0.03f, rh * 0.88f, 0.012f, (c * 0.9f).linear, c.linear);
+                    TagWood(wv, bottom, right);
                 }
                 // 말뚝: 1m 마다, 널판보다 조금 높이 솟는다.
                 for (int k = 0; k < 2; k++)
                 {
                     float hh = Hash(hs + k, 29);
+                    int wv = mb.Verts.Count;
                     mb.BevelBox(At(0.5f + k, bottom) - outward * 0.12f, right, outward, 0.06f, 0.06f, wallH + 0.10f + hh * 0.12f, 0.02f, PostC, PostTop);
+                    TagWood(wv, bottom, Vector3.zero);
                 }
 
                 // 모래주머니 흉벽: 세 단, 벽돌처럼 반 개씩 엇갈림, 위 단일수록 뒤로 물러나 비탈을 이룬다.
@@ -1679,8 +1698,10 @@ namespace Supplyline.View
                 var al = axis == 0 ? Vector3.right : Vector3.forward;
                 var ac = axis == 0 ? Vector3.forward : Vector3.right;
                 // 레일 두 줄
+                int rv0 = mb.Verts.Count;
                 for (int k = -1; k <= 1; k += 2)
                     mb.Box(mid + ac * (k * 0.26f), al, ac, s * 0.5f, 0.04f, 0.07f, PostC);
+                TagWood(rv0, y0, al);
                 // 가로 발판
                 for (int k = 0; k < 9; k++)
                 {
@@ -1690,7 +1711,9 @@ namespace Supplyline.View
                     Color c = Color.Lerp(BoardA, BoardB, h2) * (0.75f + 0.25f * h1);
                     var sl = mid + al * (-s * 0.5f + 0.11f + k * 0.222f) + Vector3.up * 0.07f;
                     var tw = Quaternion.Euler(0, (h2 - 0.5f) * 8f, 0) * ac;
+                    int wv = mb.Verts.Count;
                     mb.BevelBox(sl, tw, Vector3.Cross(tw, Vector3.up), 0.34f, 0.07f, 0.035f, 0.01f, (c * 0.85f).linear, c.linear);
+                    TagWood(wv, y0, tw);
                 }
             }
         }
@@ -2658,6 +2681,15 @@ namespace Supplyline.View
             bc *= tone * (layer == 0 ? 0.86f : 1f);
             bc.a = 1f;
             return bc;
+        }
+
+        /// <summary>나무: 이 꼭짓점들에 UV1.x = -6 을 단다(셰이더가 결, 옹이, 바램, 밑동 흙탕을 그린다). axis = 결 방향(수평), 0 이면 세로 결.</summary>
+        void TagWood(int from, float groundY, Vector3 axis)
+        {
+            while (mb.Uv1.Count < from) mb.Uv1.Add(Vector4.zero);
+            axis.y = 0f; if (axis.sqrMagnitude > 1e-4f) axis.Normalize();
+            var wood = new Vector4(-6f, groundY, axis.x, axis.z);
+            for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(wood);
         }
 
         /// <summary>마대·천막 천: 이 꼭짓점들에 UV1.x = -5 를 단다(셰이더가 거친 올, 얼룩, 땅 닿는 쪽 흙탕을 그린다). y = 땅 높이, z = 0 마대 / 1 천막.</summary>

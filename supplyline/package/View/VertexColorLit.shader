@@ -675,6 +675,60 @@ Shader "Supplyline/VertexColorLit"
                 {
                     albedo = SlWall(i.bare.xyz, i.color.rgb);
                 }
+                else if (i.layer.x < -6.5)
+                {
+                    // 둥근 건초더미(UV1.x = -7, y = 땅 높이, zw = 굴대 방향, UV0.xyz = 가운데):
+                    // 옆은 둘레로 감긴 짚 결, 마구리는 둘둘 말린 소용돌이. 묵은 윗면은 잿빛 갈색, 밑은 축축하다
+                    float3 ws = i.positionWS;
+                    float3 ax3 = float3(i.layer.z, 0.0, i.layer.w);
+                    float3 d = ws - i.bare.xyz;
+                    float al = dot(d, ax3);
+                    float3 rv = d - ax3 * al;
+                    float r = length(rv);
+                    float3 e2 = cross(ax3, float3(0, 1, 0));
+                    float ang = atan2(dot(rv, e2), rv.y);
+                    float endK = smoothstep(0.60, 0.85, abs(dot(n, ax3)));
+                    float sideS = SlNoise(float2(al * 16.0, ang * 2.2)) * 0.6 + SlNoise(float2(al * 41.0 + 3.0, ang * 5.0)) * 0.4;
+                    float spiral = frac(r * 7.0 + ang / 6.2832);
+                    float endS = smoothstep(0.0, 0.25, spiral) * (1.0 - smoothstep(0.75, 1.0, spiral)) * 0.6 + SlNoise(float2(r * 30.0, ang * 7.0)) * 0.4;
+                    float st = lerp(sideS, endS, endK);
+                    float3 col = i.color.rgb * (0.58 + 0.66 * st);
+                    float hg = ws.y - i.layer.y;
+                    float age = SlNoise(float2(ws.x * 0.9 + ws.y, ws.z * 0.9 - ws.y));
+                    float topK = smoothstep(0.30, 0.90, n.y) * (0.5 + 0.5 * age);
+                    col = lerp(col, dot(col, float3(0.3, 0.55, 0.15)) * float3(0.82, 0.78, 0.72), topK * 0.75);   // 비바람에 삭아 잿빛
+                    col *= lerp(0.62, 1.0, smoothstep(0.0, 0.35, hg));
+                    col *= lerp(float3(1, 1, 1), float3(0.72, 0.66, 0.58), saturate(_SlRain * 1.3));
+                    albedo = col;
+                    n = normalize(n + ax3 * (sideS - 0.5) * 0.4 * (1.0 - endK) + (rv / (r + 1e-4)) * (endS - 0.5) * 0.4 * endK);
+                    ao = lerp(0.55, 1.0, smoothstep(0.0, 0.30, hg));
+                }
+                else if (i.layer.x < -5.5)
+                {
+                    // 나무(UV1.x = -6, y = 땅 높이, zw = 결 방향(수평), 0 이면 세로 결):
+                    // 결 따라 긴 줄무늬와 옹이, 볕·비에 잿빛으로 바래고, 밑동은 흙탕에 젖어 짙다
+                    float3 ws = i.positionWS;
+                    float2 gx2 = i.layer.zw;
+                    float vert = 1.0 - step(0.01, dot(gx2, gx2));
+                    float along = lerp(dot(ws.xz, gx2), ws.y, vert);
+                    float across = lerp(ws.y + dot(ws.xz, float2(-gx2.y, gx2.x)), ws.x + ws.z, vert);
+                    float g1 = SlNoise(float2(along * 0.9, across * 9.0));
+                    float g2 = SlNoise(float2(along * 3.1 + 7.0, across * 23.0));
+                    float3 col = i.color.rgb * (0.70 + 0.40 * g1 + 0.16 * g2);
+                    float hg = ws.y - i.layer.y;
+                    float age = SlNoise(float2(along * 0.35 + 5.0, across * 2.0));
+                    float greyK = saturate(0.20 + 0.45 * age + 0.30 * smoothstep(0.2, 0.9, n.y)) * (1.0 - 0.5 * saturate(_SlRain * 1.3));   // 젖으면 잿빛 대신 짙은 밤빛
+                    float lum = dot(col, float3(0.30, 0.55, 0.15));
+                    col = lerp(col, lum * float3(1.06, 1.04, 1.00), greyK * 0.75);
+                    col *= 1.0 - 0.40 * smoothstep(0.82, 0.93, SlNoise(float2(along * 2.3 + 1.7, across * 9.0)));   // 옹이
+                    float lowK = 1.0 - smoothstep(0.0, 0.35 + 0.30 * age, hg);
+                    col = lerp(col, col * float3(0.55, 0.50, 0.45), lowK * 0.5);
+                    col *= lerp(float3(1, 1, 1), float3(0.80, 0.72, 0.64), saturate(_SlRain * 1.3));
+                    albedo = col;
+                    float3 gdir = vert > 0.5 ? float3(0, 1, 0) : float3(gx2.x, 0, gx2.y);
+                    n = normalize(n + cross(n, gdir) * (g2 - 0.5) * 0.35);
+                    ao = lerp(0.60, 1.0, smoothstep(0.0, 0.30, hg));
+                }
                 else if (i.layer.x < -4.5)
                 {
                     // 마대·천막 천(UV1.x = -5, y = 땅 높이, z = 0 마대 / 1 천막):
@@ -839,7 +893,7 @@ Shader "Supplyline/VertexColorLit"
                 float objK = (1.0 - ground) * (1.0 - leafK) * (1.0 - wk);
                 float rimF = pow(1.0 - saturate(dot(n, v)), 3.0);
                 c += objK * albedo * _SlSky.rgb * rimF * 1.2 * saturate(n.y * 0.5 + 0.6);
-                float clothK = step(i.layer.x, -4.5);   // 마대·천막 천은 거칠어 번들거리지 않는다
+                float clothK = step(i.layer.x, -4.5) * (1.0 - 0.2 * step(i.layer.x, -5.5));   // 마대·천막 천, 나무, 짚은 거칠어 번들거리지 않는다
                 c += objK * (1.0 - 0.7 * clothK) * l.color * pow(nh, 40.0) * 0.08 * sh;
                 c += metalK * (l.color * (pow(nh, 70.0) * 0.55 + pow(nh, 12.0) * 0.06) * sh + _SlSky.rgb * albedo * rimF * 0.8);   // 쇠붙이 번쩍임
                 c += mudK * l.color * pow(nh, 30.0) * 0.18 * sh;   // 젖은 진흙 번들거림
