@@ -972,11 +972,13 @@ namespace Supplyline.View
                 else if (pick < 0.75f)
                 {
                     // 자루와 상자: 불룩한 마대 몇 개와 나무 상자
-                    Color sack = new Color(0.62f, 0.55f, 0.40f);
+                    Color sack = new Color(0.56f, 0.49f, 0.37f);
                     for (int k = 0; k < 3; k++)
                     {
                         var b = q + side * ((k - 1) * 0.62f) + toW * ((Hash(seed + k, 4) - 0.5f) * 0.3f);
+                        int bv = mb.Verts.Count;
                         mb.Pillow(b, side, toW, 0.30f, 0.42f, 0.34f, Tone(sack, 0.85f + 0.25f * Hash(seed, k)), Tone(sack, 1.05f), 6, 5);
+                        TagCloth(bv, b.y, 0f);
                     }
                     var cb = q - toW * 0.75f + side * 0.3f;
                     mb.BevelBox(cb, side, toW, 0.38f, 0.32f, 0.55f, 0.03f, Tone(wood, 1.05f).linear, Tone(wood, 1.15f).linear);
@@ -1649,14 +1651,15 @@ namespace Supplyline.View
                         if (u > s + 0.05f) continue;
                         int bk = hs + layer * 7 + k;
                         float h1 = Hash(bk, 3), h2 = Hash(bk, 9);
-                        float tone = 0.80f + 0.30f * h1;
-                        Color bc = new Color(0.70f, 0.63f, 0.46f) * tone;
-                        if (h2 > 0.82f) bc = new Color(0.48f, 0.47f, 0.33f) * tone;   // 가끔 국방색 자루
+                        Color bc = BagColor(h1, h2, layer);
                         float yaw = (h2 - 0.5f) * 0.16f;
                         var al = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * right;
                         var ac = Vector3.Cross(Vector3.up, al);
                         var q = At(u + (h1 - 0.5f) * 0.06f, y + layer * 0.21f + h2 * 0.02f) + outward * back;
-                        mb.Pillow(q, al, ac, bagL * 0.5f + 0.02f, 0.27f, 0.24f, bc * 0.62f, bc * 1.05f);
+                        int bv = mb.Verts.Count;
+                        // 자루마다 흙을 채운 양이 달라 길이·높이가 조금씩 다르다
+                        mb.Pillow(q, al, ac, bagL * 0.5f + 0.02f - 0.04f * h2, 0.27f + 0.02f * h1, 0.22f + 0.05f * h1, bc * 0.62f, bc * 1.05f);
+                        TagCloth(bv, y, 0f);
                     }
                 }
             }
@@ -2593,8 +2596,10 @@ namespace Supplyline.View
                         var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                         var tan = new Vector3(-dir.z, 0, dir.x);
                         float h1 = Hash(seed + k * 7, layer + 5);
-                        Color bc = new Color(0.70f, 0.63f, 0.46f) * (0.80f + 0.30f * h1);
+                        Color bc = BagColor(h1, Hash(seed + k * 3, layer + 11), layer);
+                        int bv = mb.Verts.Count;
                         mb.Pillow(q + dir * (R - layer * 0.08f) + Vector3.up * (layer * 0.21f), tan, dir, 0.36f, 0.24f, 0.23f, bc * 0.62f, bc * 1.05f, 7, 3);
+                        TagCloth(bv, q.y, 0f);
                     }
                 }
                 // 기관총: 세발 받침, 몸통, 총열(냉각 덮개), 탄띠 상자
@@ -2641,6 +2646,26 @@ namespace Supplyline.View
                 return 3;
             }
             return 0;
+        }
+
+        /// <summary>마대 빛깔: 흙물 든 삼베 갈색이 대부분, 가끔 국방색이나 햇볕에 바랜 잿빛 자루. 아래 단은 흙에 절어 짙다.</summary>
+        static Color BagColor(float h1, float h2, int layer)
+        {
+            float tone = 0.87f + 0.18f * h1;
+            Color bc = new Color(0.55f, 0.49f, 0.38f);
+            if (h2 > 0.86f) bc = new Color(0.46f, 0.45f, 0.34f);
+            else if (h2 < 0.14f) bc = new Color(0.53f, 0.50f, 0.44f);
+            bc *= tone * (layer == 0 ? 0.86f : 1f);
+            bc.a = 1f;
+            return bc;
+        }
+
+        /// <summary>마대·천막 천: 이 꼭짓점들에 UV1.x = -5 를 단다(셰이더가 거친 올, 얼룩, 땅 닿는 쪽 흙탕을 그린다). y = 땅 높이, z = 0 마대 / 1 천막.</summary>
+        void TagCloth(int from, float groundY, float kind)
+        {
+            while (mb.Uv1.Count < from) mb.Uv1.Add(Vector4.zero);
+            var cloth = new Vector4(-5f, groundY, kind, 0f);
+            for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(cloth);
         }
 
         /// <summary>앞서 쌓은 꼭짓점은 UV 를 0 으로 채우고, 이번 꼭짓점의 UV 를 단다.</summary>

@@ -1393,13 +1393,15 @@ namespace Supplyline.View
             mb.Box(new Vector3(sg.x, gs + 1.35f, sg.z) + dr * 0.5f, dr, dl, 0.5f, 0.03f, 0.24f, Lin(0.58f, 0.52f, 0.40f));
         }
 
-        static readonly Color32 TentCloth = Lin(0.56f, 0.55f, 0.40f);
+        static readonly Color32 TentCloth = Lin(0.48f, 0.47f, 0.35f);
 
         /// <summary>A자 천막. 용마루가 남북으로 놓여 한쪽 지붕은 해를 받고 한쪽은 그늘진다.</summary>
         void Tent(Vector3 c, float L, float w, float h)
         {
             var up = Vector3.up;
-            Color top = new Color(0.60f, 0.59f, 0.43f), low = new Color(0.40f, 0.40f, 0.27f);
+            int tv = mb.Verts.Count;
+            // 비바람에 바랜 국방색 천: 위는 햇볕에 바래 잿빛이 돌고 아래는 흙물이 들었다
+            Color top = new Color(0.52f, 0.51f, 0.39f), low = new Color(0.34f, 0.33f, 0.23f);
             // 옆면 두 장: 기둥 사이 천이 안으로 처진다(가운데가 오목). 위는 햇빛에 바래 밝고 아래는 흙물이 들어 어둡다.
             const int nu = 5, nv = 3;
             for (int side = -1; side <= 1; side += 2)
@@ -1412,7 +1414,7 @@ namespace Supplyline.View
                         {
                             float u = ii / (float)nu, v = jj / (float)nv;     // u: 용마루 방향, v: 용마루(0)→땅(1)
                             var q = c + new Vector3(side * w * v, h * (1f - v), -L + 2f * L * u);
-                            float sag = Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * Mathf.Min(1f, v * 1.15f)) * 0.16f;
+                            float sag = Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * Mathf.Min(1f, v * 1.15f)) * 0.22f;
                             return q - outN * sag + (jj == nv ? new Vector3(side * 0.08f, 0, 0) : Vector3.zero);
                         }
                         Color32 Cv(int ii, int jj)
@@ -1446,6 +1448,20 @@ namespace Supplyline.View
                 var roll0 = c + new Vector3(side * w * 0.20f, h * 0.70f, -L - 0.06f); var roll1 = c + new Vector3(side * w * 0.62f, h * 0.30f, -L - 0.06f);
                 mb.Tube(roll0, roll1, 0.10f, 0.12f, 6, Lin(0.50f, 0.49f, 0.35f), Lin(0.44f, 0.43f, 0.30f), true);
             }
+            // 기운 천 조각: 옆면에 덧댄 짙은 헝겊 두어 장
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float pu = side < 0 ? 0.30f : -0.45f, pv = side < 0 ? 0.42f : 0.58f, ps = side < 0 ? 0.42f : 0.32f;
+                var pn = new Vector3(side * h, w, 0).normalized;
+                Vector3 P(float du, float dv)
+                {
+                    float v = pv + dv, uu = (pu + du + 1f) * 0.5f;
+                    float sg = Mathf.Sin(Mathf.PI * uu) * Mathf.Sin(Mathf.PI * Mathf.Min(1f, v * 1.15f)) * 0.22f;
+                    return c + new Vector3(side * w * v, h * (1f - v), L * (pu + du)) - pn * (sg - 0.025f);
+                }
+                mb.QuadOut(P(-ps * 0.5f, -0.10f), P(ps * 0.5f, -0.10f), P(ps * 0.5f, 0.10f), P(-ps * 0.5f, 0.10f), pn, Lin(0.40f, 0.39f, 0.27f));
+            }
+            TagCloth(tv, c.y, 1f);
             // 용마루 장대와 양 끝 기둥(기둥은 천 위로 솟는다)
             mb.Tube(r0 + up * 0.04f - Vector3.forward * 0.1f, r1 + up * 0.04f + Vector3.forward * 0.1f, 0.045f, 0.045f, 5, Mul(Wood, 0.9f), Mul(Wood, 0.9f), true);
             mb.Tube(r0 - up * h, r0 + up * 0.28f, 0.05f, 0.05f, 5, Wood, Wood, true);
@@ -1510,9 +1526,10 @@ namespace Supplyline.View
                     var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); var tan = new Vector3(-dir.z, 0, dir.x);
                     var q = p + dir * (R - layer * 0.07f);
                     float gy = terrain.HeightAt(new Vec2(q.x, q.z));
-                    Color bc = new Color(0.70f, 0.63f, 0.46f) * (0.80f + 0.30f * hsh); bc.a = 1f;
-                    if (hsh > 0.86f) bc = new Color(0.47f, 0.48f, 0.33f);
+                    Color bc = BagColor(hsh, Hn(seed * 0.53f + k, layer * 5.1f + 2.7f), layer);
+                    int bv = mb.Verts.Count;
                     mb.Pillow(new Vector3(q.x, gy + 0.11f + layer * 0.21f, q.z), tan, dir, 0.34f, 0.23f, 0.23f, bc * 0.62f, bc * 1.05f, 7, 3);
+                    TagCloth(bv, gy, 0f);
                 }
             if (!field)
             {
@@ -1566,9 +1583,14 @@ namespace Supplyline.View
                     float rr = radius + off;
                     var q = p + d * rr;
                     float gy = terrain.HeightAt(new Vec2(q.x, q.z));
-                    float tone = 0.84f + 0.24f * hsh;
-                    var col = Lin(0.55f * tone, 0.50f * tone, 0.36f * tone);
-                    mb.BevelBox(new Vector3(q.x, gy - 0.02f + layer * 0.25f + hsh * 0.03f, q.z), tng, d, bagL * 0.5f, 0.27f, 0.27f, 0.10f, Mul(col, 0.86f), col);
+                    float h2 = Mathf.Repeat(hsh * 7.31f + layer * 0.37f, 1f);
+                    Color bc = BagColor(hsh, h2, layer);
+                    // 자루마다 조금씩 비뚤게 놓이고 채운 양이 다르다
+                    float yaw = (h2 - 0.5f) * 0.18f;
+                    var al = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * tng; var ac = Vector3.Cross(Vector3.up, al);
+                    int bv = mb.Verts.Count;
+                    mb.Pillow(new Vector3(q.x, gy + 0.11f + layer * 0.23f + hsh * 0.02f, q.z), al, ac, bagL * 0.5f + 0.02f - 0.04f * h2, 0.27f + 0.02f * hsh, 0.22f + 0.05f * hsh, bc * 0.62f, bc * 1.05f, 7, 3);
+                    TagCloth(bv, gy, 0f);
                 }
         }
 
@@ -1764,6 +1786,27 @@ namespace Supplyline.View
                 }
             var d = p + new Vector3(want.x, 0, want.z); d.y = terrain.HeightAt(new Vec2(d.x, d.z));
             return d;
+        }
+
+        /// <summary>마대 빛깔: 흙물 든 삼베 갈색이 대부분, 가끔 국방색이나 햇볕에 바랜 잿빛 자루. 아래 단은 흙에 절어 짙다.</summary>
+        static Color BagColor(float h1, float h2, int layer)
+        {
+            float tone = 0.87f + 0.18f * h1;
+            Color bc = new Color(0.55f, 0.49f, 0.38f);
+            if (h2 > 0.86f) bc = new Color(0.46f, 0.45f, 0.34f);
+            else if (h2 < 0.14f) bc = new Color(0.53f, 0.50f, 0.44f);
+            bc *= tone * (layer == 0 ? 0.86f : 1f);
+            bc.a = 1f;
+            return bc;
+        }
+
+        /// <summary>마대·천막 천: from 부터 지금까지의 꼭짓점에 UV1.x = -5 를 단다(y = 땅 높이, z = 0 마대 / 1 천막).
+        /// 병사·차량 표시가 열려 있으면 그 앞 꼭짓점은 그 표시로 채운다.</summary>
+        void TagCloth(int from, float groundY, float kind)
+        {
+            while (mb.Uv1.Count < from) mb.Uv1.Add(tagFrom >= 0 && mb.Uv1.Count >= tagFrom ? new Vector4(0f, tagGround, tagKind, 0f) : Vector4.zero);
+            var cloth = new Vector4(-5f, groundY, kind, 0f);
+            for (int k = mb.Uv1.Count; k < mb.Verts.Count; k++) mb.Uv1.Add(cloth);
         }
 
         // 병사·차량 겉면 표시(uv1): y = 발밑 땅 높이, z = 1 병사 / 2 차량·포. 셰이더가 이것으로 발치 흙먼지·진흙과 땅 닿는 그늘을 칠한다.

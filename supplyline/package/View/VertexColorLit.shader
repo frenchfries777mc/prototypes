@@ -513,7 +513,7 @@ Shader "Supplyline/VertexColorLit"
             // 벽은 가파르고 바닥은 평평하게(매끈한 그릇처럼 보이지 않게)
             float hgx = smoothstep(0.0, 0.35, SlHoles(hq + float2(0.03, 0))) - smoothstep(0.0, 0.35, SlHoles(hq - float2(0.03, 0)));
             float hgz = smoothstep(0.0, 0.35, SlHoles(hq + float2(0, 0.03))) - smoothstep(0.0, 0.35, SlHoles(hq - float2(0, 0.03)));
-            n = normalize(n + float3(hgx, 0, hgz) * 1.3 * hm);
+            n = normalize(n + float3(hgx, 0, hgz) * 0.8 * hm * (1.0 - 0.75 * saturate(_SlSnow)));   // 눈이 구멍을 메운다
             col *= 1.0 - 0.12 * hole * SlPebbles(uv * 5.0 + 3.0);   // 바닥에 드러난 자갈
             col = lerp(col, col * 1.14 + 0.01, hrim * 0.5);
             float pn = SlNoise(float2(along * 0.33, a * 0.8 + 11.0)) * 0.75 + SlNoise(uv * 1.7) * 0.25;
@@ -671,9 +671,43 @@ Shader "Supplyline/VertexColorLit"
                 {
                     albedo = i.layer.y > 0.5 ? SlFlatRoof(i.bare.xyz, i.color.rgb) : SlRoof(i.bare, i.color.rgb, n);
                 }
-                else if (i.layer.x < -3.5)
+                else if (i.layer.x < -3.5 && i.layer.x > -4.5)
                 {
                     albedo = SlWall(i.bare.xyz, i.color.rgb);
+                }
+                else if (i.layer.x < -4.5)
+                {
+                    // 마대·천막 천(UV1.x = -5, y = 땅 높이, z = 0 마대 / 1 천막):
+                    // 거친 올의 얼룩덜룩한 결, 마른 물 얼룩, 땅 닿는 쪽 흙탕, 비에 젖으면 짙고 칙칙하다
+                    float3 ws = i.positionWS;
+                    float hg = ws.y - i.layer.y;
+                    float canvas = step(0.5, i.layer.z);
+                    float c1 = SlNoise(float2(ws.x * 1.9 + ws.y * 1.3, ws.z * 1.9 - ws.y * 1.1));
+                    float c2 = SlNoise(float2(ws.z * 7.3 + ws.y * 5.1, ws.x * 7.3 - ws.y * 4.3));
+                    float c3 = SlNoise(float2(ws.x * 23.0 + ws.y * 17.0, ws.z * 23.0 - ws.y * 13.0));
+                    albedo = i.color.rgb * (0.78 + 0.24 * c1 + 0.12 * c2 + lerp(0.10, 0.04, canvas) * c3);
+                    // 마른 물 얼룩: 가장자리가 짙게 테두리 진다
+                    float sn = SlNoise(float2(ws.x * 2.6 + ws.y * 2.1 + 3.0, ws.z * 2.6 - ws.y * 1.7 + 1.0));
+                    float stain = smoothstep(0.56, 0.70, sn);
+                    float ring = stain * (1.0 - smoothstep(0.70, 0.80, sn));
+                    albedo *= 1.0 - lerp(0.20, 0.08, canvas) * stain - lerp(0.14, 0.05, canvas) * ring;
+                    // 천막: 용마루에서 흘러내린 빗물 자국(비탈 따라 긴 줄)
+                    float streak = SlNoise(float2(ws.z * 4.0 + ws.x * 0.5, ws.y * 0.45));
+                    albedo *= 1.0 - canvas * 0.16 * smoothstep(0.50, 0.80, streak);
+                    // 땅에서 튄 흙: 아래일수록 흙빛, 그 위로는 점점이
+                    float splash = smoothstep(0.55, 0.85, c2 * 0.6 + c3 * 0.4);
+                    float lowK = 1.0 - smoothstep(0.0, lerp(0.30, 0.55, canvas) * (0.7 + 0.6 * c1), hg);
+                    float3 dust = float3(0.36, 0.30, 0.22), mud = float3(0.15, 0.11, 0.08), slush = float3(0.45, 0.46, 0.47);
+                    float3 dirtC = lerp(lerp(dust, mud, saturate(_SlRain * 1.5)), slush, saturate(_SlSnow) * 0.5);
+                    albedo = lerp(albedo, dirtC, saturate(lowK * 0.80 + splash * lowK * 0.30));
+                    // 젖은 천: 위를 보는 면이 먼저 젖는다
+                    float wetC = saturate(_SlRain * 1.4) * (0.75 + 0.25 * smoothstep(0.0, 0.8, n.y));
+                    albedo *= lerp(float3(1, 1, 1), float3(0.70, 0.65, 0.60), wetC);
+                    // 올과 주름: 결 따라 법선이 흔들린다
+                    float c4 = SlNoise(float2(ws.z * 7.3 - ws.y * 5.1 + 4.0, ws.x * 7.3 + ws.y * 4.3));
+                    n = normalize(n + float3(c2 - 0.5, (c1 - 0.5) * 0.4, c4 - 0.5) * lerp(0.45, 0.25, canvas));
+                    ao = lerp(0.50, 1.0, smoothstep(0.0, 0.35, hg)) * lerp(0.80, 1.0, smoothstep(-0.2, 0.6, n.y));
+                    mudK = lowK * saturate(_SlRain * 1.5);
                 }
                 else if (SlIsLeaf(i.layer) && i.layer.w > 0.5)
                 {
@@ -805,7 +839,8 @@ Shader "Supplyline/VertexColorLit"
                 float objK = (1.0 - ground) * (1.0 - leafK) * (1.0 - wk);
                 float rimF = pow(1.0 - saturate(dot(n, v)), 3.0);
                 c += objK * albedo * _SlSky.rgb * rimF * 1.2 * saturate(n.y * 0.5 + 0.6);
-                c += objK * l.color * pow(nh, 40.0) * 0.08 * sh;
+                float clothK = step(i.layer.x, -4.5);   // 마대·천막 천은 거칠어 번들거리지 않는다
+                c += objK * (1.0 - 0.7 * clothK) * l.color * pow(nh, 40.0) * 0.08 * sh;
                 c += metalK * (l.color * (pow(nh, 70.0) * 0.55 + pow(nh, 12.0) * 0.06) * sh + _SlSky.rgb * albedo * rimF * 0.8);   // 쇠붙이 번쩍임
                 c += mudK * l.color * pow(nh, 30.0) * 0.18 * sh;   // 젖은 진흙 번들거림
                 c += wk * l.color * (pow(nh, 700.0) * 2.0 + pow(nh, 60.0) * 0.05) * sh;   // 잔물결에 작게 반짝이는 햇빛
@@ -821,7 +856,7 @@ Shader "Supplyline/VertexColorLit"
                     float rr = SlRainRings(uv, t) * saturate(pk * 1.5 + wk) * _SlRain;
                     c += rr * (_SlSky.rgb * 1.6 + 0.06 * saturate(dot(_SlSky.rgb, float3(0.333, 0.333, 0.334)) / 0.24));
                     c *= 1.0 - objK * _SlRain * 0.12;
-                    c += objK * _SlSky.rgb * pow(nh, 30.0) * 1.2 * _SlRain + objK * _SlSky.rgb * rimF * 0.8 * _SlRain;
+                    c += objK * (1.0 - 0.85 * clothK) * _SlSky.rgb * pow(nh, 30.0) * 1.2 * _SlRain + objK * (1.0 - 0.5 * clothK) * _SlSky.rgb * rimF * 0.8 * _SlRain;
                 }
                 // 흙탕물 웅덩이: 비스듬히 볼수록 흐린 낮 하늘이 밝게 비치고, 가운데는 누런 흙탕물이 비친다
                 float3 skyRefl = lerp(float3(0.15, 0.13, 0.10), float3(0.50, 0.51, 0.52), saturate(0.30 + 0.70 * fres));
