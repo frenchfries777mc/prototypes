@@ -1345,7 +1345,10 @@ namespace Supplyline.View
             {
                 // 활엽수: 줄기에서 갈라진 굵은 가지 끝마다 잎 무리가 달린다(무리 사이 틈으로 그늘과 가지가 보인다).
                 // 속 뭉치는 짙게, 바깥 위쪽 뭉치는 볕을 받아 밝게. 나무마다 잎빛이 조금씩 다르다.
-                Color leaf = new Color(0.18f + 0.07f * r2, 0.31f + 0.08f * r1, 0.11f + 0.05f * r3);   // 짙고 차분한 여름 잎(연두 장난감빛이 아니게)
+                Color leaf = new Color(0.17f + 0.06f * r2, 0.27f + 0.07f * r1, 0.12f + 0.05f * r3);   // 짙고 차분한 여름 잎(연두 장난감빛이 아니게)
+                float kindL = Hash(gx + 19, gy + 23);
+                if (kindL < 0.30f) leaf = new Color(0.13f + 0.04f * r2, 0.24f + 0.05f * r1, 0.16f + 0.04f * r3);        // 푸른 기 도는 짙은 잎(오리나무·너도밤나무)
+                else if (kindL > 0.78f) leaf = new Color(0.25f + 0.05f * r2, 0.31f + 0.05f * r1, 0.13f + 0.03f * r3);   // 누런 올리브빛(포플러·버드나무)
                 float autumn = Hash(gx + 7, gy + 3);
                 if (autumn > 0.965f) leaf = new Color(0.58f, 0.40f, 0.14f);        // 가끔 물든 나무
                 else if (autumn > 0.93f) leaf = new Color(0.44f, 0.45f, 0.16f);
@@ -1368,13 +1371,13 @@ namespace Supplyline.View
                 // 수관: 굵은 가지 서너 개가 저마다 다른 방향·높이로 뻗고, 가지 끝마다 잎 무리(덩이 몇 개)가 달린다.
                 // 무리 사이로 그늘진 틈과 가지가 보여 둥근 꽃양배추가 아니라 울퉁불퉁 비대칭인 수관이 된다.
                 Color warm = new Color(1.05f, 1.04f, 0.88f);
-                Color lit = Tone(leaf, 1.12f) * warm, dark = Tone(leaf, 0.42f); lit.a = 1f;
+                Color lit = Tone(leaf, 1.24f) * warm, dark = Tone(leaf, 0.34f); lit.a = 1f;
                 var cc0 = top + new Vector3((Hash(seed, 61) - 0.5f) * cr * 0.35f, 0f, (Hash(seed, 62) - 0.5f) * cr * 0.35f);   // 수관이 한쪽으로 조금 쏠린다
                 // 속 덩어리(그늘): 무리 사이 틈으로 보이는 짙은 속
                 mb.Blob(cc0 - Vector3.up * cr * 0.08f, new Vector3(cr * 0.62f, cr * 0.52f, cr * 0.62f), 8, 4, Tone(leaf, 0.70f), dark, seed, 0.10f);
                 int limbs = 3 + (int)(r2 * 1.99f + Hash(seed, 63));
                 int blobsLeft = 11 + (int)(r1 * 3f);
-                int leavesLeft = 26 + (int)(r1 * 10f);
+                int leavesLeft = 56 + (int)(r1 * 20f);   // 잎을 작게 많이: 덩이 윤곽이 잘게 부서진다
                 var fork = p + Vector3.up * (trunkH * 0.85f);
                 for (int l = 0; l < limbs; l++)
                 {
@@ -1398,11 +1401,13 @@ namespace Supplyline.View
                         float rr = lobeR * (0.55f + 0.32f * Hash(bs, 7)) * (b == 0 ? 1.15f : 1f);
                         float hv = 0.78f + 0.18f * Hash(bs, 8) + 0.36f * bu + 0.16f * dir.y;   // 위쪽 무리일수록 볕을 받아 밝다
                         mb.Blob(tip + o, new Vector3(rr, rr * 0.80f, rr), 7, 4, Tone(lit, hv), Tone(dark, hv), bs, 0.18f);
+                        // 덩이 겉을 덮는 잔잎: 매끈한 덩이 겉이 아니라 잎 끝이 삐죽삐죽 겹친 윤곽이 된다
+                        LeafSpray(tip + o + Vector3.up * rr * 0.10f, new Vector3(rr * 1.05f, rr * 0.88f, rr * 1.05f), 9, cr * 0.13f, Tone(dark, hv * 1.4f), Tone(lit, hv), bs + 3);
                     }
                     // 겉잎: 무리 둘레로 삐죽 나온 잎. 매끈한 덩이 윤곽을 깨고 위에서도 잎이 하나하나 읽힌다
                     int nl = l == limbs - 1 ? leavesLeft : leavesLeft / (limbs - l);
                     leavesLeft -= nl;
-                    LeafSpray(tip + Vector3.up * lobeR * 0.25f + new Vector3(dir.x, 0f, dir.z) * lobeR * 0.15f, new Vector3(lobeR * 1.25f, lobeR * 0.95f, lobeR * 1.25f), nl, cr * 0.27f, Tone(leaf, 0.70f), lit, ls + 5);
+                    LeafSpray(tip + Vector3.up * lobeR * 0.25f + new Vector3(dir.x, 0f, dir.z) * lobeR * 0.15f, new Vector3(lobeR * 1.25f, lobeR * 0.95f, lobeR * 1.25f), nl, cr * 0.17f, Tone(leaf, 0.62f), lit, ls + 5);
                 }
             }
             return pine;

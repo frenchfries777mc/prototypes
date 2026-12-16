@@ -932,7 +932,11 @@ Shader "Supplyline/VertexColorLit"
                     albedo *= lerp(1.0, (0.78 + 0.42 * lt.z) * (1.0 - 0.45 * gap) * (1.0 - 0.12 * smoothstep(0.25, 0.65, lt.x)), fine);
                     jn += float3(lt.z - 0.5, 0.0, lt.w - 0.5) * 0.9 * fine;
                     n = normalize(n + jn * 1.1 + float3(0, 0.25, 0) * lp);
-                    ao = lerp(0.70, 1.0, smoothstep(0.15, 0.9, lp)) * (1.0 - 0.25 * gap * fine);
+                    // 볕 받은 풀빛이 장난감 연두로 뜨지 않게 채도를 조금 누른다
+                    float lumL = dot(albedo, float3(0.30, 0.55, 0.15));
+                    albedo = lerp(float3(lumL, lumL, lumL), albedo, 0.80);
+                    // 아래·옆을 보는 잎은 수관 속 그늘에 든다(덩이마다 위는 밝고 밑은 깊게 어둡다)
+                    ao = lerp(0.58, 1.0, smoothstep(0.15, 0.9, lp)) * (1.0 - 0.25 * gap * fine) * lerp(0.60, 1.0, smoothstep(-0.55, 0.55, n.y));
                 }
                 else if (SlIsBlade(i.layer))
                 {
