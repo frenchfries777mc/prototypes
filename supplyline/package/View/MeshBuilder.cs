@@ -109,6 +109,48 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>
+        /// 매끈한 면 조각: (u,v)∈[0,1]² 격자를 pos 로 펼치고, 이웃 점으로 법선을 구해 부드럽게 칠한다.
+        /// 법선은 up 쪽을 향하게 맞춘다. skip 이 참인 칸은 비운다(그물코). twoSided 면 뒷면도 그린다.
+        /// </summary>
+        public void Patch(int nu, int nv, System.Func<float, float, Vector3> pos, System.Func<float, float, Vector3, Color> color, Vector3 up, bool twoSided = false, System.Func<int, int, bool> skip = null)
+        {
+            int start = Verts.Count, row = nu + 1;
+            for (int j = 0; j <= nv; j++)
+                for (int i = 0; i <= nu; i++)
+                {
+                    float u = i / (float)nu, v = j / (float)nv;
+                    var p = pos(u, v);
+                    float du = 0.5f / nu, dv = 0.5f / nv;
+                    var tu = pos(Mathf.Min(1f, u + du), v) - pos(Mathf.Max(0f, u - du), v);
+                    var tv = pos(u, Mathf.Min(1f, v + dv)) - pos(u, Mathf.Max(0f, v - dv));
+                    var n = Vector3.Cross(tv, tu).normalized;
+                    if (Vector3.Dot(n, up) < 0) n = -n;
+                    Verts.Add(p); Normals.Add(n); Colors.Add(color(u, v, n).linear);
+                }
+            for (int j = 0; j < nv; j++)
+                for (int i = 0; i < nu; i++)
+                {
+                    if (skip != null && skip(i, j)) continue;
+                    int a = start + j * row + i, b = a + 1, d = a + row, e = d + 1;
+                    bool fwd = Vector3.Dot(Vector3.Cross(Verts[b] - Verts[a], Verts[d] - Verts[a]), Normals[a]) > 0;
+                    if (fwd) { Tris.Add(a); Tris.Add(b); Tris.Add(d); Tris.Add(b); Tris.Add(e); Tris.Add(d); }
+                    else { Tris.Add(a); Tris.Add(d); Tris.Add(b); Tris.Add(b); Tris.Add(d); Tris.Add(e); }
+                }
+            if (!twoSided) return;
+            int back = Verts.Count;
+            for (int k = start; k < back; k++) { Verts.Add(Verts[k]); Normals.Add(-Normals[k]); Colors.Add(Colors[k]); }
+            for (int j = 0; j < nv; j++)
+                for (int i = 0; i < nu; i++)
+                {
+                    if (skip != null && skip(i, j)) continue;
+                    int a = back + j * row + i, b = a + 1, d = a + row, e = d + 1;
+                    bool fwd = Vector3.Dot(Vector3.Cross(Verts[b] - Verts[a], Verts[d] - Verts[a]), Normals[a]) > 0;
+                    if (fwd) { Tris.Add(a); Tris.Add(b); Tris.Add(d); Tris.Add(b); Tris.Add(e); Tris.Add(d); }
+                    else { Tris.Add(a); Tris.Add(d); Tris.Add(b); Tris.Add(b); Tris.Add(d); Tris.Add(e); }
+                }
+        }
+
         /// <summary>매끈한 원기둥(위아래 반지름을 다르게 줄 수 있다). 줄기, 굴뚝, 깃대에 쓴다.</summary>
         public void Cylinder(Vector3 b, float r0, float r1, float height, int sides, Color32 col, Color32 topCol)
         {
