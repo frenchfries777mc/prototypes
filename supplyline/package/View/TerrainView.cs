@@ -243,8 +243,9 @@ namespace Supplyline.View
                 int x = vx + dx, y = vy + dy;
                 if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
                 int i = y * t.W + x;
-                float h = CellHeight(i);
                 Mat m = (Mat)t.Material[i];
+                // 다리 칸의 땅은 강물 높이(다리 바닥은 BridgeCell 이 따로 짓는다)
+                float h = m == Mat.Bridge ? 1.5f : CellHeight(i);
                 if (m == Mat.Rubble) h += 0.5f;
                 if (t.Trench[i] > 0) trench = true;
                 sum += h; n++;
@@ -276,7 +277,7 @@ namespace Supplyline.View
         Layers CornerLayers(int vx, int vy)
         {
             Color veg = Color.black, bare = Color.black;
-            float vegW = 0, bareW = 0, wet = 0, deep = 0, crater = 0, fire = 0; int n = 0, water = 0, bridge = 0, bridgeAt = -1;
+            float vegW = 0, bareW = 0, wet = 0, deep = 0, crater = 0, fire = 0; int n = 0, water = 0;
             for (int dy = -1; dy <= 0; dy++)
             for (int dx = -1; dx <= 0; dx++)
             {
@@ -295,7 +296,7 @@ namespace Supplyline.View
                         c = SandBed; break;
                     case Mat.Building: c = MatColor[(int)Mat.Dirt] * 0.82f; c.a = 1; break;
                     case Mat.Mud: wet += 1f; break;
-                    case Mat.Bridge: bridge++; bridgeAt = i; break;
+                    case Mat.Bridge: water++; deep += 1f; c = SandBed; break;   // 다리 밑은 강물
                     case Mat.Marsh: wet += 0.55f; break;
                 }
                 // 차가 자주 지나간 풀밭은 바퀴 자국이 드러난다
@@ -330,8 +331,6 @@ namespace Supplyline.View
             L.Wet = Mathf.Min(1f, wet / n);
             L.Crater = crater / n;
             L.Fire = fire / n;
-            // 다리 위 꼭짓점: 깊은 물 칸 대신 널판 방향을 적는다(-1 = 동서로 건넘, -2 = 남북으로 건넘)
-            if (bridge >= 2) L.Deep = BridgeAlongX(bridgeAt) ? -1f : -2f;
             float v = 0.95f + 0.10f * Hash(vx, vy);
             L.Veg = new Color(L.Veg.r * v, L.Veg.g * v, L.Veg.b * v, 1);
             return L;
@@ -380,17 +379,88 @@ namespace Supplyline.View
             return new Vector4(across, k * road / (float)n, perp.X, perp.Y);
         }
 
+        static readonly Color BrPlankA = new Color(0.40f, 0.33f, 0.25f), BrPlankB = new Color(0.47f, 0.40f, 0.31f), BrGrey = new Color(0.48f, 0.46f, 0.42f);
+        static readonly Color BrBeam = new Color(0.27f, 0.21f, 0.15f), BrPile = new Color(0.30f, 0.24f, 0.18f), BrPileWet = new Color(0.15f, 0.17f, 0.13f);
+        static readonly Color BrRail = new Color(0.44f, 0.34f, 0.23f), BrFoam = new Color(0.80f, 0.83f, 0.80f);
+
+        /// <summary>
+        /// 나무 다리 한 칸: 건너는 방향에 가로로 깐 널판(색·길이·틀어짐이 조금씩 다르다), 그 밑의 세로 들보,
+        /// 세 칸마다 물속에 박은 말뚝 두 개와 머리 들보·X자 버팀대(물에 닿는 자리에 흰 물거품),
+        /// 가장자리 칸에는 턱 들보·기둥·두 줄 난간. 다리 밑 땅은 강물로 그려진다.
+        /// </summary>
+        static Color32 Lk(Color c, float k) { return new Color(c.r * k, c.g * k, c.b * k, 1f).linear; }
+
+        void BridgeCell(int i, int gx, int gy, float bx, float bz, float s)
+        {
+            bool ax = BridgeAlongX(i);
+            Vector3 up = Vector3.up, A = ax ? Vector3.right : Vector3.forward, X = ax ? Vector3.forward : Vector3.right;
+            const float deck = 3.2f, water = 1.5f;
+            Vector3 c0 = new Vector3(bx + s * 0.5f, 0f, bz + s * 0.5f);
+            int along = ax ? gx : gy;
+            bool Br(int x, int y) => x >= 0 && y >= 0 && x < t.W && y < t.H && t.Material[y * t.W + x] == (byte)Mat.Bridge;
+            bool sideL = ax ? !Br(gx, gy - 1) : !Br(gx - 1, gy);
+            bool sideR = ax ? !Br(gx, gy + 1) : !Br(gx + 1, gy);
+            // 널판: 2 m 칸에 8장
+            for (int k = 0; k < 8; k++)
+            {
+                float h1 = Hash(gx * 8 + k, gy * 5 + k * 3), h2 = Hash(gy * 8 + k * 7, gx * 3 + k);
+                Color col = Color.Lerp(BrPlankA, BrPlankB, h1);
+                col = Color.Lerp(col, BrGrey, Mathf.Clamp01((h2 - 0.55f) * 1.4f) * 0.55f);
+                if (h2 < 0.06f) col *= 0.78f;
+                col.a = 1f;
+                float ang = (h1 - 0.5f) * 2.2f;
+                Vector3 a2 = Quaternion.AngleAxis(ang, up) * A, x2 = Quaternion.AngleAxis(ang, up) * X;
+                Vector3 pc = c0 + up * (deck - 0.08f + h2 * 0.012f) + A * (-0.875f + k * 0.25f) + X * ((h2 - 0.5f) * 0.06f);
+                mb.BevelBox(pc, a2, x2, 0.112f, 1.0f + h1 * 0.03f, 0.08f, 0.018f, col.linear, Lk(col, 1.10f));
+            }
+            // 세로 들보
+            for (int k = -1; k <= 1; k += 2)
+                mb.Box(c0 + up * (deck - 0.38f) + X * (k * 0.5f), X, A, 0.09f, 1.0f, 0.30f, BrBeam.linear);
+            // 말뚝 줄: 세 칸마다
+            if (((along % 3) + 3) % 3 == 0)
+            {
+                Vector3 cb = c0 - A * 0.6f;
+                mb.Box(cb + up * (deck - 0.62f), A, X, 0.14f, 1.04f, 0.24f, BrBeam.linear);
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    Vector3 pp = cb + X * (k * 0.62f);
+                    mb.Tube(pp + up * (water - 0.6f), pp + up * (water + 0.35f), 0.15f, 0.15f, 10, BrPileWet.linear, BrPile.linear, false);
+                    mb.Tube(pp + up * (water + 0.35f), pp + up * (deck - 0.62f), 0.15f, 0.14f, 10, BrPile.linear, BrPile.linear, true);
+                    mb.Tube(pp + up * (water + 0.005f), pp + up * (water + 0.03f), 0.24f, 0.22f, 12, BrFoam.linear, BrFoam.linear, true);
+                }
+                mb.Tube(cb - X * 0.62f + up * (water + 0.4f), cb + X * 0.62f + up * (deck - 0.75f), 0.045f, 0.045f, 6, BrBeam.linear, BrBeam.linear, true);
+                mb.Tube(cb + X * 0.62f + up * (water + 0.4f), cb - X * 0.62f + up * (deck - 0.75f), 0.045f, 0.045f, 6, BrBeam.linear, BrBeam.linear, true);
+            }
+            // 가장자리: 턱 들보, 바깥 판, 기둥, 두 줄 난간
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                if (sd < 0 ? !sideL : !sideR) continue;
+                Vector3 e = c0 + X * (sd * 0.90f);
+                mb.Box(e + up * deck, X, A, 0.08f, 1.0f, 0.14f, BrBeam.linear);
+                mb.Box(c0 + X * (sd * 0.99f) + up * (deck - 0.40f), X, A, 0.03f, 1.0f, 0.34f, Lk(BrBeam, 0.8f));
+                mb.Box(e + up * (deck + 0.14f) - A * 0.85f, X, A, 0.065f, 0.065f, 0.95f, BrBeam.linear);
+                mb.Box(e + up * (deck + 1.02f), X, A, 0.055f, 1.02f, 0.08f, BrRail.linear);
+                mb.Box(e + up * (deck + 0.58f), X, A, 0.04f, 1.02f, 0.06f, Lk(BrRail, 0.85f));
+            }
+        }
+
+        // 다리가 건너는 방향: 다리 칸에서 동서·남북으로 걸어 나가 뭍에 먼저 닿는 쪽이 건너는 쪽이다
+        // (강을 따라가면 한참 물이 이어진다). 넓은 다리나 계단처럼 꺾인 다리도 모든 칸이 같은 방향을 얻는다.
         bool BridgeAlongX(int i)
         {
-            int x = i % t.W, y = i / t.W, ax = 0, az = 0;
-            for (int k = 1; k <= 6; k++)
+            int x = i % t.W, y = i / t.W;
+            int Walk(int dx, int dy)
             {
-                if (x - k >= 0 && t.Material[i - k] == (byte)Mat.Bridge) ax++;
-                if (x + k < t.W && t.Material[i + k] == (byte)Mat.Bridge) ax++;
-                if (y - k >= 0 && t.Material[i - k * t.W] == (byte)Mat.Bridge) az++;
-                if (y + k < t.H && t.Material[i + k * t.W] == (byte)Mat.Bridge) az++;
+                for (int k = 1; k <= 40; k++)
+                {
+                    int xx = x + dx * k, yy = y + dy * k;
+                    if (xx < 0 || yy < 0 || xx >= t.W || yy >= t.H) return 40;
+                    Mat m = (Mat)t.Material[yy * t.W + xx];
+                    if (m != Mat.Bridge && m != Mat.Deep && m != Mat.Shallow && m != Mat.Ice) return k;
+                }
+                return 40;
             }
-            return ax >= az;
+            return Walk(-1, 0) + Walk(1, 0) <= Walk(0, -1) + Walk(0, 1);
         }
 
         // 한 칸 더 바깥 고리(12칸)의 맨흙 비율. 섞으면 칸 모서리의 계단 모양이 둥글어진다.
@@ -1684,23 +1754,8 @@ namespace Supplyline.View
                         }
                         break;
                     case Mat.Bridge:
-                    {
-                        // 난간: 다리 가장자리 칸에 기둥과 가로대
-                        bool ax = BridgeAlongX(i);
-                        Color32 post = new Color(0.40f, 0.26f, 0.14f).linear, rail = new Color(0.52f, 0.35f, 0.19f).linear;
-                        float deck = 3.2f;
-                        if (ax)
-                        {
-                            if (gy > 0 && t.Material[i - t.W] != (byte)Mat.Bridge) { mb.Box(new Vector3(bx + 1f, deck, bz + 0.15f), Vector3.right, Vector3.forward, 0.12f, 0.12f, 1.0f, post); mb.Box(new Vector3(bx + 1f, deck + 0.85f, bz + 0.15f), Vector3.right, Vector3.forward, 1.02f, 0.07f, 0.12f, rail); }
-                            if (gy < t.H - 1 && t.Material[i + t.W] != (byte)Mat.Bridge) { mb.Box(new Vector3(bx + 1f, deck, bz + s - 0.15f), Vector3.right, Vector3.forward, 0.12f, 0.12f, 1.0f, post); mb.Box(new Vector3(bx + 1f, deck + 0.85f, bz + s - 0.15f), Vector3.right, Vector3.forward, 1.02f, 0.07f, 0.12f, rail); }
-                        }
-                        else
-                        {
-                            if (gx > 0 && t.Material[i - 1] != (byte)Mat.Bridge) { mb.Box(new Vector3(bx + 0.15f, deck, bz + 1f), Vector3.right, Vector3.forward, 0.12f, 0.12f, 1.0f, post); mb.Box(new Vector3(bx + 0.15f, deck + 0.85f, bz + 1f), Vector3.right, Vector3.forward, 0.07f, 1.02f, 0.12f, rail); }
-                            if (gx < t.W - 1 && t.Material[i + 1] != (byte)Mat.Bridge) { mb.Box(new Vector3(bx + s - 0.15f, deck, bz + 1f), Vector3.right, Vector3.forward, 0.12f, 0.12f, 1.0f, post); mb.Box(new Vector3(bx + s - 0.15f, deck + 0.85f, bz + 1f), Vector3.right, Vector3.forward, 0.07f, 1.02f, 0.12f, rail); }
-                        }
+                        BridgeCell(i, gx, gy, bx, bz, s);
                         break;
-                    }
                     case Mat.Shallow:
                         // 뭍과 닿은 얕은 물가에는 갈대 다발
                         if (r3 > 0.22f && (IsLand(gx - 1, gy) || IsLand(gx + 1, gy) || IsLand(gx, gy - 1) || IsLand(gx, gy + 1)))

@@ -175,9 +175,11 @@ Shader "Supplyline/VertexColorLit"
         {
             float sN = SlNoise(float2(q.x * 0.18, q.y * 2.8)) * 0.65 + SlNoise(float2(q.x * 0.6, q.y * 7.0)) * 0.35;
             float3 c = bare * (0.58 + 0.42 * sN);
-            float layerF = frac(q.y * 0.85 + SlNoise(q * 0.35) * 0.6);
+            // 흙켜: 크게 휘고 군데군데 끊겨 위에서 봐도 등고선처럼 줄지어 보이지 않게 한다
+            float layerF = frac(q.y * 0.85 + SlNoise(q * 0.22) * 1.6 + SlNoise(q * 0.9) * 0.3);
             float clay = smoothstep(0.55, 0.62, layerF) * (1.0 - smoothstep(0.80, 0.88, layerF));
-            c = lerp(c, c * float3(0.62, 0.52, 0.44), clay * 0.8);
+            clay *= smoothstep(0.35, 0.65, SlNoise(q * 0.4 + 9.0));
+            c = lerp(c, c * float3(0.62, 0.52, 0.44), clay * 0.45);
             float peb = SlPebbles(q * 3.2);
             c = lerp(c, bare * 1.25 + 0.03, smoothstep(0.55, 0.85, peb) * 0.45);
             float tuft = smoothstep(0.58, 0.80, SlNoise(q * 0.9 + 3.0) * 0.7 + SlNoise(q * 3.5) * 0.3);
@@ -188,7 +190,10 @@ Shader "Supplyline/VertexColorLit"
         {
             float wx = n.z * n.z, wz = n.x * n.x;
             float3 a = SlBankPat(wp.xy, bare, veg), b = SlBankPat(wp.zy + 17.0, bare, veg);
-            return (a * wx + b * wz) / max(wx + wz, 1e-3);
+            float3 c = (a * wx + b * wz) / max(wx + wz, 1e-3);
+            // 물가 띠: 물 높이(1.5 m) 바로 위는 물이 스며 짙고 차가운 진흙
+            float wetK = 1.0 - smoothstep(1.5, 1.95 + SlNoise(wp.xz * 0.6) * 0.35, wp.y);
+            return lerp(c, c * float3(0.58, 0.56, 0.54), wetK * 0.65);
         }
 
         // 평지붕: 1 m 폭으로 겹쳐 깐 방수포 줄(겹친 자리의 그늘과 밝은 턱), 줄마다 다른 이음매,
