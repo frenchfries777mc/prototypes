@@ -1290,9 +1290,11 @@ namespace Supplyline.View
                     var q = p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.3f;
                     q.y = terrain.HeightAt(new Vec2(q.x, q.z));
                     float t = 0.78f + 0.22f * Mathf.Repeat(k * 0.618f + seed * 0.1f, 1f);
-                    mb.Blob(q + up * 0.08f, new Vector3(0.30f, 0.17f, 0.24f), 6, 3, new Color(0.55f * t, 0.54f * t, 0.50f * t), new Color(0.30f, 0.29f, 0.26f), seed * 13 + k, 0.25f);
+                    // 반쯤 땅에 묻힌 둥근 돌에 회칠: 크기와 눕힌 정도가 돌마다 조금씩 다르다
+                    float sz = 0.85f + 0.3f * Mathf.Repeat(k * 0.381f + seed * 0.07f, 1f);
+                    mb.Blob(q + up * 0.03f, new Vector3(0.36f, 0.22f, 0.28f) * sz, 9, 5, new Color(0.55f * t, 0.54f * t, 0.50f * t), new Color(0.30f, 0.29f, 0.26f), seed * 13 + k, 0.22f);
                 }
-                TagStone(sv1, p.y, 1f);
+                TagStone(sv1, p.y, 2f);
             }
             // 깃대: 아래가 굵고 위가 가늘다. 이음매마다 고리.
             Vector3 b0 = p + up * (detail ? 0.68f : 0f), b1 = p + up * poleH;

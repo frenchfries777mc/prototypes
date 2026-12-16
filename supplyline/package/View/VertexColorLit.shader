@@ -631,6 +631,10 @@ Shader "Supplyline/VertexColorLit"
             float wallN = 0.30 * (0.55 + 0.90 * SlNoise(uv * 2.3 + 7.0));
             n = normalize(n + float3(hgx, 0, hgz) * wallN * hm * (1.0 - 0.75 * saturate(_SlSnow)));   // 눈이 구멍을 메운다
             col *= 1.0 - 0.22 * hole * SlPebbles(uv * 5.0 + 3.0);   // 바닥에 드러난 자갈 그늘
+            // 해 쪽 벽이 구멍 바닥에 드리운 그늘: 해 쪽으로 조금만 가도 구멍 밖인 곳(해 쪽 가장자리 띠)이 그늘져 꺼진 깊이가 읽힌다
+            float2 sunXZ = normalize(_MainLightPosition.xz + float2(1e-4, 0.0));
+            float hsh = hole * (1.0 - smoothstep(0.05, 0.20, SlHoles(hq + sunXZ * 0.10)));
+            col *= 1.0 - 0.55 * hsh * (1.0 - 0.7 * saturate(_SlSnow));
             col = lerp(col, col * 1.08 + 0.008, hrim * 0.45);
             // 자갈: 바퀴 자국 사이 둔덕과 길가에 굵은 자갈이 박혀, 해 쪽은 볕을 받고 반대쪽엔 짧은 그늘이 진다
             float gz = smoothstep(0.45, 0.80, SlNoise(uv * 0.35 + 21.0)) * (1.0 - rutRaw) * k * (1.0 - hole) * (1.0 - saturate(_SlSnow * 2.0));
@@ -889,6 +893,12 @@ Shader "Supplyline/VertexColorLit"
                     col = lerp(col, float3(0.30, 0.31, 0.16), lich * 0.45);
                     float lowK = 1.0 - smoothstep(0.0, 0.22 + 0.15 * grain, hg);
                     col = lerp(col, col * float3(0.52, 0.55, 0.40), lowK * 0.7);
+                    // 흰 칠한 경계석(z = 2): 회칠이 덮고 군데군데 벗겨져 돌이 드러난다. 밑동엔 흙물이 튀었다
+                    float wash = step(1.5, i.layer.z);
+                    float peel = smoothstep(0.55, 0.70, SlNoise(ws.xz * 3.1 + ws.y * 4.7 + 13.0));
+                    float3 lime = float3(0.68, 0.67, 0.62) * (0.90 + 0.12 * grain);
+                    lime = lerp(lime, lime * float3(0.62, 0.56, 0.46), lowK * 0.8);
+                    col = lerp(col, lime, wash * (1.0 - peel));
                     col *= lerp(float3(1, 1, 1), float3(0.70, 0.68, 0.64), saturate(_SlRain * 1.3));
                     albedo = col;
                     n = normalize(n + float3(grain - 0.5, 0.0, SlNoise(ws.xz * 8.0 + ws.y * 6.0) - 0.5) * 0.25);
