@@ -263,6 +263,24 @@ Shader "Supplyline/VertexColorLit"
             return lerp(grass * 0.5, soil, m);
         }
 
+        // 팬 구멍: 4m 칸 가운데 넷에 하나꼴로 둥글거나 길쭉한 구멍(1 = 한가운데, 0 = 밖)
+        float SlHoles(float2 p)
+        {
+            float2 i = floor(p), f = frac(p);
+            float best = 0;
+            for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++)
+            {
+                float2 c = i + float2(x, y);
+                if (SlHash(c + 2.9) < 0.72) continue;
+                float2 dd = float2(x, y) + float2(SlHash(c + 4.1), SlHash(c + 8.3)) * 0.6 + 0.2 - f;
+                dd.x *= 1.0 + 0.6 * SlHash(c + 1.1);
+                float r = 0.20 + 0.20 * SlHash(c + 6.6);
+                best = max(best, 1.0 - saturate(length(dd) / r));
+            }
+            return best;
+        }
+
         // 잎뭉치: 칸마다 흩어 놓은 점까지의 가장 가까운 거리로 만든 둥근 덩이 무늬(1 = 덩이 한가운데)
         float SlLeafCells(float2 p)
         {
@@ -467,16 +485,40 @@ Shader "Supplyline/VertexColorLit"
             float rut = rutRaw * k;
             // 다져진 길: 흙덩이 무늬를 누르고 고운 자갈 알갱이만 남긴다
             float grit = SlPebbles(uv * 7.0) * 0.6 + SlNoise(uv * 15.0) * 0.4;
-            float3 packed = lerp(bare, dot(bare, float3(0.3, 0.59, 0.11)) * float3(1.02, 0.98, 0.92), 0.30) * (0.90 + 0.10 * SlNoise(uv * 0.6) + 0.06 * SlNoise(float2(along * 0.4, a * 4.0)) + 0.10 * grit);
+            float3 packed = lerp(bare, dot(bare, float3(0.3, 0.59, 0.11)) * float3(1.02, 0.98, 0.92), 0.45) * (0.90 + 0.10 * SlNoise(uv * 0.6) + 0.06 * SlNoise(float2(along * 0.4, a * 4.0)) + 0.10 * grit);
+            // 먼지 얼룩: 희뿌연 마른 흙먼지와 다져져 짙은 곳이 수 m 단위로 번갈아(한 가지 주황빛으로 밋밋하지 않게)
+            float dust = SlNoiseR(uv * 0.18 + 3.0) * 0.6 + SlNoise(uv * 0.9 + 1.7) * 0.4;
+            packed *= lerp(0.84, 1.10, dust);
+            packed = lerp(packed, dot(packed, float3(0.3, 0.59, 0.11)) * float3(1.04, 1.02, 0.97), smoothstep(0.55, 0.80, dust) * 0.40);
             float3 col = lerp(albedo, packed, 0.88 * k);
             float aa = abs(a + (SlNoise(float2(along * 0.05, 3.1)) - 0.5) * 0.8);
             float strip = (1.0 - smoothstep(0.20, 0.42, abs(aa - 1.72))) * smoothstep(0.52, 0.70, SlNoise(float2(along * 0.05, 7.7))) * k;
             col = lerp(col, veg * (0.80 + 0.30 * SlNoise(uv * 4.0)), strip * 0.6 * (0.55 + 0.45 * SlNoise(uv * 2.5)));
             // 바퀴 자국: 눌려서 짙고 축축하다. 자국 사이 둔덕은 볕에 말라 밝다.
             col *= 1.0 + 0.07 * k * (1.0 - rutRaw);
-            col = lerp(col, col * float3(0.55, 0.50, 0.46), rut * 0.85);
+            col = lerp(col, col * float3(0.64, 0.59, 0.54), rut * 0.80);
+            // 바퀴 자국 바닥의 타이어 무늬: 자국을 가로지르는 짧은 빗금(갓 지나간 자국에만, 멀리선 흐려 반짝이지 않게)
+            float treadAA = saturate(1.5 - fwidth(along * 2.6) * 3.0);
+            float tread = abs(frac(along * 2.6 + abs(frac(a * 0.9) - 0.5) * 1.4 + SlNoise(float2(along * 0.3, a)) * 0.6) - 0.5);
+            float tk = smoothstep(0.30, 0.42, tread) * rutRaw * k * smoothstep(0.45, 0.70, SlNoise(float2(along * 0.06, a * 0.3 + 2.0)));
+            col *= 1.0 - 0.10 * tk * treadAA;
+            // 팬 구멍: 드문드문 둥글게 꺼진 곳. 가장자리는 부서진 밝은 흙, 바닥은 짙고 비 오면 물이 고인다
+            float cells = SlHoles(uv * 0.25 + 9.0 + (SlNoise(uv * 0.9) - 0.5) * 0.12);
+            float hm = k * (1.0 - smoothstep(2.6, 3.6, abs(a)));
+            float hole = smoothstep(0.12, 0.45, cells) * hm;
+            float hrim = smoothstep(0.0, 0.08, cells) * (1.0 - smoothstep(0.10, 0.22, cells)) * hm;
+            col = lerp(col, col * float3(0.70, 0.66, 0.62), hole * 0.85);
+            // 구멍 비탈: 해 쪽 벽은 그늘, 반대 벽은 볕을 받아 꺼진 모양이 읽힌다
+            float2 hq = uv * 0.25 + 9.0 + (SlNoise(uv * 0.9) - 0.5) * 0.12;
+            // 벽은 가파르고 바닥은 평평하게(매끈한 그릇처럼 보이지 않게)
+            float hgx = smoothstep(0.0, 0.35, SlHoles(hq + float2(0.03, 0))) - smoothstep(0.0, 0.35, SlHoles(hq - float2(0.03, 0)));
+            float hgz = smoothstep(0.0, 0.35, SlHoles(hq + float2(0, 0.03))) - smoothstep(0.0, 0.35, SlHoles(hq - float2(0, 0.03)));
+            n = normalize(n + float3(hgx, 0, hgz) * 1.3 * hm);
+            col *= 1.0 - 0.12 * hole * SlPebbles(uv * 5.0 + 3.0);   // 바닥에 드러난 자갈
+            col = lerp(col, col * 1.14 + 0.01, hrim * 0.5);
             float pn = SlNoise(float2(along * 0.33, a * 0.8 + 11.0)) * 0.75 + SlNoise(uv * 1.7) * 0.25;
             puddle = smoothstep(0.48, 0.80, rutRaw * (pn * 1.7 - 0.30)) * k;
+            puddle = max(puddle, smoothstep(0.30, 0.65, cells) * hm);
             float e = 0.08;
             float d = (SlRutDepth(a + e, along) - SlRutDepth(a - e, along)) / (2.0 * e) * 0.10 * k;
             n = normalize(n + float3(perp.x * d, 0, perp.y * d));
