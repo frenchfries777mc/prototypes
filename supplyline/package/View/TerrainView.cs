@@ -1421,19 +1421,6 @@ namespace Supplyline.View
             }
         }
 
-        void DeadTree(Vector3 p, float r1, float r2, float r3)
-        {
-            Color32 charA = new Color(0.10f, 0.08f, 0.07f).linear, charB = new Color(0.18f, 0.15f, 0.13f).linear;
-            float h = 3.5f + r1 * 3f;
-            mb.Cylinder(p, 0.26f, 0.10f, h, 6, charA, charB);
-            for (int k = 0; k < 2; k++)
-            {
-                float a = (r2 + k * 0.45f) * 6.283f;
-                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                var b = p + Vector3.up * (h * (0.45f + 0.2f * k));
-                mb.Box(b, d, new Vector3(-d.z, 0, d.x), 0.7f + r3 * 0.5f, 0.06f, 0.12f, charA);
-            }
-        }
 
         /// <summary>고사리: 땅에서 둥글게 뻗어 활처럼 휘는 잎줄기 예닐곱 개. 바늘잎 무늬가 작은 잎조각처럼 보인다.</summary>
         void Fern(Vector3 p, float size, int seed)
@@ -1449,6 +1436,121 @@ namespace Supplyline.View
                 mb.Frond(p + Vector3.up * 0.05f, d, len, 0.30f * size, len * 0.62f, 0.62f, baseC.linear, Tone(tip, 0.9f + 0.2f * Hash(seed + k, 6)).linear, seed + k);
             }
             MarkSway(v0, p, size * 0.6f, 0.06f * size, 0f, 0.05f, 1f);
+        }
+
+        /// <summary>둘레 r 칸 안의 포탄 구덩이 수.</summary>
+        int ShellHits(int gx, int gy, int r)
+        {
+            int n = 0;
+            for (int y = gy - r; y <= gy + r; y++)
+            for (int x = gx - r; x <= gx + r; x++)
+            {
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
+                if (t.Crater[y * t.W + x] > 0) n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// 포탄에 맞은 나무: 줄기가 부러져 하얀 생나무 가시가 삐죽 솟고, 윗동은 옆으로 쓰러져 잎이 아직 붙어 있다.
+        /// 여러 발 맞았으면 밑동만 짧게 남는다. 불탄 숲(burnt)은 검게 그을린 줄기만 서 있다.
+        /// </summary>
+        void ShatteredTree(Vector3 p, float r1, float r2, float r3, int gx, int gy, int hits, bool burnt)
+        {
+            bool pine = Hash(gx / 14 + 3, gy / 14 + 9) > 0.62f ? r3 > 0.2f : r3 > 0.85f;
+            float size = 0.80f + 0.45f * r1;
+            var up = Vector3.up;
+            Color bark = burnt ? new Color(0.09f, 0.075f, 0.065f) : pine ? new Color(0.30f, 0.20f, 0.12f) : new Color(0.31f, 0.25f, 0.18f);
+            Color bark1 = burnt ? new Color(0.16f, 0.13f, 0.11f) : Tone(bark, 1.25f);
+            Color wood = burnt ? new Color(0.19f, 0.14f, 0.10f) : new Color(0.84f, 0.74f, 0.56f);   // 갓 부러진 생나무 속
+            bool stumpOnly = hits >= 3 && !burnt;
+            float stumpH = (burnt ? 3.2f + 3.0f * r2 : stumpOnly ? 0.8f + 1.0f * r2 : 2.0f + 2.6f * r2) * size;
+            float rad = (pine ? 0.25f : 0.32f) * size;
+            float la = r1 * 6.283f;
+            var lean = new Vector3(Mathf.Cos(la), 0, Mathf.Sin(la));
+            var top = p + up * stumpH + lean * stumpH * 0.07f;
+            float topR = burnt ? rad * 0.45f : rad * 0.85f;
+            mb.Tube(p - up * 0.25f, top, rad, topR, 7, bark.linear, bark1.linear);
+            // 부러진 자리: 둘레를 따라 길고 짧은 나무 가시가 삐죽빼죽
+            mb.Cylinder(top - up * 0.06f, topR * 0.92f, topR * 0.7f, 0.08f, 7, wood.linear, Tone(wood, 0.9f).linear);
+            int ns = 6 + (int)(r3 * 5f);
+            for (int k = 0; k < ns; k++)
+            {
+                float a = (k / (float)ns) * 6.283f + r2 * 3f;
+                var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                float h = Hash(gx * 7 + k, gy * 3 + k * 5);
+                float len = (0.25f + 1.1f * h * h) * size * (burnt ? 0.8f : 1f);
+                var b0 = top + o * topR * 0.65f - up * 0.12f;
+                var dir = (up + o * (0.18f + 0.25f * h) + lean * 0.15f).normalized;
+                mb.Tube(b0, b0 + dir * len, topR * (0.30f + 0.15f * h), 0.012f, 4, (h > 0.5f ? bark1 : wood).linear, Tone(wood, 1.08f).linear, false);
+            }
+            // 줄기에 남은 부러진 가지
+            int nl = burnt ? 3 : 2;
+            for (int k = 0; k < nl; k++)
+            {
+                if (stumpH < 1.6f) break;
+                float a = (r3 + k * 0.37f) * 6.283f;
+                var d = new Vector3(Mathf.Cos(a), 0.30f + 0.25f * k, Mathf.Sin(a)).normalized;
+                var b0 = p + up * stumpH * (0.45f + 0.22f * k);
+                mb.Tube(b0, b0 + d * (0.55f + 0.7f * Hash(gx + k, gy - k)) * size, rad * 0.28f, rad * 0.07f, 5, bark.linear, bark1.linear, false);
+            }
+            if (burnt) return;
+
+            // 쓰러진 윗동: 부러진 끝은 밑동 곁에, 우듬지는 바깥으로. 잎은 아직 푸르다
+            float fa = la + 1.0f + r2 * 1.4f;
+            var fall = new Vector3(Mathf.Cos(fa), 0, Mathf.Sin(fa));
+            var side = new Vector3(-fall.z, 0, fall.x);
+            float L = (stumpOnly ? 6.5f : 4.8f) * size * (pine ? 1.1f : 0.9f);
+            float gy0 = p.y + 0.1f;
+            var a0 = new Vector3(p.x, gy0 + topR * 0.9f, p.z) + fall * (rad + 0.25f);
+            var a1 = a0 + fall * L + up * (0.15f + 0.3f * r3);
+            mb.Tube(a0, a1, topR * 0.95f, topR * 0.25f, 6, bark.linear, bark1.linear);
+            mb.Cylinder(a0 - fall * 0.05f - up * topR * 0.9f, topR * 0.85f, topR * 0.85f, 0.02f, 6, wood.linear, wood.linear);
+            for (int k = 0; k < 4; k++)
+            {
+                float h = Hash(gx * 13 + k, gy * 11 - k);
+                var o = (-fall + side * (h - 0.5f) * 0.9f + up * 0.25f).normalized;
+                var b0 = a0 + side * (h - 0.5f) * topR;
+                mb.Tube(b0, b0 + o * (0.25f + 0.6f * h) * size, topR * 0.22f, 0.01f, 4, wood.linear, Tone(wood, 1.05f).linear, false);
+            }
+            int seed = gx * 97 + gy * 31;
+            if (pine)
+            {
+                // 누운 전나무: 줄기 따라 가지가 양옆과 위로 뻗고 땅 쪽 가지는 눌려 있다
+                Color baseG = new Color(0.13f + 0.04f * r2, 0.27f + 0.06f * r1, 0.15f + 0.04f * r3);
+                for (int k = 0; k < 14; k++)
+                {
+                    float f = 0.25f + 0.72f * (k / 13f);
+                    var c = Vector3.Lerp(a0, a1, f);
+                    float ang = k * 2.39996f + r1 * 6.283f;
+                    var d = (side * Mathf.Cos(ang) + up * Mathf.Max(0.05f, Mathf.Sin(ang)) * 0.9f + fall * 0.35f).normalized;
+                    float len = (2.2f - 1.6f * f) * size;
+                    mb.Frond(c, d, len, (0.5f - 0.2f * f) * size, len * 0.35f, 0.05f, Tone(baseG, 0.62f).linear, (Tone(baseG, 1.45f) * new Color(1.08f, 1.12f, 0.80f)).linear, seed + k);
+                }
+            }
+            else
+            {
+                Color leaf = new Color(0.22f + 0.08f * r2, 0.37f + 0.10f * r1, 0.12f + 0.05f * r3);
+                Color lit = Tone(leaf, 1.05f) * new Color(1.06f, 1.04f, 0.84f), dark = Tone(leaf, 0.45f); lit.a = 1f;
+                float cr = (2.0f + 0.6f * r2) * size;
+                for (int k = 0; k < 6; k++)
+                {
+                    float f = 0.55f + 0.45f * Hash(seed + k, 3);
+                    var c = Vector3.Lerp(a0, a1, f) + side * (Hash(seed + k, 5) - 0.5f) * cr * 1.2f + up * cr * (0.12f + 0.12f * Hash(seed + k, 6));
+                    float rr = cr * (0.45f + 0.20f * Hash(seed + k, 7));
+                    mb.Blob(c, new Vector3(rr, rr * 0.45f, rr), 7, 4, Tone(lit, 0.82f + 0.2f * Hash(seed + k, 8)), dark, seed + k * 13, 0.22f);
+                }
+            }
+            // 둘레에 흩어진 나무 조각과 꺾인 잔가지
+            for (int k = 0; k < 7; k++)
+            {
+                float h1 = Hash(seed + k, 21), h2 = Hash(seed - k, 22);
+                float a = h1 * 6.283f, d = 0.6f + 2.4f * h2;
+                var c = new Vector3(p.x + Mathf.Cos(a) * d, gy0 + 0.03f, p.z + Mathf.Sin(a) * d);
+                var o = new Vector3(Mathf.Cos(a * 3f), 0, Mathf.Sin(a * 3f));
+                if (k < 4) mb.Box(c, o, new Vector3(-o.z, 0, o.x), (0.25f + 0.35f * h2) * size, 0.10f * size, 0.06f, (k % 2 == 0 ? wood : bark1).linear);
+                else mb.Tube(c, c + (o + up * 0.15f) * (0.8f + 0.8f * h1) * size, 0.05f * size, 0.02f, 4, bark.linear, bark1.linear, false);
+            }
         }
 
         /// <summary>쓰러진 통나무: 이끼 낀 등, 부러진 밑동 쪽 밝은 나뭇결.</summary>
@@ -2482,14 +2584,16 @@ namespace Supplyline.View
                         {
                             // 숲 바닥: 고사리 덤불, 가끔 쓰러진 통나무
                             if (m == Mat.Forest && r2 > 0.58f) Fern(new Vector3(bx + s * (0.2f + 0.6f * r1), g, bz + s * (0.2f + 0.6f * r3)), 1.0f + 0.6f * r3, gx * 7 + gy * 13);
-                            else if (r2 < 0.035f) FallenLog(new Vector3(bx + s * 0.5f, g, bz + s * 0.5f), r1, r3, m == Mat.Burnt);
+                            else if (r2 < (ShellHits(gx, gy, 1) > 0 ? 0.22f : 0.035f)) FallenLog(new Vector3(bx + s * 0.5f, g, bz + s * 0.5f), r1, r3, m == Mat.Burnt);   // 포탄 맞은 숲엔 쓰러진 줄기가 많다
                             break;
                         }
                         var p = new Vector3((gx + 0.5f + (r1 - 0.5f) * 2.6f) * s, 0, (gy + 0.5f + (r2 - 0.5f) * 2.6f) * s);
                         int pi = t.IndexAt(new Vec2(p.x, p.z));
                         p.y = t.Height[pi] - 0.1f;
-                        if (m == Mat.Forest) Tree(p, r1, r2, r3, gx, gy);
-                        else if (r3 > 0.3f) DeadTree(p, r1, r2, r3);
+                        int hits = ShellHits(gx, gy, 2);
+                        if (m == Mat.Forest && hits == 0) Tree(p, r1, r2, r3, gx, gy);
+                        else if (m == Mat.Forest) ShatteredTree(p, r1, r2, r3, gx, gy, hits, false);
+                        else if (r3 > 0.3f) ShatteredTree(p, r1, r2, r3, gx, gy, 9, true);
                         // 숲 가장자리에는 덤불
                         if (m == Mat.Forest && r3 > 0.6f) Bush(new Vector3(bx + s * (r2 + 0.2f), g, bz + s * (1.2f - r1)), 0.8f + r1 * 0.5f, gx, gy);
                         break;
