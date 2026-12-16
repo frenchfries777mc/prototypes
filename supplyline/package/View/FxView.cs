@@ -136,16 +136,26 @@ namespace Supplyline.View
             if (len < 0.5f) return;
             d /= len;
             if (Flat2(a, focus) > 170f * 170f && Flat2(b, focus) > 170f * 170f) return;
-            Color tc = e.Team == 0 ? new Color(0.55f, 0.85f, 1f, 1f) : new Color(1f, 0.70f, 0.30f, 1f);
-            // 예광탄: 빛나는 짧은 선이 쏜 자리에서 맞은 자리로 날아간다(Stretch 가 꼬리 길이)
-            float life = Mathf.Clamp(len / 420f, 0.05f, 0.25f);
-            Add(new Part { P = a + d * 1.2f, V = d * ((len - 1.2f) / life), Born = now, Life = life, S0 = 0.06f, S1 = 0.06f, Heat = 0.45f, Add = 1f, Hard = 0.6f, SoftD = 0.05f, Stretch = 0.016f, FadeIn = 0.01f, C0 = tc, C1 = tc });
+            Color tc = e.Team == 0 ? new Color(0.55f, 0.85f, 1f, 1f) : new Color(1f, 0.62f, 0.22f, 1f);
+            Color tg = new Color(tc.r, tc.g, tc.b, 0.28f);
+            // 예광탄: 빛나는 심지와 그 둘레의 옅은 빛무리가 쏜 자리에서 맞은 자리로 날아간다(Stretch 가 꼬리 길이).
+            // 실제보다 느리게 날려 위에서 내려다보는 화면에서도 선이 또렷이 보이게 한다.
+            float life = Mathf.Clamp(len / 240f, 0.07f, 0.38f);
+            Vector3 tv = d * ((len - 1.2f) / life);
+            Add(new Part { P = a + d * 1.2f, V = tv, Born = now, Life = life, S0 = 0.10f, S1 = 0.09f, Heat = 0.4f, Add = 1f, Hard = 0.7f, SoftD = 0.05f, Stretch = 0.040f, FadeIn = 0.01f, C0 = tc, C1 = tc });
+            Add(new Part { P = a + d * 1.2f, V = tv, Born = now, Life = life, S0 = 0.32f, S1 = 0.28f, Heat = 0.25f, Add = 1f, Hard = 0.1f, SoftD = 0.05f, Stretch = 0.032f, FadeIn = 0.01f, C0 = tg, C1 = tg });
             if (Flat2(a, focus) < 130f * 130f)
             {
                 Vector3 m = a + d * 0.9f;
-                // 섬광: 둥근 불꽃 하나와 앞으로 뻗는 짧은 불꽃
-                Add(new Part { P = m, Born = now, Life = 0.07f, S0 = 0.55f, S1 = 0.75f, Heat = 1f, Add = 1f, Hard = 0.3f, Edge = 0.5f, SoftD = 0.1f, FadeIn = 0.01f, Seed = Rnd() * 50f, C0 = new Color(1f, 0.85f, 0.5f, 1f), C1 = new Color(1f, 0.5f, 0.15f, 0.6f) });
-                Add(new Part { P = m + d * 0.5f, V = d * 14f, Born = now, Life = 0.06f, S0 = 0.16f, S1 = 0.16f, Heat = 1f, Add = 1f, Hard = 0.5f, SoftD = 0.1f, Stretch = 0.06f, FadeIn = 0.01f, C0 = new Color(1f, 0.8f, 0.4f, 1f), C1 = new Color(1f, 0.6f, 0.2f, 1f) });
+                // 섬광: 작고 뜨거운 심지와 앞·양옆으로 갈라지는 불꽃 가시(별 모양)
+                Add(new Part { P = m, Born = now, Life = 0.05f, S0 = 0.32f, S1 = 0.45f, Heat = 1f, Add = 1f, Hard = 0.45f, Edge = 0.4f, SoftD = 0.1f, FadeIn = 0.01f, Seed = Rnd() * 50f, C0 = new Color(1f, 0.66f, 0.26f, 1f), C1 = new Color(1f, 0.42f, 0.10f, 0.5f) });
+                Vector3 side = Vector3.Cross(d, Vector3.up).normalized;
+                Add(new Part { P = m + d * 0.3f, V = d * 16f, Born = now, Life = 0.05f, S0 = 0.13f, S1 = 0.11f, Heat = 1f, Add = 1f, Hard = 0.6f, SoftD = 0.1f, Stretch = 0.05f, FadeIn = 0.01f, C0 = new Color(1f, 0.70f, 0.30f, 1f), C1 = new Color(1f, 0.45f, 0.12f, 1f) });
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    Vector3 sd = (d * 0.75f + side * (0.65f * k)).normalized;
+                    Add(new Part { P = m + sd * 0.15f, V = sd * 9f, Born = now, Life = 0.04f, S0 = 0.08f, S1 = 0.07f, Heat = 1f, Add = 1f, Hard = 0.6f, SoftD = 0.1f, Stretch = 0.045f, FadeIn = 0.01f, C0 = new Color(1f, 0.62f, 0.24f, 1f), C1 = new Color(1f, 0.40f, 0.10f, 1f) });
+                }
                 // 화약 연기: 엷고 천천히 퍼진다
                 Add(new Part { P = m, V = d * 2.2f + Vector3.up * 0.6f, Born = now, Life = Rnd(1.0f, 1.6f), S0 = 0.25f, S1 = 1.4f, Drag = 2.2f, Wind = 0.8f, Edge = 0.5f, Hard = 0.1f, SoftD = 0.6f, Seed = Rnd() * 50f, FadeIn = 0.05f, C0 = new Color(0.62f, 0.61f, 0.58f, 0.32f), C1 = new Color(0.70f, 0.69f, 0.66f, 0f) });
                 if (Flat2(a, focus) < 70f * 70f) AddFlash(m, new Vector3(1f, 0.62f, 0.30f) * 2.6f, 6f, 0.07f, now);
@@ -155,6 +165,10 @@ namespace Supplyline.View
             {
                 Vector3 g = new Vector3(b.x, GroundY(b) + 0.15f, b.z);
                 Add(new Part { P = g, V = Vector3.up * 1.2f - d * 0.6f, Born = now + life, Life = Rnd(0.5f, 0.8f), S0 = 0.15f, S1 = 0.7f, Drag = 3f, Wind = 0.4f, Edge = 0.5f, Hard = 0.2f, SoftD = 0.3f, Seed = Rnd() * 50f, FadeIn = 0.02f, C0 = new Color(0.42f, 0.34f, 0.24f, 0.65f), C1 = new Color(0.50f, 0.44f, 0.34f, 0f), Ground = true });
+                // 예광탄이 땅에 박히는 순간의 작은 불티
+                Add(new Part { P = g + Vector3.up * 0.1f, Born = now + life, Life = 0.08f, S0 = 0.25f, S1 = 0.4f, Heat = 1f, Add = 1f, Hard = 0.4f, Edge = 0.4f, SoftD = 0.1f, FadeIn = 0.01f, Seed = Rnd() * 50f, C0 = new Color(tc.r, tc.g * 0.9f, tc.b * 0.7f, 0.9f), C1 = new Color(tc.r, tc.g * 0.6f, tc.b * 0.4f, 0f) });
+                for (int k = 0; k < 2; k++)
+                    Add(new Part { P = g, V = (RndDir(0.5f) - d * 0.5f) * Rnd(5f, 9f) + Vector3.up * 3f, Born = now + life, Life = Rnd(0.15f, 0.3f), S0 = 0.05f, S1 = 0.04f, Grav = 14f, Heat = 1f, Add = 1f, Hard = 0.6f, SoftD = 0.05f, Stretch = 0.03f, FadeIn = 0.01f, C0 = new Color(1f, 0.75f, 0.35f, 1f), C1 = new Color(1f, 0.4f, 0.1f, 1f) });
                 for (int k = 0; k < 2; k++)
                     Add(new Part { P = g, V = RndDir(0.6f) * Rnd(2f, 4f) + Vector3.up * 2f, Born = now + life, Life = 0.5f, S0 = 0.06f, S1 = 0.06f, Grav = 14f, Hard = 0.9f, Edge = 0.2f, SoftD = 0.05f, FadeIn = 0.01f, C0 = new Color(0.20f, 0.15f, 0.10f, 1f), C1 = new Color(0.20f, 0.15f, 0.10f, 1f), Ground = true });
             }
