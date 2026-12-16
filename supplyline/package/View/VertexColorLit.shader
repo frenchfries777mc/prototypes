@@ -27,6 +27,10 @@ Shader "Supplyline/VertexColorLit"
         // 화면 모양(Look.cs 가 정한다): 하늘빛·땅빛 간접광(선형), 채도, 색조
         float4 _SlSky, _SlGround, _SlTint;
         float _SlSat;
+        // 비 오는 철(0~1): 땅 전체가 젖고, 웅덩이와 물 위에 빗방울 동그라미가 퍼진다
+        float _SlRain;
+        // 혹한(0~1): 평평한 땅·지붕·나뭇잎 위에 눈이 덮인다. 길과 많이 밟힌 땅은 질척한 눈.
+        float _SlSnow;
 
         float SlHash(float2 p)
         {
@@ -319,6 +323,32 @@ Shader "Supplyline/VertexColorLit"
         }
 
         // 밭 겉면. fw = 밭으로 써도 되는 땅 정도(TerrainView 가 풀밭 한가운데만 1 로 준다).
+        // 빗방울 동그라미: 칸마다 한 방울씩 떨어져 동그라미가 퍼지며 옅어진다(웅덩이·물 위)
+        float SlRainRings(float2 uv, float t)
+        {
+            float r = 0;
+            for (int k = 0; k < 2; k++)
+            {
+                float2 q = uv * 1.7 + k * 0.37;
+                float2 id = floor(q);
+                float2 f = frac(q);
+                float h = SlHash(id + k * 13.1);
+                float ph = frac(t * 1.1 + h);
+                float2 c = float2(0.2 + 0.6 * SlHash(id + 3.7 + floor(t * 1.1 + h)), 0.2 + 0.6 * SlHash(id + 8.1 + floor(t * 1.1 + h)));
+                float d = length(f - c);
+                float rad = ph * 0.38;
+                r += saturate(1.0 - abs(d - rad) / 0.035) * (1.0 - ph) * (1.0 - ph);
+            }
+            return r;
+        }
+
+        // 눈 덮인 땅 색(선형): 햇빛 쪽은 흰데 아주 살짝 푸르고, 바람 자국 따라 결이 진다
+        float3 SlSnowCol(float2 uv)
+        {
+            float drift = SlNoise(uv * 0.18) * 0.6 + SlNoise(uv * 0.9) * 0.3 + SlNoise(uv * 4.0) * 0.1;
+            return float3(0.74, 0.77, 0.83) * (0.84 + 0.22 * drift);
+        }
+
         float3 SlField(float2 uv, float3 grass, float3 veg, float3 bare, float wet, float fw, inout float3 n)
         {
             float2 fd;
@@ -495,7 +525,7 @@ Shader "Supplyline/VertexColorLit"
                 float t = _Time.y;
                 float ground = step(0.5, i.layer.x);
                 float ao = lerp(1.0, i.layer.y, ground);
-                float wet = max(0.0, i.layer.w) * ground;
+                float wet = max(max(0.0, i.layer.w), _SlRain * (0.72 + 0.30 * SlNoise(i.positionWS.xz * 0.12))) * ground;   // 비 오는 철엔 땅 전체가 젖는다
                 float burn = saturate(-i.layer.w) * ground;   // 불타는 땅
                 float3 albedo;
                 float m = 0, pk = 0;
@@ -522,6 +552,22 @@ Shader "Supplyline/VertexColorLit"
                     k *= 1.0 - 0.75 * saturate(i.road.y) * m;   // 다져진 길은 흙덩이 요철이 거의 없다
                     n = normalize(n + float3(-(hx - h0) / e, 0, -(hz - h0) / e) * k * 0.12);
                     if (i.road.y > 0.001 && i.layer.z > -0.5) albedo = SlRoad(uv, i.road, i.color.rgb, i.bare.rgb, albedo, m, n, pk);
+                    // 눈: 평평한 곳에 쌓이고, 길과 밟힌 땅은 눈이 녹아 흙과 섞인 질척한 자국이 된다
+                    if (_SlSnow > 0.001)
+                    {
+                        float sn = SlNoise(uv * 0.21) * 0.55 + SlNoise(uv * 1.1) * 0.30 + SlNoise(uv * 3.7) * 0.15;
+                        float worn = saturate(i.road.y) * 0.9 + i.bare.w * 0.22;   // 길은 녹은 눈, 맨흙은 군데군데 드러난다
+                        float cover = smoothstep(0.62, 0.88, n.y) * smoothstep(0.15, 0.35, sn + 0.55 - worn) * (1.0 - water) * (i.layer.z < -0.5 ? 0.6 : 1.0);
+                        float slush = saturate(i.road.y * 2.5) * smoothstep(0.62, 0.88, n.y);
+                        // 길: 다져진 잿빛 눈과 녹은 바퀴 자국. 원래 길 무늬의 밝고 어두움은 남긴다
+                        float rel = saturate(dot(albedo, float3(0.333, 0.333, 0.333)) / 0.30);
+                        float3 packed = SlSnowCol(uv) * float3(0.66, 0.64, 0.62) * (0.55 + 0.45 * rel);
+                        albedo = lerp(albedo, packed, slush * 0.75 * _SlSnow);
+                        albedo = lerp(albedo, SlSnowCol(uv), cover * _SlSnow);
+                        m *= 1.0 - cover * _SlSnow;
+                    }
+                    // 비에 젖은 땅: 흙은 짙게, 풀은 조금 짙고 촉촉하게
+                    albedo *= 1.0 - _SlRain * lerp(0.10, 0.32, m);
                     // 포탄 구덩이: 가장자리엔 갓 뒤집혀 밝은 흙과 흙덩이, 안쪽은 그늘지고 바닥엔 흙탕물이 고인다
                     float cd = saturate(i.layer.x - 1.0);
                     if (cd > 0.001)
@@ -589,6 +635,13 @@ Shader "Supplyline/VertexColorLit"
                     albedo *= lerp(1.0, detail, _Detail);
                 }
 
+                // 눈: 지붕과 나뭇잎 윗면에도 쌓인다
+                if (_SlSnow > 0.001 && ground < 0.5 && (i.layer.x < -2.5 || SlIsLeaf(i.layer)))
+                {
+                    float top = smoothstep(0.30, 0.65, n.y) * smoothstep(0.18, 0.40, SlNoise(i.positionWS.xz * 1.6 + i.positionWS.y * 2.0) * 0.7 + SlNoise(i.positionWS.xz * 5.0) * 0.3);
+                    albedo = lerp(albedo, SlSnowCol(uv) * 0.97, top * _SlSnow * (SlIsLeaf(i.layer) ? 0.75 : 0.9));
+                }
+
                 // 물: 얕은 곳은 청록, 깊은 곳은 짙은 파랑, 물가에는 흰 거품. 물가 비탈은 젖은 모래로 남긴다.
                 float w1 = SlNoiseR(uv * 0.35 + float2(t * 0.20, t * 0.13));
                 float w2 = SlNoiseR(uv * 0.90 - float2(t * 0.17, t * 0.25));
@@ -648,6 +701,14 @@ Shader "Supplyline/VertexColorLit"
                 c = lerp(c, _SlSky.rgb * 1.5, wk * (0.08 + 0.35 * fres));
                 // 물웅덩이: 하늘이 비치고 해가 반짝인다
                 c += pk * l.color * pow(nh, 180.0) * 0.9 * sh;
+                // 비: 웅덩이와 물 위로 빗방울 동그라미, 젖은 물체 겉면은 짙어지고 하늘빛을 받아 번들거린다
+                if (_SlRain > 0.001)
+                {
+                    float rr = SlRainRings(uv, t) * saturate(pk * 1.5 + wk) * _SlRain;
+                    c += rr * (_SlSky.rgb * 1.6 + 0.06);
+                    c *= 1.0 - objK * _SlRain * 0.12;
+                    c += objK * _SlSky.rgb * pow(nh, 30.0) * 1.2 * _SlRain + objK * _SlSky.rgb * rimF * 0.8 * _SlRain;
+                }
                 // 흙탕물 웅덩이: 비스듬히 볼수록 흐린 낮 하늘이 밝게 비치고, 가운데는 누런 흙탕물이 비친다
                 float3 skyRefl = lerp(float3(0.15, 0.13, 0.10), float3(0.50, 0.51, 0.52), saturate(0.30 + 0.70 * fres));
                 c = lerp(c, skyRefl, smoothstep(0.2, 0.6, pk) * 0.70);

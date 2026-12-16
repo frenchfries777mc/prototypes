@@ -286,7 +286,7 @@ namespace Supplyline.View
         /// <summary>움직이는 병사·트럭·포(UnitView.Movers 를 그대로 받는다): 흙먼지, 배기 연기, 바퀴 자국.</summary>
         public List<UnitView.Mover> Movers;
         /// <summary>계절: 비 오는 철이면 먼지 대신 흙탕이 튀고, 혹한이면 눈가루가 날린다.</summary>
-        public bool Rainy, Snowy;
+        public bool Rainy, Snowy, Foggy;
         public bool ShowOrder; public Vector3 OrderPoint; public float OrderRadius = 9f;
         /// <summary>지금 살아 있는 입자 수(확인용).</summary>
         public int ParticleCount => parts.Count;
@@ -302,10 +302,125 @@ namespace Supplyline.View
             SmoulderScan(now);
             MoverFx(now, dt);
             BirdStep(now, dt);
+            WeatherStep(now, dt);
             Step(now, dt);
             RenderParticles(now, cr, cu, cf);
             UpdateLights(now);
             RenderFlat(now);
+        }
+
+        // ───── 날씨: 빗줄기, 눈송이, 낮게 깔리는 안개 ─────
+        struct Drop { public Vector3 P; public float Seed; }
+        readonly List<Drop> drops = new List<Drop>();
+        readonly List<Vector4> splashes = new List<Vector4>();   // (x, y, z, 생긴 때)
+        int weatherKind = -1;
+        const float WBox = 38f, WTop = 28f;
+
+        /// <summary>철에 맞는 날씨 입자를 카메라 둘레 상자 안에서 돌려쓴다. 상자 밖으로 나간 것은 반대편에서 다시 나온다.</summary>
+        void WeatherStep(float now, float dt)
+        {
+            int kind = Rainy ? 1 : Snowy ? 2 : Foggy ? 3 : 0;
+            if (kind != weatherKind)
+            {
+                weatherKind = kind; drops.Clear(); splashes.Clear();
+                int count = kind == 1 ? 1100 : kind == 2 ? 1300 : kind == 3 ? 46 : 0;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 p = new Vector3(focus.x + Rnd(-WBox, WBox), 0, focus.z + Rnd(-WBox, WBox));
+                    float gy = GroundY(p);
+                    p.y = kind == 3 ? gy + Rnd(1.5f, 4.5f) : gy + Rnd(0f, WTop);
+                    drops.Add(new Drop { P = p, Seed = Rnd() });
+                }
+            }
+            if (kind == 0 || dt <= 0f) return;
+            var t = terrain.Sim;
+            Vector3 wind = new Vector3(t.WindX, 0, t.WindY);
+            if (wind.sqrMagnitude < 0.01f) wind = new Vector3(0.94f, 0, 0.34f) * 1.5f;
+            for (int i = 0; i < drops.Count; i++)
+            {
+                var d = drops[i];
+                Vector3 v = WeatherVel(kind, d, now, wind);
+                d.P += v * dt;
+                // 상자 밖으로 나가면 반대편으로 감는다
+                float dx = d.P.x - focus.x, dz = d.P.z - focus.z;
+                if (dx > WBox) d.P.x -= 2f * WBox; else if (dx < -WBox) d.P.x += 2f * WBox;
+                if (dz > WBox) d.P.z -= 2f * WBox; else if (dz < -WBox) d.P.z += 2f * WBox;
+                float gy = GroundY(d.P);
+                if (kind == 3)
+                {
+                    if (d.P.y < gy + 1.2f || d.P.y > gy + 6f) d.P.y = gy + 1.5f + d.Seed * 3f;
+                }
+                else if (d.P.y < gy)
+                {
+                    // 땅에 닿았다: 비는 작은 물방울 동그라미를 남긴다
+                    if (kind == 1 && splashes.Count < 260 && d.Seed < 0.55f) splashes.Add(new Vector4(d.P.x, gy, d.P.z, now));
+                    d.P.y = gy + WTop * (0.85f + 0.15f * d.Seed);
+                    d.Seed = Rnd();
+                }
+                else if (d.P.y > gy + WTop * 1.2f) d.P.y = gy + WTop * 0.6f;
+                drops[i] = d;
+            }
+        }
+
+        static Vector3 WeatherVel(int kind, Drop d, float now, Vector3 wind)
+        {
+            if (kind == 1) return wind * 0.45f + new Vector3(0, -(19f + 6f * d.Seed), 0);
+            if (kind == 2)
+            {
+                float ph = now * (1.2f + d.Seed) + d.Seed * 40f;
+                return wind * 0.55f + new Vector3(Mathf.Sin(ph) * 0.55f, -(1.1f + 0.8f * d.Seed), Mathf.Cos(ph * 0.8f) * 0.45f);
+            }
+            return wind * (0.25f + 0.15f * d.Seed);
+        }
+
+        void RenderWeather(Vector3 cr, Vector3 cu, Vector3 cf)
+        {
+            if (weatherKind <= 0) return;
+            var t = terrain.Sim;
+            Vector3 wind = new Vector3(t.WindX, 0, t.WindY);
+            if (wind.sqrMagnitude < 0.01f) wind = new Vector3(0.94f, 0, 0.34f) * 1.5f;
+            for (int i = 0; i < drops.Count; i++)
+            {
+                var d = drops[i];
+                if (weatherKind == 1)
+                {
+                    // 빗줄기: 떨어지는 방향으로 길게 늘인 가는 선. 굵기는 화면에서 1~2 화소.
+                    Vector3 v = WeatherVel(1, d, 0f, wind);
+                    Vector3 tail = d.P - v * (0.07f + 0.04f * d.Seed);
+                    Vector3 side = Vector3.Cross(v, cf);
+                    side = side.sqrMagnitude < 1e-6f ? cr * 0.022f : side.normalized * 0.03f;
+                    var col = new Color(0.78f, 0.82f, 0.90f, 0.38f + 0.22f * d.Seed);
+                    Emit(tail - side, tail + side, d.P + side, d.P - side, col, 0.15f, d.Seed, new Vector4(0, 0, 0.02f, 0.85f));
+                }
+                else if (weatherKind == 2)
+                {
+                    float s = 0.08f + 0.08f * d.Seed;
+                    Vector3 r = cr * s, u = cu * s;
+                    var col = new Color(0.97f, 0.98f, 1.00f, 0.85f);
+                    Emit(d.P - r - u, d.P + r - u, d.P + r + u, d.P - r + u, col, 0.05f, d.Seed, new Vector4(0, 0, 0.02f, 0.55f));
+                }
+                else
+                {
+                    // 낮게 깔린 안개 덩이: 크고 옅으며 바람 따라 천천히 흘러간다
+                    float s = 11f + 9f * d.Seed;
+                    Vector3 r = cr * s, u = cu * s * 0.75f;
+                    var col = new Color(0.82f, 0.82f, 0.80f, 0.13f + 0.07f * d.Seed);
+                    Emit(d.P - r - u, d.P + r - u, d.P + r + u, d.P - r + u, col, 0f, d.Seed * 17f, new Vector4(0, 1f, 3.5f, 0f));
+                }
+            }
+        }
+
+        /// <summary>빗방울이 땅·물에 닿은 자리에 작은 동그라미가 퍼졌다 사라진다.</summary>
+        void RenderSplashes(float now)
+        {
+            for (int i = splashes.Count - 1; i >= 0; i--)
+            {
+                var s = splashes[i];
+                float age = now - s.w;
+                if (age > 0.28f || age < 0f) { splashes[i] = splashes[splashes.Count - 1]; splashes.RemoveAt(splashes.Count - 1); continue; }
+                float k = age / 0.28f;
+                Ring(new Vector3(s.x, s.y + 0.04f, s.z), 0.04f + 0.22f * k, 0.025f, new Color(0.80f, 0.84f, 0.90f, 0.45f * (1f - k)));
+            }
         }
 
         // ───── 무너진 집에서 오르는 연기 ─────
@@ -649,6 +764,7 @@ namespace Supplyline.View
                     Emit(pos - r - u, pos + r - u, pos + r + u, pos - r + u, c, p.Add, seed, u1);
                 }
             }
+            RenderWeather(cr, cu, cf);
             pb.Apply(pmesh);
             pmesh.bounds = new Bounds(new Vector3(MapData.SizeX / 2, 0, MapData.SizeY / 2), new Vector3(MapData.SizeX * 2, 400, MapData.SizeY * 2));
         }
@@ -748,6 +864,7 @@ namespace Supplyline.View
                 Disc(s.P, 1.5f + (1.2f - left) * 3f, new Color(0f, 0f, 0f, 0.35f));
             }
             RenderBirds(now);
+            RenderSplashes(now);
             mb.Apply(mesh);
             mesh.bounds = new Bounds(new Vector3(MapData.SizeX / 2, 0, MapData.SizeY / 2), new Vector3(MapData.SizeX * 2, 400, MapData.SizeY * 2));
         }

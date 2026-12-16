@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Supplyline.Sim;
 
 namespace Supplyline.View
 {
@@ -30,6 +31,9 @@ namespace Supplyline.View
 
         readonly Light sun;
         readonly DepthOfField dof;
+        readonly ColorAdjustments color;
+        readonly Bloom bloom;
+        readonly Vignette vig;
 
         public Look(Camera cam)
         {
@@ -75,19 +79,19 @@ namespace Supplyline.View
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.ACES);
 
-            var color = profile.Add<ColorAdjustments>(true);
+            color = profile.Add<ColorAdjustments>(true);
             color.postExposure.Override(0.0f);
             color.contrast.Override(6f);
             color.saturation.Override(8f);
             color.colorFilter.Override(new Color(1.00f, 0.98f, 0.95f));
 
-            var bloom = profile.Add<Bloom>(true);
+            bloom = profile.Add<Bloom>(true);
             bloom.threshold.Override(1.0f);
             bloom.intensity.Override(0.55f);
             bloom.scatter.Override(0.62f);
             bloom.tint.Override(new Color(1.00f, 0.86f, 0.66f));
 
-            var vig = profile.Add<Vignette>(true);
+            vig = profile.Add<Vignette>(true);
             vig.color.Override(new Color(0.30f, 0.15f, 0.04f));
             vig.intensity.Override(0.30f);
             vig.smoothness.Override(0.45f);
@@ -98,6 +102,47 @@ namespace Supplyline.View
             dof.focalLength.Override(300f);
             dof.aperture.Override(4f);
             dof.focusDistance.Override(50f);
+        }
+
+        /// <summary>
+        /// 철마다 빛을 바꾼다. 우기: 구름 낀 하늘이라 해가 약하고 그림자가 옅으며 빛이 차고 축축하다.
+        /// 혹한: 희고 차가운 해, 푸른 하늘빛. 안개: 해가 흐릿하고 그림자가 거의 없으며 색이 바랜다. 건기는 처음 값 그대로.
+        /// </summary>
+        public void SetSeason(Season season)
+        {
+            Color sunC = SunColor; float sunI = SunIntensity, shadow = 0.82f, sat = 8f, contrast = 6f, exposure = 0f;
+            Vector4 sky = Sky, ground = Ground, tint = Tint; Color filter = new Color(1.00f, 0.98f, 0.95f), bloomT = new Color(1.00f, 0.86f, 0.66f), vigC = new Color(0.30f, 0.15f, 0.04f);
+            float wet = 0f;
+            switch (season)
+            {
+                case Season.Rain:
+                    sunC = new Color(0.86f, 0.89f, 0.96f); sunI = 1.15f; shadow = 0.50f;
+                    sky = new Vector4(0.27f, 0.29f, 0.33f, 0f); ground = new Vector4(0.10f, 0.09f, 0.07f, 0f);
+                    tint = new Vector4(0.97f, 0.99f, 1.03f, 0f); filter = new Color(0.94f, 0.97f, 1.00f);
+                    sat = -6f; contrast = 12f; exposure = -0.22f; bloomT = new Color(0.86f, 0.90f, 1.00f); vigC = new Color(0.08f, 0.09f, 0.12f);
+                    wet = 0.90f;
+                    break;
+                case Season.Frost:
+                    sunC = new Color(1.00f, 0.95f, 0.88f); sunI = 1.65f; shadow = 0.74f;
+                    sky = new Vector4(0.24f, 0.28f, 0.36f, 0f);
+                    tint = new Vector4(0.98f, 1.00f, 1.04f, 0f); filter = new Color(0.97f, 0.99f, 1.02f);
+                    sat = 0f; bloomT = new Color(0.92f, 0.95f, 1.00f); vigC = new Color(0.10f, 0.12f, 0.18f);
+                    break;
+                case Season.Fog:
+                    sunC = new Color(0.98f, 0.93f, 0.84f); sunI = 1.30f; shadow = 0.45f;
+                    sky = new Vector4(0.27f, 0.27f, 0.27f, 0f); ground = new Vector4(0.14f, 0.12f, 0.09f, 0f);
+                    sat = -10f; contrast = 2f; filter = new Color(0.98f, 0.98f, 0.97f); vigC = new Color(0.20f, 0.18f, 0.15f);
+                    break;
+            }
+            sun.color = sunC; sun.intensity = sunI; sun.shadowStrength = shadow;
+            Shader.SetGlobalVector("_SlSky", sky);
+            Shader.SetGlobalVector("_SlGround", ground);
+            Shader.SetGlobalVector("_SlTint", tint);
+            Shader.SetGlobalFloat("_SlRain", wet);   // 비 오는 철: 땅이 젖어 짙고 웅덩이가 는다
+            Shader.SetGlobalFloat("_SlSnow", season == Season.Frost ? 1f : 0f);   // 혹한: 눈이 하얗게 덮인다
+            color.saturation.Override(sat); color.contrast.Override(contrast); color.postExposure.Override(exposure); color.colorFilter.Override(filter);
+            bloom.tint.Override(bloomT);
+            vig.color.Override(vigC);
         }
 
         /// <summary>매 프레임: 초점을 카메라에서 화면 가운데 땅까지의 거리에 맞춘다. 멀리 볼수록 흐림이 저절로 줄어든다.</summary>

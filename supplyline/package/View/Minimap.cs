@@ -92,7 +92,11 @@ namespace Supplyline.View
                 for (int x = 0; x < W; x++)
                 {
                     int i = terr.IndexAt(new Vec2((x + 0.5f) * MetersPerPixel, (y + 0.5f) * MetersPerPixel));
-                    Color32 c = Ground((Mat)terr.Material[i]);
+                    var mat = (Mat)terr.Material[i];
+                    Color32 c = Ground(mat);
+                    // 혹한: 들·숲·흙은 눈에 덮여 하얗게, 길은 다져진 잿빛 눈으로 보인다
+                    if (sim.Season == Season.Frost && mat != Mat.Shallow && mat != Mat.Deep && mat != Mat.Ice && mat != Mat.Building && mat != Mat.Bridge)
+                        c = Color32.Lerp(c, mat == Mat.Road ? new Color32(170, 168, 165, 255) : new Color32(225, 230, 238, 255), mat == Mat.Forest ? 0.55f : 0.8f);
                     // 높은 곳을 조금 밝게 해 등성이가 읽히게 한다
                     float lift = Mathf.Clamp(terr.Height[i] * 0.012f, -0.15f, 0.25f);
                     baseColors[y * W + x] = Color32.Lerp(c, new Color32(255, 255, 255, 255), Mathf.Max(0, lift));
