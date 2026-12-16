@@ -251,6 +251,44 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>
+        /// 전나무 가지 한 줄기(잎 달린 가지 끝): 줄기에서 바깥으로 뻗어 끝이 처지는 가늘고 긴 잎판.
+        /// 가운데 등줄기가 솟고 양 가장자리가 내려앉은 얕은 ㅅ자 단면이라 위에서 봐도 볼록하게 빛을 받는다.
+        /// 뿌리 쪽은 짙고(속 그늘) 끝으로 갈수록 밝다(새순).
+        /// </summary>
+        public void Frond(Vector3 root, Vector3 dir, float len, float width, float droop, float lift, Color32 baseCol, Color32 tipCol, int seed)
+        {
+            const int seg = 4;
+            int start = Verts.Count;
+            var side = new Vector3(-dir.z, 0, dir.x);
+            float bend = (Hash01(seed * 13 + 5) - 0.5f) * 0.5f;   // 가지마다 조금씩 옆으로 휜다
+            Color32 edgeBase = Color32.Lerp(baseCol, new Color32(0, 0, 0, 255), 0.30f);
+            for (int j = 0; j <= seg; j++)
+            {
+                float t = j / (float)seg;
+                var c = root + dir * (len * t) + side * (bend * len * t * t) + Vector3.up * (lift * len * t - droop * t * t);
+                float w = width * Mathf.Sin(Mathf.PI * Mathf.Min(1f, 0.25f + t * 0.85f)) * (1f - 0.75f * t * t);
+                if (j == seg) w = 0f;
+                // 진행 방향 기울기: 처질수록 앞으로 숙인 면
+                float slope = lift - 2f * droop * t / Mathf.Max(len, 0.01f);
+                var fwd = (dir + Vector3.up * slope).normalized;
+                var upN = Vector3.Cross(fwd, side).normalized; if (upN.y < 0) upN = -upN;
+                Color32 col = Color32.Lerp(baseCol, tipCol, t * t * (3f - 2f * t));
+                Color32 colE = Color32.Lerp(edgeBase, tipCol, t * 0.75f);
+                Verts.Add(c - side * w + upN * (-w * 0.18f)); Normals.Add((upN - side * 0.75f).normalized); Colors.Add(colE);
+                Verts.Add(c + upN * (w * 0.30f)); Normals.Add(upN); Colors.Add(col);
+                Verts.Add(c + side * w + upN * (-w * 0.18f)); Normals.Add((upN + side * 0.75f).normalized); Colors.Add(colE);
+            }
+            for (int j = 0; j < seg; j++)
+            {
+                int a = start + j * 3, b = a + 3;
+                Tris.Add(a); Tris.Add(a + 1); Tris.Add(b);
+                Tris.Add(a + 1); Tris.Add(b + 1); Tris.Add(b);
+                Tris.Add(a + 1); Tris.Add(a + 2); Tris.Add(b + 1);
+                Tris.Add(a + 2); Tris.Add(b + 2); Tris.Add(b + 1);
+            }
+        }
+
         static float Hash01(int n)
         {
             unchecked

@@ -28,12 +28,12 @@ namespace Supplyline.View
         // 화면 모양 B: 장난감 모형 같은 선명한 색(시안 B 의 풀·흙길·물·지붕 색에 맞췄다)
         static readonly Color[] MatColor =
         {
-            new Color(0.43f, 0.63f, 0.25f), // 풀
+            new Color(0.40f, 0.54f, 0.22f), // 풀
             new Color(0.67f, 0.54f, 0.36f), // 흙
             new Color(0.47f, 0.34f, 0.20f), // 진창
-            new Color(0.33f, 0.52f, 0.18f), // 숲 바닥
+            new Color(0.30f, 0.40f, 0.17f), // 숲 바닥
             new Color(0.20f, 0.16f, 0.13f), // 불탄 땅
-            new Color(0.42f, 0.56f, 0.30f), // 습지
+            new Color(0.38f, 0.48f, 0.27f), // 습지
             new Color(0.80f, 0.69f, 0.50f), // 도로
             new Color(0.38f, 0.76f, 0.84f), // 얕은 물
             new Color(0.15f, 0.55f, 0.76f), // 깊은 물
@@ -577,45 +577,80 @@ namespace Supplyline.View
             float size = 0.80f + 0.45f * r1;
             if (pine)
             {
-                // 전나무: 별 모양 치마 여섯 층, 짙은 청록. 아래 층일수록 넓고 처진다.
+                // 전나무: 짙은 속 원뿔에 가지 단(段)을 돌려 꽂는다. 가지마다 끝이 처지고 새순 끝은 밝다.
+                // 위에서 보면 가지 끝이 겹겹이 삐죽한 별무늬를 그리고 가지 사이 틈은 깊은 그늘이 된다.
                 float h = (8.0f + 3f * r2) * size;
                 totalH = h + 1.2f * size; leafFrom = h * 0.12f;
-                Color baseG = new Color(0.12f + 0.04f * r2, 0.30f + 0.07f * r1, 0.19f + 0.05f * r3);
-                mb.Cylinder(p, 0.24f * size, 0.10f * size, h * 0.55f, 6, new Color(0.30f, 0.20f, 0.12f).linear, new Color(0.40f, 0.27f, 0.16f).linear);
-                const int layers = 6;
-                for (int k = 0; k < layers; k++)
+                Color baseG = new Color(0.13f + 0.04f * r2, 0.27f + 0.06f * r1, 0.15f + 0.04f * r3);
+                mb.Cylinder(p, 0.24f * size, 0.10f * size, h * 0.62f, 6, new Color(0.30f, 0.20f, 0.12f).linear, new Color(0.40f, 0.27f, 0.16f).linear);
+                // 속 원뿔: 가지 사이로 보이는 어두운 속
+                mb.ConeSmooth(p + Vector3.up * (h * 0.14f), 1.15f * size, h * 0.86f, 7, Tone(baseG, 0.42f).linear, Tone(baseG, 0.70f).linear, 0f);
+                int seed = gx * 131 + gy * 17;
+                Color tipTint = new Color(1.10f, 1.16f, 0.78f);
+                const int tiers = 8;
+                for (int k = 0; k < tiers; k++)
                 {
-                    float f = k / (float)(layers - 1);
-                    float rad = (2.6f - 2.0f * f) * size, ch = (2.2f - 0.9f * f) * size;
-                    var b = p + Vector3.up * (h * 0.16f + h * 0.70f * f);
-                    int br = 9 - (int)(f * 3f);
-                    mb.FirLayer(b, rad, ch, br, Tone(baseG, 0.78f + 0.18f * f).linear, Tone(baseG, 1.50f + 0.25f * f).linear,
-                        (0.55f - 0.3f * f) * size, r1 * 6.283f + k * 0.9f, gx * 131 + gy * 17 + k);
+                    float f = k / (float)(tiers - 1);
+                    float y = h * (0.15f + 0.74f * f);
+                    int nb = 9 - (int)(f * 4.5f);
+                    float len0 = (2.75f - 2.15f * f) * size;
+                    float tw = r1 * 6.283f + k * 2.39996f;   // 단마다 황금각만큼 돌려 위아래 가지가 겹치지 않는다
+                    Color dark = Tone(baseG, 0.62f + 0.10f * f);
+                    Color lit = Tone(baseG, 1.35f + 0.30f * f) * tipTint; lit.a = 1f;
+                    for (int b = 0; b < nb; b++)
+                    {
+                        int sd = seed + k * 31 + b * 7;
+                        float a = tw + b * 6.283f / nb + (Hash(sd, 3) - 0.5f) * 0.45f;
+                        var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                        float len = len0 * (0.78f + 0.40f * Hash(sd, 5));
+                        float yy = y + (Hash(sd, 9) - 0.5f) * h * 0.05f;
+                        float hv = 0.90f + 0.20f * Hash(sd, 11);
+                        Color lt = Tone(lit, hv); Color dk = Tone(dark, hv);
+                        mb.Frond(p + Vector3.up * yy + d * 0.15f * size, d, len, (0.55f - 0.18f * f) * size, (0.55f + 0.45f * (1f - f)) * len * 0.45f, 0.10f, dk.linear, lt.linear, sd);
+                    }
                 }
-                mb.FirLayer(p + Vector3.up * (h * 0.90f), 0.45f * size, 1.3f * size, 5, Tone(baseG, 0.95f).linear, Tone(baseG, 1.6f).linear, 0.05f, r2 * 6.283f, gx + gy * 7);
+                // 꼭대기 순: 곧게 선 작은 가지 묶음
+                mb.FirLayer(p + Vector3.up * (h * 0.86f), 0.55f * size, 1.6f * size, 5, Tone(baseG, 0.95f).linear, (Tone(baseG, 1.7f) * tipTint).linear, 0.05f, r2 * 6.283f, gx + gy * 7);
             }
             else
             {
-                // 활엽수
-                Color leaf = new Color(0.24f + 0.10f * r2, 0.45f + 0.12f * r1, 0.14f + 0.06f * r3);
+                // 활엽수: 줄기와 굵은 가지 위에 잎 뭉치 여러 개를 둥근 수관 껍질 위에 얹는다(위에서 보면 꽃양배추처럼 울퉁불퉁).
+                // 속 뭉치는 짙게, 바깥 위쪽 뭉치는 볕을 받아 밝게. 나무마다 잎빛이 조금씩 다르다.
+                Color leaf = new Color(0.22f + 0.08f * r2, 0.37f + 0.10f * r1, 0.12f + 0.05f * r3);
                 float autumn = Hash(gx + 7, gy + 3);
-                if (autumn > 0.965f) leaf = new Color(0.66f, 0.46f, 0.16f);        // 가끔 물든 나무
-                else if (autumn > 0.93f) leaf = new Color(0.50f, 0.52f, 0.18f);
+                if (autumn > 0.965f) leaf = new Color(0.58f, 0.40f, 0.14f);        // 가끔 물든 나무
+                else if (autumn > 0.93f) leaf = new Color(0.44f, 0.45f, 0.16f);
                 float trunkH = (2.6f + 1.2f * r3) * size;
-                mb.Cylinder(p, 0.30f * size, 0.18f * size, trunkH + 1.2f * size, 6, new Color(0.34f, 0.23f, 0.13f).linear, new Color(0.40f, 0.28f, 0.16f).linear);
+                Color bark0 = new Color(0.30f, 0.23f, 0.16f), bark1 = new Color(0.42f, 0.35f, 0.26f);
+                mb.Cylinder(p, 0.30f * size, 0.18f * size, trunkH + 1.2f * size, 6, bark0.linear, bark1.linear);
                 float cr = (2.4f + 0.8f * r2) * size;
                 var top = p + Vector3.up * (trunkH + cr * 0.75f);
                 totalH = trunkH + cr * 1.6f; leafFrom = trunkH;
                 int seed = gx * 97 + gy * 31;
-                Color lit = Tone(leaf, 1.22f), dark = Tone(leaf, 0.50f);
-                mb.Blob(top, new Vector3(cr, cr * 0.82f, cr), 9, 5, lit, dark, seed, 0.12f);
-                int extra = 2 + (int)(r1 * 3f);
-                for (int k = 0; k < extra; k++)
+                // 굵은 가지 셋: 줄기 위에서 수관 속으로 비스듬히
+                for (int k = 0; k < 3; k++)
                 {
-                    float a = (k / (float)extra + r3) * 6.283f;
-                    float rr = cr * (0.50f + 0.25f * Hash(seed + k, k * 7));
-                    var o = new Vector3(Mathf.Cos(a) * cr * 0.65f, (Hash(seed, k) - 0.35f) * cr * 0.7f, Mathf.Sin(a) * cr * 0.65f);
-                    mb.Blob(top + o, new Vector3(rr, rr * 0.85f, rr), 7, 4, Tone(leaf, 1.15f + 0.08f * k), dark, seed + k * 13, 0.15f);
+                    float a = (k / 3f + r1) * 6.283f;
+                    var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                    mb.Tube(p + Vector3.up * (trunkH * 0.85f), top + o * cr * 0.55f - Vector3.up * cr * 0.1f, 0.14f * size, 0.06f * size, 5, bark0.linear, bark1.linear, false);
+                }
+                Color warm = new Color(1.08f, 1.06f, 0.82f);
+                Color lit = Tone(leaf, 1.12f) * warm, dark = Tone(leaf, 0.42f); lit.a = 1f;
+                // 속 덩어리(그늘)
+                mb.Blob(top, new Vector3(cr * 0.82f, cr * 0.68f, cr * 0.82f), 9, 5, Tone(leaf, 0.85f), dark, seed, 0.10f);
+                // 껍질 위 잎 뭉치: 아래 둘레 한 바퀴 + 위 둘레 한 바퀴 + 꼭대기
+                int ring1 = 6 + (int)(r1 * 3f), ring2 = 4 + (int)(r3 * 2f);
+                for (int k = 0; k < ring1 + ring2 + 1; k++)
+                {
+                    bool upper = k >= ring1, crown = k == ring1 + ring2;
+                    int kk = upper ? k - ring1 : k, nn = upper ? ring2 : ring1;
+                    float a = (kk / (float)nn + r3 + (upper ? 0.5f / nn : 0f)) * 6.283f + (Hash(seed + k, 1) - 0.5f) * 0.5f;
+                    float el = crown ? 1.4f : upper ? 0.75f : 0.10f + 0.25f * Hash(seed + k, 2);
+                    var dir = new Vector3(Mathf.Cos(a) * Mathf.Cos(el), Mathf.Sin(el), Mathf.Sin(a) * Mathf.Cos(el));
+                    float rr = cr * (crown ? 0.62f : upper ? 0.56f : 0.50f) * (0.85f + 0.30f * Hash(seed + k, 7));
+                    var c = top + new Vector3(dir.x * cr * 0.70f, dir.y * cr * 0.55f, dir.z * cr * 0.70f);
+                    float hv = 0.90f + 0.22f * Hash(seed + k, 4) + (upper ? 0.06f : 0f);
+                    mb.Blob(c, new Vector3(rr, rr * 0.82f, rr), 7, 4, Tone(lit, hv), Tone(dark, hv), seed + k * 13, 0.16f);
                 }
             }
             return pine;
@@ -942,6 +977,42 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>고사리: 땅에서 둥글게 뻗어 활처럼 휘는 잎줄기 예닐곱 개. 바늘잎 무늬가 작은 잎조각처럼 보인다.</summary>
+        void Fern(Vector3 p, float size, int seed)
+        {
+            int v0 = mb.Verts.Count;
+            int n = 7 + (int)(Hash(seed, 1) * 4f);
+            Color baseC = new Color(0.22f, 0.33f, 0.11f), tip = new Color(0.48f + 0.10f * Hash(seed, 2), 0.60f, 0.23f);
+            for (int k = 0; k < n; k++)
+            {
+                float a = (k / (float)n + Hash(seed, 3)) * 6.283f + (Hash(seed + k, 4) - 0.5f) * 0.5f;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                float len = size * (0.75f + 0.45f * Hash(seed + k, 5));
+                mb.Frond(p + Vector3.up * 0.05f, d, len, 0.30f * size, len * 0.62f, 0.62f, baseC.linear, Tone(tip, 0.9f + 0.2f * Hash(seed + k, 6)).linear, seed + k);
+            }
+            MarkSway(v0, p, size * 0.6f, 0.06f * size, 0f, 0.05f, 1f);
+        }
+
+        /// <summary>쓰러진 통나무: 이끼 낀 등, 부러진 밑동 쪽 밝은 나뭇결.</summary>
+        void FallenLog(Vector3 p, float r1, float r3, bool burnt)
+        {
+            float a = r1 * 6.283f, len = 3.4f + 2.4f * r3, rad = 0.38f + 0.14f * r3;
+            var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+            Color bark = burnt ? new Color(0.12f, 0.10f, 0.09f) : new Color(0.27f, 0.21f, 0.15f);
+            Color moss = burnt ? new Color(0.16f, 0.13f, 0.11f) : new Color(0.30f, 0.38f, 0.15f);
+            Vector3 a0 = p - d * len * 0.5f + Vector3.up * rad * 0.7f, a1 = p + d * len * 0.5f + Vector3.up * rad * 0.6f;
+            mb.Tube(a0, a1, rad, rad * 0.8f, 7, bark.linear, Tone(bark, 1.1f).linear);
+            // 이끼: 통나무 등에 얹힌 얇은 덮개
+            mb.Tube(a0 + d * 0.3f + Vector3.up * rad * 0.35f, a1 - d * 0.5f + Vector3.up * rad * 0.30f, rad * 0.72f, rad * 0.55f, 6, moss.linear, Tone(moss, 1.15f).linear);
+            // 부러진 가지 둘
+            for (int k = 0; k < 2; k++)
+            {
+                var b0 = Vector3.Lerp(a0, a1, 0.35f + 0.35f * k);
+                var sd = new Vector3(-d.z, 0, d.x) * (k == 0 ? 1f : -1f);
+                mb.Tube(b0, b0 + sd * (0.7f + 0.3f * r3) + Vector3.up * 0.35f + d * 0.3f, rad * 0.35f, rad * 0.15f, 5, bark.linear, bark.linear);
+            }
+        }
+
         void Bush(Vector3 p, float size, int gx, int gy)
         {
             int v0 = mb.Verts.Count;
@@ -951,10 +1022,20 @@ namespace Supplyline.View
 
         void BushMesh(Vector3 p, float size, int gx, int gy)
         {
-            Color c = new Color(0.26f + 0.10f * Hash(gx, gy + 3), 0.46f + 0.10f * Hash(gx + 5, gy), 0.16f);
+            // 덤불: 낮게 퍼진 잎 뭉치 몇 개. 아래는 짙고 위는 볕을 받는다.
+            Color c = new Color(0.22f + 0.08f * Hash(gx, gy + 3), 0.36f + 0.08f * Hash(gx + 5, gy), 0.13f + 0.04f * Hash(gx + 2, gy + 9));
             int seed = gx * 53 + gy * 19;
-            mb.Blob(p + Vector3.up * size * 0.35f, new Vector3(size, size * 0.70f, size), 8, 4, Tone(c, 1.3f), Tone(c, 0.55f), seed, 0.18f);
-            mb.Blob(p + new Vector3(size * 0.7f, size * 0.25f, size * 0.3f), new Vector3(size * 0.65f, size * 0.5f, size * 0.65f), 7, 4, Tone(c, 1.2f), Tone(c, 0.5f), seed + 5, 0.2f);
+            Color lit = Tone(c, 1.12f) * new Color(1.06f, 1.05f, 0.85f); lit.a = 1f;
+            mb.Blob(p + Vector3.up * size * 0.30f, new Vector3(size * 0.85f, size * 0.55f, size * 0.85f), 8, 4, Tone(c, 0.95f), Tone(c, 0.45f), seed, 0.14f);
+            int n = 4 + (int)(Hash(seed, 1) * 3f);
+            for (int k = 0; k < n; k++)
+            {
+                float a = (k / (float)n + Hash(seed, 2)) * 6.283f;
+                float rr = size * (0.42f + 0.22f * Hash(seed + k, 3));
+                var o = new Vector3(Mathf.Cos(a) * size * 0.62f, size * (0.30f + 0.25f * Hash(seed + k, 5)), Mathf.Sin(a) * size * 0.62f);
+                float hv = 0.88f + 0.24f * Hash(seed + k, 6);
+                mb.Blob(p + o, new Vector3(rr, rr * 0.80f, rr), 7, 4, Tone(lit, hv), Tone(c, 0.50f * hv), seed + k * 11, 0.18f);
+            }
         }
 
         // 건물 한 채(이어진 건물 칸 묶음). 묶음의 가장 앞 칸이 있는 구획에서만 만든다.
@@ -1732,7 +1813,13 @@ namespace Supplyline.View
                     case Mat.Burnt:
                     {
                         // 3x3 칸 묶음마다 나무 하나. 자리를 크게 흔들어 줄 맞춘 느낌을 없앤다.
-                        if (gx % 3 != 1 || gy % 3 != 1) break;
+                        if (gx % 3 != 1 || gy % 3 != 1)
+                        {
+                            // 숲 바닥: 고사리 덤불, 가끔 쓰러진 통나무
+                            if (m == Mat.Forest && r2 > 0.58f) Fern(new Vector3(bx + s * (0.2f + 0.6f * r1), g, bz + s * (0.2f + 0.6f * r3)), 1.0f + 0.6f * r3, gx * 7 + gy * 13);
+                            else if (r2 < 0.035f) FallenLog(new Vector3(bx + s * 0.5f, g, bz + s * 0.5f), r1, r3, m == Mat.Burnt);
+                            break;
+                        }
                         var p = new Vector3((gx + 0.5f + (r1 - 0.5f) * 2.6f) * s, 0, (gy + 0.5f + (r2 - 0.5f) * 2.6f) * s);
                         int pi = t.IndexAt(new Vec2(p.x, p.z));
                         p.y = t.Height[pi] - 0.1f;
