@@ -414,6 +414,19 @@ Shader "Supplyline/VertexColorLit"
                 // 묵정밭: 누렇게 바랜 풀, 군데군데 푸른 얼룩
                 float3 straw = float3(0.34, 0.33, 0.11) * (0.85 + 0.30 * SlNoise(uv * 0.7));
                 fc = lerp(grass, straw, 0.50 + 0.35 * SlNoise(uv * 0.15 + f.w * 9.0));
+                // 묵은 풀포기: 포기 하나하나가 둥글게 솟고 포기 사이 밑동은 그늘져 매끈한 노란 판이 아니라 거친 풀밭으로 읽힌다
+                float2 wq = float2(dot(uv, float2(0.8, 0.6)), dot(uv, float2(-0.6, 0.8)));
+                float tus = SlLeafCells(uv * 1.7 + f.w * 7.0 + float2(SlNoise(uv * 0.9), SlNoise(uv * 0.9 + 5.0)) * 0.6);
+                float tfine = 1.0 - smoothstep(0.30, 0.70, fwidth(uv.x) * 1.7);
+                fc *= lerp(1.0, 0.66 + 0.44 * tus, tfine);
+                // 누운 마른 잎 결(가까이서만)
+                float efine = 1.0 - smoothstep(0.35, 0.80, fwidth(uv.x) * 9.0);
+                fc *= lerp(1.0, 0.80 + 0.32 * SlNoise(float2(wq.x * 3.0, wq.y * 16.0)), efine);
+                // 새로 돋은 푸른 풀이 군데군데, 흰 씨앗 머리, 드문드문 개양귀비·수레국화
+                fc = lerp(fc, grass * 0.92, smoothstep(0.55, 0.75, SlNoiseR(uv * 0.35 + f.w * 3.0)) * 0.55);
+                fc = lerp(fc, float3(0.74, 0.70, 0.55), SlPebbles(uv * 9.0 + f.w * 11.0) * efine * tus * 0.22);
+                float wf = SlPebbles(uv * 5.5 + 23.0) * step(0.72, SlNoise(uv * 0.4 + f.w * 6.0)) * (1.0 - smoothstep(0.3, 0.8, fwidth(uv.x) * 5.5));
+                fc = lerp(fc, lerp(float3(0.62, 0.07, 0.04), float3(0.22, 0.30, 0.62), step(0.65, SlNoise(uv * 1.1 + 40.0))), wf * 0.8);
             }
             else if (f.x > 1.5)
             {
@@ -431,8 +444,21 @@ Shader "Supplyline/VertexColorLit"
                 float tram = 1.0 - smoothstep(0.10, 0.28, abs(d - 0.9));
                 float wave = SlNoise(uv * 0.07 + float2(t * 0.30, t * 0.11)) * 0.6 + SlNoise(uv * 0.19 + float2(t * 0.55, t * 0.2)) * 0.4;
                 float3 gold = lerp(float3(0.60, 0.40, 0.10), float3(0.50, 0.42, 0.13), SlNoise(uv * 0.05 + f.w * 7.0));
-                gold = lerp(gold, float3(0.36, 0.38, 0.10), smoothstep(0.55, 0.85, f.w));   // 덜 익은 보리밭은 푸르스름하다
-                fc = gold * (0.80 + 0.06 * sin(r * 25.0) + 0.24 * wave + 0.10 * SlNoise(uv * 1.3)) * (0.90 + 0.18 * SlNoise(uv * 0.45));
+                gold = lerp(gold, float3(0.42, 0.42, 0.14), smoothstep(0.55, 0.85, f.w));   // 덜 익은 보리밭은 푸르스름하다
+                fc = gold * (0.78 + 0.06 * sin(r * 25.0) + 0.32 * wave + 0.10 * SlNoise(uv * 1.3)) * (0.90 + 0.18 * SlNoise(uv * 0.45));
+                // 이삭 결: 바람 쪽으로 기운 잔 결과 이삭 알갱이(가까이서만, 멀면 흐려진다)
+                float2 wq = float2(dot(uv, float2(0.8, 0.6)), dot(uv, float2(-0.6, 0.8)));
+                float efine = 1.0 - smoothstep(0.35, 0.80, fwidth(uv.x) * 9.0);
+                float ears = SlNoise(float2(wq.x * 5.0, wq.y * 24.0)) * 0.6 + SlPebbles(uv * 9.0 + f.w * 13.0) * 0.4;
+                fc *= lerp(1.0, 0.74 + 0.40 * ears, efine);
+                // 비바람에 쓰러진 자리: 누운 줄기가 볕을 되비쳐 밝다
+                float lodge = smoothstep(0.74, 0.86, SlNoiseR(uv * 0.21 + f.w * 5.0));
+                fc = lerp(fc, fc * 1.18 + 0.015, lodge * 0.7);
+                // 밭머리: 가장자리 몇 m 는 이삭이 성기고 풀과 개양귀비가 섞인다
+                float head = 1.0 - smoothstep(2.0, 3.4, f.y + (SlNoise(uv * 0.8) - 0.5) * 0.8);
+                fc = lerp(fc, lerp(fc * 0.80, grass, 0.35), head * 0.6);
+                float poppy = SlPebbles(uv * 5.0 + 17.0) * head * step(0.55, SlNoise(uv * 0.5 + 3.0)) * (1.0 - smoothstep(0.3, 0.8, fwidth(uv.x) * 5.0));
+                fc = lerp(fc, float3(0.62, 0.07, 0.04), poppy * 0.85);
                 fc = lerp(fc, bare * 0.75, tram * 0.55);
             }
             return lerp(grass, fc, k);
