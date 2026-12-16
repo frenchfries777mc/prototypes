@@ -1357,7 +1357,10 @@ namespace Supplyline.View
             float tone = 0.92f + 0.10f * hs2;
             Color wall = hs > 0.66f ? new Color(0.90f, 0.84f, 0.70f) : hs > 0.33f ? new Color(0.94f, 0.90f, 0.82f) : new Color(0.86f, 0.74f, 0.58f);
             wall = Tone(wall, tone);
-            Color roof = hs2 > 0.5f ? new Color(0.70f, 0.42f, 0.30f) : hs2 > 0.2f ? new Color(0.56f, 0.34f, 0.26f) : new Color(0.38f, 0.40f, 0.44f);
+            // 지붕 빛: 새 주홍 기와, 바랜 기와, 짙은 밤빛 기와, 검붉은 기와, 푸른 잿빛 슬레이트, 이끼 낀 갈색 기와
+            float hr = Hash(minX + 57, minY + 23);
+            Color roof = hr < 0.26f ? new Color(0.70f, 0.40f, 0.28f) : hr < 0.44f ? new Color(0.72f, 0.50f, 0.38f) : hr < 0.60f ? new Color(0.50f, 0.30f, 0.23f)
+                       : hr < 0.74f ? new Color(0.56f, 0.27f, 0.22f) : hr < 0.88f ? new Color(0.46f, 0.49f, 0.54f) : new Color(0.52f, 0.45f, 0.35f);
             float b0 = gMin - 1f;
             float floors = (w * l >= 30 && hs > 0.4f) ? 2 : 1;
             float top = gMax + 3.1f * floors;
@@ -1376,10 +1379,20 @@ namespace Supplyline.View
                 YardFence(minX, minY, maxX, maxY, minX + w / 2, hs);
                 Color32 rim = Tone(wall, 0.82f).linear, cope = Tone(wall, 1.05f).linear;
                 bool nestUsed = false, hutUsed = false; int warItems = 0;   // 한 채에 둥지·계단실은 하나씩, 전쟁 물건은 셋까지
+                // 셋에 둘은 기와 얹은 겹박공 집(ㄱ자면 날개 지붕이 몸채 지붕에 파고든다), 나머지는 평지붕 건물
+                bool pitched = Hash(minX + 41, minY + 13) > 0.22f;
                 foreach (int i in comp)
                 {
                     int gx = i % t.W, gy = i / t.W;
                     float bx = gx * s, bz = gy * s;
+                    if (pitched)
+                    {
+                        if (!IsBuilding(gx, gy - 1)) CompoundWall(new Vector3(bx, 0, bz), new Vector3(bx + s, 0, bz), Vector3.back, b0, gMin, top, floors, wall, gx + gy * 7, gx, gy, 0, false, false, default, false);
+                        if (!IsBuilding(gx + 1, gy)) CompoundWall(new Vector3(bx + s, 0, bz), new Vector3(bx + s, 0, bz + s), Vector3.right, b0, gMin, top, floors, wall, gx * 3 + gy, gy, gx, 1, false, false, default, false);
+                        if (!IsBuilding(gx, gy + 1)) CompoundWall(new Vector3(bx + s, 0, bz + s), new Vector3(bx, 0, bz + s), Vector3.forward, b0, gMin, top, floors, wall, gx * 5 + gy * 2, gx, gy, 2, false, false, default, false);
+                        if (!IsBuilding(gx - 1, gy)) CompoundWall(new Vector3(bx, 0, bz + s), new Vector3(bx, 0, bz), Vector3.left, b0, gMin, top, floors, wall, gx * 9 + gy * 4, gy, gx, 3, false, false, default, false);
+                        continue;
+                    }
                     float rfh = Hash(gx * 13 + 5, gy * 7 + 3);
                     Color32 rf = Tone(new Color(0.47f, 0.46f, 0.43f), 0.95f + 0.08f * rfh).linear;
                     FlatRoofQuad(bx, bz, bx + s, bz + s, top, rf, hs * 13f);
@@ -1406,6 +1419,7 @@ namespace Supplyline.View
                         if (kind != 0) warItems++;
                     }
                 }
+                if (pitched) CrossGables(minX, minY, top, gMin, wall, roof, hs);
                 return;
             }
             if (!rect || ruined)
@@ -1418,13 +1432,32 @@ namespace Supplyline.View
                 const float th = 0.18f;
                 ruinCells.Clear();
                 foreach (int i in comp) ruinCells.Add(i);
+                // 반듯한 집이 포격을 맞으면: 한쪽 끝은 기와 지붕이 남고, 나머지는 무너져 그을린 서까래만 앙상하다
+                bool rAlongX = w >= l;
+                int dimA = rAlongX ? w : l, dimC = rAlongX ? l : w;
+                // 축 양 끝에서 칸이 꽉 찬 줄이 몇 줄 이어지는지 센다: 더 많이 남은 끝에 지붕이 남는다
+                int nLo = 0, nHi = 0;
+                for (int a = 0; a < dimA; a++) { bool full = true; for (int c = 0; c < dimC && full; c++) full = rAlongX ? IsBuilding(minX + a, minY + c) : IsBuilding(minX + c, minY + a); if (!full) break; nLo++; }
+                for (int a = dimA - 1; a >= 0; a--) { bool full = true; for (int c = 0; c < dimC && full; c++) full = rAlongX ? IsBuilding(minX + a, minY + c) : IsBuilding(minX + c, minY + a); if (!full) break; nHi++; }
+                bool keepLow = nLo > nHi || (nLo == nHi && hs2 > 0.5f);
+                int kn = Mathf.Min(keepLow ? nLo : nHi, Mathf.CeilToInt((0.30f + 0.40f * hs) * dimA));
+                float keepF = (float)kn / dimA;
+                bool broken = kn >= 1 && dimA >= 2 && dimC >= 2;
+                if (broken) BrokenRoof(X0, Z0, X1, Z1, top, gMin, wall, roof, rAlongX, keepLow, keepF, hs, minX, minY);
                 foreach (int i in comp)
                 {
                     int gx = i % t.W, gy = i / t.W;
                     float bx = gx * s, bz = gy * s, hh = Hash(gx * 3 + 7, gy * 5 + 1);
                     float tp = top - 0.3f - 2.4f * hh * hh;
                     bool roofed = hh < 0.32f;
-                    if (roofed)
+                    if (broken)
+                    {
+                        float tc = rAlongX ? (gx - minX + 0.5f) / w : (gy - minY + 0.5f) / l;
+                        roofed = keepLow ? tc < keepF : tc > 1f - keepF;
+                        if (roofed) tp = top;
+                    }
+                    if (roofed && broken) { }
+                    else if (roofed)
                     {
                         Vector3 a = new Vector3(bx, tp, bz), b = new Vector3(bx + s, tp, bz), c = new Vector3(bx + s, tp, bz + s), d = new Vector3(bx, tp, bz + s);
                         mb.Quad(a, d, c, b, Vector3.up, rf);
@@ -1505,7 +1538,140 @@ namespace Supplyline.View
                     RoofWarItem(new Vector3(Mathf.Lerp(X0, X1, 0.3f + 0.4f * hs2), top, Mathf.Lerp(Z0, Z1, 0.35f + 0.3f * hs)), hs2 * 0.30f, minX * 29 + minY * 13, wall);
                 return;
             }
-            GableRoof(X0, Z0, X1, Z1, top, gMin, wall, roof, hs, minX, minY);
+            GableRoof(X0, Z0, X1, Z1, top, gMin, wall, roof, hs, minX, minY, 0, Hash(minX + 31, minY + 7) > 0.70f);
+        }
+
+        // 무너진 박공지붕: 남은 쪽(keepLow 면 축의 앞쪽)만 기와 두 면과 박공 벽, 끊긴 자리엔 들쭉날쭉한 기와 끝,
+        // 무너진 쪽엔 그을린 서까래(일부는 부러져 짧고, 일부는 처져 잔해로 꺾여 들어간다)와 처진 마룻대.
+        void BrokenRoof(float X0, float Z0, float X1, float Z1, float top, float g, Color wall, Color roof, bool alongX, bool keepLow, float keepF, float hs, int minX, int minY)
+        {
+            Vector3 ax = alongX ? Vector3.right : Vector3.forward, cr = alongX ? Vector3.forward : Vector3.right;
+            var ctr = new Vector3((X0 + X1) * 0.5f, 0, (Z0 + Z1) * 0.5f);
+            float L = alongX ? X1 - X0 : Z1 - Z0, Wd = alongX ? Z1 - Z0 : X1 - X0;
+            const float ov = 0.45f;
+            float hl = L * 0.5f + ov, hw = Wd * 0.5f + ov, yE = top - ov * 0.8f, ridge = top + Wd * 0.42f, rise = ridge - yE;
+            System.Func<float, float, float, Vector3> P = (al, ac, y) => ctr + ax * al + cr * ac + Vector3.up * y;
+            float sg = keepLow ? -1f : 1f;                 // 남은 끝 쪽
+            float aEnd = sg * hl;                          // 남은 지붕의 바깥 끝(처마 넘어)
+            float aBrk = sg * (L * 0.5f - keepF * L);      // 끊긴 자리
+            Color32 wallL = wall.linear, rl = Tone(roof, 0.74f).linear, rh = Tone(roof, 1.05f).linear;
+            Color32 ridgeC = Tone(roof, 0.66f).linear, wood = new Color(0.20f, 0.14f, 0.10f).linear, charW = new Color(0.07f, 0.06f, 0.05f).linear;
+            Color32 woodD = new Color(0.17f, 0.12f, 0.09f).linear;
+            float lo = Mathf.Min(aEnd, aBrk), hiA = Mathf.Max(aEnd, aBrk);
+            // 남은 기와 두 면: 끊긴 쪽 끝은 기와 조각마다 길이가 달라 들쭉날쭉하다
+            int nb = Mathf.Max(3, (int)(Wd / 0.9f));
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                RoofPlane(P(lo, sd * hw, yE), P(lo, 0, ridge), P(hiA, 0, ridge), P(hiA, sd * hw, yE), rl, rh, hs * 41f + sd, false);
+                for (int k = 0; k < nb; k++)
+                {
+                    float f0 = (float)k / nb, f1 = (float)(k + 1) / nb;
+                    float jut = (Hash(minX * 7 + k * 3 + sd, minY + 5) - 0.35f) * 0.9f;
+                    if (jut <= 0.05f) continue;
+                    float a0 = aBrk, a1 = aBrk - sg * jut;
+                    float c0 = sd * hw * (1f - f0), c1 = sd * hw * (1f - f1);
+                    float y0 = ridge - rise * (1f - f0), y1 = ridge - rise * (1f - f1);
+                    RoofPlane(P(Mathf.Min(a0, a1), c0, y0 + 0.01f), P(Mathf.Min(a0, a1), c1, y1 + 0.01f), P(Mathf.Max(a0, a1), c1, y1 + 0.01f), P(Mathf.Max(a0, a1), c0, y0 + 0.01f), rl, rh, hs * 13f + k, false);
+                }
+            }
+            // 남은 끝의 박공 벽과 박공 널, 용마루
+            mb.TriOut(P(sg * L * 0.5f, -Wd * 0.5f, top), P(sg * L * 0.5f, Wd * 0.5f, top), P(sg * L * 0.5f, 0, ridge - 0.05f), ax * sg, wallL);
+            for (int sd = -1; sd <= 1; sd += 2) mb.Tube(P(aEnd, sd * hw, yE - 0.02f), P(aEnd, 0, ridge + 0.04f), 0.09f, 0.09f, 4, wood, wood, true);
+            mb.Tube(P(lo, 0, ridge + 0.02f), P(hiA, 0, ridge + 0.02f), 0.16f, 0.16f, 8, ridgeC, ridgeC, true);
+            for (int sd = -1; sd <= 1; sd += 2) mb.Tube(P(lo, sd * hw, yE - 0.06f), P(hiA, sd * hw, yE - 0.06f), 0.09f, 0.09f, 4, woodD, woodD, true);
+            // 끊긴 자리 너머: 마룻대는 조금 뻗다가 아래로 처져 꺾인다
+            float far = -sg * hl;
+            float span = Mathf.Abs(far - aBrk);
+            float rb = 0.25f + 0.45f * Hash(minX + 3, minY + 77);
+            var rp0 = P(aBrk, 0, ridge - 0.08f); var rp1 = P(aBrk - sg * span * rb, 0, ridge - 0.35f); var rp2 = P(aBrk - sg * span * (rb + 0.25f), 0.4f, g + 0.6f);
+            mb.Tube(rp0, rp1, 0.10f, 0.09f, 5, wood, charW, true);
+            mb.Tube(rp1, rp2, 0.09f, 0.08f, 5, charW, charW, true);
+            // 서까래: 0.6 m 마다 양쪽 비탈에. 끊긴 자리에서 멀수록 남은 길이가 짧고 더 그을렸다
+            int nr = (int)(span / 0.6f);
+            for (int k = 0; k <= nr; k++)
+            {
+                float al = aBrk - sg * (k * 0.6f + 0.05f);
+                float dist = (k * 0.6f) / Mathf.Max(span, 0.1f);
+                for (int sd = -1; sd <= 1; sd += 2)
+                {
+                    float hk = Hash(minX * 13 + k * 7 + sd * 3, minY * 3 + 41);
+                    float keep = Mathf.Clamp01(1.05f - dist * 0.9f - hk * 0.55f);
+                    if (keep < 0.12f) continue;
+                    var e0 = P(al, sd * (Wd * 0.5f), top - 0.05f);
+                    var full = P(al, 0, ridge - 0.12f);
+                    var e1 = Vector3.Lerp(e0, full, keep);
+                    if (hk > 0.72f) e1 = Vector3.Lerp(e0, P(al + sg * 0.2f, sd * Wd * 0.15f, g + 0.8f), keep);   // 꺾여 안으로 떨어진 서까래
+                    Color32 cc = Color32.Lerp(wood, charW, Mathf.Clamp01(dist * 1.3f + hk * 0.3f));
+                    mb.Tube(e0, e1, 0.065f, 0.05f, 4, cc, charW, true);
+                }
+                // 남은 가로 졸대 몇 가닥(서까래 위)
+                if (k < nr * 0.4f)
+                    for (int sd = -1; sd <= 1; sd += 2)
+                    {
+                        float f = 0.35f + 0.25f * Hash(k, minX + sd);
+                        mb.Tube(P(al, sd * Wd * 0.5f * (1f - f), top - 0.03f + rise * f), P(al - sg * 0.62f, sd * Wd * 0.5f * (1f - f), top - 0.03f + rise * f), 0.025f, 0.025f, 4, woodD, woodD, false);
+                    }
+            }
+        }
+
+        // 겹친 집채의 지붕: 칸 무리를 큰 네모부터 나눠, 몸채는 제 긴 쪽을 따라(가끔 우진각),
+        // 날개는 몸채와 맞닿은 쪽으로 용마루를 내고 몸채 한가운데까지 늘여 비탈끼리 골을 이루게 한다.
+        struct RoofRect { public int x, y, width, height; public RoofRect(int x, int y, int w, int h) { this.x = x; this.y = y; width = w; height = h; } }
+        readonly List<RoofRect> roofRects = new List<RoofRect>();
+        readonly List<int> roofAxes = new List<int>();
+        readonly HashSet<int> roofLeft = new HashSet<int>();
+        void CrossGables(int minX, int minY, float top, float g, Color wall, Color roof, float hs)
+        {
+            float s = SimTerrain.Cell;
+            roofRects.Clear(); roofAxes.Clear(); roofLeft.Clear();
+            foreach (int i in comp) roofLeft.Add(i);
+            while (roofLeft.Count > 0 && roofRects.Count < 8)
+            {
+                RoofRect best = default; int bestA = 0;
+                foreach (int i in roofLeft)
+                {
+                    int x0 = i % t.W, y0 = i / t.W;
+                    int maxH = int.MaxValue;
+                    for (int ww = 1; roofLeft.Contains(y0 * t.W + x0 + ww - 1) && x0 + ww - 1 < t.W; ww++)
+                    {
+                        int hh = 0;
+                        while (hh < maxH && y0 + hh < t.H && roofLeft.Contains((y0 + hh) * t.W + x0 + ww - 1)) hh++;
+                        maxH = hh;
+                        int a = ww * hh;
+                        if (a > bestA || (a == bestA && (y0 * t.W + x0) < (best.y * t.W + best.x))) { bestA = a; best = new RoofRect(x0, y0, ww, hh); }
+                    }
+                }
+                if (bestA == 0) break;
+                for (int y = best.y; y < best.y + best.height; y++)
+                    for (int x = best.x; x < best.x + best.width; x++) roofLeft.Remove(y * t.W + x);
+                int axis = 0; float e0 = 0f, e1 = 0f;
+                for (int j = 0; j < roofRects.Count; j++)
+                {
+                    var A = roofRects[j];
+                    bool ovX = best.x < A.x + A.width && A.x < best.x + best.width;
+                    bool ovZ = best.y < A.y + A.height && A.y < best.y + best.height;
+                    int aAx = roofAxes[j];
+                    float wdA = (aAx == 1 ? A.height : A.width) * s;
+                    if (ovX && (best.y + best.height == A.y || A.y + A.height == best.y))
+                    {
+                        axis = 2;
+                        if (best.width * s <= wdA + 0.01f) { float ext = A.height * s * 0.5f; if (A.y > best.y) e1 = ext; else e0 = ext; }
+                        break;
+                    }
+                    if (ovZ && (best.x + best.width == A.x || A.x + A.width == best.x))
+                    {
+                        axis = 1;
+                        if (best.height * s <= wdA + 0.01f) { float ext = A.width * s * 0.5f; if (A.x > best.x) e1 = ext; else e0 = ext; }
+                        break;
+                    }
+                }
+                if (axis == 0) axis = best.width >= best.height ? 1 : 2;
+                roofRects.Add(best); roofAxes.Add(axis);
+                float X0 = best.x * s, X1 = (best.x + best.width) * s, Z0 = best.y * s, Z1 = (best.y + best.height) * s;
+                if (axis == 1) { X0 -= e0; X1 += e1; } else { Z0 -= e0; Z1 += e1; }
+                bool hip = roofRects.Count == 1 && Hash(minX + 17, minY + 29) > 0.55f;
+                GableRoof(X0, Z0, X1, Z1, top, g, wall, roof, Mathf.Repeat(hs + 0.37f * roofRects.Count, 1f), best.x, best.y, axis, hip);
+            }
         }
 
         /// <summary>
@@ -1513,9 +1679,9 @@ namespace Supplyline.View
         /// 처마 널·물받이·선홈통, 박공 널, 반원 용마루 기와, 지붕창(넓은 집), 갓돌과 연통 얹은 굴뚝.
         /// 용마루는 긴 쪽을 따른다. 아래에서 축(ax)은 용마루 방향, 가로(cr)는 그와 직각인 수평 방향.
         /// </summary>
-        void GableRoof(float X0, float Z0, float X1, float Z1, float top, float g, Color wall, Color roof, float hs, int minX, int minY)
+        void GableRoof(float X0, float Z0, float X1, float Z1, float top, float g, Color wall, Color roof, float hs, int minX, int minY, int axis = 0, bool hip = false)
         {
-            bool alongX = (X1 - X0) >= (Z1 - Z0);
+            bool alongX = axis == 0 ? (X1 - X0) >= (Z1 - Z0) : axis == 1;
             Vector3 ax = alongX ? Vector3.right : Vector3.forward, cr = alongX ? Vector3.forward : Vector3.right;
             var ctr = new Vector3((X0 + X1) * 0.5f, 0, (Z0 + Z1) * 0.5f);
             float L = alongX ? X1 - X0 : Z1 - Z0, Wd = alongX ? Z1 - Z0 : X1 - X0;
@@ -1527,11 +1693,34 @@ namespace Supplyline.View
             Color32 ridgeC = Tone(roof, 0.70f).linear, ridgeJ = Tone(roof, 0.55f).linear;
             Color32 wood = new Color(0.30f, 0.21f, 0.14f).linear, woodD = new Color(0.20f, 0.14f, 0.10f).linear;
             Color32 metal = new Color(0.36f, 0.37f, 0.38f).linear, frame = Tone(wall, 1.15f).linear, glass = new Color(0.14f, 0.19f, 0.24f).linear;
+            // 우진각이면 용마루가 짧고(양 끝이 처마 폭만큼 들어간다) 끝도 기와 비탈이다
+            float rl2 = hip ? Mathf.Max(0.25f, hl - hw) : hl;
             // 지붕 두 면(구멍은 넓은 면에만)
             for (int sd = -1; sd <= 1; sd += 2)
-                RoofPlane(P(-hl, sd * hw, yE), P(-hl, 0, ridge), P(hl, 0, ridge), P(hl, sd * hw, yE), rl, rh, hs * 37f + (sd > 0 ? 5f : 0f), L >= 6f);
+                RoofPlane(P(-hl, sd * hw, yE), P(-rl2, 0, ridge), P(rl2, 0, ridge), P(hl, sd * hw, yE), rl, rh, hs * 37f + (sd > 0 ? 5f : 0f), L >= 6f);
+            if (hip)
+            {
+                // 양 끝 세모 비탈, 모서리 마루 기와(내림마루), 끝쪽 처마 널과 물받이
+                for (int e = -1; e <= 1; e += 2)
+                {
+                    RoofPlane(P(e * hl, e * hw, yE), P(e * rl2, 0, ridge), P(e * rl2, 0, ridge), P(e * hl, -e * hw, yE), rl, rh, hs * 23f + e * 3f);
+                    for (int sd = -1; sd <= 1; sd += 2)
+                    {
+                        var c0 = P(e * hl, sd * hw, yE + 0.04f); var c1 = P(e * rl2, 0, ridge + 0.04f);
+                        mb.Tube(c0, c1, 0.13f, 0.13f, 6, ridgeC, ridgeC, true);
+                        int nh = Mathf.Max(2, (int)(Vector3.Distance(c0, c1) / 0.45f));
+                        for (int k = 1; k < nh; k++)
+                        {
+                            var pk = Vector3.Lerp(c0, c1, (float)k / nh); var dk = (c1 - c0).normalized * 0.03f;
+                            mb.Tube(pk - dk, pk + dk, 0.145f, 0.145f, 6, ridgeJ, ridgeJ, false);
+                        }
+                    }
+                    mb.Tube(P(e * hl, -hw, yE - 0.06f), P(e * hl, hw, yE - 0.06f), 0.09f, 0.09f, 4, woodD, woodD, true);
+                    mb.Tube(P(e * (hl + 0.10f), -hw - 0.10f, yE - 0.14f), P(e * (hl + 0.10f), hw + 0.10f, yE - 0.14f), 0.09f, 0.09f, 6, metal, metal, true);
+                }
+            }
             // 박공 벽 + 통풍창(나무 살), 박공 널
-            for (int e = -1; e <= 1; e += 2)
+            for (int e = -1; e <= 1 && !hip; e += 2)
             {
                 var o = ax * e;
                 mb.TriOut(P(e * L * 0.5f, -Wd * 0.5f, top), P(e * L * 0.5f, Wd * 0.5f, top), P(e * L * 0.5f, 0, ridge - 0.05f), o, wallL);
@@ -1559,11 +1748,11 @@ namespace Supplyline.View
                 mb.Tube(P(pe * (L * 0.5f - 0.25f), sd * (Wd * 0.5f + 0.12f), g + 0.30f), P(pe * (L * 0.5f - 0.25f), sd * (Wd * 0.5f + 0.40f), g + 0.05f), 0.06f, 0.07f, 6, metal, metal, true);
             }
             // 반원 용마루 기와와 이음매
-            mb.Tube(P(-hl, 0, ridge + 0.02f), P(hl, 0, ridge + 0.02f), 0.16f, 0.16f, 8, ridgeC, ridgeC, true);
-            int nj = Mathf.Max(2, (int)(hl * 2f / 0.45f));
+            mb.Tube(P(-rl2, 0, ridge + 0.02f), P(rl2, 0, ridge + 0.02f), 0.16f, 0.16f, 8, ridgeC, ridgeC, true);
+            int nj = Mathf.Max(2, (int)(rl2 * 2f / 0.45f));
             for (int k = 1; k < nj; k++)
             {
-                float al = -hl + hl * 2f * k / nj;
+                float al = -rl2 + rl2 * 2f * k / nj;
                 mb.Tube(P(al - 0.03f, 0, ridge + 0.02f), P(al + 0.03f, 0, ridge + 0.02f), 0.175f, 0.175f, 8, ridgeJ, ridgeJ, false);
             }
             // 지붕창(카메라 쪽 비탈, 넓고 긴 집에만)
@@ -1580,6 +1769,8 @@ namespace Supplyline.View
                     for (int k = 0; k < nd; k++)
                     {
                         float al = nd == 1 ? (Hash(minX, minY + 21) - 0.5f) * L * 0.3f : (k == 0 ? -L * 0.25f : L * 0.25f);
+                        if (hip) al = Mathf.Clamp(al, -(rl2 - 0.2f), rl2 - 0.2f);
+                        if (hip && rl2 < dw + 0.6f) continue;
                         var fo = -cr;
                         mb.QuadOut(P(al - dw, -af, yb), P(al - dw, -af, yt), P(al + dw, -af, yt), P(al + dw, -af, yb), fo, wallL);
                         mb.TriOut(P(al - dw, -af, yt), P(al + dw, -af, yt), P(al, -af, yt + 0.46f), fo, wallL);
@@ -1843,14 +2034,21 @@ namespace Supplyline.View
             var n = Vector3.Cross(b - a, d - a).normalized;
             bool flip = n.y < 0f;
             if (flip) n = -n;
-            float slope = (b - a).magnitude, eave = (d - a).magnitude;
+            // 기와 좌표: 처마를 따라(u), 처마에서 비탈 위로(v). 사다리꼴·세모 면도 기와 줄이 처마와 나란하다
+            float eave = (d - a).magnitude;
+            var eu = (d - a) / Mathf.Max(eave, 1e-4f);
+            var sv = Vector3.Cross(n, eu).normalized;
+            if (Vector3.Dot(sv, b - a) < 0f) sv = -sv;
             int i = mb.Verts.Count;
             PadUv(i);
             mb.Verts.Add(a); mb.Verts.Add(b); mb.Verts.Add(c); mb.Verts.Add(d);
             for (int j = 0; j < 4; j++) mb.Normals.Add(n);
             mb.Colors.Add(lo); mb.Colors.Add(hi); mb.Colors.Add(hi); mb.Colors.Add(lo);
             float hw = holes ? eave : 0f;
-            mb.Uv0.Add(new Vector4(0, 0, seed, hw)); mb.Uv0.Add(new Vector4(0, slope, seed, hw)); mb.Uv0.Add(new Vector4(eave, slope, seed, hw)); mb.Uv0.Add(new Vector4(eave, 0, seed, hw));
+            mb.Uv0.Add(new Vector4(0, 0, seed, hw));
+            mb.Uv0.Add(new Vector4(Vector3.Dot(b - a, eu), Vector3.Dot(b - a, sv), seed, hw));
+            mb.Uv0.Add(new Vector4(Vector3.Dot(c - a, eu), Vector3.Dot(c - a, sv), seed, hw));
+            mb.Uv0.Add(new Vector4(eave, 0, seed, hw));
             for (int j = 0; j < 4; j++) mb.Uv1.Add(new Vector4(-3f, 0, 0, 0));
             if (flip) { mb.Tris.Add(i); mb.Tris.Add(i + 2); mb.Tris.Add(i + 1); mb.Tris.Add(i); mb.Tris.Add(i + 3); mb.Tris.Add(i + 2); }
             else { mb.Tris.Add(i); mb.Tris.Add(i + 1); mb.Tris.Add(i + 2); mb.Tris.Add(i); mb.Tris.Add(i + 2); mb.Tris.Add(i + 3); }
