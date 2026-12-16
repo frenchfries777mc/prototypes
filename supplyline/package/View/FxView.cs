@@ -137,13 +137,13 @@ namespace Supplyline.View
             d /= len;
             if (Flat2(a, focus) > 170f * 170f && Flat2(b, focus) > 170f * 170f) return;
             Color tc = e.Team == 0 ? new Color(0.55f, 0.85f, 1f, 1f) : new Color(1f, 0.62f, 0.22f, 1f);
-            Color tg = new Color(tc.r, tc.g, tc.b, 0.28f);
+            Color tg = new Color(tc.r, tc.g, tc.b, 0.22f);   // 둘레 빛무리(빛 번짐이 이어받아 더 넓게 퍼진다)
             // 예광탄: 빛나는 심지와 그 둘레의 옅은 빛무리가 쏜 자리에서 맞은 자리로 날아간다(Stretch 가 꼬리 길이).
             // 실제보다 느리게 날려 위에서 내려다보는 화면에서도 선이 또렷이 보이게 한다.
             float life = Mathf.Clamp(len / 240f, 0.07f, 0.38f);
             Vector3 tv = d * ((len - 1.2f) / life);
-            Add(new Part { P = a + d * 1.2f, V = tv, Born = now, Life = life, S0 = 0.10f, S1 = 0.09f, Heat = 0.4f, Add = 1f, Hard = 0.7f, SoftD = 0.05f, Stretch = 0.040f, FadeIn = 0.01f, C0 = tc, C1 = tc });
-            Add(new Part { P = a + d * 1.2f, V = tv, Born = now, Life = life, S0 = 0.32f, S1 = 0.28f, Heat = 0.25f, Add = 1f, Hard = 0.1f, SoftD = 0.05f, Stretch = 0.032f, FadeIn = 0.01f, C0 = tg, C1 = tg });
+            Add(new Part { P = a + d * 1.2f, V = tv, Born = now, Life = life, S0 = 0.10f, S1 = 0.09f, Heat = 0.62f, Add = 1f, Hard = 0.7f, SoftD = 0.05f, Stretch = 0.040f, FadeIn = 0.01f, C0 = tc, C1 = tc });
+            Add(new Part { P = a + d * 1.2f, V = tv, Born = now, Life = life, S0 = 0.50f, S1 = 0.44f, Heat = 0.35f, Add = 1f, Hard = 0.0f, SoftD = 0.05f, Stretch = 0.032f, FadeIn = 0.01f, C0 = tg, C1 = tg });
             if (Flat2(a, focus) < 130f * 130f)
             {
                 Vector3 m = a + d * 0.9f;

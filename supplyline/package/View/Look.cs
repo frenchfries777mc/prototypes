@@ -34,9 +34,13 @@ namespace Supplyline.View
         readonly ColorAdjustments color;
         readonly Bloom bloom;
         readonly Vignette vig;
+        readonly Camera cam;
+        readonly Transform tiltQuad;
+        float bloomThreshold = 1.1f;
 
         public Look(Camera cam)
         {
+            this.cam = cam;
             sun = RenderSettings.sun;
             if (sun == null)
             {
@@ -54,7 +58,7 @@ namespace Supplyline.View
             Shader.SetGlobalVector("_SlGround", Ground);
             Shader.SetGlobalFloat("_SlSat", Saturation);
             Shader.SetGlobalVector("_SlTint", Tint);
-            Shader.SetGlobalFloat("_SlFxBoost", 2.2f);   // 예광탄·불꽃·총구 섬광을 HDR 로 올려 빛 번짐을 받게 한다
+            Shader.SetGlobalFloat("_SlFxBoost", 3.0f);   // 예광탄·불꽃·총구 섬광을 HDR 로 올려 빛 번짐을 받게 한다
 
             RenderSettings.fogColor = FogClear;
 
@@ -66,6 +70,7 @@ namespace Supplyline.View
                 data.renderPostProcessing = true;
                 data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
                 data.requiresDepthTexture = true;   // 연기·먼지가 땅과 만나는 곳을 부드럽게 흐린다(ParticleFx)
+                data.requiresColorOption = CameraOverrideOption.On;   // 틸트시프트 판이 불투명 물체까지 그린 화면을 읽는다
             }
 
             // 다른 전역 볼륨(예: 기본 장면의 Global Volume)보다 앞서도록 우선순위를 높인다
@@ -86,9 +91,10 @@ namespace Supplyline.View
             color.colorFilter.Override(new Color(1.00f, 0.98f, 0.95f));
 
             bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.0f);
-            bloom.intensity.Override(0.55f);
-            bloom.scatter.Override(0.62f);
+            // 예광탄·불꽃·섬광만 번지게: 문턱은 햇빛 받은 밝은 땅보다 조금 위, 세기와 퍼짐은 넉넉히
+            bloom.threshold.Override(bloomThreshold);
+            bloom.intensity.Override(1.05f);
+            bloom.scatter.Override(0.74f);
             bloom.tint.Override(new Color(1.00f, 0.86f, 0.66f));
 
             vig = profile.Add<Vignette>(true);
@@ -97,11 +103,33 @@ namespace Supplyline.View
             vig.smoothness.Override(0.45f);
 
             // 틸트시프트: 초점을 화면 가운데 땅에 맞추면 기울어진 카메라라서 화면 위(먼 쪽)와 아래(가까운 쪽)가 흐려진다
+            // URP 의 피사계 심도는 이 거리에선 흐림이 거의 안 생겨 끄고, 대신 직접 만든 틸트시프트 판(TiltShift.shader)을 쓴다
             dof = profile.Add<DepthOfField>(true);
-            dof.mode.Override(DepthOfFieldMode.Bokeh);
+            dof.mode.Override(DepthOfFieldMode.Off);
             dof.focalLength.Override(300f);
             dof.aperture.Override(4f);
             dof.focusDistance.Override(50f);
+
+            tiltQuad = MakeTiltQuad(cam);
+        }
+
+        /// <summary>카메라 바로 앞에 화면을 덮는 판을 하나 둔다. 판의 셰이더가 화면을 읽어 초점 밖을 흐린다.</summary>
+        static Transform MakeTiltQuad(Camera cam)
+        {
+            var shader = Shader.Find("Supplyline/TiltShift");
+            if (shader == null) return null;
+            var go = new GameObject("Tilt-shift");
+            go.transform.SetParent(cam.transform, false);
+            var mesh = new Mesh { name = "tilt quad" };
+            mesh.vertices = new[] { new Vector3(-0.5f, -0.5f, 0), new Vector3(0.5f, -0.5f, 0), new Vector3(0.5f, 0.5f, 0), new Vector3(-0.5f, 0.5f, 0) };
+            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2f);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = new Material(shader);
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            return go.transform;
         }
 
         /// <summary>
@@ -142,6 +170,7 @@ namespace Supplyline.View
             Shader.SetGlobalFloat("_SlSnow", season == Season.Frost ? 1f : 0f);   // 혹한: 눈이 하얗게 덮인다
             color.saturation.Override(sat); color.contrast.Override(contrast); color.postExposure.Override(exposure); color.colorFilter.Override(filter);
             bloom.tint.Override(bloomT);
+            bloom.threshold.Override(season == Season.Frost ? 1.45f : bloomThreshold);   // 햇빛 받은 눈밭이 번져 뿌옇게 되지 않게
             vig.color.Override(vigC);
         }
 
@@ -149,6 +178,16 @@ namespace Supplyline.View
         public void Update(float focusDistance)
         {
             dof.focusDistance.Override(Mathf.Max(2f, focusDistance));
+            // 틸트시프트: 초점 둘레 띠는 또렷하고, 화면 위(먼 땅)와 아래(가까운 땅)로 갈수록 흐리다. 줌에 비례해 같은 느낌을 낸다.
+            Shader.SetGlobalVector("_SlTilt", new Vector4(focusDistance, focusDistance * 0.05f, focusDistance * 0.12f, 7f));
+            if (tiltQuad != null && cam != null)
+            {
+                float d = Mathf.Max(cam.nearClipPlane * 1.5f, 0.05f);
+                float h = 2f * d * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.02f;
+                tiltQuad.localPosition = new Vector3(0, 0, d);
+                tiltQuad.localRotation = Quaternion.identity;
+                tiltQuad.localScale = new Vector3(h * cam.aspect, h, 1f);
+            }
         }
     }
 }
