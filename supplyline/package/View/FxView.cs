@@ -196,7 +196,7 @@ namespace Supplyline.View
             for (int k = 0; k < 20; k++)
             {
                 Vector3 dir = RndDir(0.35f);
-                Add(new Part { P = c + Vector3.up * 0.8f * s + dir * 0.7f * s, V = dir * Rnd(5f, 11f) * s + Vector3.up * 4f * s, Born = now + Rnd(0f, 0.06f), Life = Rnd(0.5f, 0.95f), S0 = 1.2f * s, S1 = Rnd(2.2f, 3.0f) * s, Drag = 4.5f, Grav = -3f, Heat = 1f, Add = 0.2f, Hard = 0.5f, Edge = 0.6f, SoftD = 0.4f, Wind = 0.3f, Seed = Rnd() * 50f, FadeIn = 0.02f, C0 = new Color(1f, 0.36f, 0.05f, 1f), C1 = new Color(0.16f, 0.08f, 0.04f, 0.85f) });
+                Add(new Part { P = c + Vector3.up * 0.8f * s + dir * 0.7f * s, V = dir * Rnd(3f, 7.5f) * s + Vector3.up * 4f * s, Born = now + Rnd(0f, 0.06f), Life = Rnd(0.45f, 0.85f), S0 = 1.0f * s, S1 = Rnd(1.7f, 2.4f) * s, Drag = 4.5f, Grav = -3f, Heat = 1f, Add = 0.2f, Hard = 0.5f, Edge = 0.6f, SoftD = 0.4f, Wind = 0.3f, Seed = Rnd() * 50f, FadeIn = 0.02f, C0 = new Color(1f, 0.36f, 0.05f, 1f), C1 = new Color(0.16f, 0.08f, 0.04f, 0.85f) });
             }
             // 불덩이를 감싸는 검은 그을음: 불이 식는 자리에서 짙게 뭉쳤다가 옅어진다
             for (int k = 0; k < 8; k++)
@@ -210,11 +210,16 @@ namespace Supplyline.View
                 Vector3 j = new Vector3(Rnd(-1f, 1f), 0, Rnd(-1f, 1f)) * 0.8f * s;
                 Add(new Part { P = g + j + Vector3.up * 0.5f, V = new Vector3(j.x * 2f, Rnd(11f, 19f) * Mathf.Sqrt(s), j.z * 2f), Born = now + Rnd(0f, 0.08f), Life = Rnd(1.3f, 2.0f), S0 = 0.7f * s, S1 = Rnd(1.8f, 2.6f) * s, Drag = 0.6f, Grav = 9f, Wind = 0.3f, Edge = 0.8f, Hard = 0.55f, SoftD = 1f, Seed = Rnd() * 50f, FadeIn = 0.16f, C0 = new Color(0.27f, 0.21f, 0.15f, 0.88f), C1 = new Color(0.46f, 0.40f, 0.32f, 0f) });
             }
-            // 연기 기둥: 불덩이 뒤를 이어 솟아올라 바람에 밀린다(작은 덩이 여럿이라 뭉게뭉게)
-            for (int k = 0; k < 20; k++)
+            // 연기 기둥: 불덩이 뒤를 이어 솟아올라 바람에 밀린다(작은 덩이 여럿이라 뭉게뭉게).
+            // 너무 높이 오르면 위에서 내려다보는 카메라 쪽으로 다가와 화면을 덮으므로 낮게 퍼지며 눕는다
+            for (int k = 0; k < 28; k++)
             {
-                Vector3 j = new Vector3(Rnd(-1f, 1f), 0, Rnd(-1f, 1f)) * 1.4f * s;
-                Add(new Part { P = c + j + Vector3.up * Rnd(0.5f, 3.0f) * s, V = new Vector3(j.x * 1.2f, Rnd(3.5f, 8.5f) * s, j.z * 1.2f), Born = now + Rnd(0.05f, 0.45f), Life = Rnd(4.5f, 8f), S0 = 1.1f * s, S1 = Rnd(2.8f, 4.4f) * s, Drag = 0.9f, Grav = -0.4f, Wind = 1f, Edge = 0.85f, Hard = 0.5f, SoftD = 2.5f, Seed = Rnd() * 50f, FadeIn = 0.08f, C0 = new Color(0.26f, 0.24f, 0.22f, 0.78f), C1 = new Color(0.50f, 0.48f, 0.45f, 0f) });
+                Vector3 j = new Vector3(Rnd(-1f, 1f), 0, Rnd(-1f, 1f)) * 1.5f * s;
+                // 덩이 빛깔: 그을음(짙은 잿빛), 흙먼지(누런 갈색), 그 사이
+                float soot = Rnd(), dust = Rnd() * (1f - soot);
+                Color c0 = new Color(0.24f - 0.10f * soot + 0.06f * dust, 0.22f - 0.09f * soot + 0.03f * dust, 0.20f - 0.08f * soot - 0.01f * dust, 0.86f);
+                Color c1 = new Color(0.46f + 0.04f * dust, 0.44f + 0.02f * dust, 0.41f - 0.02f * dust, 0f);
+                Add(new Part { P = c + j + Vector3.up * Rnd(0.5f, 3.0f) * s, V = new Vector3(j.x * 1.6f, Rnd(2.2f, 5.5f) * s, j.z * 1.6f), Born = now + Rnd(0.05f, 0.50f), Life = Rnd(3.5f, 6.5f), S0 = 0.9f * s, S1 = Rnd(2.1f, 3.4f) * s, Drag = 1.1f, Grav = -0.2f, Wind = 1f, Edge = 0.9f, Hard = 0.62f, SoftD = 2.5f, Seed = Rnd() * 50f, FadeIn = 0.08f, C0 = c0, C1 = c1 });
             }
             // 흙먼지 고리: 땅을 따라 빠르게 퍼졌다가 가라앉는다
             for (int k = 0; k < 22; k++)
@@ -1009,7 +1014,7 @@ namespace Supplyline.View
                 if (age > 1f) { blasts.RemoveAt(i); continue; }
                 // 충격파: 땅 위로 빠르게 번지는 엷은 고리
                 float r = b.Radius * (0.2f + 0.9f * Mathf.Sqrt(Mathf.Max(0f, age)));
-                Ring(b.P + Vector3.up * 0.25f, r, 0.25f + 0.6f * age, new Color(1f, 0.96f, 0.85f, 0.12f * (1f - age) * (1f - age)));
+                Ring(b.P + Vector3.up * 0.25f, r, 0.20f + 0.45f * age, new Color(0.80f, 0.72f, 0.58f, 0.06f * (1f - age) * (1f - age)));
             }
             for (int i = incoming.Count - 1; i >= 0; i--)
             {

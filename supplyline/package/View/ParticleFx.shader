@@ -97,8 +97,12 @@ Shader "Supplyline/ParticleFx"
                 // 연기·흙먼지: 안쪽에 작은 뭉게(콜리플라워) 결을 넣고, 아래쪽은 제 그림자로 짙게
                 float smokeK = (1.0 - add) * (1.0 - saturate(heat * 2.0));
                 float bil = PNoise(q * 5.3 + float2(seed * 3.1, seed * 1.7)) * 0.55 + PNoise(q * 10.7 - float2(seed * 2.3, seed * 4.1)) * 0.45;
-                lit += (bil - 0.5) * 0.60 * smokeK;
-                lit *= lerp(1.0, lerp(0.72, 1.05, saturate(q.y * 0.5 + 0.5)), smokeK);
+                // 윤곽: 바깥 테두리를 작은 뭉게로 한 번 더 깎아 덩이마다 콜리플라워처럼 울퉁불퉁하게
+                shape *= lerp(1.0, smoothstep(0.0, 0.35, bil - (sqrt(r2) - 0.55) * 0.9), smokeK * saturate(sqrt(r2) * 2.0 - 0.6));
+                lit += (bil - 0.5) * 0.85 * smokeK;
+                // 해 쪽은 밝고 반대쪽·아래쪽은 제 그림자로 깊게 짙다
+                float sunSide = saturate(dot(q, normalize(i.sunV.xy + 1e-4)) * 0.5 + 0.5);
+                lit *= lerp(1.0, lerp(0.60, 1.10, saturate(q.y * 0.5 + 0.5)) * lerp(0.80, 1.15, sunSide), smokeK);
                 float3 rgb = i.color.rgb * lerp(lit, 1.0, saturate(heat * 1.5 + add));
                 // 밤·해 질 녘엔 연기가 바깥 빛만큼 어둡고 그 빛깔을 띤다(스스로 빛나는 불·섬광은 그대로)
                 float3 pl = dot(_SlPartLit.rgb, _SlPartLit.rgb) > 0 ? _SlPartLit.rgb : float3(1, 1, 1);
@@ -111,10 +115,10 @@ Shader "Supplyline/ParticleFx"
                 // 열기: 가운데가 희고 뜨겁게 빛나 빛 번짐을 받는다
                 // 불길: 같은 뭉게 결로 밝은 노랑과 짙은 주황·붉은 골이 섞여 일렁인다
                 float fireK = saturate(heat * 2.0) * (1.0 - add);
-                rgb *= lerp(1.0, 0.45 + 0.95 * bil, fireK);
+                rgb *= lerp(1.0, 0.30 + 1.10 * bil, fireK);
                 rgb = lerp(rgb, rgb * float3(1.0, 0.55, 0.35), fireK * (1.0 - bil) * 0.6);
                 float core = saturate(1.0 - r * 1.15) * heat;
-                rgb = lerp(rgb, float3(1.0, 0.70, 0.30), core * 0.35);
+                rgb = lerp(rgb, float3(1.0, 0.70, 0.30), core * 0.22);
                 // 불덩이는 뭉게 마루만 HDR 로 올려 결이 하얗게 뭉개지지 않게 한다
                 float boostK = heat * lerp(1.0, bil * bil * 1.7, fireK);
                 rgb *= 1.0 + max(_SlFxBoost - 1.0, 0.0) * 0.8 * boostK;
