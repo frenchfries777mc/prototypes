@@ -130,6 +130,56 @@ namespace Supplyline.View
             }
         }
 
+        /// <summary>
+        /// 전나무 한 층: 위에서 보면 별 모양 치마. 가지 끝은 처지고 가지 사이는 안으로 파인다.
+        /// 꼭짓점 법선은 바깥·위로 부드럽게 기울여 덩어리가 둥글게 빛을 받게 한다.
+        /// </summary>
+        public void FirLayer(Vector3 b, float radius, float height, int branches, Color32 baseCol, Color32 tipCol, float droop, float twist, int seed)
+        {
+            int start = Verts.Count;
+            Vector3 tip = b + Vector3.up * height;
+            Verts.Add(tip); Normals.Add(Vector3.up); Colors.Add(tipCol);
+            int ring = branches * 2;
+            for (int k = 0; k < ring; k++)
+            {
+                float a = twist + k * Mathf.PI * 2f / ring;
+                bool outer = (k & 1) == 0;
+                float h = Hash01(seed * 31 + k * 7);
+                float r = outer ? radius * (0.88f + 0.24f * h) : radius * (0.52f + 0.10f * h);
+                float y = outer ? -droop * (0.8f + 0.4f * h) : droop * 0.25f;
+                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                Verts.Add(b + d * r + Vector3.up * y);
+                Normals.Add(new Vector3(d.x * height, radius * (outer ? 0.9f : 1.4f), d.z * height).normalized);
+                Colors.Add(outer ? baseCol : Color32.Lerp(baseCol, tipCol, 0.35f));
+            }
+            for (int k = 0; k < ring; k++)
+            {
+                Tris.Add(start); Tris.Add(start + 1 + (k + 1) % ring); Tris.Add(start + 1 + k);
+            }
+            // 아래 판(그늘진 속)
+            int c0 = Verts.Count;
+            Color32 under = Color32.Lerp(baseCol, new Color32(0, 0, 0, 255), 0.45f);
+            Verts.Add(b + Vector3.up * (droop * 0.1f)); Normals.Add(Vector3.down); Colors.Add(under);
+            for (int k = 0; k < ring; k++)
+            {
+                Verts.Add(Verts[start + 1 + k]); Normals.Add(Vector3.down); Colors.Add(under);
+            }
+            for (int k = 0; k < ring; k++)
+            {
+                Tris.Add(c0); Tris.Add(c0 + 1 + k); Tris.Add(c0 + 1 + (k + 1) % ring);
+            }
+        }
+
+        static float Hash01(int n)
+        {
+            unchecked
+            {
+                uint x = (uint)n * 747796405u + 2891336453u;
+                x = ((x >> (int)((x >> 28) + 4u)) ^ x) * 277803737u;
+                return ((x >> 22) ^ x) / 4294967295f;
+            }
+        }
+
         /// <summary>매끈한 원뿔(바늘잎나무의 한 층). 끝으로 갈수록 밝아진다.</summary>
         public void ConeSmooth(Vector3 b, float radius, float height, int sides, Color32 baseCol, Color32 tipCol, float droop)
         {

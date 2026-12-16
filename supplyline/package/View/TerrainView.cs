@@ -259,19 +259,20 @@ namespace Supplyline.View
             public float Dry;            // 물이 아닌 정도(꼭짓점 색 알파)
             public float Deep, Wet;      // 깊은 물 비율, 젖은 땅 정도
             public float Crater;         // 포탄 구덩이 깊이 0..1(네 칸 평균)
+            public float Fire;           // 불타는 칸 비율 0..1
         }
 
         static readonly Color SandBed = new Color(0.66f, 0.58f, 0.40f);
-        static readonly Color CraterSoil = new Color(0.34f, 0.25f, 0.15f);
+        static readonly Color CraterSoil = new Color(0.33f, 0.26f, 0.19f);
         static readonly Color TrenchSoil = new Color(0.40f, 0.28f, 0.16f);
         static readonly Color CraterSoot = new Color(0.16f, 0.13f, 0.11f);
         static readonly Color SnowCol = new Color(0.86f, 0.88f, 0.90f);
-        static readonly Color FireCol = new Color(0.80f, 0.26f, 0.05f);
+        static readonly Color FireCol = new Color(0.15f, 0.12f, 0.10f);   // 불타는 땅: 숯처럼 검고 셰이더가 잉걸불을 그린다
 
         Layers CornerLayers(int vx, int vy)
         {
             Color veg = Color.black, bare = Color.black;
-            float vegW = 0, bareW = 0, wet = 0, deep = 0, crater = 0; int n = 0, water = 0, bridge = 0, bridgeAt = -1;
+            float vegW = 0, bareW = 0, wet = 0, deep = 0, crater = 0, fire = 0; int n = 0, water = 0, bridge = 0, bridgeAt = -1;
             for (int dy = -1; dy <= 0; dy++)
             for (int dx = -1; dx <= 0; dx++)
             {
@@ -298,7 +299,7 @@ namespace Supplyline.View
                 Color bc = isVeg ? MatColor[(int)Mat.Dirt] : c;
                 if (t.Crater[i] > 0)
                 {
-                    crater += Mathf.Min(1f, t.Crater[i] / 14f);
+                    crater += Mathf.Min(1f, t.Crater[i] / 8f);
                     // 갓 파인 구덩이: 뒤집힌 흙, 깊을수록 그을음이 짙고 바닥에 물이 고인다
                     float k = Mathf.Min(1f, t.Crater[i] / 8f);
                     bw = Mathf.Max(bw, 0.55f + 0.45f * k);
@@ -311,7 +312,7 @@ namespace Supplyline.View
                     if (isVeg) c = Color.Lerp(c, SnowCol, 0.72f);
                     if (mat == Mat.Dirt || mat == Mat.Road || mat == Mat.Building || isVeg) bc = Color.Lerp(bc, SnowCol, mat == Mat.Road ? 0.35f : 0.6f);
                 }
-                if (t.Fire[i] > 0) { c = FireCol; bc = FireCol; }
+                if (t.Fire[i] > 0) { c = FireCol; bc = FireCol; bw = 1f; fire += 1f; }
                 if (isVeg) { veg += c; vegW += 1f; }
                 bare += bc * bw; bareW += bw;
             }
@@ -324,6 +325,7 @@ namespace Supplyline.View
             L.Deep = deep / n;
             L.Wet = Mathf.Min(1f, wet / n);
             L.Crater = crater / n;
+            L.Fire = fire / n;
             // 다리 위 꼭짓점: 깊은 물 칸 대신 널판 방향을 적는다(-1 = 동서로 건넘, -2 = 남북으로 건넘)
             if (bridge >= 2) L.Deep = BridgeAlongX(bridgeAt) ? -1f : -2f;
             float v = 0.95f + 0.10f * Hash(vx, vy);
@@ -474,7 +476,7 @@ namespace Supplyline.View
         /// 방금 쌓은 꼭짓점(v0 부터)에 바람 흔들림 표시를 단다: UV1.x = -2, UV0.xyz = 뿌리,
         /// UV1.y = 그 높이에서 흔들리는 폭(m), UV1.z = 잎 떨림. 뿌리는 그대로, 꼭대기로 갈수록 크게 휜다.
         /// </summary>
-        void MarkSway(int v0, Vector3 root, float height, float amp, float leafFrom, float flutter)
+        void MarkSway(int v0, Vector3 root, float height, float amp, float leafFrom, float flutter, float kind = 0f)
         {
             while (mb.Uv0.Count < v0) mb.Uv0.Add(Vector4.zero);
             while (mb.Uv1.Count < v0) mb.Uv1.Add(Vector4.zero);
@@ -484,35 +486,39 @@ namespace Supplyline.View
                 float h = Mathf.Max(0f, mb.Verts[v].y - root.y);
                 float k = Mathf.Clamp01(h / Mathf.Max(height, 0.1f));
                 mb.Uv0.Add(r);
-                mb.Uv1.Add(new Vector4(-2f, Mathf.Pow(k, 1.6f) * amp, h > leafFrom ? flutter : 0f, 0f));
+                mb.Uv1.Add(new Vector4(-2f, Mathf.Pow(k, 1.6f) * amp, h > leafFrom ? flutter : 0f, kind));
             }
         }
 
         void Tree(Vector3 p, float r1, float r2, float r3, int gx, int gy)
         {
             int v0 = mb.Verts.Count;
-            TreeMesh(p, r1, r2, r3, gx, gy, out float th, out float leafFrom);
-            MarkSway(v0, p, th, 0.045f * th, leafFrom, 0.05f);
+            bool pine = TreeMesh(p, r1, r2, r3, gx, gy, out float th, out float leafFrom);
+            MarkSway(v0, p, th, 0.045f * th, leafFrom, 0.05f, pine ? 1f : 0f);
         }
 
-        void TreeMesh(Vector3 p, float r1, float r2, float r3, int gx, int gy, out float totalH, out float leafFrom)
+        bool TreeMesh(Vector3 p, float r1, float r2, float r3, int gx, int gy, out float totalH, out float leafFrom)
         {
             bool pine = Hash(gx / 14 + 3, gy / 14 + 9) > 0.62f ? r3 > 0.2f : r3 > 0.85f;
             float size = 0.80f + 0.45f * r1;
             if (pine)
             {
-                // 바늘잎나무: 원뿔 네 층, 짙은 청록
-                float h = (7.5f + 3f * r2) * size;
-                totalH = h * 0.84f + 2.6f * size; leafFrom = h * 0.2f;
-                Color baseG = new Color(0.16f + 0.05f * r2, 0.36f + 0.08f * r1, 0.20f + 0.04f * r3);
-                mb.Cylinder(p, 0.22f * size, 0.12f * size, h * 0.35f, 6, new Color(0.36f, 0.24f, 0.14f).linear, new Color(0.42f, 0.29f, 0.17f).linear);
-                for (int k = 0; k < 4; k++)
+                // 전나무: 별 모양 치마 여섯 층, 짙은 청록. 아래 층일수록 넓고 처진다.
+                float h = (8.0f + 3f * r2) * size;
+                totalH = h + 1.2f * size; leafFrom = h * 0.12f;
+                Color baseG = new Color(0.12f + 0.04f * r2, 0.30f + 0.07f * r1, 0.19f + 0.05f * r3);
+                mb.Cylinder(p, 0.24f * size, 0.10f * size, h * 0.55f, 6, new Color(0.30f, 0.20f, 0.12f).linear, new Color(0.40f, 0.27f, 0.16f).linear);
+                const int layers = 6;
+                for (int k = 0; k < layers; k++)
                 {
-                    float f = k / 4f;
-                    float rad = (2.3f - 1.6f * f) * size, ch = (2.6f - 0.5f * f) * size;
-                    var b = p + Vector3.up * (h * 0.22f + h * 0.62f * f);
-                    mb.ConeSmooth(b, rad, ch, 10, Tone(baseG, 0.70f + 0.15f * f).linear, Tone(baseG, 1.25f + 0.25f * f).linear, 0.35f * size);
+                    float f = k / (float)(layers - 1);
+                    float rad = (2.6f - 2.0f * f) * size, ch = (2.2f - 0.9f * f) * size;
+                    var b = p + Vector3.up * (h * 0.16f + h * 0.70f * f);
+                    int br = 9 - (int)(f * 3f);
+                    mb.FirLayer(b, rad, ch, br, Tone(baseG, 0.78f + 0.18f * f).linear, Tone(baseG, 1.50f + 0.25f * f).linear,
+                        (0.55f - 0.3f * f) * size, r1 * 6.283f + k * 0.9f, gx * 131 + gy * 17 + k);
                 }
+                mb.FirLayer(p + Vector3.up * (h * 0.90f), 0.45f * size, 1.3f * size, 5, Tone(baseG, 0.95f).linear, Tone(baseG, 1.6f).linear, 0.05f, r2 * 6.283f, gx + gy * 7);
             }
             else
             {
@@ -537,6 +543,158 @@ namespace Supplyline.View
                     var o = new Vector3(Mathf.Cos(a) * cr * 0.65f, (Hash(seed, k) - 0.35f) * cr * 0.7f, Mathf.Sin(a) * cr * 0.65f);
                     mb.Blob(top + o, new Vector3(rr, rr * 0.85f, rr), 7, 4, Tone(leaf, 1.15f + 0.08f * k), dark, seed + k * 13, 0.15f);
                 }
+            }
+            return pine;
+        }
+
+        // 구덩이 한가운데 칸인가: 둘레 여덟 칸보다 깊다(같으면 번호가 작은 쪽)
+        bool IsCraterCenter(int gx, int gy)
+        {
+            int i = gy * t.W + gx;
+            int c = t.Crater[i];
+            if (c < 2 || t.Trench[i] > 0) return false;
+            Mat m = (Mat)t.Material[i];
+            if (m == Mat.Deep || m == Mat.Shallow || m == Mat.Bridge || m == Mat.Building) return false;
+            for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if (dx == 0 && dy == 0) continue;
+                int x = gx + dx, y = gy + dy;
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
+                int j = y * t.W + x;
+                if (t.Crater[j] > c || (t.Crater[j] == c && j < i)) return false;
+            }
+            return true;
+        }
+
+        // 꼭짓점 높이를 쌍선형으로 섞은 땅 높이(세계 좌표 m)
+        float GroundAt(float wx, float wz)
+        {
+            float s = SimTerrain.Cell;
+            float fx = wx / s, fz = wz / s;
+            int vx = Mathf.FloorToInt(fx), vz = Mathf.FloorToInt(fz);
+            float tx = fx - vx, tz = fz - vz;
+            float a = CornerHeight(vx, vz), b = CornerHeight(vx + 1, vz), c = CornerHeight(vx, vz + 1), d = CornerHeight(vx + 1, vz + 1);
+            return Mathf.Lerp(Mathf.Lerp(a, b, tx), Mathf.Lerp(c, d, tx), tz);
+        }
+
+        static readonly Color LipSoil = new Color(0.44f, 0.36f, 0.27f), Clod = new Color(0.30f, 0.22f, 0.14f);
+
+        /// <summary>
+        /// 구덩이 둘레의 흙 둔덕: 안쪽은 구덩이 바닥으로 떨어지고 바깥은 풀밭으로 잦아드는 고리.
+        /// 땅처럼 그려지도록 땅 꼭짓점과 같은 UV 를 단다(바깥 가장자리는 풀과 섞인다).
+        /// </summary>
+        void CraterLip(int gx, int gy)
+        {
+            float s = SimTerrain.Cell;
+            // 깊이를 무게로 한 5x5 중심, 네 방향으로 파인 칸 수로 반지름
+            float sx = 0, sz = 0, sw = 0;
+            for (int dy = -2; dy <= 2; dy++)
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                int x = gx + dx, y = gy + dy;
+                if (x < 0 || y < 0 || x >= t.W || y >= t.H) continue;
+                float w = t.Crater[y * t.W + x];
+                w *= w;
+                sx += (x + 0.5f) * w; sz += (y + 0.5f) * w; sw += w;
+            }
+            float cxw = sx / sw * s, czw = sz / sw * s;
+            int reach = 0;
+            for (int dir = 0; dir < 4; dir++)
+            {
+                int ddx = dir == 0 ? 1 : dir == 1 ? -1 : 0, ddy = dir == 2 ? 1 : dir == 3 ? -1 : 0;
+                int k = 1;
+                for (; k < 8; k++)
+                {
+                    int x = gx + ddx * k, y = gy + ddy * k;
+                    if (x < 0 || y < 0 || x >= t.W || y >= t.H || t.Crater[y * t.W + x] == 0) break;
+                }
+                reach += k;
+            }
+            float R = Mathf.Clamp((reach / 4f) * s, 2.2f, 12f);
+            int depth = t.Crater[gy * t.W + gx];
+            float lipH = Mathf.Clamp(0.10f + 0.03f * depth, 0.12f, 0.40f);
+            var L0 = CornerLayers(gx, gy);
+            Color veg = L0.Veg.linear; veg.a = 1f;
+
+            while (mb.Uv0.Count < mb.Verts.Count) mb.Uv0.Add(Vector4.zero);
+            while (mb.Uv1.Count < mb.Verts.Count) mb.Uv1.Add(Vector4.zero);
+            while (mb.Uv2.Count < mb.Verts.Count) mb.Uv2.Add(Vector4.zero);
+
+            const int segs = 24;
+            float[] pr = { 0.62f, 0.80f, 0.92f, 1.02f, 1.12f };          // 반지름 배율
+            float[] ph = { 0.08f, 0.85f, 1.00f, 0.50f, 0.04f };          // 둔덕 높이 배율
+            float[] pc = { 0.40f, 0.14f, 0.08f, 0.05f, 0.03f };           // 셰이더 구덩이 값(가장자리 밝힘용)
+            float[] pb = { 1.00f, 1.00f, 1.00f, 1.00f, 1.00f };          // 맨흙 비율
+            int P = pr.Length;
+            int start = mb.Verts.Count;
+            int seed = gx * 73 + gy * 151;
+            for (int a = 0; a < segs; a++)
+            {
+                float ang = a * Mathf.PI * 2f / segs;
+                float jr = 0.90f + 0.20f * Hash(seed + a, 17);
+                float jh = 0.75f + 0.5f * Hash(seed + a, 29);
+                var d = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+                var pos = new Vector3[P];
+                for (int j = 0; j < P; j++)
+                {
+                    float r = R * pr[j] * jr;
+                    float wx = cxw + d.x * r, wz = czw + d.z * r;
+                    pos[j] = new Vector3(wx, GroundAt(wx, wz) + lipH * ph[j] * jh, wz);
+                }
+                for (int j = 0; j < P; j++)
+                {
+                    var pa = pos[Mathf.Max(0, j - 1)]; var pb2 = pos[Mathf.Min(P - 1, j + 1)];
+                    float dr = Vector3.Dot(pb2 - pa, d), dh = pb2.y - pa.y;
+                    float slope = dh / Mathf.Max(0.05f, dr);
+                    // 바깥 두 줄은 밑의 땅(풀, 길, 흙)과 같은 값으로 섞어 이음매를 없앤다
+                    float blend = j == P - 1 ? 1f : j == P - 2 ? 0.45f : 0f;
+                    var nrm = new Vector3(-slope * d.x, 1f, -slope * d.z).normalized;
+                    Color soil = Color.Lerp(LipSoil, CraterSoil, j == 0 ? 0.7f : 0.15f * (1f - Hash(seed + a, j))).linear;
+                    Vector4 uv0 = new Vector4(soil.r, soil.g, soil.b, pb[j]);
+                    Vector4 uv1 = new Vector4(1f + pc[j], j == 0 ? 0.78f : 1f, 0f, j == 0 ? 0.35f : 0f);
+                    Vector4 uv2 = Vector4.zero;
+                    Color vcol = veg;
+                    if (blend > 0f)
+                    {
+                        int vx = Mathf.RoundToInt(pos[j].x / s), vy = Mathf.RoundToInt(pos[j].z / s);
+                        var Lg = CornerLayers(vx, vy);
+                        Color gb = Lg.Bare.linear;
+                        uv0 += (new Vector4(gb.r, gb.g, gb.b, Lg.BareW) - uv0) * blend;
+                        uv1 += (new Vector4(1f + Lg.Crater * 0.98f, 1f, 0f, Lg.Wet) - uv1) * blend;
+                        uv2 = RoadUv(vx, vy) * blend;
+                        Color gv = Lg.Veg.linear; gv.a = 1f;
+                        vcol = Color.Lerp(veg, gv, blend);
+                        nrm = (nrm * (1f - 0.6f * blend) + Vector3.up * (0.6f * blend)).normalized;
+                    }
+                    mb.Verts.Add(pos[j]);
+                    mb.Normals.Add(nrm);
+                    mb.Colors.Add(vcol);
+                    mb.Uv0.Add(uv0);
+                    mb.Uv1.Add(uv1);
+                    mb.Uv2.Add(uv2);
+                }
+            }
+            for (int a = 0; a < segs; a++)
+            {
+                int a0 = start + a * P, a1 = start + ((a + 1) % segs) * P;
+                for (int j = 0; j < P - 1; j++)
+                {
+                    mb.Tris.Add(a0 + j); mb.Tris.Add(a1 + j); mb.Tris.Add(a0 + j + 1);
+                    mb.Tris.Add(a0 + j + 1); mb.Tris.Add(a1 + j); mb.Tris.Add(a1 + j + 1);
+                }
+            }
+            // 튕겨 나간 흙덩이
+            int clods = 5 + (int)(R * 1.2f);
+            for (int k = 0; k < clods; k++)
+            {
+                float ang = Hash(seed + k, 61) * Mathf.PI * 2f;
+                float r = R * (1.05f + 0.9f * Hash(seed + k, 67) * Hash(seed + k, 71));
+                float wx = cxw + Mathf.Cos(ang) * r, wz = czw + Mathf.Sin(ang) * r;
+                float cs = 0.10f + 0.22f * Hash(seed + k, 73);
+                float tone = 0.8f + 0.4f * Hash(seed + k, 79);
+                Color cc = Clod * tone; cc.a = 1;
+                mb.Blob(new Vector3(wx, GroundAt(wx, wz) + cs * 0.3f, wz), new Vector3(cs, cs * 0.6f, cs * 0.9f), 5, 3, cc * 1.15f, cc * 0.6f, seed + k * 7, 0.3f);
             }
         }
 
@@ -919,7 +1077,8 @@ namespace Supplyline.View
                 // UV0 = 맨흙 겹(선형 rgb, 비율), UV1 = (땅 표시, 그늘, 깊은 물, 젖은 땅). 나무·건물은 0 이라 꼭짓점 색 그대로 그린다.
                 mb.Uv0.Add(new Vector4(bl.r, bl.g, bl.b, L.BareW));
                 // UV1.x = 1 + 구덩이 깊이(0..0.98): 1 보다 크면 땅이라는 표시는 그대로다
-                mb.Uv1.Add(new Vector4(1f + L.Crater * 0.98f, CornerAO(x0 + x, y0 + y, h, hl, hr, hd, hu), L.Deep, L.Wet));
+                // w: 젖은 땅 정도, 불타는 중이면 음수(-불 비율)
+                mb.Uv1.Add(new Vector4(1f + L.Crater * 0.98f, CornerAO(x0 + x, y0 + y, h, hl, hr, hd, hu), L.Deep, L.Fire > 0f ? -Mathf.Max(0.05f, L.Fire) : L.Wet));
                 mb.Uv2.Add(RoadUv(x0 + x, y0 + y));
             }
             int row = nx + 1;
@@ -929,6 +1088,14 @@ namespace Supplyline.View
                 int i = y * row + x;
                 mb.Tris.Add(i); mb.Tris.Add(i + row); mb.Tris.Add(i + 1);
                 mb.Tris.Add(i + 1); mb.Tris.Add(i + row); mb.Tris.Add(i + row + 1);
+            }
+
+            // 포탄 구덩이마다 둥글게 솟은 흙 둔덕과 흩어진 흙덩이(칸 단위 땅만으로는 네모나게 보이므로)
+            for (int y = 0; y < ny; y++)
+            for (int x = 0; x < nx; x++)
+            {
+                int gx = x0 + x, gy = y0 + y;
+                if (IsCraterCenter(gx, gy)) CraterLip(gx, gy);
             }
 
             // 지형 위에 서는 것들: 건물, 잔해, 나무, 덤불, 갈대, 바위

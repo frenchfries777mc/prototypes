@@ -170,7 +170,8 @@ Shader "Supplyline/VertexColorLit"
         float SlBumpH(float2 uv, float m)
         {
             float grass = SlNoise(uv * 3.1) * 0.5 + SlNoise(uv * 11.0) * 0.5;
-            float soil = SlNoise(uv * 2.2) * 0.45 + SlNoise(uv * 7.5) * 0.25 + SlPebbles(uv * 2.4) * 0.6;
+            float patch = smoothstep(0.48, 0.72, SlNoise(uv * 0.25 + 4.0));
+            float soil = SlNoise(uv * 1.3) * 0.55 + SlNoise(uv * 4.1) * 0.30 + SlNoise(uv * 9.0) * 0.12 + SlPebbles(uv * 2.4) * 0.45 * patch;   // 흙덩이 결 + 군데군데 자갈
             return lerp(grass * 0.5, soil, m);
         }
 
@@ -194,6 +195,18 @@ Shader "Supplyline/VertexColorLit"
             return SlLeafCells(float2(ws.x + ws.y * 0.7, ws.z - ws.y * 0.6) * 1.6);
         }
 
+        // 바늘잎: 가지 방향(법선의 수평 성분)을 따라 뻗은 가는 줄 무늬(1 = 바늘 뭉치 한가운데)
+        float SlNeedle(float3 ws, float3 n)
+        {
+            float2 r = n.xz + float2(1e-4, 0.0);
+            r = normalize(r);
+            float2 t = float2(-r.y, r.x);
+            float s = dot(ws.xz, t) * 6.0 + SlNoise(ws.xz * 2.3 + ws.y) * 2.2 + ws.y * 1.7;
+            float along = dot(ws.xz, r) * 1.6 + ws.y * 0.8;
+            float stripe = saturate(1.0 - abs(frac(s) - 0.5) * 2.3);
+            return stripe * (0.55 + 0.45 * SlNoise(float2(along, floor(s) * 3.1)));
+        }
+
         // 잎 달린 부분인가: 나무 흔들림 표시(-2)이면서 잎 떨림 값이 있는 꼭짓점
         bool SlIsLeaf(float4 uv1) { return uv1.x < -1.5 && uv1.x > -2.5 && uv1.z > 0.001; }
 
@@ -203,7 +216,8 @@ Shader "Supplyline/VertexColorLit"
             if (SlIsLeaf(uv1))
             {
                 float ndv = abs(dot(normalize(n), normalize(_WorldSpaceCameraPos - ws)));
-                clip(SlLeafPat(ws) * 1.0 + 0.25 - (1.0 - ndv) * 1.25);
+                float pat = uv1.w > 0.5 ? SlNeedle(ws, n) * 0.9 + 0.05 : SlLeafPat(ws);
+                clip(pat + 0.25 - (1.0 - ndv) * 1.25);
             }
         }
 
@@ -227,7 +241,7 @@ Shader "Supplyline/VertexColorLit"
             float3 soil = bare * (0.80 + 0.26 * s1 + 0.10 * s2 + 0.08 * s3);
             // 바퀴 자국 같은 결: 한 방향으로 길쭉한 줄무늬
             soil *= 0.94 + 0.08 * SlNoise(float2(uv.x * 0.25, uv.y * 3.0));
-            float peb = SlPebbles(uv * 2.4) * step(0.35, SlNoise(uv * 0.4 + 2.0));
+            float peb = SlPebbles(uv * 2.4) * smoothstep(0.48, 0.72, SlNoise(uv * 0.25 + 4.0));
             soil = lerp(soil, bare * (1.25 + 0.3 * SlHash(floor(uv * 2.4))) + 0.02, peb * 0.40);
             soil *= 1.0 - 0.35 * wet;
 
@@ -329,7 +343,8 @@ Shader "Supplyline/VertexColorLit"
                 float t = _Time.y;
                 float ground = step(0.5, i.layer.x);
                 float ao = lerp(1.0, i.layer.y, ground);
-                float wet = i.layer.w * ground;
+                float wet = max(0.0, i.layer.w) * ground;
+                float burn = saturate(-i.layer.w) * ground;   // 불타는 땅
                 float3 albedo;
                 float m = 0, pk = 0;
                 if (ground > 0.5)
@@ -351,7 +366,7 @@ Shader "Supplyline/VertexColorLit"
                     // 잔무늬 높이로 법선을 살짝 흔든다(흙덩이, 자갈, 풀 결)
                     float e = 0.12;
                     float h0 = SlBumpH(uv, m), hx = SlBumpH(uv + float2(e, 0), m), hz = SlBumpH(uv + float2(0, e), m);
-                    float k = lerp(0.9, 1.6, m) * (1.0 - water) * flatK * (i.layer.z < -0.5 ? 0.0 : 1.0);
+                    float k = lerp(0.9, 1.25, m) * (1.0 - water) * flatK * (i.layer.z < -0.5 ? 0.0 : 1.0);
                     k *= 1.0 - 0.75 * saturate(i.road.y) * m;   // 다져진 길은 흙덩이 요철이 거의 없다
                     n = normalize(n + float3(-(hx - h0) / e, 0, -(hz - h0) / e) * k * 0.12);
                     if (i.road.y > 0.001 && i.layer.z > -0.5) albedo = SlRoad(uv, i.road, i.color.rgb, i.bare.rgb, albedo, m, n, pk);
@@ -361,12 +376,19 @@ Shader "Supplyline/VertexColorLit"
                     {
                         float cn = (SlNoise(uv * 0.8) - 0.5) * 0.22 + (SlNoise(uv * 3.0) - 0.5) * 0.08;
                         float rim = smoothstep(0.02, 0.10, cd + cn) * (1.0 - smoothstep(0.16, 0.36, cd + cn));
-                        float clod = SlPebbles(uv * 2.2 + 5.0) * smoothstep(0.02, 0.2, cd);
-                        albedo = lerp(albedo, albedo * 1.22 + 0.015, rim * 0.6);
-                        albedo *= 1.0 - 0.35 * clod * step(0.4, SlNoise(uv * 1.1 + 3.0));
-                        albedo *= 1.0 - 0.30 * smoothstep(0.35, 0.95, cd + cn);
+                        float clod = SlPebbles(uv * 2.2 + 5.0) * rim;
+                        albedo = lerp(albedo, albedo * 1.25 + 0.015, rim * 0.6);
+                        albedo *= 1.0 - 0.18 * clod * step(0.4, SlNoise(uv * 1.1 + 3.0));
+                        // 안쪽: 갓 뒤집힌 축축한 흙. 깊을수록 짙고 그을음 얼룩이 진다
+                        float bowl = smoothstep(0.12, 0.45, cd + cn * 0.5);
+                        float soot = smoothstep(0.45, 0.75, SlNoise(uv * 0.9 + 7.0)) * bowl;
+                        albedo = lerp(albedo, albedo * float3(0.62, 0.57, 0.54), bowl * 0.85);
+                        albedo *= 1.0 - 0.30 * soot;
+                        ao *= 1.0 - 0.30 * bowl;
                         pk = max(pk, smoothstep(0.66, 0.80, cd + cn));
                     }
+                    albedo = lerp(albedo, float3(0.05, 0.045, 0.04), smoothstep(0.05, 0.5, burn) * 0.85);   // 숯
+                    pk *= 1.0 - saturate(burn * 4.0);
                     // 젖은 땅(진흙, 깊은 구덩이 바닥)의 물웅덩이
                     float pud = smoothstep(0.62, 0.70, SlNoise(uv * 0.35) * 0.6 + SlNoise(uv * 1.3) * 0.4) * smoothstep(0.55, 0.9, wet) * m;
                     pk = max(pk, pud) * (1.0 - water);
@@ -382,6 +404,19 @@ Shader "Supplyline/VertexColorLit"
                 else if (i.layer.x < -3.5)
                 {
                     albedo = SlWall(i.bare.xyz, i.color.rgb);
+                }
+                else if (SlIsLeaf(i.layer) && i.layer.w > 0.5)
+                {
+                    // 바늘잎: 가지 따라 뻗은 바늘 뭉치마다 밝고, 그 사이 골은 어둡다
+                    float nd = SlNeedle(i.positionWS, n);
+                    float nd2 = SlNeedle(i.positionWS * 2.3 + 5.0, n);
+                    albedo = i.color.rgb * (0.66 + 0.42 * nd + 0.10 * nd2);
+                    float hue = SlNoise(i.positionWS.xz * 0.3 + i.positionWS.y * 0.25);
+                    albedo *= lerp(float3(0.94, 1.02, 0.96), float3(1.04, 0.98, 1.06), hue);
+                    float2 rr = normalize(n.xz + float2(1e-4, 0.0));
+                    float3 tn = float3(-rr.y, 0.0, rr.x);
+                    n = normalize(n + tn * (nd - nd2) * 0.9 + float3(0, 0.2, 0) * nd);
+                    ao = lerp(0.62, 1.0, smoothstep(0.1, 0.8, nd));
                 }
                 else if (SlIsLeaf(i.layer))
                 {
@@ -449,6 +484,16 @@ Shader "Supplyline/VertexColorLit"
                 // 물웅덩이: 하늘이 비치고 해가 반짝인다
                 c += pk * l.color * pow(nh, 180.0) * 0.9 * sh;
                 c = lerp(c, _SlSky.rgb * 1.5, smoothstep(0.2, 0.6, pk) * (0.26 + 0.5 * fres));
+                // 불타는 땅: 숯 덩이 사이 틈과 알갱이가 주황빛으로 일렁인다
+                if (burn > 0.001)
+                {
+                    float crack = smoothstep(0.86, 0.98, 1.0 - SlLeafCells(uv * 0.8));
+                    float patch = smoothstep(0.35, 0.65, SlNoise(uv * 0.45 + t * 0.05));
+                    float flick = 0.6 + 0.4 * sin(t * 4.0 + SlNoise(uv * 0.7) * 12.0);
+                    float spark = SlPebbles(uv * 3.0 + 9.0) * step(0.6, SlNoise(uv * 1.7 + 2.0));
+                    float glow = (crack * patch + spark * 0.7) * smoothstep(0.05, 0.5, burn) * flick;
+                    c += float3(1.0, 0.34, 0.06) * glow * 1.8;
+                }
 
                 // 색 보정: 장난감 모형처럼 선명하고 따뜻하게(명암 곡선은 후처리의 ACES 가 맡는다)
                 float lum = dot(c, float3(0.30, 0.59, 0.11));
