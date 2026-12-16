@@ -662,7 +662,7 @@ Shader "Supplyline/VertexColorLit"
                         // 차량·포의 위를 보는 면: 칠이 바래고 흙먼지가 앉는다(비 오면 씻겨 짙고, 눈 오면 눈이 쌓인다)
                         float veh = step(1.5, i.layer.z);
                         float g3 = SlNoise(float2(ws.x * 4.3 - ws.y, ws.z * 4.3 + ws.y));
-                        float topK = smoothstep(0.55, 0.95, n.y) * smoothstep(0.30, 0.70, g1 * 0.6 + g3 * 0.4) * lerp(0.22, 0.60, veh);
+                        float topK = smoothstep(0.55, 0.95, n.y) * smoothstep(0.30, 0.70, g1 * 0.6 + g3 * 0.4) * lerp(0.22, 0.42, veh);
                         albedo *= lerp(1.0, 0.84 + 0.30 * g3, veh * 0.8);
                         albedo = lerp(albedo, lerp(dust * 1.15, slush * 1.6, saturate(_SlSnow)), topK * (1.0 - 0.75 * saturate(_SlRain * 1.5)));
                         ao = lerp(0.55, 1.0, smoothstep(0.0, 0.45, hg));

@@ -1442,20 +1442,62 @@ namespace Supplyline.View
         }
 
 
-        /// <summary>고사리: 땅에서 둥글게 뻗어 활처럼 휘는 잎줄기 예닐곱 개. 바늘잎 무늬가 작은 잎조각처럼 보인다.</summary>
+        /// <summary>
+        /// 고사리: 땅에서 둥글게 뻗어 활처럼 휘는 잎줄기 아홉~열셋. 줄기 양옆으로 작은 깃잎이 빗살처럼 늘어서
+        /// 위에서 보면 별 모양 판이 아니라 깃털 여러 개가 겹친 덤불로 보인다. 깃잎 사이로 땅이 비친다.
+        /// </summary>
         void Fern(Vector3 p, float size, int seed)
         {
             int v0 = mb.Verts.Count;
-            int n = 7 + (int)(Hash(seed, 1) * 4f);
-            Color baseC = new Color(0.22f, 0.33f, 0.11f), tip = new Color(0.48f + 0.10f * Hash(seed, 2), 0.60f, 0.23f);
+            var up = Vector3.up;
+            int n = 9 + (int)(Hash(seed, 1) * 5f);
+            Color baseC = new Color(0.16f, 0.27f, 0.09f), tipC = new Color(0.44f + 0.12f * Hash(seed, 2), 0.58f, 0.20f);
+            Color32 stem = new Color(0.20f, 0.28f, 0.10f).linear;
             for (int k = 0; k < n; k++)
             {
-                float a = (k / (float)n + Hash(seed, 3)) * 6.283f + (Hash(seed + k, 4) - 0.5f) * 0.5f;
-                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                float len = size * (0.75f + 0.45f * Hash(seed + k, 5));
-                mb.Frond(p + Vector3.up * 0.05f, d, len, 0.30f * size, len * 0.62f, 0.62f, baseC.linear, Tone(tip, 0.9f + 0.2f * Hash(seed + k, 6)).linear, seed + k);
+                int sd = seed + k * 17;
+                float a = (k / (float)n + Hash(seed, 3)) * 6.283f + (Hash(sd, 4) - 0.5f) * 0.5f;
+                var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var side = new Vector3(-dir.z, 0, dir.x);
+                float len = size * (0.80f + 0.50f * Hash(sd, 5));
+                float lift = 0.55f + 0.45f * Hash(sd, 7), droop = len * (0.45f + 0.30f * Hash(sd, 8));
+                float bend = (Hash(sd, 9) - 0.5f) * 0.6f;
+                float tone = 0.88f + 0.24f * Hash(sd, 6);
+                System.Func<float, Vector3> at = t => p + up * 0.04f + dir * (len * t) + side * (bend * len * t * t) + up * (lift * len * t - droop * t * t);
+                // 잎줄기
+                const int pairs = 9;
+                Vector3 prev = at(0f);
+                for (int j = 1; j <= pairs + 1; j++)
+                {
+                    float t = j / (float)(pairs + 1);
+                    var c = at(t);
+                    var fwd = (c - prev).normalized;
+                    var nrm = Vector3.Cross(fwd, side).normalized; if (nrm.y < 0) nrm = -nrm;
+                    var w = side * 0.012f * size;
+                    mb.Tri(prev - w, prev + w, c, nrm, nrm, nrm, stem, stem, stem);
+                    // 깃잎 한 쌍: 앞으로 비스듬히, 끝은 살짝 처진다. 가운데가 가장 길고 끝으로 갈수록 짧다
+                    float tm = t - 0.5f / (pairs + 1);
+                    if (tm > 0.08f)
+                    {
+                        var pc = at(tm);
+                        float pl = size * 0.30f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, tm * 1.15f)) * (1f - 0.35f * tm);
+                        float bw = pl * 0.24f;
+                        Color32 cb = Tone(Color.Lerp(baseC, tipC, tm * 0.6f), tone).linear;
+                        Color32 ct = Tone(Color.Lerp(baseC, tipC, 0.35f + tm * 0.65f), tone * (1.05f + 0.10f * Hash(sd + j, 3))).linear;
+                        for (int s2 = -1; s2 <= 1; s2 += 2)
+                        {
+                            var pd = (side * s2 * 0.85f + fwd * 0.42f - up * 0.18f).normalized;
+                            var tip = pc + pd * pl;
+                            var b0 = pc - fwd * bw; var b1 = pc + fwd * bw;
+                            var nn = (nrm + side * s2 * 0.15f).normalized;
+                            if (Vector3.Dot(Vector3.Cross(b1 - b0, tip - b0), up) > 0f) mb.Tri(b0, b1, tip, nn, nn, nn, cb, cb, ct);
+                            else mb.Tri(b0, tip, b1, nn, nn, nn, cb, ct, cb);
+                        }
+                    }
+                    prev = c;
+                }
             }
-            MarkSway(v0, p, size * 0.6f, 0.06f * size, 0f, 0.05f, 1f);
+            MarkSway(v0, p, size * 0.6f, 0.06f * size, 0f, 0.05f, 0f);
         }
 
         /// <summary>둘레 r 칸 안의 포탄 구덩이 수.</summary>
@@ -1616,6 +1658,42 @@ namespace Supplyline.View
                 float hv = 0.88f + 0.24f * Hash(seed + k, 6);
                 mb.Blob(p + o, new Vector3(rr, rr * 0.80f, rr), 7, 4, Tone(lit, hv), Tone(c, 0.50f * hv), seed + k * 11, 0.18f);
             }
+            // 겉잎: 덩어리 겉에 작은 잎을 비늘처럼 꽂아 윤곽을 들쭉날쭉하게 만든다(매끈한 공처럼 보이지 않게)
+            LeafSpray(p + Vector3.up * size * 0.40f, new Vector3(size * 1.12f, size * 0.72f, size * 1.12f), 56 + (int)(Hash(seed, 8) * 24f), size * 0.26f, c, lit, seed);
+        }
+
+        /// <summary>둥근 잎 덩어리 겉면에 바깥으로 살짝 들린 작은 잎(마름모 두 삼각형)을 흩뿌린다. 위쪽 잎은 밝고 아래·안쪽은 짙다.</summary>
+        void LeafSpray(Vector3 c, Vector3 rad, int count, float leafLen, Color dark, Color lit, int seed)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                float u = Hash(seed + k * 7, 31), v = Hash(seed - k * 3, 47), w = Hash(seed + k, 59);
+                float a = u * 6.283f, y = -0.25f + 1.20f * Mathf.Sqrt(v);   // 위쪽에 더 많이
+                y = Mathf.Min(y, 0.98f);
+                float rxz = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+                var d = new Vector3(Mathf.Cos(a) * rxz, y, Mathf.Sin(a) * rxz);
+                var pos = c + new Vector3(d.x * rad.x, d.y * rad.y, d.z * rad.z) * (0.86f + 0.12f * w);
+                var refv = Mathf.Abs(d.y) > 0.9f ? Vector3.right : Vector3.up;
+                var t1 = Vector3.Cross(d, refv).normalized;
+                float spin = w * 6.283f;
+                var t2 = Vector3.Cross(d, t1);
+                var tan = t1 * Mathf.Cos(spin) + t2 * Mathf.Sin(spin);
+                var axis = (tan + d * 0.55f).normalized;
+                float L = leafLen * (0.75f + 0.5f * Hash(seed + k, 71));
+                var side = Vector3.Cross(d, axis).normalized * L * 0.24f;
+                var b0 = pos - axis * L * 0.35f; var mid = b0 + axis * L * 0.45f; var tip = b0 + axis * L;
+                var nn = (d * 0.7f + Vector3.up * 0.5f).normalized;
+                float lk = Mathf.Clamp01(d.y * 0.6f + 0.45f) * (0.85f + 0.30f * Hash(seed + k, 83));
+                Color32 cb = Tone(Color.Lerp(dark, lit, lk * 0.7f), 0.85f).linear, ct = Tone(Color.Lerp(dark, lit, lk), 1.05f).linear;
+                TriFacing(b0, mid + side, tip, nn, cb, ct, d);
+                TriFacing(b0, tip, mid - side, nn, cb, ct, d);
+            }
+        }
+
+        void TriFacing(Vector3 a, Vector3 b, Vector3 tip, Vector3 n, Color32 ca, Color32 ct, Vector3 outHint)
+        {
+            if (Vector3.Dot(Vector3.Cross(b - a, tip - a), outHint) >= 0f) mb.Tri(a, b, tip, n, n, n, ca, ca, ct);
+            else mb.Tri(a, tip, b, n, n, n, ca, ct, ca);
         }
 
         // 건물 한 채(이어진 건물 칸 묶음). 묶음의 가장 앞 칸이 있는 구획에서만 만든다.
