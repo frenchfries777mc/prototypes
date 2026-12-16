@@ -998,14 +998,15 @@ namespace Supplyline.View
                     SoftDisc(new Vector3(c4.x, c4.y + 0.06f, c4.z), c4.w, 0.55f);
                 }
             // 분대원 표시: 발밑의 가는 고리(크고 밝으면 병사 모습을 가려서 작고 옅게)
-            Color squadCol = new Color(0.45f, 1f, 0.55f, 0.55f);
-            for (int i = 0; i < SquadMarks.Count; i++) Ring(SquadMarks[i] + Vector3.up * 0.08f, 0.72f, 0.07f, squadCol);
+            // 밝기를 HDR 문턱(0.75) 아래로 두어 빛 번짐을 받지 않게 한다: 굵고 하얗게 번지던 고리 대신 가는 초록 선과 안쪽으로 옅게 번지는 빛
+            Color squadCol = new Color(0.30f, 0.74f, 0.40f, 0.92f);
+            for (int i = 0; i < SquadMarks.Count; i++) GlowRing(SquadMarks[i], 0.70f, squadCol);
             if (ShowOrder)
             {
                 // 찍은 자리: 바깥 고리와 천천히 좁혀 드는 고리
                 float pulse = 1f - Mathf.Repeat(now * 0.6f, 1f);
-                Ring(OrderPoint + Vector3.up * 0.15f, OrderRadius, 0.3f, new Color(0.45f, 1f, 0.55f, 0.7f));
-                Ring(OrderPoint + Vector3.up * 0.15f, OrderRadius * (0.3f + 0.7f * pulse), 0.18f, new Color(0.45f, 1f, 0.55f, 0.35f + 0.4f * (1f - pulse)));
+                Ring(OrderPoint + Vector3.up * 0.15f, OrderRadius, 0.22f, new Color(0.42f, 0.74f, 0.48f, 0.75f));
+                Ring(OrderPoint + Vector3.up * 0.15f, OrderRadius * (0.3f + 0.7f * pulse), 0.14f, new Color(0.42f, 0.74f, 0.48f, 0.35f + 0.4f * (1f - pulse)));
             }
             for (int i = blasts.Count - 1; i >= 0; i--)
             {
@@ -1076,6 +1077,37 @@ namespace Supplyline.View
                 float a0 = k * Mathf.PI * 2 / n, a1 = (k + 1) * Mathf.PI * 2 / n;
                 Vector3 d0 = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1));
                 mb.Quad(c + d0 * (r - w), c + d0 * (r + w), c + d1 * (r + w), c + d1 * (r - w), Vector3.up, col);
+            }
+        }
+
+        /// <summary>
+        /// 선택 고리: 가는 선 하나와, 그 안쪽으로 옅게 번지는 빛 띠, 바깥으로 금세 사라지는 테.
+        /// 마디마다 땅 높이를 다시 재서 울퉁불퉁한 땅에 묻혀 끊기지 않게 한다.
+        /// </summary>
+        readonly float[] ringRad = new float[4], ringIn = new float[3], ringOut = new float[3];
+        void GlowRing(Vector3 c, float r, Color col)
+        {
+            const int n = 32;
+            float lineA = col.a * 0.85f;
+            var rad = ringRad; var aIn = ringIn; var aOut = ringOut;   // 매 프레임 새 배열을 만들지 않게 미리 둔 것을 쓴다
+            rad[0] = r - 0.24f; rad[1] = r - 0.03f; rad[2] = r + 0.03f; rad[3] = r + 0.09f;
+            aIn[0] = 0f; aIn[1] = lineA; aIn[2] = lineA;               // 안쪽 빛 띠(옅게), 선, 바깥 테
+            aOut[0] = lineA * 0.28f; aOut[1] = lineA; aOut[2] = 0f;
+            for (int k = 0; k < n; k++)
+            {
+                float a0 = k * Mathf.PI * 2 / n, a1 = (k + 1) * Mathf.PI * 2 / n;
+                Vector3 d0 = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1));
+                for (int b = 0; b < 3; b++)
+                {
+                    int i = mb.Verts.Count;
+                    mb.Verts.Add(OnGround(c + d0 * rad[b], 0.08f)); mb.Verts.Add(OnGround(c + d0 * rad[b + 1], 0.08f));
+                    mb.Verts.Add(OnGround(c + d1 * rad[b + 1], 0.08f)); mb.Verts.Add(OnGround(c + d1 * rad[b], 0.08f));
+                    for (int q = 0; q < 4; q++) mb.Normals.Add(Vector3.up);
+                    Color ca = new Color(col.r, col.g, col.b, aIn[b]), cb = new Color(col.r, col.g, col.b, aOut[b]);
+                    mb.Colors.Add(ca); mb.Colors.Add(cb); mb.Colors.Add(cb); mb.Colors.Add(ca);
+                    mb.Tris.Add(i); mb.Tris.Add(i + 1); mb.Tris.Add(i + 2);
+                    mb.Tris.Add(i); mb.Tris.Add(i + 2); mb.Tris.Add(i + 3);
+                }
             }
         }
 
