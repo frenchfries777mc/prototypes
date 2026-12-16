@@ -587,19 +587,25 @@ Shader "Supplyline/VertexColorLit"
             float tk = smoothstep(0.30, 0.42, tread) * rutRaw * k * smoothstep(0.45, 0.70, SlNoise(float2(along * 0.06, a * 0.3 + 2.0)));
             col *= 1.0 - 0.10 * tk * treadAA;
             // 팬 구멍: 드문드문 둥글게 꺼진 곳. 가장자리는 부서진 밝은 흙, 바닥은 짙고 비 오면 물이 고인다
-            float cells = SlHoles(uv * 0.25 + 9.0 + (SlNoise(uv * 0.9) - 0.5) * 0.12);
+            // 가장자리를 잘게 흔들어 동그란 렌즈 모양이 아니라 흙이 부서져 나간 들쭉날쭉한 구멍으로
+            float2 hq = uv * 0.25 + 9.0 + (SlNoise(uv * 0.9) - 0.5) * 0.12 + (SlNoise(uv * 3.1 + 4.0) - 0.5) * 0.07;
+            float cells = SlHoles(hq);
             float hm = k * (1.0 - smoothstep(2.6, 3.6, abs(a)));
-            float hole = smoothstep(0.12, 0.45, cells) * hm;
-            float hrim = smoothstep(0.0, 0.08, cells) * (1.0 - smoothstep(0.10, 0.22, cells)) * hm;
-            col = lerp(col, col * float3(0.70, 0.66, 0.62), hole * 0.85);
-            // 구멍 비탈: 해 쪽 벽은 그늘, 반대 벽은 볕을 받아 꺼진 모양이 읽힌다
-            float2 hq = uv * 0.25 + 9.0 + (SlNoise(uv * 0.9) - 0.5) * 0.12;
-            // 벽은 가파르고 바닥은 평평하게(매끈한 그릇처럼 보이지 않게)
-            float hgx = smoothstep(0.04, 0.24, SlHoles(hq + float2(0.03, 0))) - smoothstep(0.04, 0.24, SlHoles(hq - float2(0.03, 0)));
-            float hgz = smoothstep(0.04, 0.24, SlHoles(hq + float2(0, 0.03))) - smoothstep(0.04, 0.24, SlHoles(hq - float2(0, 0.03)));
-            n = normalize(n + float3(hgx, 0, hgz) * 0.45 * hm * (1.0 - 0.75 * saturate(_SlSnow)));   // 눈이 구멍을 메운다
-            col *= 1.0 - 0.12 * hole * SlPebbles(uv * 5.0 + 3.0);   // 바닥에 드러난 자갈
-            col = lerp(col, col * 1.14 + 0.01, hrim * 0.5);
+            // 벽은 가파르고 바닥은 평평하게: 좁은 띠에서 확 꺼진다
+            float hole = smoothstep(0.05, 0.20, cells) * hm;
+            float crumb = smoothstep(0.40, 0.75, SlPebbles(uv * 3.6 + 5.0));   // 가장자리 흙덩이는 끊겨서 붙어 있다
+            float hrim = smoothstep(0.0, 0.05, cells) * (1.0 - smoothstep(0.06, 0.14, cells)) * hm * crumb;
+            // 바닥: 짙은 젖은 흙에 굴러 들어간 자갈과 흙덩이, 한가운데가 가장 짙다
+            float3 floorC = col * float3(0.56, 0.51, 0.46) * (0.82 + 0.30 * SlNoise(uv * 5.5 + 2.0));
+            floorC *= 1.0 - 0.16 * smoothstep(0.35, 0.85, cells);
+            col = lerp(col, floorC, hole * 0.92);
+            // 구멍 벽: 해 쪽 벽은 그늘, 반대 벽은 볕을 받아 꺼진 모양이 읽힌다(잡음으로 끊어 매끈한 그릇이 안 되게)
+            float hgx = smoothstep(0.03, 0.18, SlHoles(hq + float2(0.03, 0))) - smoothstep(0.03, 0.18, SlHoles(hq - float2(0.03, 0)));
+            float hgz = smoothstep(0.03, 0.18, SlHoles(hq + float2(0, 0.03))) - smoothstep(0.03, 0.18, SlHoles(hq - float2(0, 0.03)));
+            float wallN = 0.30 * (0.55 + 0.90 * SlNoise(uv * 2.3 + 7.0));
+            n = normalize(n + float3(hgx, 0, hgz) * wallN * hm * (1.0 - 0.75 * saturate(_SlSnow)));   // 눈이 구멍을 메운다
+            col *= 1.0 - 0.22 * hole * SlPebbles(uv * 5.0 + 3.0);   // 바닥에 드러난 자갈 그늘
+            col = lerp(col, col * 1.08 + 0.008, hrim * 0.45);
             // 자갈: 바퀴 자국 사이 둔덕과 길가에 굵은 자갈이 박혀, 해 쪽은 볕을 받고 반대쪽엔 짧은 그늘이 진다
             float gz = smoothstep(0.45, 0.80, SlNoise(uv * 0.35 + 21.0)) * (1.0 - rutRaw) * k * (1.0 - hole) * (1.0 - saturate(_SlSnow * 2.0));
             float2 gq = uv * 6.5 + 17.0;
@@ -612,7 +618,7 @@ Shader "Supplyline/VertexColorLit"
             col *= 1.0 - 0.35 * crk * (1.0 - smoothstep(0.30, 0.70, fwidth(uv.x) * 6.4));
             float pn = SlNoise(float2(along * 0.33, a * 0.8 + 11.0)) * 0.75 + SlNoise(uv * 1.7) * 0.25;
             puddle = smoothstep(0.48, 0.80, rutRaw * (pn * 1.7 - 0.30)) * k;
-            puddle = max(puddle, smoothstep(0.30, 0.65, cells) * hm);
+            puddle = max(puddle, smoothstep(0.30, 0.65, cells) * hm * saturate(_SlRain * 1.5));   // 마른 철엔 구멍에 물이 없다(유리처럼 번들거리지 않게)
             float e = 0.08;
             float d = (SlRutDepth(a + e, along) - SlRutDepth(a - e, along)) / (2.0 * e) * 0.10 * k;
             n = normalize(n + float3(perp.x * d, 0, perp.y * d));
@@ -707,7 +713,10 @@ Shader "Supplyline/VertexColorLit"
                     float k = lerp(0.9, 1.25, m) * (1.0 - water) * flatK * (i.layer.z < -0.5 ? 0.0 : 1.0);
                     k *= 1.0 - 0.75 * saturate(i.road.y) * m;   // 다져진 길은 흙덩이 요철이 거의 없다
                     n = normalize(n + float3(-(hx - h0) / e, 0, -(hz - h0) / e) * k * 0.12);
-                    if (i.road.y > 0.001 && i.layer.z > -0.5) { albedo = SlRoad(uv, i.road, i.color.rgb, i.bare.rgb, albedo, m, n, pk); pk *= lerp(0.25, 1.0, saturate(wet * 1.4)); }   // 마른 철엔 바퀴 자국에 물기만 비친다
+                    // 포탄이 떨어진 자리는 다져진 길이 부서져 없어진다: 구덩이 안은 길 무늬 대신 뒤집힌 흙
+                    float4 roadC = i.road;
+                    roadC.y *= 1.0 - smoothstep(0.03, 0.22, saturate(i.layer.x - 1.0) + (SlNoise(uv * 1.3 + 2.0) - 0.5) * 0.08);
+                    if (roadC.y > 0.001 && i.layer.z > -0.5) { albedo = SlRoad(uv, roadC, i.color.rgb, i.bare.rgb, albedo, m, n, pk); pk *= lerp(0.25, 1.0, saturate(wet * 1.4)); }   // 마른 철엔 바퀴 자국에 물기만 비친다
                     if (canopy > 0.001)
                     {
                         // 숲 바닥: 썩은 잎과 솔잎이 깔린 밤빛 얼룩, 그 사이 이끼 낀 땅
@@ -780,12 +789,12 @@ Shader "Supplyline/VertexColorLit"
                     if (cd > 0.001)
                     {
                         float cn = (SlNoise(uv * 0.8) - 0.5) * 0.22 + (SlNoise(uv * 3.0) - 0.5) * 0.08;
-                        float rim = smoothstep(0.02, 0.10, cd + cn) * (1.0 - smoothstep(0.16, 0.36, cd + cn));
+                        float rim = smoothstep(0.02, 0.08, cd + cn) * (1.0 - smoothstep(0.12, 0.30, cd + cn));
                         float clod = SlPebbles(uv * 2.2 + 5.0) * rim;
                         albedo = lerp(albedo, albedo * 1.25 + 0.015, rim * 0.6);
                         albedo *= 1.0 - 0.18 * clod * step(0.4, SlNoise(uv * 1.1 + 3.0));
                         // 안쪽: 갓 뒤집힌 축축한 흙. 깊을수록 짙고 그을음 얼룩이 진다
-                        float bowl = smoothstep(0.12, 0.45, cd + cn * 0.5);
+                        float bowl = smoothstep(0.08, 0.38, cd + cn * 0.5);
                         float soot = smoothstep(0.45, 0.75, SlNoise(uv * 0.9 + 7.0)) * bowl;
                         albedo = lerp(albedo, albedo * float3(0.62, 0.57, 0.54), bowl * 0.85);
                         albedo *= 1.0 - 0.30 * soot;
