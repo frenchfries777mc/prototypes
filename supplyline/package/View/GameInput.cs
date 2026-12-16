@@ -36,6 +36,7 @@ namespace Supplyline.View
         public static bool Menu() { return Down(UnityEngine.InputSystem.Key.M); }
         public static bool Confirm() { return Down(UnityEngine.InputSystem.Key.Enter) || Down(UnityEngine.InputSystem.Key.NumpadEnter); }
         public static bool Sprint() { return Key(UnityEngine.InputSystem.Key.LeftShift) || Key(UnityEngine.InputSystem.Key.RightShift); }
+        public static bool ToggleProne() { return Down(UnityEngine.InputSystem.Key.C) || Down(UnityEngine.InputSystem.Key.Z); }
         public static int Equip()
         {
             if (Down(UnityEngine.InputSystem.Key.Digit1)) return 1;
@@ -69,6 +70,7 @@ namespace Supplyline.View
         public static bool Menu() { return Input.GetKeyDown(KeyCode.M); }
         public static bool Confirm() { return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter); }
         public static bool Sprint() { return Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift); }
+        public static bool ToggleProne() { return Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Z); }
         public static int Equip()
         {
             if (Input.GetKeyDown(KeyCode.Alpha1)) return 1;

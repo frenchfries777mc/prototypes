@@ -34,6 +34,7 @@ namespace Supplyline.View
         float downSince = -1f;
         int myDowns, myKills, myCaps, myEvac;
         bool spectate;
+        bool prone;                // C/Z 로 엎드리기·일어서기
         bool skirmish = true;      // 분대장 한 판(40 대 40, 깃발 3개) / 큰 전장
         string screen = "menu";    // menu → play ⇄ pause
         Vector3 focus;
@@ -182,7 +183,10 @@ namespace Supplyline.View
                     Role r = eq == 1 ? Role.Rifle : eq == 2 ? Role.Mg : eq == 3 ? Role.Medic : Role.Engineer;
                     Notice(sim.Equip(unitId, r) ? "장비를 바꿔 들었다" : "장비는 아군 거점 깃발 옆에서만 바꿀 수 있다");
                 }
-                sim.SetInput(unitId, new PlayerInput { Move = new Vec2(mv.x, mv.y), Aim = aim, Fire = GameInput.Fire(), Work = GameInput.Work(), Sprint = GameInput.Sprint() });
+                if (GameInput.ToggleProne()) prone = !prone;
+                bool sprinting = GameInput.Sprint() && mv.sqrMagnitude > 0.01f;
+                if (sprinting || sim.Units[unitId].State != UState.Alive || sim.Units[unitId].Carrying >= 0) prone = false;   // 달리거나 업으면 일어선다
+                sim.SetInput(unitId, new PlayerInput { Move = new Vec2(mv.x, mv.y), Aim = aim, Fire = GameInput.Fire(), Work = GameInput.Work(), Sprint = GameInput.Sprint(), Prone = prone });
             }
 
             if (playing) acc += Time.deltaTime * speed; else acc = 0;

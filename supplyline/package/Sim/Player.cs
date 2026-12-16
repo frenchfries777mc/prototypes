@@ -162,10 +162,11 @@ namespace Supplyline.Sim
             var mv = u.Input.Move;
             if (mv.LengthSq > 1) mv = mv.Normalized;
             // Shift: 기력이 남아 있으면 달린다. 달리는 동안은 쏘지 못하고, 업은 채로는 달리지 못한다
-            bool sprint = u.Input.Sprint && u.Carrying < 0 && u.Stamina > 0.02f && mv.LengthSq > 0.01f;
+            u.Prone = u.Input.Prone && u.Carrying < 0 && !u.Input.Sprint;
+            bool sprint = !u.Prone && u.Input.Sprint && u.Carrying < 0 && u.Stamina > 0.02f && mv.LengthSq > 0.01f;
             if (sprint) u.Stamina = MathF.Max(0, u.Stamina - dt / Cfg.SprintSeconds);
             else u.Stamina = MathF.Min(1, u.Stamina + dt / Cfg.SprintRecoverSeconds);
-            if (mv.LengthSq > 0.01f) Step(u, mv.Normalized, dt * MathF.Min(1, mv.Length) * (sprint ? Cfg.SprintSpeed : 1f));
+            if (mv.LengthSq > 0.01f) Step(u, mv.Normalized, dt * MathF.Min(1, mv.Length) * (sprint ? Cfg.SprintSpeed : (u.Prone ? Cfg.ProneSpeed : 1f)));
             if (u.Carrying >= 0) Units[u.Carrying].Pos = u.Pos;
             int maxAmmo = MaxAmmo(u.Role);
             if (maxAmmo > 0 && u.Ammo < maxAmmo / 2) TryRefill(u);

@@ -79,6 +79,21 @@ namespace Supplyline.View
             if (FlashUntil != null && FlashUntil[id] > time) { team = White; cloth = White; }
             const float k = 1.3f;   // 멀리서도 읽히도록 실제보다 조금 크게
             float swing = moving ? Mathf.Sin(time * 11f + id) * 0.24f * k : 0f;
+            if (u.Prone)
+            {
+                // 엎드린 자세: 다리·몸통·머리가 앞으로 길게 눕는다
+                float crawl = moving ? Mathf.Sin(time * 6f + id) * 0.08f * k : 0f;
+                mb.Box(p - f * (0.75f * k) + r * crawl, r, f, 0.26f * k, 0.55f * k, 0.18f * k, Boots);
+                mb.Box(p + Vector3.up * 0.02f, r, f, 0.30f * k, 0.55f * k, 0.24f * k, cloth);
+                mb.Box(p + f * 0.15f * k + Vector3.up * 0.20f * k, r, f, 0.34f * k, 0.16f * k, 0.08f * k, team);
+                mb.Box(p + f * 0.62f * k + Vector3.up * 0.05f, r, f, 0.12f * k, 0.12f * k, 0.22f * k, Skin);
+                Color32 ph = u.Role == Role.Medic ? White : (u.Role == Role.Engineer ? Yellow : team);
+                mb.Box(p + f * 0.66f * k + Vector3.up * 0.20f * k, r, f, 0.19f * k, 0.20f * k, 0.12f * k, ph);
+                if (u.Role == Role.Rifle || u.Role == Role.Mg)
+                    mb.Box(p + r * 0.22f * k + f * 0.95f * k + Vector3.up * 0.12f * k, r, f, 0.05f * k, 0.55f * k, 0.06f * k, u.Role == Role.Mg ? Steel : Wood);
+            }
+            else
+            {
             // 다리(걸을 때 앞뒤로 엇갈린다)
             mb.Box(p + r * 0.15f * k + f * swing, r, f, 0.12f * k, 0.13f * k, 0.82f * k, Boots);
             mb.Box(p - r * 0.15f * k - f * swing, r, f, 0.12f * k, 0.13f * k, 0.82f * k, Boots);
@@ -104,6 +119,7 @@ namespace Supplyline.View
                 default:
                     mb.Box(p + r * 0.30f * k + f * 0.32f * k + Vector3.up * 1.02f * k, r, f, 0.04f * k, 0.52f * k, 0.07f * k, Wood);
                     break;
+            }
             }
             if (u.Carrying >= 0) mb.Box(p - f * 1.1f * k + Vector3.up * 0.7f, r, f, 0.35f, 0.9f, 0.3f, White);
             if (id == Highlight)

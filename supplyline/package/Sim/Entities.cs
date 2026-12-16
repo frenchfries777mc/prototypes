@@ -17,6 +17,7 @@ namespace Supplyline.Sim
         public bool Fire;
         public bool Work;   // 누르고 있는 동안 작업(참호 파기)
         public bool Sprint; // 누르고 있는 동안 달리기(쏘지 못한다)
+        public bool Prone;  // 엎드려 있기(느리지만 덜 맞고 조금 더 잘 맞힌다)
     }
 
     public sealed class Unit
@@ -46,6 +47,7 @@ namespace Supplyline.Sim
         public Vec2 Goal;           // 지금 향하는 지점(화면·디버그용)
         public int Leader = -1;     // 사람이 이끄는 분대의 분대원이면 그 분대장 번호
         public float Stamina = 1f;  // 사람이 달릴 때 쓰는 기력(0~1)
+        public bool Prone;          // 엎드려 있는가(사람만)
         public int Slot;            // 분대 대형 안의 자리
     }
 

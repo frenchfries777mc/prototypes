@@ -110,8 +110,8 @@ namespace Supplyline.View
         {
             Skirmish = sim.Cfg.Skirmish;
             help.text = Skirmish
-                ? "WASD 이동 · Shift 달리기 · 좌클릭 사격 · 휠 확대/축소\nG 분대 \"저기로\"(마우스 자리) · H 분대 \"따라와\"\nE 행동(부상자 업기·후송) · F 가까운 아군으로 옮겨 타기\nEsc 일시정지 · F1 손맛 연출 시안"
-                : "WASD 이동 · Shift 달리기 · 좌클릭 사격/포격 · 휠 확대/축소\nG 분대 \"저기로\" · H 분대 \"따라와\"\nE 행동(업기·후송·탈것·싣기·내리기·복구) · Q 참호 파기(삽)\n거점에서 1 소총 2 기관총 3 구급낭 4 삽\nF 옮겨 타기 · Space 바로 옮겨 타기 · Tab 관전\nEsc 일시정지 · -/= 속도 · F1 손맛 연출 시안";
+                ? "WASD 이동 · Shift 달리기 · C 엎드리기 · 좌클릭 사격 · 휠 확대/축소\nG 분대 \"저기로\"(마우스 자리) · H 분대 \"따라와\"\nE 행동(부상자 업기·후송) · F 가까운 아군으로 옮겨 타기\nEsc 일시정지 · F1 손맛 연출 시안"
+                : "WASD 이동 · Shift 달리기 · C 엎드리기 · 좌클릭 사격/포격 · 휠 확대/축소\nG 분대 \"저기로\" · H 분대 \"따라와\"\nE 행동(업기·후송·탈것·싣기·내리기·복구) · Q 참호 파기(삽)\n거점에서 1 소총 2 기관총 3 구급낭 4 삽\nF 옮겨 타기 · Space 바로 옮겨 타기 · Tab 관전\nEsc 일시정지 · -/= 속도 · F1 손맛 연출 시안";
             sb.Length = 0;
             int sec = (int)sim.Time;
             var a = sim.Teams[0]; var b = sim.Teams[1];
@@ -149,6 +149,7 @@ namespace Supplyline.View
                 {
                     sb.Append("체력 ").Append(Bar(u.Hp / 100f, 10)).Append(' ').Append((int)u.Hp).Append("   탄 ").Append(u.Ammo).Append('/').Append(Simulation.MaxAmmo(u.Role));
                     if (Stamina < 0.99f) sb.Append("   기력 ").Append(Bar(Stamina, 8));
+                    if (u.Prone) sb.Append("   <color=#ffee88>엎드림 (C 일어서기)</color>");
                 }
                 else
                 {

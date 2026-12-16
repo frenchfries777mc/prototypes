@@ -119,6 +119,7 @@ namespace Supplyline.Sim
         public float PlayerIncomingHit = 0.5f;    // 봇이 사람을 맞힐 확률 배수
         public float PlayerDamageTaken = 0.65f;   // 사람이 받는 피해 배수(소총 세 발에 쓰러진다)
         public float PlayerRegenDelay = 5f, PlayerRegenPerSecond = 12f;   // 한동안 안 맞으면 체력이 돌아온다
+        public float ProneSpeed = 0.4f, ProneHitTaken = 0.55f, ProneAim = 1.15f;   // 엎드리면: 빠르기 배수, 맞을 확률 배수, 맞힐 확률 배수
         public float SprintSpeed = 1.55f, SprintSeconds = 7f, SprintRecoverSeconds = 9f;   // 달리기 빠르기 배수, 기력이 다 닳는/차는 시간
         public int SquadSize = 8;                // 사람이 이끄는 분대원 수
         public float SquadRecruitRadius = 90f;   // 이 거리 안의 아군을 분대로 모은다

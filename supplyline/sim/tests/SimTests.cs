@@ -266,4 +266,26 @@ public class SimTests
         Assert.True(b.Stamina < 0.9f);
         Assert.Equal(1f, a.Stamina);
     }
+
+    [Fact]
+    public void ProneIsSlowAndStandsUpOnSprintOrRelease()
+    {
+        var sim = new Simulation(4);
+        var a = sim.Units.First(x => x.Role == Role.Rifle && x.Team == 0);
+        var b = sim.Units.First(x => x.Role == Role.Rifle && x.Team == 0 && x.Id != a.Id);
+        sim.Possess(a.Id); sim.Possess(b.Id);
+        var pa = a.Pos; var pb = b.Pos;
+        sim.SetInput(a.Id, new PlayerInput { Move = new Vec2(0, 1) });
+        sim.SetInput(b.Id, new PlayerInput { Move = new Vec2(0, 1), Prone = true });
+        for (int i = 0; i < 20; i++) sim.Tick();
+        Assert.True(b.Prone);
+        Assert.True(Vec2.Dist(b.Pos, pb) < Vec2.Dist(a.Pos, pa) * 0.6f);
+        sim.SetInput(b.Id, new PlayerInput { Move = new Vec2(0, 1), Prone = true, Sprint = true });
+        sim.Tick();
+        Assert.False(b.Prone);
+        sim.SetInput(b.Id, new PlayerInput { Prone = true });
+        sim.Tick();
+        sim.Release(b.Id);
+        Assert.False(b.Prone);
+    }
 }

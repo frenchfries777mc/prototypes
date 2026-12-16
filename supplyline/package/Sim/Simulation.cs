@@ -105,7 +105,7 @@ namespace Supplyline.Sim
         // ───────── 사람 조종 ─────────
         /// <summary>봇의 몸을 넘겨받는다(난입). 놓으면 다시 봇이 이어받는다.</summary>
         public void Possess(int unitId) { Units[unitId].Controlled = true; }
-        public void Release(int unitId) { DropCarried(Units[unitId]); Units[unitId].Controlled = false; }
+        public void Release(int unitId) { DropCarried(Units[unitId]); Units[unitId].Controlled = false; Units[unitId].Prone = false; Units[unitId].Input = default; }
         public void SetInput(int unitId, PlayerInput input) { Units[unitId].Input = input; }
 
         /// <summary>
@@ -476,6 +476,8 @@ namespace Supplyline.Sim
             if (u.Moved) p *= human ? Cfg.PlayerMoveAccuracy : 0.5f;
             if (human && !mg) u.NextShot = Time + Cfg.PlayerRifleCooldown;
             if (e.Controlled) p *= Cfg.PlayerIncomingHit;
+            if (e.Prone) p *= Cfg.ProneHitTaken;
+            if (u.Prone && !u.Moved) p *= Cfg.ProneAim;
             if (u.Leader >= 0) p *= Cfg.SquadHitBonus;
             bool hit = rng.Float() < p;
             int result = 0;
