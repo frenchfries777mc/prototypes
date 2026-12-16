@@ -409,13 +409,14 @@ namespace Supplyline.View
             if (kind != weatherKind)
             {
                 weatherKind = kind; drops.Clear(); splashes.Clear();
-                int count = kind == 1 ? 2000 : kind == 2 ? 1300 : kind == 3 ? 46 : 0;
+                int count = kind == 1 ? 2000 : kind == 2 ? 1300 : kind == 3 ? 120 : 0;
                 for (int i = 0; i < count; i++)
                 {
                     Vector3 p = new Vector3(focus.x + Rnd(-WBox, WBox), 0, focus.z + Rnd(-WBox, WBox));
                     float gy = GroundY(p);
-                    p.y = kind == 3 ? gy + Rnd(1.5f, 4.5f) : gy + Rnd(0f, WTop);
-                    drops.Add(new Drop { P = p, Seed = Rnd() });
+                    float sd = Rnd();
+                    p.y = kind == 3 ? MistY(p, sd) : gy + Rnd(0f, WTop);
+                    drops.Add(new Drop { P = p, Seed = sd });
                 }
             }
             if (kind == 0 || dt <= 0f) return;
@@ -434,7 +435,8 @@ namespace Supplyline.View
                 float gy = GroundY(d.P);
                 if (kind == 3)
                 {
-                    if (d.P.y < gy + 1.2f || d.P.y > gy + 6f) d.P.y = gy + 1.5f + d.Seed * 3f;
+                    // 안개는 둘레 들판 높이를 따라 낮게 흐른다(참호·구덩이 위를 지날 땐 그 위에 머물러 패인 곳에 고인다)
+                    if ((i & 7) == (Time.frameCount & 7)) d.P.y = MistY(d.P, d.Seed);
                 }
                 else if (d.P.y < gy)
                 {
@@ -446,6 +448,16 @@ namespace Supplyline.View
                 else if (d.P.y > gy + WTop * 1.2f) d.P.y = gy + WTop * 0.6f;
                 drops[i] = d;
             }
+        }
+
+        /// <summary>안개 덩이 높이: 둘레 다섯 곳 땅 가운데 가장 높은 곳 위. 낮게 까는 얇은 막(MistSheet)과 그 위로 뜬 옅은 덩이 두 가지.</summary>
+        const float MistSheet = 0.78f;
+        float MistY(Vector3 p, float seed)
+        {
+            float g = GroundY(p);
+            g = Mathf.Max(g, GroundY(p + new Vector3(4f, 0, 0))); g = Mathf.Max(g, GroundY(p - new Vector3(4f, 0, 0)));
+            g = Mathf.Max(g, GroundY(p + new Vector3(0, 0, 4f))); g = Mathf.Max(g, GroundY(p - new Vector3(0, 0, 4f)));
+            return seed < MistSheet ? g + 0.25f + 0.35f * (seed / MistSheet) : g + 2.0f + 3.0f * seed;
         }
 
         static Vector3 WeatherVel(int kind, Drop d, float now, Vector3 wind)
@@ -489,11 +501,24 @@ namespace Supplyline.View
                 }
                 else
                 {
-                    // 낮게 깔린 안개 덩이: 크고 옅으며 바람 따라 천천히 흘러간다
-                    float s = 11f + 9f * d.Seed;
-                    Vector3 r = cr * s, u = cu * s * 0.75f;
-                    var col = new Color(0.82f, 0.82f, 0.80f, 0.13f + 0.07f * d.Seed);
-                    Emit(d.P - r - u, d.P + r - u, d.P + r + u, d.P - r + u, col, 0f, d.Seed * 17f, new Vector4(0, 1f, 3.5f, 0f));
+                    if (d.Seed < MistSheet)
+                    {
+                        // 땅에 깔린 안개 막: 눕힌 판이라 땅과의 깊이 차만큼 짙어진다. 평평한 들판엔 얇게, 참호·포탄 구덩이엔 우윳빛으로 고인다
+                        float k = d.Seed / MistSheet;
+                        float s = 7f + 7f * k;
+                        float ang = k * 40f;
+                        Vector3 ax = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * s, az = new Vector3(-Mathf.Sin(ang), 0, Mathf.Cos(ang)) * s;
+                        var col = new Color(0.86f, 0.87f, 0.86f, 0.09f + 0.05f * k);
+                        Emit(d.P - ax - az, d.P + ax - az, d.P + ax + az, d.P - ax + az, col, 0f, d.Seed * 23f, new Vector4(0, 0.7f, 2.2f, 0f));
+                    }
+                    else
+                    {
+                        // 그 위로 뜬 옅은 안개 덩이: 크고 옅으며 바람 따라 천천히 흘러간다
+                        float s = 12f + 8f * d.Seed;
+                        Vector3 r = cr * s, u = cu * s * 0.75f;
+                        var col = new Color(0.82f, 0.82f, 0.80f, 0.10f + 0.06f * d.Seed);
+                        Emit(d.P - r - u, d.P + r - u, d.P + r + u, d.P - r + u, col, 0f, d.Seed * 17f, new Vector4(0, 0.7f, 3.5f, 0f));
+                    }
                 }
             }
         }

@@ -90,6 +90,7 @@ Shader "Supplyline/ParticleFx"
                 float n = PNoise(q * 1.7 + float2(seed * 13.1, seed * 7.3)) * 0.6 + PNoise(q * 3.9 - float2(seed * 5.7, -seed * 11.9)) * 0.4;
                 float r = sqrt(r2) + (n - 0.5) * edge;
                 float shape = 1.0 - smoothstep(lerp(0.30, 0.82, hard), 1.0, r);
+                shape *= saturate((1.0 - sqrt(r2)) * 5.0);   // 잡음이 큰 덩이도 네모 판 가장자리에서 반드시 사라진다(곧은 금이 보이지 않게)
                 // 공 모양 법선으로 해 쪽을 밝게(z = 카메라 쪽)
                 float3 nrm = float3(q, sqrt(saturate(1.0 - r2)));
                 float lit = saturate(dot(nrm, normalize(i.sunV))) * 0.95 + 0.32 + (n - 0.5) * 0.45;
