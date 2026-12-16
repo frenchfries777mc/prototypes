@@ -6,6 +6,8 @@ namespace Supplyline.Sim
     public enum Role : byte { Rifle, Mg, Medic, Engineer, Truck, Mortar, Siege }
     public enum Season : byte { Dry, Rain, Frost, Fog }
     public enum UState : byte { Alive, Downed, Dead }
+    /// <summary>분대 명령. Follow = 분대장을 따라온다 · Move = 찍은 자리로 가서 지킨다.</summary>
+    public enum SquadMode : byte { Follow, Move }
 
     /// <summary>사람이 조종하는 병사의 입력.</summary>
     public struct PlayerInput
@@ -14,6 +16,7 @@ namespace Supplyline.Sim
         public Vec2 Aim;    // 조준한 지점(월드 좌표)
         public bool Fire;
         public bool Work;   // 누르고 있는 동안 작업(참호 파기)
+        public bool Sprint; // 누르고 있는 동안 달리기(쏘지 못한다)
     }
 
     public sealed class Unit
@@ -41,6 +44,9 @@ namespace Supplyline.Sim
         public int LastCell = -1;
         public bool Assigned;
         public Vec2 Goal;           // 지금 향하는 지점(화면·디버그용)
+        public int Leader = -1;     // 사람이 이끄는 분대의 분대원이면 그 분대장 번호
+        public float Stamina = 1f;  // 사람이 달릴 때 쓰는 기력(0~1)
+        public int Slot;            // 분대 대형 안의 자리
     }
 
     public sealed class SectorState

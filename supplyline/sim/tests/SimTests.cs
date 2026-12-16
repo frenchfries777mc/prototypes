@@ -208,4 +208,62 @@ public class SimTests
         sim.SetInput(0, new PlayerInput { Aim = new Vec2(1040 + sim.Cfg.PlayerAimAssist * 1.5f, 750) });
         Assert.Equal(-1, sim.AimTarget(me));
     }
+
+    [Fact]
+    public void SquadFollowsLeaderAndHoldsOrderedPoint()
+    {
+        var sim = new Simulation(6, SimConfig.SquadSkirmish());
+        sim.RunUntilContact();
+        int leader = sim.PickBody(0, 1);
+        sim.Possess(leader);
+        sim.FormSquad(leader);
+        Assert.True(sim.Squad.Count >= 3, "squad too small: " + sim.Squad.Count);
+        Assert.All(sim.Squad, id => Assert.Equal(leader, sim.Units[id].Leader));
+
+        // G: send the squad to a point near the leader; living members should gather there
+        var point = sim.Units[leader].Pos + new Vec2(-40, 0);
+        sim.OrderSquad(SquadMode.Move, point);
+        var original = sim.Squad.ToList();
+        for (int i = 0; i < 150; i++) sim.Tick();
+        var near = original.Where(id => sim.Units[id].State == UState.Alive && sim.Units[id].Leader == leader).Select(id => Vec2.Dist(sim.Units[id].Pos, point)).ToList();
+        if (near.Count > 0) Assert.True(near.Average() < 35f, "squad did not gather: " + near.Average());
+
+        // Releasing the leader disbands the squad and frees its members
+        sim.Release(leader);
+        sim.Tick();
+        Assert.Equal(-1, sim.SquadLeader);
+        Assert.Empty(sim.Squad);
+        Assert.DoesNotContain(sim.Units, u => u.Leader >= 0);
+    }
+
+    [Fact]
+    public void SkirmishEndsWithinTimeLimit()
+    {
+        for (uint seed = 1; seed <= 3; seed++)
+        {
+            var sim = new Simulation(seed, SimConfig.SquadSkirmish());
+            int guard = (int)(sim.Cfg.SkirmishMinutes * 60 * 10) + 100;
+            while (sim.Winner < 0 && guard-- > 0) sim.Tick();
+            Assert.True(sim.Winner >= 0, "skirmish did not end");
+            Assert.Contains(sim.WinCause, new[] { "tickets", "flags", "time" });
+            Assert.True(sim.Time <= sim.Cfg.SkirmishMinutes * 60 + 1);
+            Assert.Equal(0, sim.Units.Count(u => u.Role == Role.Siege));
+        }
+    }
+
+    [Fact]
+    public void SprintIsFasterAndDrainsStamina()
+    {
+        var sim = new Simulation(4);
+        var a = sim.Units.First(x => x.Role == Role.Rifle && x.Team == 0);
+        var b = sim.Units.First(x => x.Role == Role.Rifle && x.Team == 0 && x.Id != a.Id);
+        sim.Possess(a.Id); sim.Possess(b.Id);
+        var pa = a.Pos; var pb = b.Pos;
+        sim.SetInput(a.Id, new PlayerInput { Move = new Vec2(0, 1) });
+        sim.SetInput(b.Id, new PlayerInput { Move = new Vec2(0, 1), Sprint = true });
+        for (int i = 0; i < 20; i++) sim.Tick();
+        Assert.True(Vec2.Dist(b.Pos, pb) > Vec2.Dist(a.Pos, pa) * 1.3f);
+        Assert.True(b.Stamina < 0.9f);
+        Assert.Equal(1f, a.Stamina);
+    }
 }

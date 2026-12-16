@@ -61,6 +61,9 @@ namespace Supplyline.View
         /// <summary>손맛 연출 시안이 켜져 있는지. 켜져 있으면 조준선과 명중 흙먼지를 그린다.</summary>
         public bool Feel;
         public Vector3 Reticle; public float ReticleRadius; public bool ReticleHot, ShowReticle;
+        /// <summary>분대 표시(연출이 아니라 조작에 필요한 표시라 늘 그린다): 분대원 발밑 고리와 "저기로" 찍은 자리.</summary>
+        public readonly List<Vector3> SquadMarks = new List<Vector3>();
+        public bool ShowOrder; public Vector3 OrderPoint; public float OrderRadius = 9f;
 
         public void Render(float now, Vector3 cameraRight)
         {
@@ -71,6 +74,15 @@ namespace Supplyline.View
                 Color c = ReticleHot ? new Color(1f, 0.25f, 0.2f, 0.95f) : new Color(1f, 1f, 1f, 0.6f);
                 Ring(Reticle + Vector3.up * 0.15f, ReticleRadius, ReticleRadius * 0.08f + 0.06f, c);
                 Ring(Reticle + Vector3.up * 0.15f, 0.25f, 0.12f, c);
+            }
+            Color squadCol = new Color(0.45f, 1f, 0.55f, 0.85f);
+            for (int i = 0; i < SquadMarks.Count; i++) Ring(SquadMarks[i] + Vector3.up * 0.12f, 1.1f, 0.14f, squadCol);
+            if (ShowOrder)
+            {
+                // 찍은 자리: 바깥 고리와 천천히 좁혀 드는 고리
+                float pulse = 1f - Mathf.Repeat(now * 0.6f, 1f);
+                Ring(OrderPoint + Vector3.up * 0.15f, OrderRadius, 0.3f, new Color(0.45f, 1f, 0.55f, 0.7f));
+                Ring(OrderPoint + Vector3.up * 0.15f, OrderRadius * (0.3f + 0.7f * pulse), 0.18f, new Color(0.45f, 1f, 0.55f, 0.35f + 0.4f * (1f - pulse)));
             }
             for (int i = tracers.Count - 1; i >= 0; i--)
             {

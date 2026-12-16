@@ -53,6 +53,21 @@ namespace Supplyline.Sim
         /// <summary>판의 계절. -1 이면 씨앗으로 정한다(0 건기, 1 우기, 2 혹한, 3 안개).</summary>
         public int Season = -1;
         public int UnitsPerTeam = 250;
+
+        /// <summary>
+        /// 분대장 한 판: 가운데 전선 하나에서 깃발 셋(가운데 행의 2·3·4열)을 두고 싸운다.
+        /// 깃발 셋을 모두 SkirmishHoldSeconds 동안 쥐거나, 적 병력이 다하거나, SkirmishMinutes 가 지나 깃발이 더 많은 쪽이 이긴다.
+        /// </summary>
+        public bool Skirmish;
+        public float SkirmishHoldSeconds = 45f;
+        public float SkirmishMinutes = 15f;
+        public float SkirmishBleedSeconds = 8f;    // 깃발을 한 개 덜 가진 쪽은 이 간격마다 증원권을 한 장씩 잃는다
+
+        /// <summary>분대장 한 판의 기본 수치(40 대 40, 증원권 150장).</summary>
+        public static SimConfig SquadSkirmish()
+        {
+            return new SimConfig { Skirmish = true, UnitsPerTeam = 40, StartTickets = 150, SiegeGuns = 0, StartMaterials = 150, HqStartStock = 300 };
+        }
         public float Dt = 0.1f;
 
         // 병력·자원
@@ -104,6 +119,11 @@ namespace Supplyline.Sim
         public float PlayerIncomingHit = 0.5f;    // 봇이 사람을 맞힐 확률 배수
         public float PlayerDamageTaken = 0.65f;   // 사람이 받는 피해 배수(소총 세 발에 쓰러진다)
         public float PlayerRegenDelay = 5f, PlayerRegenPerSecond = 12f;   // 한동안 안 맞으면 체력이 돌아온다
+        public float SprintSpeed = 1.55f, SprintSeconds = 7f, SprintRecoverSeconds = 9f;   // 달리기 빠르기 배수, 기력이 다 닳는/차는 시간
+        public int SquadSize = 8;                // 사람이 이끄는 분대원 수
+        public float SquadRecruitRadius = 90f;   // 이 거리 안의 아군을 분대로 모은다
+        public float SquadRecruitEvery = 8f;     // 빈 자리를 채우는 간격(초)
+        public float SquadHitBonus = 1.25f;      // 분대원은 분대장 곁에서 조금 더 잘 맞힌다
 
         // 이동(m/s)
         public float InfantrySpeed = 4.5f;

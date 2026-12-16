@@ -19,17 +19,18 @@ static class Program
         public int Craters, BridgesDown; public int[] Owned = new int[2];
     }
 
+    static bool skirmish;
     static Result Run(uint seed, bool trace)
     {
         var sw = Stopwatch.StartNew();
-        var sim = new Simulation(seed);
+        var sim = new Simulation(seed, skirmish ? SimConfig.SquadSkirmish() : null);
         float cap = 90 * 60, nextTrace = 0;
         while (sim.Winner < 0 && sim.Time < cap)
         {
             sim.Tick();
             if (trace && sim.Time >= nextTrace)
             {
-                nextTrace += 120;
+                nextTrace += skirmish ? 60 : 120;
                 Console.WriteLine(Describe(sim));
                 if (Environment.GetEnvironmentVariable("SL_DEBUG") == "1") Console.Write(Debug(sim));
             }
@@ -89,9 +90,10 @@ static class Program
         int count = pos.Length > 0 ? int.Parse(pos[0]) : 8;
         uint first = pos.Length > 1 ? uint.Parse(pos[1]) : 1;
         bool trace = args.Contains("--trace");
+        skirmish = args.Contains("--skirmish");
         if (args.Contains("--player"))
         {
-            PlayerProbe.Report(first, count, pos.Length > 2 ? float.Parse(pos[2]) : 10f);
+            PlayerProbe.Report(first, count, pos.Length > 2 ? float.Parse(pos[2]) : 10f, args.Contains("--squad"), args.Contains("--skirmish"));
             return;
         }
         var results = new Result[count];
@@ -105,9 +107,9 @@ static class Program
         var done = results.Where(r => r.Winner >= 0).Select(r => r.Minutes).OrderBy(m => m).ToList();
         if (done.Count > 0)
         {
-            int inBand = done.Count(m => m >= 20 && m <= 40);
-            Console.WriteLine($"\n끝난 판 {done.Count}/{count} · 최단 {done[0]:0.0}분 · 중앙값 {done[done.Count / 2]:0.0}분 · 최장 {done[done.Count - 1]:0.0}분 · 20~40분 구간 {inBand}/{count} ({100.0 * inBand / count:0}%)");
-            Console.WriteLine($"승리: A {results.Count(r => r.Winner == 0)} · B {results.Count(r => r.Winner == 1)} · 본영 파괴 {results.Count(r => r.Cause == "hq")} · 병력 소진 {results.Count(r => r.Cause == "attrition")}");
+            int inBand = skirmish ? done.Count(m => m >= 8 && m <= 15.01f) : done.Count(m => m >= 20 && m <= 40);
+            Console.WriteLine($"\n끝난 판 {done.Count}/{count} · 최단 {done[0]:0.0}분 · 중앙값 {done[done.Count / 2]:0.0}분 · 최장 {done[done.Count - 1]:0.0}분 · {(skirmish ? "8~15분" : "20~40분")} 구간 {inBand}/{count} ({100.0 * inBand / count:0}%)");
+            Console.WriteLine($"승리: A {results.Count(r => r.Winner == 0)} · B {results.Count(r => r.Winner == 1)} · 본영 파괴 {results.Count(r => r.Cause == "hq")} · 병력 소진 {results.Count(r => r.Cause == "attrition")} · 깃발 {results.Count(r => r.Cause == "flags")} · 시간 {results.Count(r => r.Cause == "time")} · 증원권 {results.Count(r => r.Cause == "tickets")}");
         }
         else Console.WriteLine("\n끝난 판이 없다.");
     }

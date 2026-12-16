@@ -66,6 +66,7 @@ namespace Supplyline.Sim
                 int c = MapData.ColOf(s);
                 var ss = new SectorState { Index = s };
                 ss.Owner = c <= 1 ? 0 : (c >= 3 ? 1 : -1);
+                if (Cfg.Skirmish) ss.Owner = s == MapData.Hq0 ? 0 : (s == MapData.Hq1 ? 1 : -1);   // 본영만 쥐고 시작한다
                 ss.Capture = ss.Owner == 0 ? 1 : (ss.Owner == 1 ? -1 : 0);
                 ss.IsHq = s == MapData.Hq0 || s == MapData.Hq1;
                 ss.HqHp = ss.IsHq ? Cfg.HqHp : 0;
@@ -171,6 +172,7 @@ namespace Supplyline.Sim
             }
 
             RebuildGrid();
+            UpdateSquad();
 
             // 틱마다 먼저 움직이는 진영을 바꿔 선공의 이점이 한쪽에 쌓이지 않게 한다
             tick++;
@@ -379,7 +381,7 @@ namespace Supplyline.Sim
         }
 
         // ───────── 전투 ─────────
-        static int MaxAmmo(Role r)
+        public static int MaxAmmo(Role r)
         {
             switch (r) { case Role.Rifle: return 60; case Role.Mg: return 150; case Role.Mortar: return 12; case Role.Siege: return 12; default: return 0; }
         }
@@ -474,6 +476,7 @@ namespace Supplyline.Sim
             if (u.Moved) p *= human ? Cfg.PlayerMoveAccuracy : 0.5f;
             if (human && !mg) u.NextShot = Time + Cfg.PlayerRifleCooldown;
             if (e.Controlled) p *= Cfg.PlayerIncomingHit;
+            if (u.Leader >= 0) p *= Cfg.SquadHitBonus;
             bool hit = rng.Float() < p;
             int result = 0;
             if (hit) result = Damage(e, mg ? Cfg.MgDamage : Cfg.RifleDamage, u);
@@ -675,8 +678,50 @@ namespace Supplyline.Sim
             if (att >= 10 && att > def * 2) hq.HqHp -= Cfg.StormDamagePerSecond;
         }
 
+        // ───────── 분대장 한 판의 깃발 ─────────
+        public static readonly int[] Flags = { MapData.Sector(1, 1), MapData.Sector(2, 1), MapData.Sector(3, 1) };
+        readonly float[] flagHold = new float[2], bleed = new float[2];
+
+        /// <summary>이 진영이 깃발 셋을 모두 쥐고 버틴 시간(초). 분대장 한 판에서만 쓴다.</summary>
+        public float FlagHold(int team) { return flagHold[team]; }
+        public int FlagsOwned(int team) { int n = 0; foreach (var f in Flags) if (Sectors[f].Owner == team) n++; return n; }
+        /// <summary>분대장 한 판의 남은 시간(초). 큰 판에서는 무한.</summary>
+        public float TimeLeft { get { return Cfg.Skirmish ? MathF.Max(0, Cfg.SkirmishMinutes * 60 - Time) : float.PositiveInfinity; } }
+
+        void CheckSkirmish()
+        {
+            // 깃발이 적은 쪽은 증원권이 샌다(차이만큼)
+            int diff = FlagsOwned(0) - FlagsOwned(1);
+            if (diff != 0)
+            {
+                int loser = diff > 0 ? 1 : 0;
+                bleed[loser] += Math.Abs(diff) / Cfg.SkirmishBleedSeconds;
+                while (bleed[loser] >= 1 && Teams[loser].Tickets > 0) { bleed[loser] -= 1; Teams[loser].Tickets--; }
+            }
+            for (int t = 0; t < 2; t++)
+            {
+                if (Teams[t].Tickets <= 0) { Winner = 1 - t; WinCause = "tickets"; return; }
+                if (FlagsOwned(t) == Flags.Length) flagHold[t] += 1f; else flagHold[t] = 0;
+                if (flagHold[t] >= Cfg.SkirmishHoldSeconds) { Winner = t; WinCause = "flags"; return; }
+            }
+            if (TimeLeft <= 0)
+            {
+                int a = FlagsOwned(0), b = FlagsOwned(1);
+                if (a == b) { a = Teams[0].Tickets + CountAlive(0); b = Teams[1].Tickets + CountAlive(1); }
+                Winner = a >= b ? 0 : 1; WinCause = "time";
+            }
+        }
+
+        int CountAlive(int t)
+        {
+            int n = Cfg.UnitsPerTeam, k = 0;
+            for (int i = t * n; i < (t + 1) * n; i++) if (Units[i].State == UState.Alive) k++;
+            return k;
+        }
+
         void CheckWin()
         {
+            if (Cfg.Skirmish) { CheckSkirmish(); if (Winner >= 0) return; }
             for (int t = 0; t < 2; t++)
             {
                 if (Sectors[HqSector(t)].HqHp <= 0) { Winner = 1 - t; WinCause = "hq"; return; }

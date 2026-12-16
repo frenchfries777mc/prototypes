@@ -87,7 +87,7 @@ namespace Supplyline.Sim
             d[(int)Role.Engineer] = (int)(Cfg.Engineers * k);
             d[(int)Role.Mg] = (int)(Cfg.Mgs * k);
             d[(int)Role.Mortar] = team.Tech >= 2 ? (int)(Cfg.Mortars * k) : 0;
-            d[(int)Role.Siege] = team.Tech >= 3 ? (int)(Cfg.SiegeGuns * k) : 0;
+            d[(int)Role.Siege] = team.Tech >= 3 && !Cfg.Skirmish ? (int)(Cfg.SiegeGuns * k) : 0;
             int rest = Cfg.UnitsPerTeam;
             for (int r = 1; r < d.Length; r++) rest -= d[r];
             d[(int)Role.Rifle] = Math.Max(0, rest);
@@ -102,7 +102,7 @@ namespace Supplyline.Sim
             if (m < 1) return;
             float use = MathF.Min(m, MathF.Max(0, 200 - hq.Stock));
             hq.Stock += use; m -= use; team.Spent += use;
-            int buy = (int)(m * 0.7f / Cfg.TicketCost);
+            int buy = Cfg.Skirmish ? 0 : (int)(m * 0.7f / Cfg.TicketCost);   // 분대장 한 판은 증원권을 사지 않는다
             team.Tickets += buy; m -= buy * Cfg.TicketCost; team.Spent += buy * Cfg.TicketCost;
             if (hq.Stock < 500) { hq.Stock += m; team.Spent += m; m = 0; }
             team.Materials = m;
@@ -141,7 +141,7 @@ namespace Supplyline.Sim
                 float lack = team.LaneWeight[r] / wsum * total - laneCount[r];
                 if (lack > worst) { worst = lack; lane = r; }
             }
-            u.Lane = u.Role == Role.Siege ? team.SiegeLane : lane;
+            u.Lane = Cfg.Skirmish ? 1 : (u.Role == Role.Siege ? team.SiegeLane : lane);
             u.Attack = rng.Float() < (team.Threatened[u.Lane] ? 0.35f : 0.7f);
             u.Assigned = true;
         }
@@ -182,6 +182,7 @@ namespace Supplyline.Sim
         // ───────── 소총수·기관총 ─────────
         void UpdateFighter(Unit u, float dt, bool think)
         {
+            if (u.Leader >= 0) { UpdateSquadMember(u, dt, think); return; }
             if (u.Ammo <= 0) { GoResupply(u, dt); return; }
             if (think)
             {

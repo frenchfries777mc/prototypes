@@ -34,6 +34,8 @@ namespace Supplyline.View
         float downSince = -1f;
         int myDowns, myKills, myCaps, myEvac;
         bool spectate;
+        bool skirmish = true;      // 분대장 한 판(40 대 40, 깃발 3개) / 큰 전장
+        string screen = "menu";    // menu → play ⇄ pause
         Vector3 focus;
         uint seed;
 
@@ -66,7 +68,9 @@ namespace Supplyline.View
             }
             hud = new Hud();
             feel = new FeelFx(cam);
+            // 처음 화면 뒤에서도 전장이 보이도록 판을 하나 깔아 둔다
             NewMatch((uint)Random.Range(1, 1000000));
+            screen = "menu";
         }
 
         void NewMatch(uint newSeed)
@@ -74,7 +78,7 @@ namespace Supplyline.View
             seed = newSeed;
             if (world != null) Destroy(world);
             world = new GameObject("World (seed " + seed + ")");
-            sim = new Simulation(seed);
+            sim = new Simulation(seed, skirmish ? SimConfig.SquadSkirmish() : null);
             // 본영에서 전선까지 2분 넘게 걷기만 하던 시작을 없앤다: 첫 교전까지 봇끼리 미리 돌리고 거기에 난입한다
             sim.RunUntilContact();
             terrainView = new TerrainView(sim.Terrain, world.transform, lit, sim.Season == Season.Frost);
@@ -86,21 +90,39 @@ namespace Supplyline.View
             unitId = sim.PickBody(0, 1);
             if (unitId < 0) { unitId = 0; for (int i = 0; i < sim.Cfg.UnitsPerTeam; i++) if (sim.Units[i].State == UState.Alive && sim.Units[i].Role == Role.Rifle) { unitId = i; break; } }
             sim.Possess(unitId);
-            Notice("교전 중인 전선에 들어왔다 — 화면 아래의 목표를 따라가라");
+            sim.FormSquad(unitId);
+            screen = "play";
+            Notice(skirmish ? "분대를 이끌고 깃발을 뺏어라 — G 저기로 · H 따라와" : "교전 중인 전선에 들어왔다 — 화면 아래의 목표를 따라가라");
             focus = unitView.WorldPos(unitId, 1f);
         }
 
         void Update()
         {
-            if (GameInput.Restart()) { NewMatch(seed + 1); return; }
+            if (screen == "menu")
+            {
+                int pick = GameInput.Equip();
+                if (pick == 1 || pick == 2 || GameInput.Confirm())
+                {
+                    skirmish = pick != 2;
+                    NewMatch(seed + 1);
+                    return;
+                }
+            }
+            else
+            {
+                if (GameInput.Pause()) screen = screen == "pause" ? "play" : "pause";
+                if (GameInput.Menu() && (screen == "pause" || sim.Winner >= 0)) screen = "menu";
+                if (GameInput.Restart()) { NewMatch(seed + 1); return; }
+            }
+            bool playing = screen == "play";
             if (GameInput.Faster()) speed = Mathf.Min(8f, speed * 2f);
             if (GameInput.Slower()) speed = Mathf.Max(0.5f, speed * 0.5f);
-            if (GameInput.ToggleSpectate())
+            if (playing && GameInput.ToggleSpectate())
             {
                 spectate = !spectate;
-                if (spectate) sim.Release(unitId); else sim.Possess(unitId);
+                if (spectate) sim.Release(unitId); else { sim.Possess(unitId); sim.FormSquad(unitId); }
             }
-            if (GameInput.NextUnit() && !spectate) SwitchUnit();
+            if (playing && GameInput.NextUnit() && !spectate) SwitchUnit();
             if (GameInput.ToggleFeel())
             {
                 feel.On = !feel.On;
@@ -108,18 +130,21 @@ namespace Supplyline.View
             }
 
             // 쓰러지거나 죽으면 70초를 기다리지 않고 3초 뒤(Space 면 바로) 가까운 아군으로 옮겨 탄다
-            if (!spectate && sim.Units[unitId].State != UState.Alive && sim.Winner < 0)
+            if (playing && !spectate && sim.Units[unitId].State != UState.Alive && sim.Winner < 0)
             {
                 if (downSince < 0) downSince = sim.Time;
                 if (GameInput.Redeploy() || sim.Time - downSince >= 3f)
                 {
                     var me = sim.Units[unitId];
-                    int next = sim.PickBody(0, me.Lane, me.Pos, unitId);
+                    // 분대원이 살아 있으면 그 몸으로 옮겨 타 분대를 그대로 이어서 이끈다
+                    int next = NearestSquadMember(me.Pos);
+                    bool fromSquad = next >= 0;
+                    if (next < 0) next = sim.PickBody(0, me.Lane, me.Pos, unitId);
                     if (next >= 0)
                     {
-                        sim.Release(unitId); unitId = next; sim.Possess(unitId);
+                        sim.Release(unitId); unitId = next; sim.Possess(unitId); sim.FormSquad(unitId);
                         downSince = -1f;
-                        Notice("가까운 아군 병사로 옮겨 탔다");
+                        Notice(fromSquad ? "분대원의 몸으로 옮겨 탔다 — 분대는 그대로다" : "가까운 아군 병사로 옮겨 탔다");
                     }
                 }
             }
@@ -128,8 +153,19 @@ namespace Supplyline.View
 
             Vector2 mv = GameInput.Move();
             Vec2 aim = AimPoint();
-            if (!spectate)
+            if (playing && !spectate)
             {
+                // G: 마우스가 가리키는 자리로 분대를 보낸다 · H: 따라오게 한다
+                if (GameInput.SquadGo() && sim.SquadLeader == unitId)
+                {
+                    sim.OrderSquad(SquadMode.Move, aim);
+                    Notice("분대: 저기로! (" + sim.Squad.Count + "명)");
+                }
+                if (GameInput.SquadFollow() && sim.SquadLeader == unitId)
+                {
+                    sim.OrderSquad(SquadMode.Follow, aim);
+                    Notice("분대: 따라와!");
+                }
                 // E: 상황에 맞는 행동(업기·후송·탈것 넘겨받기·싣기·내리기·복구), 1~4: 거점에서 장비 교체
                 if (GameInput.Use())
                 {
@@ -144,10 +180,10 @@ namespace Supplyline.View
                     Role r = eq == 1 ? Role.Rifle : eq == 2 ? Role.Mg : eq == 3 ? Role.Medic : Role.Engineer;
                     Notice(sim.Equip(unitId, r) ? "장비를 바꿔 들었다" : "장비는 아군 거점 깃발 옆에서만 바꿀 수 있다");
                 }
-                sim.SetInput(unitId, new PlayerInput { Move = new Vec2(mv.x, mv.y), Aim = aim, Fire = GameInput.Fire(), Work = GameInput.Work() });
+                sim.SetInput(unitId, new PlayerInput { Move = new Vec2(mv.x, mv.y), Aim = aim, Fire = GameInput.Fire(), Work = GameInput.Work(), Sprint = GameInput.Sprint() });
             }
 
-            acc += Time.deltaTime * speed;
+            if (playing) acc += Time.deltaTime * speed; else acc = 0;
             float dt = sim.Cfg.Dt;
             int guard = 0;
             while (acc >= dt && guard++ < 40)
@@ -163,7 +199,7 @@ namespace Supplyline.View
             if (acc > dt) acc = 0;
             float alpha = Mathf.Clamp01(acc / dt);
 
-            if (spectate)
+            if (spectate || !playing)
             {
                 float pan = zoom * 1.2f * Time.deltaTime;
                 focus += new Vector3(mv.x, 0, mv.y) * pan;
@@ -215,12 +251,26 @@ namespace Supplyline.View
             fxView.Reticle = new Vector3(aim.X, terrainView.HeightAt(aim), aim.Y);
             fxView.ReticleRadius = sim.Cfg.PlayerAimAssist;
             fxView.ReticleHot = fxView.ShowReticle && sim.AimTarget(meU) >= 0;
+            fxView.SquadMarks.Clear();
+            fxView.ShowOrder = false;
+            if (!spectate && sim.SquadLeader == unitId)
+            {
+                foreach (int id in sim.Squad)
+                    if (sim.Units[id].State == UState.Alive) fxView.SquadMarks.Add(unitView.WorldPos(id, alpha));
+                if (sim.SquadMode == SquadMode.Move)
+                {
+                    fxView.ShowOrder = true;
+                    fxView.OrderPoint = new Vector3(sim.SquadPoint.X, terrainView.HeightAt(sim.SquadPoint), sim.SquadPoint.Y);
+                }
+            }
             fxView.Render(Time.time, cam.transform.right);
             feel.Update(GameInput.Pointer(), meU.State == UState.Alive ? meU.Hp : 0f);
             hud.Season = sim.Season == Season.Dry ? "건기 — 불이 잘 번진다" : sim.Season == Season.Rain ? "우기 — 길이 빨리 진창이 된다" : sim.Season == Season.Frost ? "혹한 — 강이 얼었다. 포격으로 깰 수 있다" : "안개 — 시야와 사거리가 짧다";
             hud.Redeploy = downSince >= 0 ? Mathf.Max(0f, 3f - (sim.Time - downSince)) : -1f;
             hud.Tally = "내 전과  쓰러뜨림 " + myDowns + " · 사살 " + myKills + " · 점령 " + myCaps + " · 후송 " + myEvac;
             hud.FeelOn = feel.On;
+            hud.Stamina = meU.Stamina;
+            hud.Screen = screen;
             hud.Render(sim, unitId, spectate, speed, Time.time < noticeUntil ? notice : null);
         }
 
@@ -269,6 +319,20 @@ namespace Supplyline.View
             sim.Release(unitId);
             unitId = best;
             sim.Possess(unitId);
+            sim.FormSquad(unitId);
+        }
+
+        int NearestSquadMember(Vec2 from)
+        {
+            int best = -1; float bd = float.MaxValue;
+            foreach (int id in sim.Squad)
+            {
+                var u = sim.Units[id];
+                if (u.State != UState.Alive || u.Controlled) continue;
+                float d = Vec2.DistSq(u.Pos, from);
+                if (d < bd) { bd = d; best = id; }
+            }
+            return best;
         }
     }
 }

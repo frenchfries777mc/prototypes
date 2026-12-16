@@ -12,18 +12,19 @@ static class PlayerProbe
         public float FirstSeen = -1, FirstShot = -1, FirstHit = -1, FirstDown = -1;
         public int HurtBlast, HurtShot, Shots, Hits, Downs, Kills, TimesDowned;
         public float SecondsNoEnemy, SecondsDownedOrDead, SecondsWalking;
-        public float Total, Start;
+        public int Winner = -1; public float EndMinutes; public float Total, Start, SquadSum; public int SquadSamples;
     }
 
-    public static Stats Run(uint seed, float minutes, float aimError = 1.5f)
+    public static Stats Run(uint seed, float minutes, float aimError = 1.5f, bool squad = false, bool skirmish = false)
     {
-        var sim = new Simulation(seed);
+        var sim = new Simulation(seed, skirmish ? SimConfig.SquadSkirmish() : null);
         var rnd = new Random((int)seed);
         // 화면과 같은 흐름: 첫 교전까지 미리 돌리고, 가운데 전선에서 적에게 가장 가까운 아군으로 난입한다
         sim.RunUntilContact();
         float start = sim.Time, downSince = -1;
         int me = sim.PickBody(0, 1);
         sim.Possess(me);
+        if (squad) sim.FormSquad(me);
         var st = new Stats();
         const float vision = 90f;
         while (sim.Time - start < minutes * 60 && sim.Winner < 0)
@@ -36,7 +37,12 @@ static class PlayerProbe
                 if (sim.Time - downSince >= 3f)
                 {
                     int next = sim.PickBody(0, u.Lane, u.Pos, me);
-                    if (next >= 0) { sim.Release(me); me = next; sim.Possess(me); u = sim.Units[me]; downSince = -1; }
+                    if (next >= 0)
+                    {
+                        // 분대가 있으면 분대원 가운데 가장 가까운 몸으로 옮겨 탄다
+                        if (squad) { int bm = -1; float bdm = float.MaxValue; foreach (var id in sim.Squad) { float dd = Vec2.DistSq(sim.Units[id].Pos, u.Pos); if (dd < bdm) { bdm = dd; bm = id; } } if (bm >= 0) next = bm; }
+                        sim.Release(me); me = next; sim.Possess(me); if (squad) sim.FormSquad(me); u = sim.Units[me]; downSince = -1;
+                    }
                 }
             }
             else downSince = -1;
@@ -80,6 +86,15 @@ static class PlayerProbe
                 if (st.FirstDown < 0) st.FirstDown = sim.Time - start;
             }
             if (!seeing) st.SecondsNoEnemy += sim.Cfg.Dt;
+            if (squad)
+            {
+                st.SquadSum += sim.Squad.Count; st.SquadSamples++;
+                // 사람이 하듯: 목표 깃발이 아직 남의 것이면 분대를 깃발로 보내고(G), 뺏으면 다시 따라오게 한다(H)
+                int tgt = sim.Teams[0].Target[1];
+                bool ours = sim.Sectors[tgt].Owner == 0;
+                if (!ours && sim.SquadMode == SquadMode.Follow && Vec2.Dist(u.Pos, sim.Point(tgt)) < 260) sim.OrderSquad(SquadMode.Move, sim.Point(tgt));
+                else if (sim.SquadMode == SquadMode.Move && (ours || sim.SquadPoint.X != sim.Point(tgt).X)) sim.OrderSquad(SquadMode.Follow, u.Pos);
+            }
             sim.SetInput(me, input);
             var before = sim.Units[me].State;
             sim.Tick();
@@ -97,7 +112,7 @@ static class PlayerProbe
             if (sim.Events.Any(ev => ev.Kind == EventKind.PlayerDown)) st.Downs++;
             foreach (var ev in sim.Events) if (ev.Kind == EventKind.PlayerHurt) { if (Vec2.DistSq(ev.A, ev.B) < 0.01f) st.HurtBlast++; else st.HurtShot++; }
         }
-        st.Total = sim.Time - start;
+        st.Total = sim.Time - start; st.Winner = sim.Winner; st.EndMinutes = sim.Time / 60f;
         st.Start = start;
         return st;
     }
@@ -113,15 +128,15 @@ static class PlayerProbe
 
     static double Gauss(Random r) { return Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble()); }
 
-    public static void Report(uint first, int count, float minutes)
+    public static void Report(uint first, int count, float minutes, bool squad = false, bool skirmish = false)
     {
-        var all = Enumerable.Range(0, count).AsParallel().Select(i => (seed: first + (uint)i, s: Run(first + (uint)i, minutes))).OrderBy(x => x.seed).ToList();
+        var all = Enumerable.Range(0, count).AsParallel().Select(i => (seed: first + (uint)i, s: Run(first + (uint)i, minutes, 1.5f, squad, skirmish))).OrderBy(x => x.seed).ToList();
         Console.WriteLine($"사람 자리 측정: 청군 소총수 1명, 넘겨받은 뒤 {minutes}분 (난입 전 미리 돌린 시간 중앙값 {all.Select(x => x.s.Start).OrderBy(x => x).ElementAt(all.Count / 2):0}초)");
         Console.WriteLine("seed  첫발견  첫사격  첫명중  쓰러짐  사격  명중  쓰러뜨림  사살  적없음%  걷기%  쓰러짐·전사%");
         foreach (var (seed, s) in all)
             Console.WriteLine($"{seed,4}  {T(s.FirstSeen)}  {T(s.FirstShot)}  {T(s.FirstHit)}  {s.TimesDowned,5}  {s.Shots,4}  {s.Hits,4}  {s.Downs,7}  {s.Kills,4}  {100 * s.SecondsNoEnemy / s.Total,6:0}  {100 * s.SecondsWalking / s.Total,5:0}  {100 * s.SecondsDownedOrDead / s.Total,8:0}   피격 총{s.HurtShot} 폭발·불{s.HurtBlast}");
         double Med(Func<Stats, float> f) { var v = all.Select(x => f(x.s)).OrderBy(x => x).ToList(); return v[v.Count / 2]; }
-        Console.WriteLine($"\n중앙값: 첫 발견 {Med(s => s.FirstSeen < 0 ? 9999 : s.FirstSeen):0}초 · 첫 명중 {Med(s => s.FirstHit < 0 ? 9999 : s.FirstHit):0}초 · 적을 못 본 시간 {Med(s => 100 * s.SecondsNoEnemy / s.Total):0}% · 쓰러지거나 죽어 있던 시간 {Med(s => 100 * s.SecondsDownedOrDead / s.Total):0}% · 명중률 {Med(s => s.Shots == 0 ? 0 : 100f * s.Hits / s.Shots):0}% · 쓰러뜨림+사살 {Med(s => s.Downs + s.Kills):0}");
+        Console.WriteLine($"\n중앙값: 첫 발견 {Med(s => s.FirstSeen < 0 ? 9999 : s.FirstSeen):0}초 · 첫 명중 {Med(s => s.FirstHit < 0 ? 9999 : s.FirstHit):0}초 · 적을 못 본 시간 {Med(s => 100 * s.SecondsNoEnemy / s.Total):0}% · 쓰러지거나 죽어 있던 시간 {Med(s => 100 * s.SecondsDownedOrDead / s.Total):0}% · 명중률 {Med(s => s.Shots == 0 ? 0 : 100f * s.Hits / s.Shots):0}% · 쓰러뜨림+사살 {Med(s => s.Downs + s.Kills):0} · 쓰러진 횟수 {Med(s => s.TimesDowned):0}" + $" · 청군(사람 쪽) 승 {all.Count(x => x.s.Winner == 0)}/{all.Count} · 판 길이 중앙값 {Med(s => s.EndMinutes):0.0}분" + (squad ? $" · 곁에 있던 분대원 평균 {Med(s => s.SquadSamples == 0 ? 0 : s.SquadSum / s.SquadSamples):0.0}명" : ""));
     }
 
     static string T(float t) { return t < 0 ? "   -  " : $"{(int)t / 60,2}:{(int)t % 60:00} "; }

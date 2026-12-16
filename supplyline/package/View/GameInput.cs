@@ -30,6 +30,12 @@ namespace Supplyline.View
         public static bool Work() { return Key(UnityEngine.InputSystem.Key.Q); }
         public static bool Redeploy() { return Down(UnityEngine.InputSystem.Key.Space); }
         public static bool ToggleFeel() { return Down(UnityEngine.InputSystem.Key.F1); }
+        public static bool SquadGo() { return Down(UnityEngine.InputSystem.Key.G); }
+        public static bool SquadFollow() { return Down(UnityEngine.InputSystem.Key.H); }
+        public static bool Pause() { return Down(UnityEngine.InputSystem.Key.Escape) || Down(UnityEngine.InputSystem.Key.P); }
+        public static bool Menu() { return Down(UnityEngine.InputSystem.Key.M); }
+        public static bool Confirm() { return Down(UnityEngine.InputSystem.Key.Enter) || Down(UnityEngine.InputSystem.Key.NumpadEnter); }
+        public static bool Sprint() { return Key(UnityEngine.InputSystem.Key.LeftShift) || Key(UnityEngine.InputSystem.Key.RightShift); }
         public static int Equip()
         {
             if (Down(UnityEngine.InputSystem.Key.Digit1)) return 1;
@@ -57,6 +63,12 @@ namespace Supplyline.View
         public static bool Work() { return Input.GetKey(KeyCode.Q); }
         public static bool Redeploy() { return Input.GetKeyDown(KeyCode.Space); }
         public static bool ToggleFeel() { return Input.GetKeyDown(KeyCode.F1); }
+        public static bool SquadGo() { return Input.GetKeyDown(KeyCode.G); }
+        public static bool SquadFollow() { return Input.GetKeyDown(KeyCode.H); }
+        public static bool Pause() { return Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P); }
+        public static bool Menu() { return Input.GetKeyDown(KeyCode.M); }
+        public static bool Confirm() { return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter); }
+        public static bool Sprint() { return Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift); }
         public static int Equip()
         {
             if (Input.GetKeyDown(KeyCode.Alpha1)) return 1;
