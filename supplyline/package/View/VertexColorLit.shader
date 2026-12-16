@@ -291,6 +291,7 @@ Shader "Supplyline/VertexColorLit"
 
         // 잎 달린 부분인가: 나무 흔들림 표시(-2)이면서 잎 떨림 값이 있는 꼭짓점
         bool SlIsLeaf(float4 uv1) { return uv1.x < -1.5 && uv1.x > -2.5 && uv1.z > 0.001; }
+        bool SlIsBlade(float4 uv1) { return uv1.x < -0.5 && uv1.x > -1.5; }
 
         // 잎 덩어리 가장자리(카메라를 비스듬히 보는 면)를 잎뭉치 모양으로 뜯어내 매끈한 공 윤곽을 없앤다
         void SlLeafClip(float3 ws, float3 n, float4 uv1)
@@ -631,6 +632,14 @@ Shader "Supplyline/VertexColorLit"
                     n = normalize(n + jn * 1.1 + float3(0, 0.25, 0) * lp);
                     ao = lerp(0.70, 1.0, smoothstep(0.15, 0.9, lp));
                 }
+                else if (SlIsBlade(i.layer))
+                {
+                    // 풀잎: 포기 무리마다 누렇거나 푸르게 색이 흔들리고, 뿌리 쪽은 포기 안 그늘로 어둡다
+                    float hv = SlNoise(uv * 0.45), hv2 = SlNoise(uv * 2.7 + 3.1);
+                    albedo = i.color.rgb * lerp(float3(0.92, 1.03, 0.92), float3(1.07, 0.99, 0.84), hv) * (0.90 + 0.18 * hv2);
+                    ao = lerp(0.42, 1.0, smoothstep(0.0, 0.32, i.layer.y));
+                    n = normalize(lerp(n, float3(0, 1, 0), 0.45));
+                }
                 else
                 {
                     albedo = i.color.rgb;
@@ -668,7 +677,7 @@ Shader "Supplyline/VertexColorLit"
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light l = GetMainLight(shadowCoord);
                 half ndl = saturate(dot(n, l.direction));
-                float leafK = SlIsLeaf(i.layer) ? 1.0 : 0.0;
+                float leafK = (SlIsLeaf(i.layer) || SlIsBlade(i.layer)) ? 1.0 : 0.0;   // 풀잎도 잎처럼 빛이 스민다
                 ndl = lerp(ndl, saturate((dot(n, l.direction) + 0.45) / 1.45), leafK);   // 잎은 빛이 스며 부드럽게 감싼다
                 // 물체(병사·차량·건물): 해 반대쪽 면도 형태가 읽히도록 빛을 조금 감싸고, 그늘 쪽엔 하늘에서 오는 보조광을 준다
                 float objK0 = (1.0 - ground) * (1.0 - leafK) * (1.0 - wk);

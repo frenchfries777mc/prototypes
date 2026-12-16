@@ -105,7 +105,7 @@ namespace Supplyline.View
         readonly Layers[] cellL = new Layers[4];
 
         /// <summary>풀을 심을 반지름(m). 많이 물러난 시점에서는 풀잎이 보이지 않으므로 심지 않는다.</summary>
-        public static float GrassRadius(float zoom) { return zoom > 140f ? 0f : Mathf.Clamp(zoom * 1.5f, 50f, 100f); }
+        public static float GrassRadius(float zoom) { return zoom > 140f ? 0f : Mathf.Clamp(zoom * 1.4f, 50f, 90f); }
 
         public void UpdateGrass(Vector3 focus, float zoom, int budget)
         {
@@ -162,7 +162,7 @@ namespace Supplyline.View
             {
                 int gx = x0 + x, gy = y0 + y, i = gy * t.W + gx;
                 Mat m = (Mat)t.Material[i];
-                int n = m == Mat.Grass ? 9 : (m == Mat.Forest ? 4 : (m == Mat.Marsh ? 2 : 0));
+                int n = m == Mat.Grass ? 7 : (m == Mat.Forest ? 3 : (m == Mat.Marsh ? 2 : 0));
                 if (n == 0 || t.Fire[i] > 0 || t.Crater[i] > 0 || t.Trench[i] > 0) continue;
                 // 밭: 갈아엎은 밭과 줄 작물엔 풀이 없고, 밀밭엔 금빛 이삭이 빽빽하고, 묵정밭 풀은 누렇고 짧다
                 int fk = 0; float fScale = 1f; Color fCol = default;
@@ -171,7 +171,7 @@ namespace Supplyline.View
                     fk = FieldAt((gx + 0.5f) * s, (gy + 0.5f) * s, out float fe, out float fsd);
                     if (fe < 2.0f) fk = 0;
                     if (fk == 2 || fk == 4) continue;
-                    if (fk == 1) { n = 12; fScale = 1.45f; fCol = Color.Lerp(new Color(0.80f, 0.64f, 0.30f), new Color(0.74f, 0.66f, 0.36f), Hash(gx, gy)); fCol = Color.Lerp(fCol, new Color(0.62f, 0.64f, 0.30f), Mathf.SmoothStep(0f, 1f, (fsd - 0.55f) / 0.30f)); }
+                    if (fk == 1) { n = 10; fScale = 1.45f; fCol = Color.Lerp(new Color(0.80f, 0.64f, 0.30f), new Color(0.74f, 0.66f, 0.36f), Hash(gx, gy)); fCol = Color.Lerp(fCol, new Color(0.62f, 0.64f, 0.30f), Mathf.SmoothStep(0f, 1f, (fsd - 0.55f) / 0.30f)); }
                     if (fk == 3) fScale = 0.85f;
                 }
                 float h00 = CornerHeight(gx, gy), h10 = CornerHeight(gx + 1, gy), h01 = CornerHeight(gx, gy + 1), h11 = CornerHeight(gx + 1, gy + 1);
@@ -192,39 +192,59 @@ namespace Supplyline.View
 
         static readonly Vector3 ToCam = new Vector3(0f, 0.9f, -0.44f);   // 고정 사선 카메라 쪽
 
-        /// <summary>풀잎 다섯 장 남짓의 다발. 뿌리는 짙고 끝은 밝고 누렇게.</summary>
+        /// <summary>
+        /// 풀 한 포기: 가늘고 휘어진 풀잎 일고여덟 장. 잎은 두 마디(뿌리·허리·끝)로 휘며 끝으로 갈수록 가늘어진다.
+        /// 뿌리는 땅색에 가깝게 짙고(포기 안쪽 그늘), 허리는 풀빛, 끝은 볕을 받아 밝고 조금 누렇다.
+        /// UV1.y 는 잎의 각 점 높이(바람에 휘는 정도와 셰이더의 뿌리 그늘에 쓴다).
+        /// </summary>
         void Tuft(Vector3 root, Color veg, int seed, float scale)
         {
-            int blades = 5 + (int)(Hash(seed, 3) * 4f);
+            int blades = 6 + (int)(Hash(seed, 3) * 4f);
             // 풀밭마다 키가 다르다: 큰 얼룩 단위로 웃자란 곳과 짧게 뜯긴 곳
             float meadow = Mathf.PerlinNoise(root.x * 0.06f + 3.7f, root.z * 0.06f + 1.3f);
             scale *= 0.65f + 0.75f * meadow;
-            // 뿌리는 땅색에 가깝게(땅에서 자라 나온 듯), 끝은 볕을 받아 밝고 누렇다
-            Color baseC = (veg * 0.82f), dry = new Color(0.86f, 0.82f, 0.48f);
+            // 포기마다 색이 조금씩 다르다(누런 포기, 푸른 포기)
+            float tint = Hash(seed, 19);
+            veg = Color.Lerp(veg, new Color(veg.r * 1.12f, veg.g * 1.02f, veg.b * 0.78f), tint * 0.8f);
+            Color baseC = veg * 0.60f, dry = new Color(0.86f, 0.82f, 0.50f);
+            baseC.a = 1f;
+            float spread = 0.16f + 0.10f * Hash(seed, 29);
             for (int b = 0; b < blades; b++)
             {
                 float r1 = Hash(seed * 7 + b, 11), r2 = Hash(seed * 3 + b * 5, 23), r3 = Hash(seed + b * 13, 37), r4 = Hash(seed * 11 + b, b + 41);
                 float yaw = (r1 - 0.5f) * 2.4f;                            // 카메라 쪽(-z)을 중심으로 ±70도
                 var side = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
-                float h = (0.30f + 0.38f * r2) * scale, w = 0.05f + 0.04f * r3;
+                float h = (0.26f + 0.40f * r2) * scale, w = (0.020f + 0.016f * r3) * Mathf.Sqrt(scale);
                 float la = r4 * Mathf.PI * 2f;
-                var off = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la)) * 0.22f * r3;
-                var lean = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la)) * h * (0.15f + 0.35f * r1);
-                Vector3 a = root + off - side * w, c0 = root + off + side * w, tip = root + off + lean + Vector3.up * h;
-                Color tipC = Color.Lerp(veg * (1.20f + 0.28f * r2), dry, r3 * r3 * 0.45f + meadow * 0.15f); tipC.a = 1f;
-                Color bc = baseC; bc.a = 1f;
+                var dirOut = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la));
+                var off = dirOut * spread * Mathf.Sqrt(r3);
+                // 바깥 잎일수록 더 눕는다(포기가 부채처럼 벌어진다)
+                var lean = dirOut * h * (0.18f + 0.45f * r1 * (0.4f + Mathf.Sqrt(r3)));
+                Vector3 bp = root + off;
+                Vector3 a = bp - side * w, c0 = bp + side * w;
+                Vector3 mid = bp + lean * 0.30f + Vector3.up * h * 0.55f;
+                Vector3 m0 = mid - side * w * 0.72f, m1 = mid + side * w * 0.72f;
+                Vector3 tip = bp + lean + Vector3.up * h * (0.92f - 0.25f * r1 * r1);
+                Color tipC = Color.Lerp(veg * (1.18f + 0.30f * r2), dry, r3 * r3 * 0.45f + meadow * 0.15f); tipC.a = 1f;
+                Color midC = Color.Lerp(baseC, tipC, 0.55f) * 1.02f; midC.a = 1f;
                 var geo = Vector3.Cross(c0 - a, tip - a);
-                if (Vector3.Dot(geo, ToCam) < 0) { var tmp = a; a = c0; c0 = tmp; geo = -geo; }
+                if (Vector3.Dot(geo, ToCam) < 0) { var tmp = a; a = c0; c0 = tmp; tmp = m0; m0 = m1; m1 = tmp; geo = -geo; }
                 // 법선은 위로 기울여 땅처럼 해를 받게 한다(얇은 잎이 뒷면에서 시커멓게 보이지 않게)
                 var nrm = (geo.normalized * 0.35f + Vector3.up).normalized;
+                var nTip = (geo.normalized * 0.20f + Vector3.up + lean.normalized * 0.25f).normalized;
                 int vi = gb.Verts.Count;
-                gb.Verts.Add(a); gb.Verts.Add(c0); gb.Verts.Add(tip);
-                gb.Normals.Add(nrm); gb.Normals.Add(nrm); gb.Normals.Add(nrm);
-                gb.Colors.Add(bc.linear); gb.Colors.Add(bc.linear); gb.Colors.Add(tipC.linear);
+                gb.Verts.Add(a); gb.Verts.Add(c0); gb.Verts.Add(m0); gb.Verts.Add(m1); gb.Verts.Add(tip);
+                gb.Normals.Add(nrm); gb.Normals.Add(nrm); gb.Normals.Add(nrm); gb.Normals.Add(nrm); gb.Normals.Add(nTip);
+                gb.Colors.Add(baseC.linear); gb.Colors.Add(baseC.linear); gb.Colors.Add(midC.linear); gb.Colors.Add(midC.linear); gb.Colors.Add(tipC.linear);
                 var rv = new Vector4(root.x, root.y, root.z, 0f);
-                gb.Uv0.Add(rv); gb.Uv0.Add(rv); gb.Uv0.Add(rv);
-                gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, h, 0f, 0f));
-                gb.Tris.Add(vi); gb.Tris.Add(vi + 1); gb.Tris.Add(vi + 2);
+                for (int q = 0; q < 5; q++) gb.Uv0.Add(rv);
+                float hm = mid.y - root.y, ht = tip.y - root.y;
+                gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, 0f, 0f, 0f));
+                gb.Uv1.Add(new Vector4(-1f, hm * 0.6f, 0f, 0f)); gb.Uv1.Add(new Vector4(-1f, hm * 0.6f, 0f, 0f));
+                gb.Uv1.Add(new Vector4(-1f, ht, 0f, 0f));
+                gb.Tris.Add(vi); gb.Tris.Add(vi + 1); gb.Tris.Add(vi + 3);
+                gb.Tris.Add(vi); gb.Tris.Add(vi + 3); gb.Tris.Add(vi + 2);
+                gb.Tris.Add(vi + 2); gb.Tris.Add(vi + 3); gb.Tris.Add(vi + 4);
             }
         }
 
