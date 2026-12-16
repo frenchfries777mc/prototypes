@@ -389,7 +389,7 @@ namespace Supplyline.View
             if (kind != weatherKind)
             {
                 weatherKind = kind; drops.Clear(); splashes.Clear();
-                int count = kind == 1 ? 1100 : kind == 2 ? 1300 : kind == 3 ? 46 : 0;
+                int count = kind == 1 ? 2000 : kind == 2 ? 1300 : kind == 3 ? 46 : 0;
                 for (int i = 0; i < count; i++)
                 {
                     Vector3 p = new Vector3(focus.x + Rnd(-WBox, WBox), 0, focus.z + Rnd(-WBox, WBox));
@@ -450,12 +450,14 @@ namespace Supplyline.View
                 var d = drops[i];
                 if (weatherKind == 1)
                 {
-                    // 빗줄기: 떨어지는 방향으로 길게 늘인 가는 선. 굵기는 화면에서 1~2 화소.
+                    // 빗줄기: 떨어지는 방향으로 늘인 가는 선. 짧고 옅은 줄을 많이 뿌려 굵은 흰 막대 몇 개가 아니라 자욱한 빗발로 보이게 한다.
                     Vector3 v = WeatherVel(1, d, 0f, wind);
-                    Vector3 tail = d.P - v * (0.07f + 0.04f * d.Seed);
+                    Vector3 tail = d.P - v * (0.035f + 0.025f * d.Seed);
                     Vector3 side = Vector3.Cross(v, cf);
-                    side = side.sqrMagnitude < 1e-6f ? cr * 0.022f : side.normalized * 0.03f;
-                    var col = new Color(0.78f, 0.82f, 0.90f, 0.38f + 0.22f * d.Seed);
+                    side = side.sqrMagnitude < 1e-6f ? cr * 0.016f : side.normalized * 0.02f;
+                    // 높이 떠 있는 빗방울(카메라에 가까운 것)은 더 옅게: 화면 가득 큰 줄이 긋지 않게
+                    float hk = Mathf.Clamp01((d.P.y - GroundY(d.P)) / WTop);
+                    var col = new Color(0.74f, 0.78f, 0.86f, (0.20f + 0.16f * d.Seed) * (1f - 0.55f * hk));
                     Emit(tail - side, tail + side, d.P + side, d.P - side, col, 0.15f, d.Seed, new Vector4(0, 0, 0.02f, 0.85f));
                 }
                 else if (weatherKind == 2)
@@ -601,11 +603,17 @@ namespace Supplyline.View
 
         void RenderBirds(float now)
         {
-            Color body = new Color(0.045f, 0.045f, 0.055f, 0.97f);
+            Color body0 = new Color(0.045f, 0.045f, 0.055f, 0.97f);
             for (int i = 0; i < birds.Count; i++)
             {
                 var b = birds[i];
                 if (Flat2(b.P, focus) > 170f * 170f) continue;
+                // 카메라 코앞을 지나는 새는 화면을 가리는 커다란 검은 조각이 되므로 가까울수록 옅게 지운다
+                // (카메라~초점 거리의 40% 안쪽은 지우고 75% 까지 서서히 드러낸다: 확대해도 같은 비율)
+                float camD = (b.P - camPos).magnitude, viewD = Mathf.Max(5f, (focus - camPos).magnitude);
+                float camK = Mathf.Clamp01((camD / viewD - 0.40f) / 0.35f);
+                if (camK <= 0f) continue;
+                Color body = body0; body.a *= camK;
                 Vector3 d = b.V; d.y = 0f;
                 d = d.sqrMagnitude > 0.01f ? d.normalized : Vector3.forward;
                 Vector3 r = new Vector3(d.z, 0f, -d.x);
