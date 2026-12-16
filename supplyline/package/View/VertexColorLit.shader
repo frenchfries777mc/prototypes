@@ -1144,11 +1144,15 @@ Shader "Supplyline/VertexColorLit"
                 float w3 = SlNoiseR(uv * 2.30 + float2(-t * 0.31, t * 0.27));
                 float3 wn = normalize(float3((w1 - 0.5) * 0.22 + (w3 - 0.5) * 0.12, 1.0, (w2 - 0.5) * 0.22 + (w3 - 0.5) * 0.12));
                 float wk = smoothstep(0.55, 0.92, water);
+                // 흙 표시가 달린 물(참호 바닥 웅덩이): 누런 흙탕물. 마른 철엔 물이 얕아 젖은 진흙이 반쯤 비친다
+                float mudW = step(i.layer.x, -7.5) * step(-8.5, i.layer.x);
+                wk *= lerp(1.0, lerp(0.55, 1.0, saturate(_SlRain * 1.5)), mudW);
                 n = normalize(lerp(n, wn, wk));
                 float3 waterCol = lerp(float3(0.110, 0.330, 0.360), float3(0.025, 0.120, 0.210), saturate(i.layer.z * 1.5));
                 float silt = (1.0 - saturate(i.layer.z * 3.0)) * smoothstep(0.35, 0.75, SlNoise(uv * 0.25 + float2(t * 0.02, 0.0)));
                 waterCol = lerp(waterCol, float3(0.30, 0.29, 0.20), silt * 0.40);
                 waterCol *= 0.90 + 0.20 * w1;
+                waterCol = lerp(waterCol, float3(0.19, 0.15, 0.10) * (0.85 + 0.30 * w1) * (1.0 - 0.55 * saturate(_SlRain * 1.5)), mudW);   // 비 오면 젖은 흙처럼 어두워진다
                 // 얕은 물 바닥에 일렁이는 햇빛 무늬
                 float cau = pow(saturate(1.0 - abs(SlNoiseR(uv * 0.9 + float2(t * 0.10, t * 0.06)) - SlNoiseR(uv * 1.3 - float2(t * 0.07, -t * 0.09))) * 4.0), 6.0);
                 waterCol += cau * 0.10 * (1.0 - saturate(i.layer.z * 2.0)) * ground;
@@ -1212,7 +1216,7 @@ Shader "Supplyline/VertexColorLit"
                 c += wet * m * l.color * pow(nh, 24.0) * 0.10 * sh;
                 // 물에 비친 하늘
                 float fres = pow(1.0 - saturate(dot(n, v)), 4.0);
-                c = lerp(c, _SlSky.rgb * 1.5, wk * (0.08 + 0.35 * fres));
+                c = lerp(c, _SlSky.rgb * 1.5, wk * (0.08 + 0.35 * fres) * (1.0 - 0.6 * mudW));   // 흙탕물은 하늘이 덜 비친다
                 // 물웅덩이: 하늘이 비치고 해가 반짝인다
                 c += pk * l.color * pow(nh, 180.0) * 0.9 * sh;
                 // 비: 웅덩이와 물 위로 빗방울 동그라미, 젖은 물체 겉면은 짙어지고 하늘빛을 받아 번들거린다

@@ -1799,6 +1799,8 @@ namespace Supplyline.View
         static readonly Color BoardA = new Color(0.53f, 0.46f, 0.37f), BoardB = new Color(0.41f, 0.35f, 0.28f);
         static readonly Color32 PostC = new Color(0.34f, 0.26f, 0.17f).linear, PostTop = new Color(0.50f, 0.40f, 0.27f).linear;
         static readonly Color32 PuddleC = new Color(0.16f, 0.18f, 0.18f).linear;
+        // 참호 바닥 흙탕물: 알파 0 = 물, 흙 표시(-8)를 달아 셰이더가 누런 흙탕물로 그린다(마른 철엔 질척한 젖은 진흙)
+        static readonly Color32 PuddleMud = new Color(0.20f, 0.16f, 0.11f, 0f).linear;
 
         bool TrenchAt(int x, int y) => x >= 0 && y >= 0 && x < t.W && y < t.H && t.Trench[y * t.W + x] > 0;
 
@@ -1917,8 +1919,12 @@ namespace Supplyline.View
             Vector3 mid = new Vector3((gx + 0.5f) * s, y0, (gy + 0.5f) * s);
             float hp = Hash(gx * 17 + 5, gy * 23 + 9);
             if (hp < 0.45f)
+            {
+                int pv = mb.Verts.Count;
                 mb.BevelBox(mid + new Vector3((hp - 0.22f) * 1.6f, -0.01f, (Hash(gx, gy * 3) - 0.5f) * 1.2f), Vector3.right, Vector3.forward,
-                    0.5f + hp, 0.45f + Hash(gx * 3, gy) * 0.4f, 0.025f, 0.02f, PuddleC, PuddleC);
+                    0.5f + hp, 0.45f + Hash(gx * 3, gy) * 0.4f, 0.025f, 0.02f, PuddleMud, PuddleMud);
+                TagEarth(pv, bottom);
+            }
             for (int axis = 0; axis < 2; axis++)
             {
                 bool on = axis == 0 ? (eW || !eN) : eN;
