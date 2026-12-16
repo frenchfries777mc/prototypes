@@ -20,12 +20,13 @@ namespace Supplyline.View
         readonly Color32[] baseColors = new Color32[W * H];
         readonly Color32[] pixels = new Color32[W * H];
         readonly Text[] labels = new Text[MapData.SectorCount];
+        readonly Image[] backs = new Image[MapData.SectorCount];
         Simulation lastSim;
         float nextDraw;
 
         public Minimap(Transform canvas)
         {
-            tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             var frame = new GameObject("MinimapFrame").AddComponent<Image>();
             frame.transform.SetParent(canvas, false);
             frame.color = new Color(0f, 0f, 0f, 0.6f);
@@ -44,16 +45,26 @@ namespace Supplyline.View
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             for (int s = 0; s < labels.Length; s++)
             {
+                // 작은 창에서도 읽히게: 큰 굵은 글자 밑에 반투명 검은 받침을 깐다(화면이 작으면 UI 가 통째로 줄어든다)
+                var pill = new GameObject("LabelBack").AddComponent<Image>();
+                pill.transform.SetParent(image.transform, false);
+                pill.color = new Color(0f, 0f, 0f, 0.55f);
+                pill.raycastTarget = false;
+                var pr = pill.rectTransform;
+                pr.anchorMin = pr.anchorMax = Vector2.zero; pr.pivot = new Vector2(0.5f, 0.5f);
+                pr.sizeDelta = new Vector2(30, 26);
+                backs[s] = pill;
                 var t = new GameObject("Label").AddComponent<Text>();
-                t.transform.SetParent(image.transform, false);
-                t.font = font; t.fontSize = 16; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
+                t.transform.SetParent(pill.transform, false);
+                t.font = font; t.fontSize = 22; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
                 t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
                 t.raycastTarget = false;
                 var o = t.gameObject.AddComponent<Outline>();
                 o.effectColor = new Color(0, 0, 0, 0.9f);
                 var lr = t.rectTransform;
-                lr.anchorMin = lr.anchorMax = Vector2.zero; lr.pivot = new Vector2(0.5f, 0.5f);
-                lr.sizeDelta = new Vector2(40, 20);
+                lr.anchorMin = lr.anchorMax = lr.pivot = new Vector2(0.5f, 0.5f);
+                lr.sizeDelta = new Vector2(40, 26);
+                lr.anchoredPosition = Vector2.zero;
                 labels[s] = t;
             }
         }
@@ -144,7 +155,7 @@ namespace Supplyline.View
             {
                 bool shown = skirmish ? (System.Array.IndexOf(Simulation.Flags, s) >= 0 || sim.Sectors[s].IsHq) : true;
                 var ss = sim.Sectors[s];
-                labels[s].enabled = shown;
+                labels[s].enabled = shown; backs[s].enabled = shown;
                 if (!shown) continue;
                 Vec2 p = sim.Point(s);
                 int r = ss.IsHq ? 4 : 3;
@@ -153,7 +164,8 @@ namespace Supplyline.View
                 int k = System.Array.IndexOf(Simulation.Flags, s);
                 labels[s].text = ss.IsHq ? "본영" : (skirmish && k >= 0 ? ((char)('A' + k)).ToString() : ((char)('A' + MapData.ColOf(s))).ToString() + (MapData.RowOf(s) + 1));
                 labels[s].color = TeamColor(ss.Owner);
-                labels[s].rectTransform.anchoredPosition = new Vector2(p.X / MetersPerPixel * UiScale, p.Y / MetersPerPixel * UiScale + 14);
+                backs[s].rectTransform.sizeDelta = new Vector2(labels[s].text.Length > 1 ? 46 : 30, 26);
+                backs[s].rectTransform.anchoredPosition = new Vector2(p.X / MetersPerPixel * UiScale, p.Y / MetersPerPixel * UiScale + 18);
             }
 
             int n = sim.Cfg.UnitsPerTeam;

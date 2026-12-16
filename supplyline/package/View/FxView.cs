@@ -818,9 +818,8 @@ namespace Supplyline.View
             if (Feel && ShowReticle)
             {
                 // 조준선: 맞힐 수 있는 적이 원 안에 있으면 붉어진다
-                Color c = ReticleHot ? new Color(1f, 0.25f, 0.2f, 0.95f) : new Color(1f, 1f, 1f, 0.6f);
-                Ring(Reticle + Vector3.up * 0.15f, ReticleRadius, ReticleRadius * 0.08f + 0.06f, c);
-                Ring(Reticle + Vector3.up * 0.15f, 0.25f, 0.12f, c);
+                Color c = ReticleHot ? new Color(1f, 0.28f, 0.22f, 0.95f) : new Color(1f, 1f, 1f, 0.75f);
+                DrawReticle(Reticle, ReticleHot ? ReticleRadius * 0.88f : ReticleRadius, c);
             }
             // 바퀴 자국은 접지 그늘보다 먼저(아래에) 그린다
             for (int i = tracks.Count - 1; i >= 0; i--)
@@ -868,6 +867,43 @@ namespace Supplyline.View
             mb.Apply(mesh);
             mesh.bounds = new Bounds(new Vector3(MapData.SizeX / 2, 0, MapData.SizeY / 2), new Vector3(MapData.SizeX * 2, 400, MapData.SizeY * 2));
         }
+
+        /// <summary>
+        /// 조준선: 땅 높낮이를 따라 휘는 가는 원(네 토막, 사이에 안쪽을 가리키는 눈금)과 가운데 점.
+        /// 어두운 테두리를 아래에 깔아 밝은 땅에서도 읽힌다. 땅에 묻혀 한쪽이 잘리지 않도록 마디마다 땅 높이를 다시 잰다.
+        /// </summary>
+        void DrawReticle(Vector3 c, float r, Color col)
+        {
+            Color dark = new Color(0f, 0f, 0f, col.a * 0.45f);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Color cc = pass == 0 ? dark : col;
+                float w = pass == 0 ? 0.10f : 0.045f, lift = pass == 0 ? 0.20f : 0.24f;
+                const int n = 64;
+                for (int k = 0; k < n; k++)
+                {
+                    float f0 = k / (float)n, f1 = (k + 1) / (float)n;
+                    // 네 방향에 틈을 둔다(각 토막의 끝 6% 씩)
+                    float q0 = f0 * 4f - Mathf.Floor(f0 * 4f), q1 = f1 * 4f - Mathf.Floor(f1 * 4f - 1e-4f);
+                    if (q0 < 0.07f || q1 > 0.93f) continue;
+                    float a0 = f0 * Mathf.PI * 2f + Mathf.PI * 0.25f, a1 = f1 * Mathf.PI * 2f + Mathf.PI * 0.25f;
+                    Vector3 d0 = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1));
+                    Vector3 i0 = OnGround(c + d0 * (r - w), lift), o0 = OnGround(c + d0 * (r + w), lift), i1 = OnGround(c + d1 * (r - w), lift), o1 = OnGround(c + d1 * (r + w), lift);
+                    mb.Quad(i0, o0, o1, i1, Vector3.up, cc);
+                }
+                // 틈마다 안쪽을 가리키는 짧은 눈금
+                for (int k = 0; k < 4; k++)
+                {
+                    float a = k * Mathf.PI * 0.5f + Mathf.PI * 0.25f;
+                    Vector3 d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), sd = new Vector3(-d.z, 0, d.x) * w;
+                    Vector3 p0 = c + d * (r * 0.72f), p1 = c + d * (r * 1.02f);
+                    mb.Quad(OnGround(p0 - sd, lift), OnGround(p1 - sd, lift), OnGround(p1 + sd, lift), OnGround(p0 + sd, lift), Vector3.up, cc);
+                }
+                Disc(OnGround(c, lift + 0.01f), pass == 0 ? 0.16f : 0.10f, cc);
+            }
+        }
+
+        Vector3 OnGround(Vector3 p, float lift) { p.y = GroundY(p) + lift; return p; }
 
         void Ring(Vector3 c, float r, float w, Color col)
         {

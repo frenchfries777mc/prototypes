@@ -39,6 +39,7 @@ namespace Supplyline.View
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = material;
             prev = new Vector2[sim.Units.Length];
+            sep = new Vector2[sim.Units.Length]; sepGoal = new Vector2[sim.Units.Length];
             FlashUntil = new float[sim.Units.Length];
             Snapshot();
         }
@@ -54,9 +55,68 @@ namespace Supplyline.View
             var u = sim.Units[id];
             var now = new Vector2(u.Pos.X, u.Pos.Y);
             var p = (now - prev[id]).sqrMagnitude > 400f ? now : Vector2.Lerp(prev[id], now, alpha);   // 재투입 순간이동은 잇지 않는다
+            p += sep[id];   // 화면에서만 붙은 병사를 살짝 떼어 놓는다(시뮬레이션 위치는 그대로)
             return new Vector3(p.x, terrain.HeightAt(new Vec2(p.x, p.y)), p.y);
         }
 
+        // 큰 전투에서 병사들이 한 점에 겹쳐 한 덩어리로 보이지 않도록, 그리기용 위치만 서로 밀어낸다.
+        readonly Vector2[] sep, sepGoal;
+        readonly Dictionary<long, int> cellHead = new Dictionary<long, int>();
+        int[] cellNext;
+        const float SepR = 0.95f, SepMax = 0.7f;
+
+        static bool Spreads(Unit u)
+        {
+            return u.State == UState.Alive && u.CarriedBy < 0 && (u.Role != Role.Truck && u.Role != Role.Mortar && u.Role != Role.Siege);
+        }
+
+        void Spread(float alpha, float dt)
+        {
+            int n = sim.Units.Length;
+            if (cellNext == null || cellNext.Length != n) cellNext = new int[n];
+            cellHead.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                sepGoal[i] = Vector2.zero;
+                var u = sim.Units[i];
+                if (!Spreads(u)) { cellNext[i] = -1; continue; }
+                long key = ((long)Mathf.FloorToInt(u.Pos.X / SepR) << 32) ^ (uint)Mathf.FloorToInt(u.Pos.Y / SepR);
+                cellNext[i] = cellHead.TryGetValue(key, out int h) ? h : -1;
+                cellHead[key] = i;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var u = sim.Units[i];
+                if (!Spreads(u)) continue;
+                int cx = Mathf.FloorToInt(u.Pos.X / SepR), cy = Mathf.FloorToInt(u.Pos.Y / SepR);
+                for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    long key = ((long)(cx + dx) << 32) ^ (uint)(cy + dy);
+                    if (!cellHead.TryGetValue(key, out int j)) continue;
+                    for (; j >= 0; j = cellNext[j])
+                    {
+                        if (j <= i) continue;
+                        var v = sim.Units[j];
+                        var d = new Vector2(u.Pos.X - v.Pos.X, u.Pos.Y - v.Pos.Y);
+                        float m = d.magnitude;
+                        if (m >= SepR) continue;
+                        // 완전히 겹친 둘은 번호로 정한 방향으로 갈라 놓는다
+                        if (m < 1e-3f) { float a = (i * 2.39996f + j * 0.7f); d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); m = 1e-3f; }
+                        var push = d / m * (SepR - m) * 0.5f;
+                        sepGoal[i] += push; sepGoal[j] -= push;
+                    }
+                }
+            }
+            float k = 1f - Mathf.Exp(-dt * 6f);
+            for (int i = 0; i < n; i++)
+            {
+                var g = Vector2.ClampMagnitude(sepGoal[i], SepMax);
+                sep[i] = Spreads(sim.Units[i]) ? Vector2.Lerp(sep[i], g, k) : Vector2.zero;
+            }
+        }
+
+        float lastSpread;
         public float Zoom = 70f;
         /// <summary>내 병사의 눈. Vision 이 0 이하면 전부 보인다(관전).</summary>
         public Vec2 Eye; public float Vision;
@@ -1415,6 +1475,7 @@ namespace Supplyline.View
             Contacts.Clear();
             Movers.Clear();
             float time = Time.time;
+            Spread(alpha, lastSpread == 0f ? 10f : Mathf.Clamp(time - lastSpread, 0f, 0.1f)); lastSpread = time == 0f ? 1e-4f : time;
             bool far = Zoom > 260f;                 // 멀리서는 기호처럼 단순하게, 대신 크게
             float mark = Mathf.Clamp(Zoom / 110f, 1f, 6f);
             float near = Mathf.Max(60f, Zoom * 3f);   // 이 거리 안의 병사만 관절 있는 몸으로 그린다
