@@ -1119,7 +1119,10 @@ Shader "Supplyline/VertexColorLit"
                 ndl = lerp(ndl, saturate((dot(n, l.direction) + 0.25) / 1.25), objK0 * 0.6);
                 float cloud = 1.0 - 0.45 * SlCloud(uv);
                 half sh = l.shadowAttenuation * cloud;
-                half3 direct = l.color * ndl * sh * lerp(1.0, ao, 0.5);
+                // 잎 덩어리: 굵은 그림자 지도에 수관 속이 통째로 새까맣게 꺼지지 않게, 그늘 속 잎에도 잎 사이로 새는 빛을 조금 남긴다
+                float leafOnly = SlIsLeaf(i.layer) ? 1.0 : 0.0;
+                half shL = lerp(sh, 0.30 + 0.70 * sh, leafOnly);
+                half3 direct = l.color * ndl * shL * lerp(1.0, ao, 0.5);
                 // 숲 지붕 아래: 잎 사이로 새는 햇빛 얼룩만 바닥에 닿고, 하늘빛도 가려진다
                 float fleck = 0.16 + 1.05 * smoothstep(0.52, 0.74, SlNoise(uv * 0.42 + float2(t * 0.012, t * 0.008)) * 0.7 + SlNoise(uv * 1.7 + 4.0) * 0.3);
                 direct *= lerp(1.0, fleck, canopy * 0.85);
@@ -1130,11 +1133,14 @@ Shader "Supplyline/VertexColorLit"
                 float fill = saturate(dot(n, fillDir) * 0.5 + 0.5);
                 ambient *= lerp(1.0, 0.50 + 0.90 * fill * fill, objK0);
                 ambient *= 1.0 - 0.22 * canopy;
+                ambient *= 1.0 + 0.22 * leafOnly;   // 잎은 하늘빛을 겹겹이 받아 그늘에서도 초록이 살아 있다
                 half3 c = albedo * (direct + ambient * ao);
                 c += albedo * SlFlashLight(i.positionWS, n);
                 // 잎 가장자리에 비치는 햇빛(역광 투과)
                 float3 vv = normalize(_WorldSpaceCameraPos - i.positionWS);
                 c += leafK * albedo * l.color * pow(1.0 - saturate(dot(n, vv)), 2.5) * 0.45 * sh * float3(1.05, 1.15, 0.70);
+                // 잎 속으로 스며 퍼진 햇빛: 해 반대쪽·아래쪽 잎도 새까맣지 않고 짙은 초록이 비친다(수관이 검은 구멍이 아니라 잎 덩어리로 읽힌다)
+                c += leafOnly * albedo * l.color * 0.20 * lerp(0.4, 1.0, sh) * float3(0.95, 1.10, 0.75);
 
                 // 물과 젖은 흙의 반짝임
                 float3 v = normalize(_WorldSpaceCameraPos - i.positionWS);

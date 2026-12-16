@@ -1503,10 +1503,11 @@ namespace Supplyline.View
                 // 수관: 굵은 가지 서너 개가 저마다 다른 방향·높이로 뻗고, 가지 끝마다 잎 무리(덩이 몇 개)가 달린다.
                 // 무리 사이로 그늘진 틈과 가지가 보여 둥근 꽃양배추가 아니라 울퉁불퉁 비대칭인 수관이 된다.
                 Color warm = new Color(1.05f, 1.04f, 0.88f);
-                Color lit = Tone(leaf, 1.24f) * warm, dark = Tone(leaf, 0.34f); lit.a = 1f;
+                Color lit = Tone(leaf, 1.24f) * warm, dark = Tone(leaf, 0.52f); lit.a = 1f;   // 그늘 쪽도 너무 새까맣지 않게(빛 계산이 한 번 더 어둡게 한다)
                 var cc0 = top + new Vector3((Hash(seed, 61) - 0.5f) * cr * 0.35f, 0f, (Hash(seed, 62) - 0.5f) * cr * 0.35f);   // 수관이 한쪽으로 조금 쏠린다
+                int cv = mb.Verts.Count;
                 // 속 덩어리(그늘): 무리 사이 틈으로 보이는 짙은 속
-                mb.Blob(cc0 - Vector3.up * cr * 0.08f, new Vector3(cr * 0.62f, cr * 0.52f, cr * 0.62f), 8, 4, Tone(leaf, 0.70f), dark, seed, 0.10f);
+                mb.Blob(cc0 - Vector3.up * cr * 0.08f, new Vector3(cr * 0.62f, cr * 0.52f, cr * 0.62f), 8, 4, Tone(leaf, 0.88f), dark, seed, 0.10f);
                 int limbs = 3 + (int)(r2 * 1.99f + Hash(seed, 63));
                 int blobsLeft = 11 + (int)(r1 * 3f);
                 int leavesLeft = 56 + (int)(r1 * 20f);   // 잎을 작게 많이: 덩이 윤곽이 잘게 부서진다
@@ -1541,6 +1542,8 @@ namespace Supplyline.View
                     leavesLeft -= nl;
                     LeafSpray(tip + Vector3.up * lobeR * 0.25f + new Vector3(dir.x, 0f, dir.z) * lobeR * 0.15f, new Vector3(lobeR * 1.25f, lobeR * 0.95f, lobeR * 1.25f), nl, cr * 0.17f, Tone(leaf, 0.62f), lit, ls + 5);
                 }
+                // 수관 속 그늘: 무리 사이 틈과 수관 속·아래는 깊게 어둡고, 바깥 위 겉잎만 볕을 받아 밝다
+                CanopyShade(cv, cc0 + Vector3.up * cr * 0.05f, new Vector3(cr * 1.30f, cr * 1.00f, cr * 1.30f), 0.62f);
             }
             return pine;
         }
@@ -2147,6 +2150,7 @@ namespace Supplyline.View
             // 덤불: 낮게 퍼진 잎 뭉치 몇 개. 아래는 짙고 위는 볕을 받는다.
             Color c = new Color(0.22f + 0.08f * Hash(gx, gy + 3), 0.36f + 0.08f * Hash(gx + 5, gy), 0.13f + 0.04f * Hash(gx + 2, gy + 9));
             int seed = gx * 53 + gy * 19;
+            int cv = mb.Verts.Count;
             Color lit = Tone(c, 1.12f) * new Color(1.06f, 1.05f, 0.85f); lit.a = 1f;
             mb.Blob(p + Vector3.up * size * 0.30f, new Vector3(size * 0.85f, size * 0.55f, size * 0.85f), 8, 4, Tone(c, 0.95f), Tone(c, 0.45f), seed, 0.14f);
             int n = 4 + (int)(Hash(seed, 1) * 3f);
@@ -2162,6 +2166,33 @@ namespace Supplyline.View
             LeafSpray(p + Vector3.up * size * 0.40f, new Vector3(size * 1.12f, size * 0.72f, size * 1.12f), 22 + (int)(Hash(seed, 8) * 10f), size * 0.34f, c, lit, seed);
             // 작은 잔잎 한 겹 더: 덩어리 겉을 촘촘히 덮어 윤곽이 잎 끝으로 잘게 부서진다
             LeafSpray(p + Vector3.up * size * 0.40f, new Vector3(size * 1.40f, size * 0.95f, size * 1.40f), 44 + (int)(Hash(seed, 12) * 16f), size * 0.26f, c, lit, seed * 7 + 3);
+            CanopyShade(cv, p + Vector3.up * size * 0.30f, new Vector3(size * 1.45f, size * 0.95f, size * 1.45f), 0.48f);
+        }
+
+        /// <summary>
+        /// 잎 덩어리 전체에 속 그늘을 입힌다: 덩어리 중심(c, 반지름 rad) 가까운 꼭짓점·안쪽을 보는 면·아래쪽은 deep 배까지 어둡게,
+        /// 바깥 위를 보는 겉면은 조금 밝고 따뜻하게. 덩이 사이 틈이 깊은 그늘로 읽혀 둥근 혹이 아니라 잎 무리가 겹친 수관이 된다.
+        /// </summary>
+        void CanopyShade(int from, Vector3 c, Vector3 rad, float deep)
+        {
+            for (int i = from; i < mb.Verts.Count; i++)
+            {
+                var d = mb.Verts[i] - c;
+                var q = new Vector3(d.x / rad.x, d.y / rad.y, d.z / rad.z);
+                float r = q.magnitude;
+                var qn = r > 1e-4f ? q / r : Vector3.up;
+                float outer = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.95f, r));
+                float face = Mathf.Clamp01(Vector3.Dot(mb.Normals[i], qn) * 0.5f + 0.5f);
+                float low = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.85f, 0.35f, q.y));
+                float k = Mathf.Lerp(deep, 1f, Mathf.Clamp01(outer * 0.50f + face * 0.25f + low * 0.25f));
+                float rim = outer * face * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.85f, qn.y)) * 0.16f;
+                Color32 col = mb.Colors[i];
+                float m = k * (1f + rim);
+                col.r = (byte)Mathf.Min(255f, col.r * m * (1f + rim * 0.15f));
+                col.g = (byte)Mathf.Min(255f, col.g * m);
+                col.b = (byte)Mathf.Min(255f, col.b * m * (1f - rim * 0.25f));
+                mb.Colors[i] = col;
+            }
         }
 
         /// <summary>둥근 잎 덩어리 겉면에 바깥으로 살짝 들린 작은 잎(마름모 두 삼각형)을 흩뿌린다. 위쪽 잎은 밝고 아래·안쪽은 짙다.</summary>
