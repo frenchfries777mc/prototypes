@@ -500,8 +500,9 @@ Shader "Supplyline/VertexColorLit"
             float windB = SlNoise(float2(dot(uv, float2(0.8, 0.6)) * 0.10 - _Time.y * 0.12, dot(uv, float2(-0.6, 0.8)) * 0.04 + 2.0));
             grass *= 1.0 + 0.10 * smoothstep(0.55, 0.85, windB);
             // 들꽃: 드문드문 노랑·흰 점
-            float fl = SlPebbles(uv * 1.6 + 31.0) * step(0.80, SlNoiseR(uv * 0.12 + 9.0));
-            grass = lerp(grass, lerp(float3(0.95, 0.80, 0.20), float3(0.92, 0.92, 0.88), step(0.5, SlHash(floor(uv * 1.6 + 31.0)))), fl * 0.8);
+            // 꽃송이는 작게(지름 10~15cm): 멀리서는 점이 뭉개지기 전에 옅어진다
+            float fl = SlPebbles(uv * 4.5 + 31.0) * step(0.80, SlNoiseR(uv * 0.12 + 9.0)) * (1.0 - smoothstep(0.3, 0.8, fwidth(uv.x) * 4.5));
+            grass = lerp(grass, lerp(float3(0.95, 0.80, 0.20), float3(0.92, 0.92, 0.88), step(0.5, SlNoise(uv * 0.9 + 31.0))), fl * 0.8);
             grass = SlField(uv, grass, veg, bare, wet, fw, n);
 
             float s1 = SlNoiseR(uv * 0.3), s2 = SlNoise(uv * 2.2), s3 = SlNoise(uv * 7.5);
@@ -745,6 +746,9 @@ Shader "Supplyline/VertexColorLit"
                     }
                     // 비에 젖은 땅: 흙은 짙게, 풀은 조금 짙고 촉촉하게
                     albedo *= 1.0 - _SlRain * lerp(0.10, 0.30, m);
+                    // 비 오는 날 풀: 흐린 하늘 아래 빛을 잃어 짙고 칙칙한 초록(형광 초록이 되지 않게)
+                    albedo = lerp(albedo, dot(albedo, float3(0.30, 0.55, 0.15)) * float3(0.92, 1.0, 0.86), _SlRain * 0.35 * (1.0 - m));
+                    albedo *= 1.0 - _SlRain * 0.12 * (1.0 - m);
                     albedo *= lerp(float3(1, 1, 1), float3(0.86, 0.74, 0.58), _SlRain * m);   // 젖은 흙은 잿빛이 아니라 짙고 진한 밤빛
                     // 질척한 진흙 얼룩: 물을 머금어 더 검고 번들거린다
                     float slick = smoothstep(0.52, 0.72, SlNoise(uv * 0.45 + 13.0) * 0.7 + SlNoise(uv * 1.9 + 4.0) * 0.3) * m * saturate(_SlRain * 1.5) * (1.0 - water);
@@ -852,7 +856,7 @@ Shader "Supplyline/VertexColorLit"
                     albedo = i.color.rgb * (0.76 + 0.30 * e1 + 0.10 * e3) * lumpy;
                     // 볕에 마른 덩이 윗면은 희뿌옇다
                     albedo = lerp(albedo, albedo * 1.18 + 0.010, smoothstep(0.3, 0.8, n.y) * bump * bump * 0.45 * (1.0 - wetE) * clodAA);
-                    albedo = lerp(albedo, albedo * float3(0.72, 0.60, 0.48), wetE);
+                    albedo = lerp(albedo, albedo * float3(0.84, 0.72, 0.60), wetE);
                     n = normalize(n + (float3(ct.z - 0.5, 0.0, ct.w - 0.5) * 0.40 * clodAA + float3(e3 - 0.5, 0.0, e1 - 0.5) * 0.30) * (1.0 - 0.7 * wetE));   // 젖으면 매끈해져 반짝이 점이 생기지 않게
                     ao = lerp(0.62, 1.0, smoothstep(-0.05, 0.30, hg));
                     mudK = saturate(_SlRain * 1.5) * 0.25;
