@@ -701,7 +701,10 @@ Shader "Supplyline/VertexColorLit"
                         float sn = SlNoise(uv * 0.21) * 0.55 + SlNoise(uv * 1.1) * 0.30 + SlNoise(uv * 3.7) * 0.15;
                         float worn = saturate(i.road.y) * 0.9 + i.bare.w * 0.22;   // 길은 녹은 눈, 맨흙은 군데군데 드러난다
                         float cover = smoothstep(0.62, 0.88, n.y) * smoothstep(0.15, 0.35, sn + 0.55 - worn) * (1.0 - water) * (i.layer.z < -0.5 ? 0.6 : 1.0);
-                        float slush = saturate(i.road.y * 2.5) * smoothstep(0.62, 0.88, n.y);
+                        // 참호 바닥(옴폭해 AO 가 0.5 안팎): 병사들이 밟고 다녀 눈이 흙과 섞인 진창이 된다
+                        float inTr = 1.0 - smoothstep(0.52, 0.66, i.layer.y);
+                        cover *= 1.0 - inTr * 0.65;
+                        float slush = max(saturate(i.road.y * 2.5), inTr * 0.85) * smoothstep(0.62, 0.88, n.y);
                         // 길: 다져진 잿빛 눈과 녹은 바퀴 자국. 원래 길 무늬의 밝고 어두움은 남긴다
                         float rel = saturate(dot(albedo, float3(0.333, 0.333, 0.333)) / 0.30);
                         float3 packed = SlSnowCol(uv) * float3(0.66, 0.64, 0.62) * (0.55 + 0.45 * rel);
@@ -1049,7 +1052,15 @@ Shader "Supplyline/VertexColorLit"
                     if (SlIsLeaf(i.layer) && i.layer.w > 0.5) { top *= smoothstep(0.42, 0.62, SlNoise(sw.xz * 2.6 + sw.y * 1.4)); snowK = 0.92; }
                     // 흙 둔덕: 바람에 쓸린 데와 흙덩이 마루는 맨흙이 드러나고, 밑동은 녹아 질척하다
                     if (earthS) top *= smoothstep(0.22, 0.48, SlNoise(sw.xz * 3.1 + 4.0) * 0.6 + SlNoise(sw.xz * 9.0) * 0.4 + 0.10) * smoothstep(0.0, 0.12, sw.y - i.layer.y);
-                    albedo = lerp(albedo, SlSnowCol(uv) * 0.97, top * _SlSnow * snowK);
+                    // 참호 바닥 깔판: 오가는 발에 밟혀 눈이 흙탕과 섞인 잿빛 진창이 되고, 널판 결과 틈은 그대로 비친다
+                    float3 snowC = SlSnowCol(uv) * 0.97;
+                    if (i.layer.x < -5.5 && i.layer.x > -6.5 && sw.y - i.layer.y < 0.20)
+                    {
+                        float trod = smoothstep(0.35, 0.65, SlNoise(sw.xz * 2.2 + 3.0));
+                        snowC = lerp(snowC * float3(0.80, 0.78, 0.74), albedo * 1.6 + float3(0.06, 0.06, 0.06), 0.45 + 0.25 * trod);
+                        snowK = 0.40 + 0.25 * (1.0 - trod);
+                    }
+                    albedo = lerp(albedo, snowC, top * _SlSnow * snowK);
                     // 쌓인 눈은 덩이 사이 골을 메워 매끈하다: 각진 면이 드러나지 않게 법선을 위로 끈다
                     if (earthS || clothS) n = normalize(lerp(n, float3(0, 1, 0), top * _SlSnow * 0.45));
                 }

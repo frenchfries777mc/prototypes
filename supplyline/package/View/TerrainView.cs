@@ -941,6 +941,13 @@ namespace Supplyline.View
         {
             float cav = (hl + hr + hd + hu) * 0.25f - h;
             float ao = 1f - Mathf.Clamp(cav * 0.45f, 0f, 0.5f);
+            // 참호 바닥: 좁고 깊어 하늘이 적게 보인다. 셰이더는 이 값(0.5 안팎)으로 바닥을 알아보고 겨울엔 밟힌 진창을 그린다.
+            for (int dy = -1; dy <= 0; dy++)
+            for (int dx = -1; dx <= 0; dx++)
+            {
+                int x = vx + dx, y = vy + dy;
+                if (x >= 0 && y >= 0 && x < t.W && y < t.H && t.Trench[y * t.W + x] > 0) ao = Mathf.Min(ao, 0.56f);
+            }
             int forest = 0, bld = 0;
             for (int dy = -2; dy <= 1; dy++)
             for (int dx = -2; dx <= 1; dx++)
