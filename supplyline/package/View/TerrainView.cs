@@ -2194,6 +2194,11 @@ namespace Supplyline.View
                 col.g = (byte)Mathf.Min(255f, col.g * m);
                 col.b = (byte)Mathf.Min(255f, col.b * m * (1f - rim * 0.25f));
                 mb.Colors[i] = col;
+                // 잎 법선을 덩어리 바깥 방향 쪽으로 반쯤 돌린다: 잎 한 장 한 장이 따로 번쩍이는 각진 플라스틱 대신
+                // 덩어리 전체가 둥글게 볕을 받고, 잎 낱장의 결은 조금만 남는다(큰 게임들의 나무 법선 처리)
+                var sn = new Vector3(q.x / rad.x, q.y / rad.y, q.z / rad.z);
+                if (sn.sqrMagnitude > 1e-8f)
+                    mb.Normals[i] = Vector3.Lerp(mb.Normals[i], sn.normalized, 0.60f).normalized;
             }
         }
 
