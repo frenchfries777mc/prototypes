@@ -80,6 +80,20 @@ Shader "Supplyline/VertexColorLit"
         float4 _SlGrass;
         float3 SlGrassVert(float3 ws, float4 uv0, float4 uv1)
         {
+            if (uv1.x < -1.5)
+            {
+                // 나무·덤불: UV1.y = 이 높이에서 휘는 폭(m), UV1.z = 잎 떨림. 뿌리는 그대로 두고 위쪽만 바람에 휜다.
+                float3 tr = uv0.xyz;
+                float tt = _Time.y;
+                float tg = SlNoise(tr.xz * 0.03 + float2(tt * 0.35, tt * 0.12));
+                float tsw = sin(tt * 1.25 + tr.x * 0.11 + tr.z * 0.07) * 0.6 + sin(tt * 2.3 + tr.x * 0.31 - tr.z * 0.17) * 0.25;
+                float3 tw = ws;
+                tw.xz += float2(0.94, 0.34) * (tsw * 0.45 + tg * 1.0) * uv1.y;
+                tw.y -= tg * 0.25 * uv1.y;
+                float fl = sin(tt * 7.3 + ws.x * 2.1 + ws.z * 1.7) * 0.6 + sin(tt * 11.1 - ws.x * 1.3 + ws.y * 2.9) * 0.4;
+                tw += float3(0.7, 0.4, 0.6) * fl * uv1.z * (0.5 + tg);
+                return tw;
+            }
             if (uv1.x > -0.5) return ws;
             float3 root = uv0.xyz;
             float d = distance(root.xz, _SlGrass.xz);

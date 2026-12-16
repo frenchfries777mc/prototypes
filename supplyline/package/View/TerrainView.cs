@@ -226,6 +226,7 @@ namespace Supplyline.View
             if (m == Mat.Bridge) return 3.2f;
             float h = t.Height[i];
             if (t.Trench[i] > 0) h -= 1.2f;
+            else if (t.Crater[i] > 0) h -= Mathf.Min(t.Crater[i], 14) * 0.07f;   // 포탄 구덩이는 실제로 파인다
             return h;
         }
 
@@ -262,6 +263,7 @@ namespace Supplyline.View
         static readonly Color SandBed = new Color(0.66f, 0.58f, 0.40f);
         static readonly Color CraterSoil = new Color(0.34f, 0.25f, 0.15f);
         static readonly Color TrenchSoil = new Color(0.40f, 0.28f, 0.16f);
+        static readonly Color CraterSoot = new Color(0.16f, 0.13f, 0.11f);
         static readonly Color SnowCol = new Color(0.86f, 0.88f, 0.90f);
         static readonly Color FireCol = new Color(0.80f, 0.26f, 0.05f);
 
@@ -293,7 +295,14 @@ namespace Supplyline.View
                 // 차가 자주 지나간 풀밭은 바퀴 자국이 드러난다
                 if (isVeg && t.Wear[i] > 0) bw = Mathf.Max(bw, Mathf.Min(0.85f, t.Wear[i] / 90f));
                 Color bc = isVeg ? MatColor[(int)Mat.Dirt] : c;
-                if (t.Crater[i] > 0) { float k = Mathf.Min(1f, t.Crater[i] / 8f); bw = Mathf.Max(bw, 0.55f + 0.45f * k); bc = Color.Lerp(bc, CraterSoil, 0.5f + 0.5f * k); }
+                if (t.Crater[i] > 0)
+                {
+                    // 갓 파인 구덩이: 뒤집힌 흙, 깊을수록 그을음이 짙고 바닥에 물이 고인다
+                    float k = Mathf.Min(1f, t.Crater[i] / 8f);
+                    bw = Mathf.Max(bw, 0.55f + 0.45f * k);
+                    bc = Color.Lerp(Color.Lerp(bc, CraterSoil, 0.5f + 0.5f * k), CraterSoot, 0.40f * k * k);
+                    if (t.Crater[i] >= 10) wet += 0.8f;
+                }
                 if (t.Trench[i] > 0) { bw = 1f; bc = TrenchSoil; }
                 if (Snow)
                 {
@@ -415,7 +424,32 @@ namespace Supplyline.View
         static Color Tone(Color c, float v) { return new Color(c.r * v, c.g * v, c.b * v, 1f); }
 
         // 활엽수: 줄기 + 잎 뭉치 3~5개. 아래는 짙고 위는 밝아 둥글게 보인다.
+        /// <summary>
+        /// 방금 쌓은 꼭짓점(v0 부터)에 바람 흔들림 표시를 단다: UV1.x = -2, UV0.xyz = 뿌리,
+        /// UV1.y = 그 높이에서 흔들리는 폭(m), UV1.z = 잎 떨림. 뿌리는 그대로, 꼭대기로 갈수록 크게 휜다.
+        /// </summary>
+        void MarkSway(int v0, Vector3 root, float height, float amp, float leafFrom, float flutter)
+        {
+            while (mb.Uv0.Count < v0) mb.Uv0.Add(Vector4.zero);
+            while (mb.Uv1.Count < v0) mb.Uv1.Add(Vector4.zero);
+            var r = new Vector4(root.x, root.y, root.z, 0f);
+            for (int v = v0; v < mb.Verts.Count; v++)
+            {
+                float h = Mathf.Max(0f, mb.Verts[v].y - root.y);
+                float k = Mathf.Clamp01(h / Mathf.Max(height, 0.1f));
+                mb.Uv0.Add(r);
+                mb.Uv1.Add(new Vector4(-2f, Mathf.Pow(k, 1.6f) * amp, h > leafFrom ? flutter : 0f, 0f));
+            }
+        }
+
         void Tree(Vector3 p, float r1, float r2, float r3, int gx, int gy)
+        {
+            int v0 = mb.Verts.Count;
+            TreeMesh(p, r1, r2, r3, gx, gy, out float th, out float leafFrom);
+            MarkSway(v0, p, th, 0.045f * th, leafFrom, 0.05f);
+        }
+
+        void TreeMesh(Vector3 p, float r1, float r2, float r3, int gx, int gy, out float totalH, out float leafFrom)
         {
             bool pine = Hash(gx / 14 + 3, gy / 14 + 9) > 0.62f ? r3 > 0.2f : r3 > 0.85f;
             float size = 0.80f + 0.45f * r1;
@@ -423,6 +457,7 @@ namespace Supplyline.View
             {
                 // 바늘잎나무: 원뿔 네 층, 짙은 청록
                 float h = (7.5f + 3f * r2) * size;
+                totalH = h * 0.84f + 2.6f * size; leafFrom = h * 0.2f;
                 Color baseG = new Color(0.16f + 0.05f * r2, 0.36f + 0.08f * r1, 0.20f + 0.04f * r3);
                 mb.Cylinder(p, 0.22f * size, 0.12f * size, h * 0.35f, 6, new Color(0.36f, 0.24f, 0.14f).linear, new Color(0.42f, 0.29f, 0.17f).linear);
                 for (int k = 0; k < 4; k++)
@@ -444,6 +479,7 @@ namespace Supplyline.View
                 mb.Cylinder(p, 0.30f * size, 0.18f * size, trunkH + 1.2f * size, 6, new Color(0.34f, 0.23f, 0.13f).linear, new Color(0.40f, 0.28f, 0.16f).linear);
                 float cr = (2.4f + 0.8f * r2) * size;
                 var top = p + Vector3.up * (trunkH + cr * 0.75f);
+                totalH = trunkH + cr * 1.6f; leafFrom = trunkH;
                 int seed = gx * 97 + gy * 31;
                 Color lit = Tone(leaf, 1.22f), dark = Tone(leaf, 0.50f);
                 mb.Blob(top, new Vector3(cr, cr * 0.82f, cr), 9, 5, lit, dark, seed, 0.12f);
@@ -455,6 +491,54 @@ namespace Supplyline.View
                     var o = new Vector3(Mathf.Cos(a) * cr * 0.65f, (Hash(seed, k) - 0.35f) * cr * 0.7f, Mathf.Sin(a) * cr * 0.65f);
                     mb.Blob(top + o, new Vector3(rr, rr * 0.85f, rr), 7, 4, Tone(leaf, 1.15f + 0.08f * k), dark, seed + k * 13, 0.15f);
                 }
+            }
+        }
+
+        static readonly Color BagTop = new Color(0.70f, 0.63f, 0.46f), BagLow = new Color(0.44f, 0.38f, 0.27f);
+        static readonly Color32 Plank = new Color(0.62f, 0.48f, 0.31f).linear, PlankDark = new Color(0.50f, 0.38f, 0.24f).linear;
+
+        /// <summary>
+        /// 참호 칸의 가장자리(옆 칸이 참호가 아닌 쪽)에 모래주머니 흉벽을 쌓고, 안쪽 벽은 널판으로 막는다.
+        /// </summary>
+        void TrenchEdges(int gx, int gy, int i)
+        {
+            float s = SimTerrain.Cell;
+            float bottom = CellHeight(i);
+            for (int side = 0; side < 4; side++)
+            {
+                int nx = gx + (side == 0 ? -1 : side == 1 ? 1 : 0), ny = gy + (side == 2 ? -1 : side == 3 ? 1 : 0);
+                if (nx < 0 || ny < 0 || nx >= t.W || ny >= t.H) continue;
+                int j = ny * t.W + nx;
+                if (t.Trench[j] > 0) continue;
+                Mat nm = (Mat)t.Material[j];
+                if (nm == Mat.Deep || nm == Mat.Shallow || nm == Mat.Building) continue;
+                bool alongX = side >= 2;
+                float edge = side == 0 ? gx * s : side == 1 ? (gx + 1) * s : side == 2 ? gy * s : (gy + 1) * s;
+                Vector3 outward = side == 0 ? Vector3.left : side == 1 ? Vector3.right : side == 2 ? Vector3.back : Vector3.forward;
+                float top = t.Height[j];
+                // 널판 벽: 참호 바닥에서 땅 높이까지
+                float wallH = Mathf.Max(0.3f, top - bottom);
+                for (int k = 0; k < 2; k++)
+                {
+                    float u = (k + 0.5f) * s * 0.5f;
+                    Vector3 c = alongX ? new Vector3(gx * s + u, bottom, edge) : new Vector3(edge, bottom, gy * s + u);
+                    c -= outward * 0.06f;
+                    var right = alongX ? Vector3.right : Vector3.forward;
+                    mb.Box(c, right, outward, 0.48f, 0.04f, wallH, ((gx + gy + k) & 1) == 0 ? Plank : PlankDark);
+                }
+                // 모래주머니 두 단: 칸마다 두 개씩, 위 단은 반 칸 어긋나게
+                for (int layer = 0; layer < 2; layer++)
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float u = (k + 0.5f + layer * 0.5f) * s * 0.5f;
+                        if (u > s) continue;
+                        float y = top + 0.16f + layer * 0.30f;
+                        Vector3 c = alongX ? new Vector3(gx * s + u, y, edge) : new Vector3(edge, y, gy * s + u);
+                        c += outward * 0.42f;
+                        var rad = alongX ? new Vector3(0.54f, 0.18f, 0.36f) : new Vector3(0.36f, 0.18f, 0.54f);
+                        float tone = 0.9f + 0.2f * Hash(gx * 7 + k + layer * 3, gy * 5 + side);
+                        mb.Blob(c, rad, 6, 3, BagTop * tone, BagLow * tone, gx * 31 + gy * 17 + side * 7 + k + layer * 13, 0.05f);
+                    }
             }
         }
 
@@ -473,6 +557,13 @@ namespace Supplyline.View
         }
 
         void Bush(Vector3 p, float size, int gx, int gy)
+        {
+            int v0 = mb.Verts.Count;
+            BushMesh(p, size, gx, gy);
+            MarkSway(v0, p, size * 1.2f, 0.10f * size, 0.1f, 0.03f);
+        }
+
+        void BushMesh(Vector3 p, float size, int gx, int gy)
         {
             Color c = new Color(0.26f + 0.10f * Hash(gx, gy + 3), 0.46f + 0.10f * Hash(gx + 5, gy), 0.16f);
             int seed = gx * 53 + gy * 19;
@@ -721,6 +812,7 @@ namespace Supplyline.View
                 Mat m = (Mat)t.Material[i];
                 float r1 = Hash(gx * 7 + 3, gy * 5 + 1), r2 = Hash(gx * 3 + 11, gy * 13 + 7), r3 = Hash(gx + 101, gy + 57);
                 float bx = gx * s, bz = gy * s, g = t.Height[i];
+                if (t.Trench[i] > 0) TrenchEdges(gx, gy, i);
                 switch (m)
                 {
                     case Mat.Building:

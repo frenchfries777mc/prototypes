@@ -69,7 +69,6 @@ namespace Supplyline.View
         static readonly Color32 UniformA = Lin(0.18f, 0.49f, 0.91f), UniformB = Lin(1.00f, 0.48f, 0.12f);
         static readonly Color32 ShoulderA = Lin(0.62f, 0.82f, 1.00f), ShoulderB = Lin(1.00f, 0.82f, 0.62f), Helmet = Lin(0.30f, 0.35f, 0.16f);
         static readonly Color32 Skin = Lin(0.82f, 0.64f, 0.50f), Boots = Lin(0.12f, 0.10f, 0.09f), Canvas = Lin(0.40f, 0.42f, 0.30f);
-        static readonly Color32 FlameA = Lin(1f, 0.45f, 0.05f), FlameB = Lin(1f, 0.85f, 0.25f), Smoke = Lin(0.16f, 0.15f, 0.15f);
         static readonly Color32 Tyre = Lin(0.07f, 0.07f, 0.07f), Sandbag = Lin(0.60f, 0.54f, 0.40f), Crate = Lin(0.50f, 0.38f, 0.22f);
 
         /// <summary>손맛 연출: 맞은 병사가 잠깐 하얗게 번쩍이는 시각(Time.time). 0 이면 없음.</summary>
@@ -476,6 +475,70 @@ namespace Supplyline.View
                 }
         }
 
+        static readonly Color EarthTop = new Color(0.50f, 0.54f, 0.27f), EarthLow = new Color(0.52f, 0.41f, 0.26f);
+        static readonly Color32 Log = Lin(0.46f, 0.34f, 0.21f), LogEnd = Lin(0.58f, 0.45f, 0.30f), Hole = Lin(0.03f, 0.03f, 0.03f);
+
+        /// <summary>
+        /// 본부 벙커: 모래주머니를 세 단 쌓은 벽, 통나무를 나란히 얹은 지붕, 그 위를 덮은 흙과 풀,
+        /// 위장망, 남쪽 입구, 연통과 무전 안테나.
+        /// </summary>
+        void HqBunker(Vector3 c, int seed)
+        {
+            const float hx = 5.6f, hz = 3.4f;
+            float g = c.y;
+            // 벽: 둘레를 따라 엇갈려 쌓는다. 남쪽 가운데 2m 는 입구로 비운다.
+            for (int layer = 0; layer < 3; layer++)
+            {
+                float y = g + 0.22f + layer * 0.40f;
+                float off = layer * 0.6f;
+                for (int side = 0; side < 4; side++)
+                {
+                    bool alongX = side < 2;
+                    float len = alongX ? hx : hz;
+                    float fixedC = side == 0 ? -hz : side == 1 ? hz : side == 2 ? -hx : hx;
+                    for (float u = -len + 0.6f + off % 1.2f; u <= len - 0.4f; u += 1.2f)
+                    {
+                        if (side == 0 && Mathf.Abs(u) < 1.1f) continue;
+                        var q = alongX ? new Vector3(c.x + u, y, c.z + fixedC) : new Vector3(c.x + fixedC, y, c.z + u);
+                        var rad = alongX ? new Vector3(0.66f, 0.22f, 0.42f) : new Vector3(0.42f, 0.22f, 0.66f);
+                        int k = seed + layer * 97 + side * 31 + (int)(u * 5f);
+                        float tone = 0.90f + 0.16f * Mathf.Repeat(k * 0.618f, 1f);
+                        mb.Blob(q, rad, 7, 3, SandbagG * tone, SandbagG * (0.62f * tone), k, 0.05f);
+                    }
+                }
+            }
+            // 지붕: 통나무를 동서로 나란히
+            float roofY = g + 1.30f;
+            for (float z = -hz - 0.1f; z <= hz + 0.1f; z += 0.42f)
+            {
+                float jit = Mathf.Repeat(z * 7.13f + seed, 1f) * 0.4f;
+                mb.Tube(new Vector3(c.x - hx - 0.25f - jit, roofY, c.z + z), new Vector3(c.x + hx + 0.15f + jit, roofY + 0.04f, c.z + z), 0.21f, 0.19f, 6, Log, Log, true);
+            }
+            // 흙 덮개(가운데가 볼록) + 풀이 자란 윗면
+            mb.Blob(new Vector3(c.x, roofY + 0.05f, c.z), new Vector3(hx * 1.02f, 1.15f, hz * 1.05f), 14, 6, EarthTop, EarthLow, seed + 3, 0.08f);
+            mb.Blob(new Vector3(c.x + 1.2f, roofY + 0.55f, c.z - 0.6f), new Vector3(hx * 0.55f, 0.85f, hz * 0.6f), 10, 4, EarthTop, EarthLow, seed + 9, 0.10f);
+            // 위장망: 군데군데 늘어진 천 덩이
+            for (int k = 0; k < 5; k++)
+            {
+                float a = Mathf.Repeat(k * 0.37f + seed * 0.11f, 1f);
+                var q = new Vector3(c.x + (a - 0.5f) * hx * 1.6f, roofY + 0.95f, c.z + ((k & 1) == 0 ? -1f : 1f) * hz * 0.45f);
+                mb.Blob(q, new Vector3(1.8f, 0.28f, 1.3f), 8, 3, new Color(0.42f, 0.45f, 0.24f), new Color(0.24f, 0.26f, 0.14f), seed + k * 5, 0.30f);
+            }
+            // 입구: 어두운 문간과 양옆 기둥, 문 위 가로보
+            var door = new Vector3(c.x, g, c.z - hz - 0.05f);
+            mb.Box(door, Vector3.right, Vector3.forward, 0.95f, 0.12f, 1.35f, Hole);
+            mb.Tube(door + new Vector3(-1.05f, 0, -0.1f), door + new Vector3(-1.05f, 1.5f, -0.1f), 0.13f, 0.12f, 5, Log, LogEnd, true);
+            mb.Tube(door + new Vector3(1.05f, 0, -0.1f), door + new Vector3(1.05f, 1.5f, -0.1f), 0.13f, 0.12f, 5, Log, LogEnd, true);
+            mb.Tube(door + new Vector3(-1.3f, 1.5f, -0.12f), door + new Vector3(1.3f, 1.5f, -0.12f), 0.15f, 0.15f, 6, Log, Log, true);
+            // 연통과 무전 안테나
+            var pipe = new Vector3(c.x + hx * 0.55f, roofY + 0.6f, c.z + hz * 0.3f);
+            mb.Tube(pipe, pipe + Vector3.up * 1.1f, 0.12f, 0.12f, 6, Steel, Steel, true);
+            var ant = new Vector3(c.x - hx * 0.6f, roofY + 0.6f, c.z + hz * 0.4f);
+            mb.Tube(ant, ant + Vector3.up * 6.5f, 0.04f, 0.015f, 4, Metal, Metal, false);
+            mb.Tube(ant + new Vector3(0, 5.6f, 0), ant + new Vector3(0.9f, 5.0f, 0), 0.012f, 0.012f, 3, Metal, Metal, false);
+            mb.Tube(ant + new Vector3(0, 5.6f, 0), ant + new Vector3(-0.9f, 5.0f, 0), 0.012f, 0.012f, 3, Metal, Metal, false);
+        }
+
         public void Render(float alpha)
         {
             mb.Clear();
@@ -523,22 +586,7 @@ namespace Supplyline.View
                 }
             }
 
-            // 불: 타는 칸마다 일렁이는 불꽃과 연기 기둥
-            if (!far)
-            {
-                var burning = sim.Terrain.Burning;
-                float fr = Zoom * 4f + 60f;
-                for (int k = 0; k < burning.Count; k++)
-                {
-                    var c = sim.Terrain.CellCenter(burning[k]);
-                    if (Mathf.Abs(c.X - Eye.X) > fr || Mathf.Abs(c.Y - Eye.Y) > fr) continue;
-                    float fl = 0.6f + 0.4f * Mathf.Sin(time * 9f + burning[k] * 1.7f);
-                    Vector3 fp = new Vector3(c.X, terrain.HeightAt(c), c.Y);
-                    mb.Cone(fp, 0.9f, 1.6f + 1.6f * fl, 4, FlameA);
-                    mb.Cone(fp + Vector3.up * 0.4f, 0.5f, 1.2f + 1.2f * fl, 4, FlameB);
-                    if ((burning[k] & 3) == 0) mb.Box(fp + Vector3.up * (5f + 2f * fl), Vector3.right, Vector3.forward, 1.6f, 1.6f, 3.5f, Smoke);
-                }
-            }
+            // 불꽃과 연기는 FxView 의 입자가 그린다.
 
             // 거점: 깃대와 깃발(점령 진행도만큼 오르내린다), 천막, 모래주머니, 쌓인 보급 상자
             for (int s = 0; s < sim.Sectors.Length; s++)
@@ -556,8 +604,7 @@ namespace Supplyline.View
                 if (far) continue;
                 if (ss.IsHq)
                 {
-                    mb.Box(p + Vector3.forward * 7f, Vector3.right, Vector3.forward, 7f, 4f, 3.6f, Sandbag);
-                    mb.Box(p + Vector3.forward * 7f + Vector3.up * 3.6f, Vector3.right, Vector3.forward, 7.4f, 4.4f, 0.5f, Canvas);
+                    HqBunker(p + Vector3.forward * 7f, s * 17);
                     Tent(p + new Vector3(-9f, 0, -5f), 2.6f, 2.1f, 2.4f);
                 }
                 else if (ss.Owner >= 0)
