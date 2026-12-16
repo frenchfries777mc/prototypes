@@ -1092,12 +1092,17 @@ namespace Supplyline.View
                 Color wood = new Color(0.46f, 0.38f, 0.28f), weathered = new Color(0.56f, 0.52f, 0.46f), dark = new Color(0.28f, 0.22f, 0.15f);
                 float lean = (Hash(seed, 2) - 0.5f) * 0.10f;
                 var leanV = outN * lean;
+                int yv0 = mb.Verts.Count;
                 mb.Tube(a, a + Vector3.up * 1.20f + leanV, 0.08f, 0.07f, 5, dark.linear, Tone(weathered, 0.9f).linear);
+                TagWood(yv0, a.y, Vector3.zero);
                 for (int k = 0; k < 2; k++)
                 {
                     float y = 0.35f + 0.50f * k;
+                    int yv1 = mb.Verts.Count;
                     mb.Box(Vector3.Lerp(a, b, 0.5f) + Vector3.up * y + leanV * (y / 1.2f) + outN * 0.07f, dir, outN, len * 0.5f, 0.025f, 0.09f, Tone(wood, 0.85f + 0.15f * k).linear);
+                    TagWood(yv1, a.y, dir);
                 }
+                int yv2 = mb.Verts.Count;
                 int np = 7;
                 for (int k = 0; k < np; k++)
                 {
@@ -1110,6 +1115,7 @@ namespace Supplyline.View
                     Color pc = Tone(Color.Lerp(wood, weathered, Hash(sd, 6)), 0.85f + 0.25f * Hash(sd, 7));
                     mb.Box(c + dir * tilt * 0.3f, Quaternion.AngleAxis(tilt * 40f, outN) * dir, outN, 0.055f, 0.013f, hgt, pc.linear);
                 }
+                TagWood(yv2, a.y, Vector3.zero);   // 널판 살: 결이 세로
             }
         }
 
@@ -1305,7 +1311,7 @@ namespace Supplyline.View
             }
             else
             {
-                // 활엽수: 줄기와 굵은 가지 위에 잎 뭉치 여러 개를 둥근 수관 껍질 위에 얹는다(위에서 보면 꽃양배추처럼 울퉁불퉁).
+                // 활엽수: 줄기에서 갈라진 굵은 가지 끝마다 잎 무리가 달린다(무리 사이 틈으로 그늘과 가지가 보인다).
                 // 속 뭉치는 짙게, 바깥 위쪽 뭉치는 볕을 받아 밝게. 나무마다 잎빛이 조금씩 다르다.
                 Color leaf = new Color(0.18f + 0.07f * r2, 0.31f + 0.08f * r1, 0.11f + 0.05f * r3);   // 짙고 차분한 여름 잎(연두 장난감빛이 아니게)
                 float autumn = Hash(gx + 7, gy + 3);
@@ -1327,33 +1333,45 @@ namespace Supplyline.View
                     leafFrom = totalH + 10f;   // 가지는 잎처럼 떨거나 잎 무늬를 받지 않는다
                     return pine;
                 }
-                // 굵은 가지 셋: 줄기 위에서 수관 속으로 비스듬히
-                for (int k = 0; k < 3; k++)
-                {
-                    float a = (k / 3f + r1) * 6.283f;
-                    var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                    mb.Tube(p + Vector3.up * (trunkH * 0.85f), top + o * cr * 0.55f - Vector3.up * cr * 0.1f, 0.14f * size, 0.06f * size, 5, bark0.linear, bark1.linear, false);
-                }
+                // 수관: 굵은 가지 서너 개가 저마다 다른 방향·높이로 뻗고, 가지 끝마다 잎 무리(덩이 몇 개)가 달린다.
+                // 무리 사이로 그늘진 틈과 가지가 보여 둥근 꽃양배추가 아니라 울퉁불퉁 비대칭인 수관이 된다.
                 Color warm = new Color(1.05f, 1.04f, 0.88f);
                 Color lit = Tone(leaf, 1.12f) * warm, dark = Tone(leaf, 0.42f); lit.a = 1f;
-                // 속 덩어리(그늘)
-                mb.Blob(top, new Vector3(cr * 0.82f, cr * 0.68f, cr * 0.82f), 9, 5, Tone(leaf, 0.85f), dark, seed, 0.10f);
-                // 껍질 위 잎 뭉치: 아래 둘레 한 바퀴 + 위 둘레 한 바퀴 + 꼭대기
-                int ring1 = 6 + (int)(r1 * 3f), ring2 = 4 + (int)(r3 * 2f);
-                for (int k = 0; k < ring1 + ring2 + 1; k++)
+                var cc0 = top + new Vector3((Hash(seed, 61) - 0.5f) * cr * 0.35f, 0f, (Hash(seed, 62) - 0.5f) * cr * 0.35f);   // 수관이 한쪽으로 조금 쏠린다
+                // 속 덩어리(그늘): 무리 사이 틈으로 보이는 짙은 속
+                mb.Blob(cc0 - Vector3.up * cr * 0.08f, new Vector3(cr * 0.62f, cr * 0.52f, cr * 0.62f), 8, 4, Tone(leaf, 0.70f), dark, seed, 0.10f);
+                int limbs = 3 + (int)(r2 * 1.99f + Hash(seed, 63));
+                int blobsLeft = 11 + (int)(r1 * 3f);
+                int leavesLeft = 26 + (int)(r1 * 10f);
+                var fork = p + Vector3.up * (trunkH * 0.85f);
+                for (int l = 0; l < limbs; l++)
                 {
-                    bool upper = k >= ring1, crown = k == ring1 + ring2;
-                    int kk = upper ? k - ring1 : k, nn = upper ? ring2 : ring1;
-                    float a = (kk / (float)nn + r3 + (upper ? 0.5f / nn : 0f)) * 6.283f + (Hash(seed + k, 1) - 0.5f) * 0.5f;
-                    float el = crown ? 1.4f : upper ? 0.75f : 0.10f + 0.25f * Hash(seed + k, 2);
+                    int ls = seed + l * 41;
+                    float a = (l / (float)limbs + r1) * 6.283f + (Hash(ls, 1) - 0.5f) * 0.9f;
+                    float el = 0.30f + 0.75f * Hash(ls, 2);
+                    float reach = cr * (0.50f + 0.35f * Hash(ls, 3));
                     var dir = new Vector3(Mathf.Cos(a) * Mathf.Cos(el), Mathf.Sin(el), Mathf.Sin(a) * Mathf.Cos(el));
-                    float rr = cr * (crown ? 0.62f : upper ? 0.56f : 0.50f) * (0.85f + 0.30f * Hash(seed + k, 7));
-                    var c = top + new Vector3(dir.x * cr * 0.70f, dir.y * cr * 0.55f, dir.z * cr * 0.70f);
-                    float hv = 0.90f + 0.22f * Hash(seed + k, 4) + (upper ? 0.06f : 0f);
-                    mb.Blob(c, new Vector3(rr, rr * 0.82f, rr), 7, 4, Tone(lit, hv), Tone(dark, hv), seed + k * 13, 0.16f);
+                    var tip = cc0 + new Vector3(dir.x * reach, dir.y * reach * 0.75f - cr * 0.12f, dir.z * reach);
+                    // 가지: 줄기 위 갈림에서 잎 무리 속으로
+                    mb.Tube(fork, Vector3.Lerp(fork, tip, 0.88f), 0.14f * size, 0.05f * size, 5, bark0.linear, bark1.linear, false);
+                    float lobeR = cr * (0.40f + 0.16f * Hash(ls, 4));
+                    int nb = l == limbs - 1 ? blobsLeft : Mathf.Max(2, blobsLeft / (limbs - l));
+                    blobsLeft -= nb;
+                    for (int b = 0; b < nb; b++)
+                    {
+                        int bs = ls + b * 13;
+                        float ba = Hash(bs, 5) * 6.283f, bu = Hash(bs, 6);
+                        var o = new Vector3(Mathf.Cos(ba) * (1f - bu * 0.5f), 0.15f + 0.65f * bu, Mathf.Sin(ba) * (1f - bu * 0.5f)) * lobeR * 0.62f;
+                        o += new Vector3(dir.x, 0f, dir.z) * lobeR * 0.20f;   // 바깥쪽으로 조금 더 뻗는다
+                        float rr = lobeR * (0.55f + 0.32f * Hash(bs, 7)) * (b == 0 ? 1.15f : 1f);
+                        float hv = 0.78f + 0.18f * Hash(bs, 8) + 0.36f * bu + 0.16f * dir.y;   // 위쪽 무리일수록 볕을 받아 밝다
+                        mb.Blob(tip + o, new Vector3(rr, rr * 0.80f, rr), 7, 4, Tone(lit, hv), Tone(dark, hv), bs, 0.18f);
+                    }
+                    // 겉잎: 무리 둘레로 삐죽 나온 잎. 매끈한 덩이 윤곽을 깨고 위에서도 잎이 하나하나 읽힌다
+                    int nl = l == limbs - 1 ? leavesLeft : leavesLeft / (limbs - l);
+                    leavesLeft -= nl;
+                    LeafSpray(tip + Vector3.up * lobeR * 0.25f + new Vector3(dir.x, 0f, dir.z) * lobeR * 0.15f, new Vector3(lobeR * 1.25f, lobeR * 0.95f, lobeR * 1.25f), nl, cr * 0.27f, Tone(leaf, 0.70f), lit, ls + 5);
                 }
-                // 겉잎: 수관 껍질 위로 삐죽 나온 잎 무리. 매끈한 뭉치 윤곽을 깨고 위에서 봐도 잎이 하나하나 읽힌다
-                LeafSpray(top + Vector3.up * cr * 0.15f, new Vector3(cr * 1.18f, cr * 0.92f, cr * 1.18f), 26 + (int)(r1 * 10f), cr * 0.28f, Tone(leaf, 0.70f), lit, seed + 5);
             }
             return pine;
         }

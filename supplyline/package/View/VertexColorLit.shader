@@ -296,6 +296,24 @@ Shader "Supplyline/VertexColorLit"
             return 1.0 - saturate(best * 1.35);
         }
 
+        // 잎 한 장 한 장: 가장 가까운 칸까지 거리(x), 둘째 칸과의 차(y, 0 이면 잎 사이 틈), 그 잎의 난수 둘(zw)
+        float4 SlLeafTile(float2 p)
+        {
+            float2 i = floor(p), f = frac(p);
+            float b1 = 9.0, b2 = 9.0;
+            float2 id = i;
+            for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++)
+            {
+                float2 d = float2(x, y);
+                float2 o = float2(SlHash(i + d), SlHash(i + d + 17.7)) * 0.8 + 0.1;
+                float l = length(d + o - f);
+                if (l < b1) { b2 = b1; b1 = l; id = i + d; }
+                else if (l < b2) b2 = l;
+            }
+            return float4(b1, b2 - b1, SlHash(id + 3.3), SlHash(id + 41.9));
+        }
+
         float SlLeafPat(float3 ws)
         {
             return SlLeafCells(float2(ws.x + ws.y * 0.7, ws.z - ws.y * 0.6) * 1.6);
@@ -785,8 +803,16 @@ Shader "Supplyline/VertexColorLit"
                     float hue = SlNoise(i.positionWS.xz * 0.35 + i.positionWS.y * 0.2);
                     albedo *= lerp(float3(0.92, 1.04, 0.90), float3(1.06, 0.98, 1.08), hue);
                     float3 jn = float3(SlNoise(i.positionWS.xz * 2.1 + i.positionWS.y) - 0.5, 0.0, SlNoise(i.positionWS.zx * 2.1 - i.positionWS.y + 7.0) - 0.5);
+                    // 잎 한 장씩: 잎마다 기울기와 밝기가 달라 볕을 제각각 받고, 잎 사이 틈은 어둡다(멀어 잎이 픽셀보다 작아지면 흐려진다)
+                    float3 an = abs(n);
+                    float2 lq = an.y > max(an.x, an.z) ? i.positionWS.xz : (an.x > an.z ? i.positionWS.zy : i.positionWS.xy);
+                    float4 lt = SlLeafTile(lq * float2(4.4, 6.2) + 3.0);   // 갸름한 잎
+                    float fine = 1.0 - smoothstep(0.15, 0.45, fwidth(lq.x) * 4.2);
+                    float gap = (1.0 - smoothstep(0.0, 0.06, lt.y)) * 0.5 + (1.0 - smoothstep(0.10, 0.22, lt.z)) * 0.9;   // 잎 사이 가는 틈, 가끔 잎이 빠진 구멍(속 그늘)
+                    albedo *= lerp(1.0, (0.78 + 0.42 * lt.z) * (1.0 - 0.45 * gap) * (1.0 - 0.12 * smoothstep(0.25, 0.65, lt.x)), fine);
+                    jn += float3(lt.z - 0.5, 0.0, lt.w - 0.5) * 0.9 * fine;
                     n = normalize(n + jn * 1.1 + float3(0, 0.25, 0) * lp);
-                    ao = lerp(0.70, 1.0, smoothstep(0.15, 0.9, lp));
+                    ao = lerp(0.70, 1.0, smoothstep(0.15, 0.9, lp)) * (1.0 - 0.25 * gap * fine);
                 }
                 else if (SlIsBlade(i.layer))
                 {
@@ -910,7 +936,7 @@ Shader "Supplyline/VertexColorLit"
                     float rr = SlRainRings(uv, t) * saturate(pk * 1.5 + wk) * _SlRain;
                     c += rr * (_SlSky.rgb * 1.6 + 0.06 * saturate(dot(_SlSky.rgb, float3(0.333, 0.333, 0.334)) / 0.24));
                     c *= 1.0 - objK * _SlRain * 0.12;
-                    c += objK * (1.0 - 0.85 * clothK) * _SlSky.rgb * pow(nh, 30.0) * 1.2 * _SlRain + objK * (1.0 - 0.5 * clothK) * _SlSky.rgb * rimF * 0.8 * _SlRain;
+                    c += objK * (1.0 - 0.85 * clothK) * _SlSky.rgb * pow(nh, 30.0) * 1.2 * _SlRain + objK * (1.0 - 0.9 * clothK) * _SlSky.rgb * rimF * 0.8 * _SlRain;
                 }
                 // 흙탕물 웅덩이: 비스듬히 볼수록 흐린 낮 하늘이 밝게 비치고, 가운데는 누런 흙탕물이 비친다
                 float3 skyRefl = lerp(float3(0.15, 0.13, 0.10), float3(0.50, 0.51, 0.52), saturate(0.30 + 0.70 * fres));
