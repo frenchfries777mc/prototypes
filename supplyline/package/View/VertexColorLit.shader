@@ -1000,8 +1000,13 @@ Shader "Supplyline/VertexColorLit"
                     float4 lt = SlLeafTile(lq * float2(4.4, 6.2) + 3.0);   // 갸름한 잎
                     float fine = 1.0 - smoothstep(0.15, 0.45, fwidth(lq.x) * 4.2);
                     float gap = (1.0 - smoothstep(0.0, 0.06, lt.y)) * 0.5 + (1.0 - smoothstep(0.10, 0.22, lt.z)) * 0.9;   // 잎 사이 가는 틈, 가끔 잎이 빠진 구멍(속 그늘)
-                    albedo *= lerp(1.0, (0.78 + 0.42 * lt.z) * (1.0 - 0.45 * gap) * (1.0 - 0.12 * smoothstep(0.25, 0.65, lt.x)), fine);
+                    albedo *= lerp(1.0, (0.74 + 0.50 * lt.z) * (1.0 - 0.25 * gap) * (1.0 - 0.30 * smoothstep(0.15, 0.60, lt.x)), fine);   // 잎마다 가운데가 밝고 가장자리로 둥글게 어두워진다
                     jn += float3(lt.z - 0.5, 0.0, lt.w - 0.5) * 0.9 * fine;
+                    // 더 작은 잎 한 겹: 큰 잎 무늬가 각진 타일로 읽히지 않게 잘게 부순다
+                    float4 lt2 = SlLeafTile(lq * float2(8.8, 12.4) + 11.0);
+                    float fine2 = 1.0 - smoothstep(0.15, 0.45, fwidth(lq.x) * 8.4);
+                    albedo *= lerp(1.0, (0.86 + 0.26 * lt2.z) * (1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.06, lt2.y))), fine2 * 0.6);
+                    jn += float3(lt2.z - 0.5, 0.0, lt2.w - 0.5) * 0.5 * fine2;
                     n = normalize(n + jn * 1.1 + float3(0, 0.25, 0) * lp);
                     // 볕 받은 풀빛이 장난감 연두로 뜨지 않게 채도를 조금 누른다
                     float lumL = dot(albedo, float3(0.30, 0.55, 0.15));

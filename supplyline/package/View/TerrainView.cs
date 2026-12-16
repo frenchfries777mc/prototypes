@@ -2160,6 +2160,8 @@ namespace Supplyline.View
             }
             // 겉잎: 덩어리 겉에 작은 잎을 비늘처럼 꽂아 윤곽을 들쭉날쭉하게 만든다(매끈한 공처럼 보이지 않게)
             LeafSpray(p + Vector3.up * size * 0.40f, new Vector3(size * 1.12f, size * 0.72f, size * 1.12f), 22 + (int)(Hash(seed, 8) * 10f), size * 0.34f, c, lit, seed);
+            // 작은 잔잎 한 겹 더: 덩어리 겉을 촘촘히 덮어 윤곽이 잎 끝으로 잘게 부서진다
+            LeafSpray(p + Vector3.up * size * 0.40f, new Vector3(size * 1.40f, size * 0.95f, size * 1.40f), 44 + (int)(Hash(seed, 12) * 16f), size * 0.26f, c, lit, seed * 7 + 3);
         }
 
         /// <summary>둥근 잎 덩어리 겉면에 바깥으로 살짝 들린 작은 잎(마름모 두 삼각형)을 흩뿌린다. 위쪽 잎은 밝고 아래·안쪽은 짙다.</summary>
