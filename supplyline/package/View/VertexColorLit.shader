@@ -258,6 +258,14 @@ Shader "Supplyline/VertexColorLit"
             float3 c = col;
             float mott = SlNoise(wu.xy * 1.3 + wu.z) * 0.6 + SlNoise(wu.xy * 5.0 + wu.z) * 0.4;
             c *= 0.90 + 0.14 * mott;
+            // 석회 칠을 여러 번 덧바른 자리: 누렇게 바랜 곳과 새로 칠해 희푸른 곳이 수 m 단위로 번갈아
+            float lw = SlNoise(wu.xy * 0.35 + wu.z * 3.0);
+            c *= lerp(float3(0.97, 0.98, 1.00), float3(1.05, 1.00, 0.89), lw);
+            // 밑동 걸레받이: 땅에서 45cm 쯤 짙게 칠하거나 거친 돌로 두른 띠, 위쪽 경계엔 짧은 그늘
+            float plY = 0.45 + (SlNoise(float2(wu.x * 3.0, wu.z)) - 0.5) * 0.02;
+            float pl = 1.0 - smoothstep(plY - 0.015, plY, wu.y);
+            c = lerp(c, col * float3(0.60, 0.57, 0.53) * (0.86 + 0.26 * mott), pl * 0.85);
+            c *= 1.0 - 0.22 * (smoothstep(plY - 0.01, plY + 0.005, wu.y) * (1.0 - smoothstep(plY + 0.005, plY + 0.06, wu.y)));
             float grime = saturate(1.0 - wu.y / 1.4);
             c *= 1.0 - 0.30 * grime * (0.6 + 0.4 * SlNoise(wu.xy * float2(3.0, 1.0)));
             float streak = smoothstep(0.62, 0.95, SlNoise(float2(wu.x * 2.2, wu.y * 0.15 + wu.z)));
@@ -614,7 +622,7 @@ Shader "Supplyline/VertexColorLit"
             float crumb = smoothstep(0.40, 0.75, SlPebbles(uv * 3.6 + 5.0));   // 가장자리 흙덩이는 끊겨서 붙어 있다
             float hrim = smoothstep(0.0, 0.05, cells) * (1.0 - smoothstep(0.06, 0.14, cells)) * hm * crumb;
             // 바닥: 짙은 젖은 흙에 굴러 들어간 자갈과 흙덩이, 한가운데가 가장 짙다
-            float3 floorC = col * float3(0.56, 0.51, 0.46) * (0.82 + 0.30 * SlNoise(uv * 5.5 + 2.0));
+            float3 floorC = col * float3(0.66, 0.61, 0.56) * (0.84 + 0.26 * SlNoise(uv * 5.5 + 2.0));
             floorC *= 1.0 - 0.16 * smoothstep(0.35, 0.85, cells);
             col = lerp(col, floorC, hole * 0.92);
             // 구멍 벽: 해 쪽 벽은 그늘, 반대 벽은 볕을 받아 꺼진 모양이 읽힌다(잡음으로 끊어 매끈한 그릇이 안 되게)
@@ -843,6 +851,9 @@ Shader "Supplyline/VertexColorLit"
                 else if (i.layer.x < -3.5 && i.layer.x > -4.5)
                 {
                     albedo = SlWall(i.bare.xyz, i.color.rgb);
+                    // 손으로 바른 회벽의 거친 결: 볕이 비스듬히 들면 잔 요철이 읽힌다
+                    float3 pw = i.positionWS;
+                    n = normalize(n + (float3(SlNoise(pw.xz * 7.0 + pw.y * 5.0), SlNoise(pw.zx * 7.0 - pw.y * 5.0 + 3.0), SlNoise(pw.xy * 7.0 + 9.0)) - 0.5) * 0.08);
                 }
                 else if (i.layer.x < -8.5)
                 {
