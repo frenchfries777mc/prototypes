@@ -1,0 +1,62 @@
+// 효과음: 파일 없이 WebAudio 로 바로 만든다.
+let ctx = null, master = null, noiseBuf = null, muted = false;
+const last = {};
+export function initAudio() {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  master = ctx.createGain(); master.gain.value = muted ? 0 : .5;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+  master.connect(comp); comp.connect(ctx.destination);
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : .5; return muted; }
+export const isMuted = () => muted;
+
+function env(g, t, a, d, v) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0008, t + a + d); }
+function tone(type, f0, f1, dur, vol, o = {}) {
+  const t = ctx.currentTime + (o.delay || 0), osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(f0, t); osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  env(g, t, o.a ?? .005, dur, vol); osc.connect(g); g.connect(o.dest || master); osc.start(t); osc.stop(t + dur + .05);
+}
+function noise(dur, vol, o = {}) {
+  const t = ctx.currentTime + (o.delay || 0), src = ctx.createBufferSource(), g = ctx.createGain(), fl = ctx.createBiquadFilter();
+  src.buffer = noiseBuf; fl.type = o.type || 'lowpass'; fl.frequency.setValueAtTime(o.f0 || 2000, t); if (o.f1) fl.frequency.exponentialRampToValueAtTime(o.f1, t + dur); fl.Q.value = o.q || .8;
+  env(g, t, o.a ?? .003, dur, vol); src.connect(fl); fl.connect(g); g.connect(o.dest || master); src.start(t, Math.random() * .5); src.stop(t + dur + .05);
+}
+/* 거리에 따른 크기 (k: 0~1) */
+export function sfx(name, k = 1) {
+  if (!ctx || muted || k <= .02) return;
+  const now = ctx.currentTime; if (last[name] && now - last[name] < .03) return; last[name] = now;
+  const v = Math.min(1, k);
+  switch (name) {
+    case 'slash': noise(.14, .5 * v, { type: 'bandpass', f0: 3000, f1: 900, q: 1.2 }); tone('triangle', 420, 160, .1, .12 * v); break;
+    case 'bolt': tone('square', 900, 420, .09, .07 * v); tone('sine', 1400, 700, .08, .08 * v); break;
+    case 'arrow': noise(.09, .25 * v, { type: 'highpass', f0: 2500 }); tone('triangle', 520, 300, .07, .1 * v); break;
+    case 'throw': noise(.18, .2 * v, { type: 'bandpass', f0: 600, f1: 1800, q: 2 }); break;
+    case 'boom': noise(.6, .9 * v, { f0: 1400, f1: 90 }); tone('sine', 120, 38, .5, .6 * v); break;
+    case 'bigboom': noise(1.1, 1 * v, { f0: 1800, f1: 60 }); tone('sine', 90, 28, .9, .8 * v); tone('sawtooth', 160, 40, .4, .15 * v); break;
+    case 'hit': tone('square', 240, 90, .06, .15 * v); noise(.05, .25 * v, { f0: 3500 }); break;
+    case 'hitme': tone('sawtooth', 160, 60, .12, .22 * v); noise(.08, .3 * v, { f0: 1200 }); break;
+    case 'crit': tone('square', 880, 1760, .08, .12 * v); tone('square', 1320, 2200, .1, .08 * v, { delay: .04 }); break;
+    case 'dash': noise(.2, .3 * v, { type: 'bandpass', f0: 500, f1: 2400, q: 1.5 }); break;
+    case 'jump': tone('sine', 200, 600, .25, .2 * v); noise(.25, .25 * v, { f0: 800, f1: 200 }); break;
+    case 'land': noise(.3, .6 * v, { f0: 600, f1: 80 }); tone('sine', 110, 40, .3, .5 * v); break;
+    case 'shock': tone('sine', 300, 60, .4, .4 * v); noise(.4, .4 * v, { type: 'bandpass', f0: 400, f1: 2000 }); break;
+    case 'kill': [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, .18, .16, { delay: i * .06 })); break;
+    case 'die': tone('sawtooth', 300, 50, .7, .25); noise(.5, .3, { f0: 900, f1: 100 }); break;
+    case 'ult': tone('sawtooth', 110, 880, .6, .18 * v, { a: .05 }); tone('square', 220, 1760, .6, .08 * v, { a: .05 }); noise(.6, .2 * v, { type: 'highpass', f0: 500, f1: 4000 }); break;
+    case 'sword': tone('sawtooth', 2200, 200, 1.0, .2 * v, { a: .3 }); break;
+    case 'awaken': [392, 523, 659, 784, 1046].forEach((f, i) => tone('sine', f, f * 1.01, .35, .16 * v, { delay: i * .05 })); break;
+    case 'heal': tone('sine', 660, 990, .2, .08 * v); break;
+    case 'hook': tone('square', 700, 300, .15, .1 * v); noise(.15, .15 * v, { type: 'highpass', f0: 3000 }); break;
+    case 'stun': [1200, 1500, 1800].forEach((f, i) => tone('sine', f, f, .08, .06 * v, { delay: i * .05 })); break;
+    case 'click': tone('square', 800, 600, .04, .08); break;
+    case 'go': tone('square', 523, 523, .12, .15); tone('square', 1046, 1046, .25, .15, { delay: .12 }); break;
+    case 'count': tone('square', 440, 440, .1, .12); break;
+    case 'win': [523, 659, 784, 1046, 1318].forEach((f, i) => tone('triangle', f, f, .3, .18, { delay: i * .1 })); break;
+    case 'lose': [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f * .98, .35, .16, { delay: i * .14 })); break;
+    case 'warn': tone('square', 600, 600, .08, .06 * v); tone('square', 600, 600, .08, .06 * v, { delay: .14 }); break;
+    case 'fire': noise(.4, .2 * v, { type: 'bandpass', f0: 900, f1: 400, q: .6 }); break;
+  }
+}
