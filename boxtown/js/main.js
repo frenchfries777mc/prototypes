@@ -8,7 +8,7 @@ import { Garage } from './vehicles.js';
 import { Residents } from './npc.js';
 import { Jobs } from './jobs.js';
 import { MapView } from './map.js';
-import { Weapons } from './weapons.js';
+import { Weapons, WEAPONS } from './weapons.js';
 import { Police } from './police.js';
 import { Health } from './health.js';
 import { Train } from './train.js';
@@ -193,7 +193,19 @@ async function boot() {
     if (!health || !jobs) return null;
     const k = stats.get('kos'), d = stats.get('downs'), j = stats.get('jobs');
     if (!b0) b0 = { j, d, k, m: jobs.money };
-    return { state: { 돈: jobs.money | 0, 체력: Math.max(0, Math.round(health.hp)) + '%', 일: j - b0.j, 쓰러짐: d - b0.d }, ev: { kill: k, death: d, level: j }, label: { kill: '물리침', death: '쓰러짐', level: '일 완료' }, over: null }; } }); } catch (e) { /* 알림 실패가 게임을 막지 않게 */ } } else if (++n < 80) setTimeout(w, 500); })(); }
+    const st = { 돈: jobs.money | 0, 체력: Math.max(0, Math.round(health.hp)) + '%', 일: j - b0.j, 쓰러짐: d - b0.d };
+    try {   // 훈수가 쓸 수 있게 알고 있는 것을 최대한 보낸다(덧붙이는 정보가 틀려도 기본 정보는 그대로 가게 따로 감싼다)
+      const nm = (x) => String(x == null ? '' : x).replace(/[^가-힣A-Za-z0-9 ]/g, '').slice(0, 24);
+      st.물리침 = k - b0.k; st.수배 = police.level | 0;
+      st.탈것 = player.vehicle ? (player.vehicle.isBoat ? '배' : '자동차') : '없음';
+      if (player.vehicle && player.vehicle.hp != null) st.탈것체력 = Math.max(0, Math.round(player.vehicle.hp));
+      st.실내 = player.inside ? '예' : '아니오';
+      if (jobs.active && jobs.active.def) st.하는일 = nm(jobs.active.def.name); else st.하는일 = '없음';
+      if (weapons && WEAPONS[weapons.cur]) st.무기 = nm(WEAPONS[weapons.cur].name);
+      if (health.jailed) st.갇힘 = '예'; if (health.fine > 0) st.벌금 = Math.round(health.fine);
+      st.x = Math.round(player.feet.x); st.z = Math.round(player.feet.z);
+    } catch (e) { /* 덧붙이는 정보가 틀려도 기본 정보는 간다 */ }
+    return { state: st, ev: { kill: k, death: d, level: j }, label: { kill: '물리침', death: '쓰러짐', level: '일 완료' }, over: null }; } }); } catch (e) { /* 알림 실패가 게임을 막지 않게 */ } } else if (++n < 80) setTimeout(w, 500); })(); }
   const train = new Train({ scene, player, jobs, assets, garage, sfx: weapons.sfx, lazyCollider: town.lazyCollider, addShadow: (ms) => ms.forEach((m) => { fixedCasters.push(m); rl.push(m); }) });
   train0 = train;
   const traffic = new Traffic({ scene, assets, player, garage, residents, police, jobs, weapons, health, count: lite ? 20 : 53, addShadow: (ms) => ms.forEach((m) => { fixedCasters.push(m); rl.push(m); }) });
