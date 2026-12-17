@@ -1,5 +1,6 @@
 // 맵 문자열을 큐브 세계로: 바닥 타일, 벽, 덤불, 물·용암, 패드, 그리고 경기장 밖 소품(건물·나무).
 import * as THREE from 'three';
+import { WALL_PNG } from './wallart.js';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -64,7 +65,7 @@ const floorTex = () => TEX.floor ||= pixTex((px, n) => {      // 바닥 타일: 
 const ORIG = {};
 function origTex(id, part) {
   const key = id + part; if (ORIG[key]) return ORIG[key];
-  const t = new THREE.TextureLoader().load(`assets/walls/${id}_${part}.png`);
+  const t = new THREE.TextureLoader().load(WALL_PNG[`${id}_${part}`]);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return ORIG[key] = t;
 }
 /* 벽 옆면 = 원작에서 벽 한 칸이 보이는 모습 그대로: 위에 판석(윗면 그림)을 칸 수만큼 쌓고, 맨 아래에 널빤지 앞면 */
@@ -74,7 +75,7 @@ function sideTex(id, n, crackAt) {
   const key = id + n + ':' + crackAt; if (ORIG[key]) return ORIG[key];
   const W = 128, P = 128, F = 60, cv = document.createElement('canvas'); cv.width = W; cv.height = n * P + F;
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const load = part => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = `assets/walls/${id}_${part}.png`; });
+  const load = part => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = WALL_PNG[`${id}_${part}`]; });
   Promise.all([load('top'), load('crack'), load('front')]).then(([top, crack, front]) => {
     const g = cv.getContext('2d');
     for (let i = 0; i < n; i++) { const im = i === crackAt && crack ? crack : top; if (im) g.drawImage(im, 0, i * P, W, P); }
