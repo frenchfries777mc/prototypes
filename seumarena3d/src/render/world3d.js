@@ -67,6 +67,22 @@ function origTex(id, part) {
   const t = new THREE.TextureLoader().load(`assets/walls/${id}_${part}.png`);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return ORIG[key] = t;
 }
+/* 벽 옆면 = 원작에서 벽 한 칸이 보이는 모습 그대로: 위에 판석(윗면 그림)을 칸 수만큼 쌓고, 맨 아래에 널빤지 앞면 */
+const PANEL = 1, STRIP = 30 / 64;      // 원작 비율: 한 칸 64px, 앞면 30px
+const wallH = border => (border ? 3 : 2) * PANEL + STRIP;
+function sideTex(id, n, crackAt) {
+  const key = id + n + ':' + crackAt; if (ORIG[key]) return ORIG[key];
+  const W = 128, P = 128, F = 60, cv = document.createElement('canvas'); cv.width = W; cv.height = n * P + F;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const load = part => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = `assets/walls/${id}_${part}.png`; });
+  Promise.all([load('top'), load('crack'), load('front')]).then(([top, crack, front]) => {
+    const g = cv.getContext('2d');
+    for (let i = 0; i < n; i++) { const im = i === crackAt && crack ? crack : top; if (im) g.drawImage(im, 0, i * P, W, P); }
+    if (front) g.drawImage(front, 0, n * P, W, F);
+    t.needsUpdate = true;
+  });
+  return ORIG[key] = t;
+}
 const WALL_ART = ['flag_desert', 'flag_forest', 'flag_city', 'flag_lava', 'flag_castle', 'flag_canal', 'big_island', 'big_temple', 'big_snow', 'big_crater'];
 const jit = (c, a, b, k) => C(c).offsetHSL(0, 0, (hash(a, b) - .5) * k);
 
@@ -74,15 +90,15 @@ export function buildWorld(scene, map) {
   const g = new THREE.Group(); scene.add(g);
   const grid = map.grid, R = grid.length, W = grid[0].length, th = map.th, look = lookOf(map);
   const anim = [], art = WALL_ART.includes(map.id);
-  const wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], water = [], bed = [], pads = [], deco = [];
+  const wallsC = [], wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], water = [], bed = [], pads = [], deco = [];
   for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
     const t = grid[r][c], x = c + .5, z = r + .5, mc = Math.min(c, W - 1 - c);      // mc: 거울 대칭 무늬
     const checker = (c + r) % 2 ? th.f1 : th.f2;
     if (t === '#') {
       const border = c === 0 || r === 0 || c === W - 1 || r === R - 1;
-      const h = border ? 3 : 2.2;
-      (border ? wallsB : walls).push({ x, y: h / 2, z, sx: 1, sy: 1, sz: 1, c: art ? jit('#ffffff', mc, r, .05) : jit(th.ws, mc, r, .06) });
-      caps.push({ x, y: h + .04, z, sx: 1.02, sy: .08, sz: 1.02, c: art ? jit('#ffffff', mc + 7, r, .04) : jit(th.wt, mc + 7, r, .08) });
+      const h = art ? wallH(border) : border ? 3 : 2.2, cr = art && !border && hash(mc + 11, r + 3) < .3;
+      (border ? wallsB : cr ? wallsC : walls).push({ x, y: h / 2, z, sx: 1, sy: 1, sz: 1, c: art ? C('#ffffff') : jit(th.ws, mc, r, .06) });
+      caps.push({ x, y: h + .04, z, sx: art ? 1 : 1.02, sy: .08, sz: art ? 1 : 1.02, c: art ? C('#ffffff') : jit(th.wt, mc + 7, r, .08) });
       if (false) caps.push({ x: x + (hash(mc, r + 2) - .5) * .5, y: h + .2, z: z + (hash(mc + 2, r) - .5) * .5, sx: .3, sy: .14, sz: .3, c: jit(th.wt, mc, r + 5, .12) });
       continue;
     }
@@ -110,9 +126,10 @@ export function buildWorld(scene, map) {
   g.add(inst(BOX, stdM({ map: floorTex() }), floor, false, true));
   if (ice.length) g.add(inst(BOX, stdM({ roughness: .08, metalness: .1 }), ice, false, true));
   if (art) {      // 옆면은 원작 벽 앞면(널빤지)을 벽 높이에 맞춰 세우고, 윗면은 원작 판석
-    const side = stdM({ roughness: .9, map: origTex(map.id, 'front') }), top = stdM({ roughness: .85, map: origTex(map.id, 'top') });
-    g.add(inst(new THREE.BoxGeometry(1, 2.2, 1), side, walls, true, true));
-    g.add(inst(new THREE.BoxGeometry(1, 3, 1), side, wallsB, true, true));
+    const top = stdM({ roughness: .85, map: origTex(map.id, 'top') }), side = (n, c) => stdM({ roughness: .9, map: sideTex(map.id, n, c) });
+    g.add(inst(new THREE.BoxGeometry(1, wallH(false), 1), side(2, -1), walls, true, true));
+    if (wallsC.length) g.add(inst(new THREE.BoxGeometry(1, wallH(false), 1), side(2, 0), wallsC, true, true));
+    g.add(inst(new THREE.BoxGeometry(1, wallH(true), 1), side(3, -1), wallsB, true, true));
     g.add(inst(BOX, top, caps, true, true));
   } else {
     g.add(inst(wallGeo(2.2), stdM({ roughness: .8, map: brickTex() }), walls, true, true));
