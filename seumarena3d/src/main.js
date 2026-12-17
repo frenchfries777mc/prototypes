@@ -284,7 +284,7 @@ function buildViewModel(p) {
   const tc = TEAM_COLORS[p.team], skin = M(tc);
   const hand = new THREE.Group(); vm.add(hand); vmParts.hand = hand;
   const left = p.hero === 'bow';
-  hand.position.set(left ? -.21 : .3, left ? -.12 : -.3, left ? -.62 : -.66); vmParts.home = hand.position.clone();
+  hand.position.set(left ? -.24 : .3, left ? -.16 : -.3, left ? -.7 : -.66); vmParts.home = hand.position.clone();
   box(hand, skin, .07, .07, .55, 0, -.02, .3, .12, left ? -.25 : .25, 0);      // 팔 (화면 밖에서 손까지)
   const w = new THREE.Group(); hand.add(w); vmParts.w = w;
   if (p.hero === 'sword') {
@@ -296,9 +296,9 @@ function buildViewModel(p) {
     w.rotation.set(-.35, 0, -.2);
   } else if (p.hero === 'bow') {
     const wood = M('#c9a05a');
-    w.scale.setScalar(.7);
+    w.scale.setScalar(.58);
     const lb = new THREE.Group(); w.add(lb); lb.rotation.y = -1.05;      // 옆으로 살짝 돌려서 활 모양 ')' 이 보이게
-    for (let i = -4; i <= 4; i++) box(lb, wood, .03, .09, .03, 0, i * .085, i * i * .008, -i * .14, 0, 0);      // 손잡이는 앞, 양 끝은 시위 쪽으로 휨
+    for (let i = -4; i <= 4; i++) box(lb, wood, .035, .12, .035, 0, i * .085, i * i * .008, Math.atan(i * .188), 0, 0);      // 손잡이는 앞, 양 끝은 시위 쪽으로 휨
     vmParts.str = box(lb, M('#efe6cf'), .006, .7, .006, 0, 0, .13);
     const arrow = new THREE.Group(); w.add(arrow); vmParts.arrow = arrow;
     box(arrow, M('#7a4a22'), .016, .016, .5, .02, 0, -.0); box(arrow, M('#9aa3b5'), .04, .04, .06, .02, 0, -.28);
