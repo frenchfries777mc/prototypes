@@ -176,7 +176,11 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
 });
 
 /* 보는 방향 → 판 계산의 조준점. 아래를 볼수록 가까운 땅을 짚는다 (던지기·내려찍기·화살비 거리) */
-function aimDistance() { const down = -pitch + .02; return down > .03 ? clamp(EYE / Math.tan(down), .8, 14) : 14; }
+/* 위아래 각도 → 거리: 고개를 들수록 멀리, 숙일수록 가까이 (폭발광은 사거리 안에서 전부 쓰게) */
+function aimDistance(p = player()) {
+  const max = p && p.h.id === 'grenade' ? p.h.range : 10, k = clamp((pitch + .8) / (.8 + .3), 0, 1);
+  return .9 + (max - .9) * k * k * .35 + (max - .9) * k * .65;
+}
 function readPlayer(p) {
   const inp = p.input;
   let f = 0, s = 0;
@@ -193,13 +197,26 @@ function readPlayer(p) {
 /* ---------- 조준 표시: 폭발광은 떨어질 자리 원 ---------- */
 const aimDot = new THREE.Mesh(new THREE.RingGeometry(.82, 1, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .5, depthWrite: false, toneMapped: false }));
 aimDot.rotation.x = -Math.PI / 2; aimDot.renderOrder = 3; scene.add(aimDot);
+const ARC_N = 22, arcPts = new THREE.InstancedMesh(new THREE.BoxGeometry(.05, .05, .05), new THREE.MeshBasicMaterial({ color: '#ffe36a', toneMapped: false, transparent: true, opacity: .85 }), ARC_N);
+arcPts.frustumCulled = false; scene.add(arcPts); const arcM = new THREE.Matrix4();
 function updateAim(p) {
-  aimDot.visible = false;
-  if (mode !== 'play' || !p || p.dead) return;
-  if (p.h.id === 'grenade' || (mouse.down && p.h.id === 'grenade')) {
-    const d = clamp(aimDistance(), .8, p.h.range);
-    aimDot.visible = true; aimDot.position.set(p.x + Math.cos(p.aim) * d, .05, p.y + Math.sin(p.aim) * d); aimDot.scale.setScalar(1.25);
+  aimDot.visible = false; arcPts.visible = false;
+  if (mode !== 'play' || !p || p.dead || p.h.id !== 'grenade') return;
+  // 폭발광: 보는 방향·각도대로 떨어질 자리 원 + 날아갈 포물선
+  const d = clamp(aimDistance(p), .8, p.h.range), a = yaw, tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
+  const ready = p.atkCd <= 0;
+  aimDot.visible = true; aimDot.position.set(tx, .05, ty); aimDot.scale.setScalar(p.aw.t > 0 ? 1.1 : 1.25);
+  aimDot.material.color.set(ready ? '#ffe36a' : '#ffffff'); aimDot.material.opacity = ready ? .85 : .35;
+  // 손(오른쪽 아래)에서 출발하는 점선 포물선: 가까운 점은 작게, 너무 가까운 점은 생략
+  arcPts.visible = true; const h = 1.3 + d * .2, rx = -Math.sin(a) * .28, ry = Math.cos(a) * .28;
+  const sx = p.x + Math.cos(a) * .3 + rx, sy = p.y + Math.sin(a) * .3 + ry, sz = .75 + p.z, t0 = (S.t * 1.2) % (1 / ARC_N);
+  const ex = camera.position.x, ey = camera.position.y, ez = camera.position.z;
+  for (let i = 0; i < ARC_N; i++) {
+    const k = i / ARC_N + t0, px = sx + (tx - sx) * k, pz = sy + (ty - sy) * k, py = sz + (.05 - sz) * k + Math.sin(k * Math.PI) * h;
+    const dist = Math.hypot(px - ex, py - ey, pz - ez), sc = dist < .9 ? 0 : clamp((dist - .9) * .9, .25, 1.6) * (1 + .35 * Math.sin(k * 30 - S.t * 8));
+    arcM.makeScale(sc, sc, sc).setPosition(px, py, pz); arcPts.setMatrixAt(i, arcM);
   }
+  arcPts.instanceMatrix.needsUpdate = true; arcPts.material.opacity = ready ? .9 : .3;
 }
 
 /* ---------- 1인칭 손과 무기 ---------- */
@@ -235,26 +252,71 @@ function buildViewModel(p) {
     box(w, M('#2a2a2e'), .14, .14, .14, 0, .06, 0, .3, .3, 0); box(w, M('#ffb02e', { glow: 1 }), .025, .06, .025, .04, .16, 0, 0, 0, -.4);
   }
 }
-let vmPhase = 0;
+let vmPhase = 0, vmLastSwing = -9, camKick = 0, camRoll = 0;
+/* 카메라 앞에 그리는 휘두르기 잔상 (부채꼴 띠) */
+const trailMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+const trail = new THREE.Mesh(new THREE.RingGeometry(.42, .62, 40, 1, 0, 2.6), trailMat); trail.renderOrder = 999; camera.add(trail);
+let trailT = 0, trailSpin = 0;
+const flashMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false });
+const muzzle = new THREE.Mesh(new THREE.CircleGeometry(.09, 6), flashMat); muzzle.renderOrder = 1001; camera.add(muzzle);
+let muzzleT = 0;
+function vmFire(p, k) {
+  if (k === 'slash' || k === 'spin') {
+    trailT = .16; trailSpin = k === 'spin' ? 1 : 0; trailMat.color.set(p.aw.t > 0 ? '#ffd34a' : '#dfe9ff');
+    trail.position.set(0, -.02, -.7); trail.rotation.set(0, 0, k === 'spin' ? 0 : -.35);
+    camRoll = k === 'spin' ? 0 : .05; camKick = .015;
+  } else if (k === 'cast') { muzzleT = .1; flashMat.color.set('#ff5a6a'); muzzle.position.set(.13, .1, -.75); camKick = .012; }
+  else if (k === 'draw') { muzzleT = .06; flashMat.color.set('#fff2c0'); muzzle.position.set(-.06, -.12, -.8); camKick = .03; }
+  else if (k === 'throw') { camKick = -.01; camRoll = -.03; }
+}
 function updateViewModel(p, dt) {
   vm.visible = mode === 'play' && p && !p.dead;
+  trail.visible = muzzle.visible = vm.visible;
   if (!vm.visible) return;
   if (vmHero !== p.hero) buildViewModel(p);
-  const h = vmParts.hand, home = vmParts.home, mv = Math.min(1, p.moving || 0);
+  if (p.swingT !== vmLastSwing) { vmLastSwing = p.swingT; vmFire(p, p.swingKind); }
+  const h = vmParts.hand, home = vmParts.home, w = vmParts.w, mv = Math.min(1, p.moving || 0);
   vmPhase += dt * 9 * mv;
-  h.position.set(home.x + Math.cos(vmPhase) * .018 * mv, home.y + Math.abs(Math.sin(vmPhase)) * .022 * mv, home.z);
-  h.rotation.set(0, 0, 0);
-  const ts = S.t - p.swingT, k = p.swingKind, e = t => 1 - (1 - t) * (1 - t);
-  if (ts >= 0 && ts < .3) {
-    const q = e(Math.min(1, ts / .14)), back = 1 - Math.min(1, ts / .3);
-    if (k === 'slash') { h.rotation.set(-.4 * back, 1.1 - q * 2.2, .5 - q * 1.2); h.position.x -= q * .18; h.position.z -= .1 * back; }
-    else if (k === 'spin') h.rotation.set(0, ts * 30, 0);
-    else if (k === 'cast') { h.position.z -= .12 * back; h.rotation.x = -.25 * back; }
-    else if (k === 'draw') { h.position.z += .08 * back; if (vmParts.arrow) vmParts.arrow.visible = ts > .25; }
-    else if (k === 'throw') { h.rotation.x = -1.6 + q * 1.6; h.position.y += .1 * back; }
-  } else if (vmParts.arrow) vmParts.arrow.visible = true;
-  if (p.chan && p.chan.kind === 'spin') h.rotation.set(0, S.t * 25, 0);
-  if (p.dash) h.position.y -= .06;
+  h.position.set(home.x + Math.cos(vmPhase) * .02 * mv, home.y + Math.abs(Math.sin(vmPhase)) * .025 * mv, home.z);
+  h.rotation.set(0, 0, 0); h.scale.setScalar(1);
+  const ts = S.t - p.swingT, k = p.swingKind, ease = t => 1 - (1 - t) ** 3, back = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+  if (p.hero === 'sword') {
+    if (ts >= 0 && ts < .38 && k === 'slash') {
+      // 오른쪽 위에서 왼쪽 아래로 크게 벤 다음 천천히 돌아옴
+      const q = ease(Math.min(1, ts / .12)), r = ts > .12 ? back(Math.min(1, (ts - .12) / .26)) : 0;
+      h.rotation.set(-.9 + q * 1.6 - r * .7, .9 - q * 2.3 + r * 1.4, .9 - q * 2.0 + r * 1.1);
+      h.position.x += (.12 - q * .5 + r * .38); h.position.y += .14 - q * .22 + r * .08; h.position.z -= .14 * (1 - r);
+    } else if ((ts >= 0 && ts < .38 && k === 'spin') || (p.chan && p.chan.kind === 'spin')) {
+      const a = (p.chan ? S.t : ts) * 28; h.rotation.set(0, a, .3); h.position.x -= .15; trailT = Math.max(trailT, .08); trailSpin = 1;
+    } else if (p.dash) { h.rotation.set(-.6, -.9, -.4); h.position.set(home.x - .1, home.y + .05, home.z - .15); }
+    else { h.rotation.set(Math.sin(S.t * 1.7) * .03, 0, 0); }
+  } else if (p.hero === 'wizard') {
+    if (ts >= 0 && ts < .3) { const q = ts / .3, kick = Math.sin(Math.min(1, q * 2.5) * Math.PI) * (1 - q); h.position.z -= .2 * kick; h.position.y += .05 * kick; h.rotation.x = -.4 * kick; }
+    const orb = w.children[2]; if (orb) { orb.rotation.y += dt * 3; orb.rotation.x += dt * 2; const g = ts >= 0 && ts < .25 ? 1.8 - ts * 3 : 1 + Math.sin(S.t * 5) * .08; orb.scale.setScalar(.08 * g); }
+  } else if (p.hero === 'bow') {
+    // 다음 화살까지 시위를 점점 당김, 쏘면 탁 놓음
+    const cd = p.h.cd * .65, pull = clamp(1 - p.atkCd / cd, 0, 1), snap = ts >= 0 && ts < .12 ? 1 - ts / .12 : 0;
+    if (vmParts.arrow) { vmParts.arrow.visible = pull > .15 || ts > .35; vmParts.arrow.position.z = .05 + pull * .17; }
+    const str = w.children.find(c => c.scale.y > .5 && c.scale.x < .01); if (str) { str.position.z = .2 + pull * .14; str.position.x = snap ? Math.sin(S.t * 90) * .012 * snap : 0; }
+    h.position.z += .06 * snap - .03 * pull; h.rotation.z = .1 * snap; h.position.x += pull * .02;
+  } else if (p.hero === 'grenade') {
+    // 던지면 손이 앞으로 휙, 폭탄은 다음 공격이 가까워지면 다시 손에
+    const bomb = w.children[0], fuse = w.children[1], cd = p.h.cd * .65, ready = p.atkCd < cd * .45;
+    if (ts >= 0 && ts < .45) {
+      const q = ts / .45, wind = q < .15 ? q / .15 : 1, fwd = q < .15 ? 0 : ease((q - .15) / .85);
+      h.rotation.set(-1.4 * wind + 2.2 * fwd, 0, -.3 * fwd); h.position.y += .15 * wind - .3 * fwd; h.position.z += .1 * wind - .25 * fwd + .25 * Math.max(0, q - .6);
+    }
+    const show = ready || ts < .08; bomb.visible = fuse.visible = show;
+    if (show && ts > .08) { const rise = clamp((cd * .45 - p.atkCd) / (cd * .2), 0, 1); h.position.y -= (1 - rise) * .15; }
+    if (fuse && show && Math.random() < .5) fuse.scale.y = .04 + Math.random() * .04;
+  }
+  if (p.dash && p.hero !== 'sword') h.position.y -= .07;
+  // 잔상·총구 빛
+  trailT -= dt; muzzleT -= dt;
+  trailMat.opacity = Math.max(0, trailT / .16) * .75;
+  if (trailT > 0) { if (trailSpin) trail.rotation.z += dt * 30; else trail.rotation.z -= dt * 10; trail.scale.setScalar(1 + (.16 - trailT) * 1.5); }
+  flashMat.opacity = Math.max(0, muzzleT / .1); muzzle.scale.setScalar(1 + (.1 - muzzleT) * 8); muzzle.rotation.z += dt * 20;
+  camKick *= Math.exp(-dt * 14); camRoll *= Math.exp(-dt * 10);
 }
 
 /* ---------- 조준점·피격 방향·미니맵 ---------- */
@@ -494,7 +556,9 @@ function updateChars(dt, t) {
     // 덤불: 같은 편은 반투명, 상대는 보이지 않음
     let seen = true; if (f.team !== viewTeam && f.inBush) seen = S.fighters.some(a => a.team === viewTeam && !a.dead && visibleTo(a, f));
     const self = f === me && fps();
-    setAlpha(ch, !seen ? 0 : f.inBush ? .45 : 1); ch.root.visible = seen && !self;
+    // 1인칭: 바로 앞에 붙은 캐릭터는 시야를 가리지 않게 옅게
+    const near = fps() && !self ? Math.round(clamp((Math.hypot(f.x - eye.x, f.y - eye.z) - .5) / 1.3, .12, 1) * 20) / 20 : 1;
+    setAlpha(ch, !seen ? 0 : (f.inBush ? .45 : 1) * near); ch.root.visible = seen && !self;
     if (!self) {
       if (f.dash && Math.random() < .9) fx.spark(f.x + rnd(-.15, .15), .3 + f.z + rnd(0, .6), f.y + rnd(-.15, .15), 0, .3, 0, f.dash.invuln ? '#ffffff' : TEAM_COLORS[f.team], .3, .12);
       if (f.aw.t > 0 && Math.random() < .5) fx.spark(f.x + rnd(-.35, .35), rnd(.1, 1), f.y + rnd(-.35, .35), 0, rnd(1, 2), 0, '#ffd34a', .6, .07);
@@ -536,6 +600,7 @@ function updateCamera(dt, t) {
   const sh = fx.shake * fx.shake * (fps() ? .25 : .5);
   if (sh > 0) { camera.position.x += (Math.random() - .5) * sh; camera.position.y += (Math.random() - .5) * sh * .6; camera.position.z += (Math.random() - .5) * sh; }
   camera.lookAt(camLook);
+  if (fps()) { camera.rotateX(camKick); camera.rotateZ(camRoll); }
   fovKick = Math.max(0, fovKick - dt * 12);
   const target = fov - fovKick; camera.fov += (target - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix();
   // 그림자는 내 주변만 (큰 맵에서도 선명하게)
@@ -699,5 +764,5 @@ attract();
 $('loading').remove();
 requestAnimationFrame(frame);
 if (params.has('play')) $('play').click();
-window.__S = S;
+window.__S = S; window.__pitch = v => { pitch = v; };
 window.__adv = sec => { for (let i = 0; i < sec * 60; i++) { for (const f of S.fighters) if (f.bot) think(f, SIM_DT); step(SIM_DT); onEvents(); } };      // 시험용: 판을 빨리 감기

@@ -43,30 +43,20 @@ function pixTex(draw, n = 32) {
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const TEX = {};
-const brickTex = () => TEX.brick ||= pixTex((px, n) => {      // 벽 옆면: 벽돌
-  const bh = 8, bw = 16;
-  for (let y = 0; y < n; y++) { const row = Math.floor(y / bh), off = row % 2 ? bw / 2 : 0;
-    for (let x = 0; x < n; x++) {
-      const bx = Math.floor((x + off) / bw), mortar = y % bh === 0 || (x + off) % bw === 0;
-      const base = 205 + Math.floor(hash(bx * 7 + row, row * 3 + 1) * 40) - 20;
-      const edge = (y % bh === 1 || (x + off) % bw === 1) ? 18 : (y % bh === bh - 1) ? -22 : 0;
-      px(x, y, mortar ? 120 : Math.min(255, base + edge + Math.floor(hash(x, y) * 14)));
-    } }
-});
-const slabTex = () => TEX.slab ||= pixTex((px, n) => {        // 벽 윗면: 돌판
+const brickTex = () => TEX.brick ||= pixTex((px, n) => {      // 벽 옆면: 원작처럼 거의 단색, 한 칸마다 얇은 테두리만
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const e = Math.min(x, y, n - 1 - x, n - 1 - y);
-    let v = 225 + Math.floor(hash(x * 3, y * 5) * 22) - 11;
-    if (e === 0) v = 140; else if (e === 1) v = (x === 1 || y === 1) ? 250 : 180;
-    if ((x - 10) * (x - 10) + (y - 20) * (y - 20) < 6 || (x > 18 && x < 24 && y === 9)) v -= 25;      // 금·얼룩
-    px(x, y, v);
+    px(x, y, e === 0 ? 200 : y < 2 ? 246 : 236);
   }
+});
+const slabTex = () => TEX.slab ||= pixTex((px, n) => {        // 벽 윗면: 단색 + 가장자리
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const e = Math.min(x, y, n - 1 - x, n - 1 - y); px(x, y, e === 0 ? 205 : 245); }
 });
 const floorTex = () => TEX.floor ||= pixTex((px, n) => {      // 바닥 타일: 가장자리 홈 + 잔무늬
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const e = Math.min(x, y, n - 1 - x, n - 1 - y);
-    let v = 238 + Math.floor(hash(x * 13, y * 7) * 17) - 8;
-    if (e === 0) v = 190; else if (e === 1 && (x === 1 || y === 1)) v = 252;
+    let v = 245;
+    if (e === 0) v = 222;
     px(x, y, v);
   }
 });
@@ -85,7 +75,7 @@ export function buildWorld(scene, map) {
       const h = border ? 3 : 2.2;
       (border ? wallsB : walls).push({ x, y: h / 2, z, sx: 1, sy: 1, sz: 1, c: jit(th.ws, mc, r, .06) });
       caps.push({ x, y: h + .07, z, sx: 1.04, sy: .14, sz: 1.04, c: jit(th.wt, mc + 7, r, .08) });
-      if (!border && hash(mc + 3, r + 9) > .55) caps.push({ x: x + (hash(mc, r + 2) - .5) * .5, y: h + .2, z: z + (hash(mc + 2, r) - .5) * .5, sx: .3, sy: .14, sz: .3, c: jit(th.wt, mc, r + 5, .12) });
+      if (false) caps.push({ x: x + (hash(mc, r + 2) - .5) * .5, y: h + .2, z: z + (hash(mc + 2, r) - .5) * .5, sx: .3, sy: .14, sz: .3, c: jit(th.wt, mc, r + 5, .12) });
       continue;
     }
     if (t === 'w') {
