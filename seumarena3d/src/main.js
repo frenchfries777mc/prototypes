@@ -284,7 +284,7 @@ function buildViewModel(p) {
   const tc = TEAM_COLORS[p.team], skin = M(tc);
   const hand = new THREE.Group(); vm.add(hand); vmParts.hand = hand;
   const left = p.hero === 'bow';
-  hand.position.set(left ? -.34 : .3, -.3, -.66); vmParts.home = hand.position.clone();
+  hand.position.set(left ? -.21 : .3, left ? -.12 : -.3, left ? -.62 : -.66); vmParts.home = hand.position.clone();
   box(hand, skin, .07, .07, .55, 0, -.02, .3, .12, left ? -.25 : .25, 0);      // 팔 (화면 밖에서 손까지)
   const w = new THREE.Group(); hand.add(w); vmParts.w = w;
   if (p.hero === 'sword') {
@@ -297,8 +297,9 @@ function buildViewModel(p) {
   } else if (p.hero === 'bow') {
     const wood = M('#c9a05a');
     w.scale.setScalar(.7);
-    for (let i = -4; i <= 4; i++) box(w, wood, .03, .09, .03, 0, i * .085, -Math.abs(i) * Math.abs(i) * .008 - .0);
-    box(w, M('#efe6cf'), .006, .68, .006, 0, 0, .2);
+    const lb = new THREE.Group(); w.add(lb); lb.rotation.y = -1.05;      // 옆으로 살짝 돌려서 활 모양 ')' 이 보이게
+    for (let i = -4; i <= 4; i++) box(lb, wood, .03, .09, .03, 0, i * .085, i * i * .008, -i * .14, 0, 0);      // 손잡이는 앞, 양 끝은 시위 쪽으로 휨
+    vmParts.str = box(lb, M('#efe6cf'), .006, .7, .006, 0, 0, .13);
     const arrow = new THREE.Group(); w.add(arrow); vmParts.arrow = arrow;
     box(arrow, M('#7a4a22'), .016, .016, .5, .02, 0, -.0); box(arrow, M('#9aa3b5'), .04, .04, .06, .02, 0, -.28);
     w.rotation.set(0, 0, .15);
@@ -306,7 +307,7 @@ function buildViewModel(p) {
     box(w, M('#2a2a2e'), .14, .14, .14, 0, .06, 0, .3, .3, 0); box(w, M('#ffb02e', { glow: 1 }), .025, .06, .025, .04, .16, 0, 0, 0, -.4);
   }
 }
-let vmPhase = 0, vmLastSwing = -9, camKick = 0, camRoll = 0;
+let vmPhase = 0, vmLastSwing = -9, camKick = 0, camRoll = 0, vmSide = 1, vmFrom = 1, vmLastT = -9, trailDir = 1;
 /* 카메라 앞에 그리는 휘두르기 잔상 (부채꼴 띠) */
 const trailMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
 const trail = new THREE.Mesh(new THREE.RingGeometry(.42, .62, 40, 1, 0, 2.6), trailMat); trail.renderOrder = 999; camera.add(trail);
@@ -316,9 +317,11 @@ const muzzle = new THREE.Mesh(new THREE.CircleGeometry(.09, 6), flashMat); muzzl
 let muzzleT = 0;
 function vmFire(p, k) {
   if (k === 'slash' || k === 'spin') {
+    // 기사 연속 베기: 오른쪽→왼쪽, 다음은 왼쪽→오른쪽 (1.2초 쉬면 다시 오른쪽에서 시작)
+    if (k === 'slash') { if (S.t - vmLastT > 1.2) vmSide = 1; vmFrom = vmSide; vmSide = -vmSide; vmLastT = S.t; }
     trailT = .16; trailSpin = k === 'spin' ? 1 : 0; trailMat.color.set(p.aw.t > 0 ? '#ffd34a' : '#dfe9ff');
-    trail.position.set(0, -.02, -.7); trail.rotation.set(0, 0, k === 'spin' ? 0 : -.35);
-    camRoll = k === 'spin' ? 0 : .05; camKick = .015;
+    trailDir = vmFrom; trail.position.set(0, -.04, -.7); trail.scale.set(vmFrom, 1, 1); trail.rotation.set(0, 0, k === 'spin' ? 0 : vmFrom > 0 ? -.5 : .5);
+    camRoll = k === 'spin' ? 0 : .05 * vmFrom; camKick = .015;
   } else if (k === 'cast') { muzzleT = .1; flashMat.color.set('#ff5a6a'); muzzle.position.set(.13, .1, -.75); camKick = .012; }
   else if (k === 'draw') { muzzleT = .06; flashMat.color.set('#fff2c0'); muzzle.position.set(-.06, -.12, -.8); camKick = .03; }
   else if (k === 'throw') { camKick = -.01; camRoll = -.03; }
@@ -335,23 +338,32 @@ function updateViewModel(p, dt) {
   h.rotation.set(0, 0, 0); h.scale.setScalar(1);
   const ts = S.t - p.swingT, k = p.swingKind, ease = t => 1 - (1 - t) ** 3, back = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
   if (p.hero === 'sword') {
-    if (ts >= 0 && ts < .38 && k === 'slash') {
-      // 오른쪽 위에서 왼쪽 아래로 크게 벤 다음 천천히 돌아옴
-      const q = ease(Math.min(1, ts / .12)), r = ts > .12 ? back(Math.min(1, (ts - .12) / .26)) : 0;
-      h.rotation.set(-.9 + q * 1.6 - r * .7, .9 - q * 2.3 + r * 1.4, .9 - q * 2.0 + r * 1.1);
-      h.position.x += (.12 - q * .5 + r * .38); h.position.y += .14 - q * .22 + r * .08; h.position.z -= .14 * (1 - r);
-    } else if ((ts >= 0 && ts < .38 && k === 'spin') || (p.chan && p.chan.kind === 'spin')) {
+    // 자세: 오른쪽 자세(칼끝 위·오른쪽) ↔ 왼쪽 자세(칼끝 위·왼쪽). 벨 때는 칼을 눕혀 화면을 가로로 쓸고 반대편에 멈춘다
+    const guard = sd => sd > 0 ? { x: home.x, y: home.y, rx: 0, rz: 0 } : { x: -.16, y: home.y - .02, rx: 0, rz: 1.05 };
+    const slashing = ts >= 0 && ts < .5 && k === 'slash';
+    if (slashing) {
+      const A = vmFrom, q = ease(Math.min(1, ts / .13)), r = ts > .22 ? back(Math.min(1, (ts - .22) / .28)) : 0, end = guard(-A);
+      const x0 = .44 * A, x1 = -.36 * A, z0 = -1.15 * A, z1 = 1.75 * A;      // 시작은 칼을 바깥으로 젖히고, 끝은 반대편으로 눕힘
+      const sx = x0 + (x1 - x0) * q, sz = z0 + (z1 - z0) * q, sy = home.y + .05 + Math.sin(q * Math.PI) * .07;
+      h.position.x = sx + (end.x - sx) * r; h.position.y = sy + (end.y - sy) * r; h.position.z = home.z - .16 * Math.sin(q * Math.PI) * (1 - r);
+      h.rotation.set(-.55 * Math.sin(q * Math.PI) * (1 - r), 0, sz + (end.rz - sz) * r);
+    } else if (!(k === 'spin' && ts >= 0 && ts < .38) && !(p.chan && p.chan.kind === 'spin') && !p.dash) {
+      const sd = S.t - vmLastT > 1.2 ? 1 : vmSide, gp = guard(sd), back2 = sd > 0 && vmSide < 0 ? clamp((S.t - vmLastT - 1.2) / .3, 0, 1) : 1;
+      const from = guard(-1), to = gp, u = sd > 0 && vmSide < 0 ? back(back2) : 1;
+      h.position.x += (from.x + (to.x - from.x) * u) - home.x; h.position.y += (from.y + (to.y - from.y) * u) - home.y;
+      h.rotation.set(Math.sin(S.t * 1.7) * .03, 0, from.rz + (to.rz - from.rz) * u);
+    }
+    if (slashing) { } else if ((ts >= 0 && ts < .38 && k === 'spin') || (p.chan && p.chan.kind === 'spin')) {
       const a = (p.chan ? S.t : ts) * 28; h.rotation.set(0, a, .3); h.position.x -= .15; trailT = Math.max(trailT, .08); trailSpin = 1;
     } else if (p.dash) { h.rotation.set(-.6, -.9, -.4); h.position.set(home.x - .1, home.y + .05, home.z - .15); }
-    else { h.rotation.set(Math.sin(S.t * 1.7) * .03, 0, 0); }
   } else if (p.hero === 'wizard') {
     if (ts >= 0 && ts < .3) { const q = ts / .3, kick = Math.sin(Math.min(1, q * 2.5) * Math.PI) * (1 - q); h.position.z -= .2 * kick; h.position.y += .05 * kick; h.rotation.x = -.4 * kick; }
     const orb = w.children[2]; if (orb) { orb.rotation.y += dt * 3; orb.rotation.x += dt * 2; const g = ts >= 0 && ts < .25 ? 1.8 - ts * 3 : 1 + Math.sin(S.t * 5) * .08; orb.scale.setScalar(.08 * g); }
   } else if (p.hero === 'bow') {
     // 다음 화살까지 시위를 점점 당김, 쏘면 탁 놓음
     const cd = p.h.cd * .65, pull = clamp(1 - p.atkCd / cd, 0, 1), snap = ts >= 0 && ts < .12 ? 1 - ts / .12 : 0;
-    if (vmParts.arrow) { vmParts.arrow.visible = pull > .15 || ts > .35; vmParts.arrow.position.z = .05 + pull * .17; }
-    const str = w.children.find(c => c.scale.y > .5 && c.scale.x < .01); if (str) { str.position.z = .2 + pull * .14; str.position.x = snap ? Math.sin(S.t * 90) * .012 * snap : 0; }
+    if (vmParts.arrow) { vmParts.arrow.visible = pull > .15 || ts > .35; vmParts.arrow.position.z = .12 + pull * .14; }
+    const str = vmParts.str; if (str) { str.position.z = .13 + pull * .14; str.position.x = snap ? Math.sin(S.t * 90) * .012 * snap : 0; }
     h.position.z += .06 * snap - .03 * pull; h.rotation.z = .1 * snap; h.position.x += pull * .02;
   } else if (p.hero === 'grenade') {
     // 던지면 손이 앞으로 휙, 폭탄은 다음 공격이 가까워지면 다시 손에
@@ -367,8 +379,8 @@ function updateViewModel(p, dt) {
   if (p.dash && p.hero !== 'sword') h.position.y -= .07;
   // 잔상·총구 빛
   trailT -= dt; muzzleT -= dt;
-  trailMat.opacity = Math.max(0, trailT / .16) * .75;
-  if (trailT > 0) { if (trailSpin) trail.rotation.z += dt * 30; else trail.rotation.z -= dt * 10; trail.scale.setScalar(1 + (.16 - trailT) * 1.5); }
+  trailMat.opacity = Math.max(0, trailT / .16) * .45;
+  if (trailT > 0) { if (trailSpin) trail.rotation.z += dt * 30; else trail.rotation.z += dt * 10 * trailDir; trail.scale.setScalar(1 + (.16 - trailT) * 1.5); }
   flashMat.opacity = Math.max(0, muzzleT / .1); muzzle.scale.setScalar(1 + (.1 - muzzleT) * 8); muzzle.rotation.z += dt * 20;
   camKick *= Math.exp(-dt * 14); camRoll *= Math.exp(-dt * 10);
 }
@@ -707,7 +719,7 @@ $('pauseBtn').onclick = () => setPause(true);
   $('optAssist').checked = OPT.assist; $('optAssist').onchange = e => { OPT.assist = e.target.checked; SS('assist', OPT.assist ? 1 : 0); };
   $('optAuto').checked = OPT.auto; $('optAuto').onchange = e => { OPT.auto = e.target.checked; SS('auto', OPT.auto ? 1 : 0); };
 }
-function toLobby() { $('result').hidden = true; $('hud').hidden = true; $('lobby').hidden = false; attract(); }
+function toLobby() { $('result').hidden = true; $('hud').hidden = true; $('lobby').hidden = false; openScreen(null); lobbyMenu(); attract(); }
 
 /* ---------- 로비 ---------- */
 const portraits = {}, portraitsBig = {};
@@ -760,17 +772,46 @@ function buildLobby() {
     };
     sl.appendChild(el);
   }
-  $('keys').innerHTML = touchUI ? '' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · 마우스 둘러보기 · 왼쪽 클릭 공격 · <kbd>Shift</kbd> 대쉬 · <kbd>F</kbd> <kbd>E</kbd> 스킬 · <kbd>R</kbd>/오른쪽 클릭 궁극기 · <kbd>Esc</kbd> 일시정지';
+  lobbyMenu();
+}
+/* 로비 메뉴: 모드 칩·맵·캐릭터 화면 (원작처럼 버튼을 누르면 카드가 열림) */
+const BOT_NAMES = ['쉬움', '보통', '어려움'];
+function mapThumb(m) {
+  const g0 = m.grid, R = g0.length, W = g0[0].length, k = 3, c = document.createElement('canvas'); c.width = W * k; c.height = R * k; const g = c.getContext('2d'), th = m.th;
+  const col = { '#': th.wt, 'g': th.b1, 'w': th.wa, 'i': '#cfe6f5', 'h': '#5dff8a', 'p': '#7fe9ff', 'v': '#ff6a1a' };
+  for (let r = 0; r < R; r++) for (let x = 0; x < W; x++) { g.fillStyle = col[g0[r][x]] || ((x + r) % 2 ? th.f1 : th.f2); g.fillRect(x * k, r * k, k, k); }
+  return c.toDataURL();
+}
+const thumbs = {};
+function lobbyMenu() {
+  const m = MODES[pick.mode] || MODES.team, mi = +pick.map;
+  $('modeChipName').textContent = m.name; $('modeChipMeta').textContent = `${m.per}대${m.per} · ${mi >= 0 ? MAPS[mi].name : '무작위 맵'} · 봇 ${BOT_NAMES[pick.bot]}`;
+  const h = HEROES[pick.hero], lo = pick.lo[pick.hero] || h.loadout, nm = id => (h.skills.find(x => x.id === id) || {}).name || '';
+  $('lobbyPick').innerHTML = `캐릭터 <b>${h.name}</b> · 스킬 <b>${nm(lo[0])} / ${nm(lo[1])}</b>`;
+  $('lobbyCharName').innerHTML = `${h.name}<small>${ROLE[h.id] || ''}</small>`;
+  $('keys').innerHTML = touchUI ? '왼쪽을 누르면 이동 스틱 · 오른쪽을 끌어서 둘러보기<br>큰 동그라미 버튼을 누르고 끌면 쏘면서 조준'
+    : '<kbd>WASD</kbd> 이동 · <kbd>마우스</kbd> 둘러보기 · <kbd>클릭</kbd> 공격 · <kbd>Shift</kbd> 대쉬<br><kbd>F</kbd> 1스킬 · <kbd>E</kbd> 2스킬 · <kbd>R</kbd> 궁극기 · <kbd>Esc</kbd> 일시정지';
+}
+function openScreen(id) { for (const x of ['charScreen', 'mapScreen', 'modeScreen']) $(x).hidden = x !== id; $('lobby').classList.toggle('sub', !!id); if (id) sfx('click'); }
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { openScreen(null); lobbyMenu(); };
+for (const x of ['charScreen', 'mapScreen', 'modeScreen']) $(x).addEventListener('pointerdown', e => { if (e.target === $(x)) { openScreen(null); lobbyMenu(); } });
+function buildMapList() {
+  const opts = [{ i: -1, name: '무작위', desc: '경기마다 큰 맵 하나를 골라요' }].concat(MAPS.map((m, i) => ({ i, name: m.name, desc: m.desc, m })));
+  $('mapList').innerHTML = opts.map(o => `<button class="mapc${+pick.map === o.i ? ' on' : ''}" data-i="${o.i}">${o.m ? `<img src="${thumbs[o.i] ||= mapThumb(o.m)}" alt="">` : '<div class="rnd">?</div>'}<b>${o.name}</b><small>${o.m ? `${o.m.grid[0].length}×${o.m.grid.length}` : ''}</small></button>`).join('');
+  for (const el of $('mapList').children) el.onclick = () => { pick.map = el.dataset.i; SS('map', pick.map); sfx('click'); buildMapList(); };
+}
+function buildModeList() {
+  $('modeList').innerHTML = Object.values(MODES).map(m => `<button class="modec${pick.mode === m.id ? ' on' : ''}" data-id="${m.id}"><span class="mIco"><svg><use href="#mi-swords"/></svg></span><span><b>${m.name}</b><small>${m.desc}</small></span></button>`).join('');
+  for (const el of $('modeList').children) el.onclick = () => { pick.mode = el.dataset.id; SS('mode', pick.mode); sfx('click'); buildModeList(); };
+  const seg = (id, list, cur, fn) => { $(id).innerHTML = list.map(([v, t]) => `<button class="${String(v) === String(cur) ? 'on' : ''}" data-v="${v}">${t}</button>`).join(''); for (const el of $(id).children) el.onclick = () => { fn(el.dataset.v); sfx('click'); buildModeList(); }; };
+  seg('botSeg', BOT_NAMES.map((t, i) => [i, t]), pick.bot, v => { pick.bot = +v; SS('bot', pick.bot); });
+  seg('qSeg', [['high', '높음'], ['low', '낮음']], quality, v => { quality = v; SS('q', quality); applyQuality(); bloom.strength = quality === 'high' ? (world ? world.look.bloom : .6) : 0; });
 }
 function initOptions() {
-  $('optMode').innerHTML = Object.values(MODES).map(m => `<option value="${m.id}">${m.name} (${m.per}대${m.per})</option>`).join('');
-  $('optMode').value = pick.mode;
-  $('optMap').innerHTML = '<option value="-1">무작위</option>' + MAPS.map((m, i) => `<option value="${i}">${m.name}</option>`).join('');
-  $('optMap').value = pick.map; $('optBot').value = pick.bot; $('optQ').value = quality;
-  $('optMode').onchange = e => { pick.mode = e.target.value; SS('mode', pick.mode); };
-  $('optMap').onchange = e => { pick.map = e.target.value; SS('map', pick.map); };
-  $('optBot').onchange = e => { pick.bot = +e.target.value; SS('bot', pick.bot); };
-  $('optQ').onchange = e => { quality = e.target.value; SS('q', quality); applyQuality(); bloom.strength = quality === 'high' ? (world ? world.look.bloom : .6) : 0; };
+  $('modeChip').onclick = () => { buildModeList(); openScreen('modeScreen'); };
+  $('goMap').onclick = () => { buildMapList(); openScreen('mapScreen'); };
+  $('goChar').onclick = () => { buildLobby(); openScreen('charScreen'); };
+  lobbyMenu();
   $('play').onclick = () => {
     initAudio(); sfx('click');
     const mi = +pick.map;

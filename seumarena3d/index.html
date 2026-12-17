@@ -52,33 +52,49 @@
   <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 20 20"><rect x="5" y="4" width="3.5" height="12" rx="1"/><rect x="11.5" y="4" width="3.5" height="12" rx="1"/></svg></button>
 </div>
 
-<!-- 로비 -->
+<!-- 로비: 원작 SeumArena 로비 배치 (가운데 위 로고, 왼쪽 큰 캐릭터, 오른쪽 기울어진 메뉴 버튼) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mi-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="mi-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="mi-man" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.6"/><path d="M12 8v7M6 11h12M12 15l-4 6M12 15l4 6"/></g></symbol>
+  <symbol id="mi-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke-linecap="round"/></g></symbol>
+  <symbol id="mi-swords" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l11 11M20 4L9 15M13 17l4 4M11 17l-4 4M16 14l3 3M8 14l-3 3"/></g></symbol>
+</svg>
 <div id="lobby">
-  <header id="lhead">
-    <div id="logo">Seum<b>Arena</b><em>3D</em></div>
-    <div id="opts">
-      <label class="chip"><span>모드</span><select id="optMode"></select></label>
-      <label class="chip"><span>맵</span><select id="optMap"></select></label>
-      <label class="chip"><span>봇</span><select id="optBot"><option value="0">쉬움</option><option value="1" selected>보통</option><option value="2">어려움</option></select></label>
-      <label class="chip"><span>화질</span><select id="optQ"><option value="high">높음</option><option value="low">낮음</option></select></label>
-    </div>
-  </header>
-  <main id="lmain">
-    <section id="stage">
-      <div id="heroBig"><img id="heroImg" alt=""></div>
-      <div id="heroList"></div>
-    </section>
-    <section id="info">
+  <div class="brand"><h1>Seum<span>Arena</span><em>3D</em></h1><div class="ver">1인칭 3D로 다시 만든 SeumArena · 5대5 큰 맵</div></div>
+  <div id="lobbyChar"><img id="heroImg" alt=""><div id="lobbyCharName"></div></div>
+  <div id="menuScreen">
+    <button class="mfb" id="modeChip"><span class="mIco"><svg><use href="#mi-swords"/></svg></span><span class="mTxt"><b id="modeChipName"></b><small id="modeChipMeta"></small></span><span class="mArr">&rsaquo;</span></button>
+    <button class="mfb go" id="play"><svg class="mi"><use href="#mi-play"/></svg><span>게임 시작</span></button>
+    <button class="mfb" id="goMap"><svg class="mi"><use href="#mi-map"/></svg><span>맵 선택</span></button>
+    <button class="mfb" id="goChar"><svg class="mi"><use href="#mi-man"/></svg><span>캐릭터</span></button>
+    <div id="lobbyPick"></div>
+    <p class="keys" id="keys"></p>
+  </div>
+
+  <div class="screen" id="charScreen" hidden><div class="card">
+    <h2>캐릭터</h2>
+    <div id="heroList"></div>
+    <div class="cbody">
       <div id="heroDetail"></div>
       <div id="skHead">스킬 2개 고르기 <small id="skHint"></small></div>
       <div id="skillList"></div>
       <div id="heroMore" class="trio"></div>
-    </section>
-    <footer id="lfoot">
-      <div id="keys"></div>
-      <button id="play">Play<small>경기 시작</small></button>
-    </footer>
-  </main>
+    </div>
+    <div class="btns"><button class="ok" data-close>확인</button></div>
+  </div></div>
+  <div class="screen" id="mapScreen" hidden><div class="card">
+    <h2>맵 선택</h2>
+    <div id="mapList"></div>
+    <div class="btns"><button class="ok" data-close>확인</button></div>
+  </div></div>
+  <div class="screen" id="modeScreen" hidden><div class="card">
+    <h2>모드</h2>
+    <div id="modeList"></div>
+    <div class="seg"><span>봇 실력</span><div id="botSeg"></div></div>
+    <div class="seg"><span>화질</span><div id="qSeg"></div></div>
+    <div class="btns"><button class="ok" data-close>확인</button></div>
+  </div></div>
 </div>
 
 <!-- 결과 -->

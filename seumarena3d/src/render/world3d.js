@@ -69,11 +69,11 @@ function origTex(id, part) {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return ORIG[key] = t;
 }
 /* 벽 옆면 = 원작에서 벽 한 칸이 보이는 모습 그대로: 위에 판석(윗면 그림)을 칸 수만큼 쌓고, 맨 아래에 널빤지 앞면 */
-const PANEL = 1, STRIP = 30 / 64;      // 원작 비율: 한 칸 64px, 앞면 30px
+const PANEL = 1, STRIP = 42 / 64;      // 원작 비율: 한 칸 64px, 앞면 42px
 const wallH = border => (border ? 3 : 2) * PANEL + STRIP;
 function sideTex(id, n, crackAt) {
   const key = id + n + ':' + crackAt; if (ORIG[key]) return ORIG[key];
-  const W = 128, P = 128, F = 60, cv = document.createElement('canvas'); cv.width = W; cv.height = n * P + F;
+  const W = 128, P = 128, F = 84, cv = document.createElement('canvas'); cv.width = W; cv.height = n * P + F;
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const load = part => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = WALL_PNG[`${id}_${part}`]; });
   Promise.all([load('top'), load('crack'), load('front')]).then(([top, crack, front]) => {
