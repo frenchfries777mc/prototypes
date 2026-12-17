@@ -9,7 +9,7 @@ export const RESPAWN = 3, SPAWN_SHIELD = 1.5, AW_TIME = 12.5;
 export const R_BODY = .31;
 
 export const MODES = {
-  team: { id: 'team', name: '팀 아웃', desc: '3대3 · 먼저 10킬 하는 팀이 이겨요 · 2분 30초', per: 3, win: 10, time: 150, respawn: true },
+  team: { id: 'team', name: '팀 아웃', desc: '5대5 · 먼저 15킬 하는 팀이 이겨요 · 3분', per: 5, win: 15, time: 180, respawn: true },
   duel: { id: 'duel', name: '듀얼 배틀', desc: '1대1 · 3판 2선승 · 부활 없음', per: 1, win: 2, time: 0, respawn: false, rounds: true },
 };
 
@@ -71,7 +71,7 @@ export function moveBody(f, dx, dy, fly) {
 }
 export function freeNear(x, y) {
   if (!collides(x, y, R_BODY)) return { x, y };
-  for (let rad = .5; rad < 6; rad += .5) for (let a = 0; a < 16; a++) {
+  for (let rad = .5; rad < 14; rad += .5) for (let a = 0; a < 16; a++) {
     const px = x + Math.cos(a / 16 * Math.PI * 2) * rad, py = y + Math.sin(a / 16 * Math.PI * 2) * rad;
     if (!collides(px, py, R_BODY)) return { x: px, y: py };
   }
@@ -99,8 +99,8 @@ export function loadMap(i) {
   S.map = MAPS[i]; S.grid = S.map.grid.map(r => r.split('')); S.rows = S.grid.length; S.cols = S.grid[0].length;
 }
 export function spawnPoint(team, slot, per) {
-  const mid = S.rows / 2, off = per === 1 ? 0 : (slot - 1) * 2.2;
-  const x = team === 0 ? 1.6 : S.cols - 1.6;
+  const mid = S.rows / 2, off = per === 1 ? 0 : (slot - (per - 1) / 2) * 2.2;
+  const x = team === 0 ? 2.2 : S.cols - 2.2;
   return freeNear(x, mid + off);
 }
 
@@ -128,7 +128,7 @@ export function startMatch(o) {
   const pool = ROSTER.filter(k => !used.has(k));
   for (let team = 0; team < 2; team++) for (let i = 0; i < mode.per; i++) {
     const slot = mode.per === 1 ? 1 : i;
-    const me = o.player && team === 0 && slot === (mode.per === 1 ? 1 : 1);
+    const me = o.player && team === 0 && slot === (mode.per === 1 ? 1 : Math.floor(mode.per / 2));
     let hero;
     if (me) hero = o.player.hero; else { if (!pool.length) pool.push(...ROSTER); hero = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; }
     const f = makeFighter(team, slot, hero, me ? { player: true, name: o.player.name || '나', loadout: o.player.loadout } : { name: HEROES[hero].name });

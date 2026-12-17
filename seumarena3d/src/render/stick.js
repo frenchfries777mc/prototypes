@@ -94,14 +94,15 @@ export function makeCharacter(hero, team) {
 
 const ease = t => 1 - (1 - t) * (1 - t);
 const tmpV = new THREE.Vector3();
-let CAM = null;
+let CAM = null, TILT = 0;
 export const setCamera = c => { CAM = c; };
+export const setTilt = t => { TILT = t; };
 export function animate(ch, f, t, dt, simT, cam = CAM) {
   const { root, fig, body, legL, legR, arm, torso, head } = ch;
   root.position.set(f.x, f.z, f.y);
   // 카메라를 향하는 판 (좌우만 돌리고 뒤로 살짝 눕힘)
   const yaw = cam ? Math.atan2(cam.position.x - f.x, cam.position.z - f.y) : 0;
-  root.rotation.y = yaw; fig.rotation.x = -.42;
+  root.rotation.y = yaw; fig.rotation.x = TILT;
   // 조준 방향을 판 위의 각도로: 오른쪽 = +X, 화면 위쪽(먼 쪽) = +Y
   const ax = Math.cos(f.aim), az = Math.sin(f.aim), cy = Math.cos(yaw), sy = Math.sin(yaw);
   const lx = ax * cy - az * sy, lz = ax * sy + az * cy;

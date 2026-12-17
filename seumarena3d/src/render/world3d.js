@@ -10,9 +10,18 @@ export const LOOK = {
   lake:   { sky: '#8fb6d4', fog: '#a4c6de', hemi: ['#dfefff', '#5f7f9c', .9], sun: ['#fff6e8', 2.0], exposure: .78, bloom: .3, th: .97, props: 'pines', mote: '#ffffff', snow: 1 },
   forge:  { sky: '#1b1413', fog: '#24160f', hemi: ['#ffb08a', '#2a1410', .7], sun: ['#ffb27a', 1.6], exposure: 1.1, bloom: .9, props: 'factory', mote: '#ff8a3a', embers: 1 },
   forest: { sky: '#8fc6a0', fog: '#a3d0ad', hemi: ['#fff6d8', '#2f5d3a', 1.1], sun: ['#fff1cc', 2.4], exposure: .92, bloom: .4, th: .92, props: 'trees', mote: '#f6ff9a' },
+  desert: { sky: '#f0c890', fog: '#e8c79a', hemi: ['#fff2dc', '#8a6a44', 1.1], sun: ['#fff0d0', 2.6], exposure: .9, bloom: .35, th: .95, props: 'trees', mote: '#fff2c0' },
   neon:   { sky: '#0d0820', fog: '#140b2c', hemi: ['#7c5cff', '#160c2a', .8], sun: ['#c8b8ff', 1.6], exposure: 1.1, bloom: 1.0, props: 'neon', mote: '#ff5ce1', night: 1 },
 };
 
+const LOOK_OF = { flag_desert: 'desert', flag_forest: 'forest', flag_city: 'neon', flag_lava: 'forge', flag_castle: 'forest', flag_canal: 'forest', big_island: 'desert', big_temple: 'desert', big_snow: 'lake', big_crater: 'forge' };
+export const lookOf = map => LOOK[map.id] || LOOK[LOOK_OF[map.id]] || LOOK.forest;
+/* 옆면 UV 를 높이만큼 늘려 벽돌이 늘어나지 않게 */
+function wallGeo(h) {
+  const g = new THREE.BoxGeometry(1, h, 1), uv = g.attributes.uv;
+  for (let face = 0; face < 6; face++) { if (face === 2 || face === 3) continue; for (let k = 0; k < 4; k++) { const i = face * 4 + k; uv.setY(i, uv.getY(i) * h); } }
+  return g;
+}
 function inst(geo, mat, list, shadow = true, receive = true) {
   const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -31,7 +40,7 @@ function pixTex(draw, n = 32) {
   const cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d');
   const px = (x, y, v) => { g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 1, 1); };
   draw(px, n);
-  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const TEX = {};
 const brickTex = () => TEX.brick ||= pixTex((px, n) => {      // 벽 옆면: 벽돌
@@ -65,16 +74,16 @@ const jit = (c, a, b, k) => C(c).offsetHSL(0, 0, (hash(a, b) - .5) * k);
 
 export function buildWorld(scene, map) {
   const g = new THREE.Group(); scene.add(g);
-  const grid = map.grid, R = grid.length, W = grid[0].length, th = map.th, look = LOOK[map.id] || LOOK.roof;
+  const grid = map.grid, R = grid.length, W = grid[0].length, th = map.th, look = lookOf(map);
   const anim = [];
-  const floor = [], ice = [], walls = [], caps = [], bush = [], water = [], bed = [], pads = [], deco = [];
+  const wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], water = [], bed = [], pads = [], deco = [];
   for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
     const t = grid[r][c], x = c + .5, z = r + .5, mc = Math.min(c, W - 1 - c);      // mc: 거울 대칭 무늬
     const checker = (c + r) % 2 ? th.f1 : th.f2;
     if (t === '#') {
       const border = c === 0 || r === 0 || c === W - 1 || r === R - 1;
-      const h = border ? 1.25 : .95 + Math.floor(hash(mc, r) * 3) * .12;
-      walls.push({ x, y: h / 2, z, sx: 1, sy: h, sz: 1, c: jit(th.ws, mc, r, .06) });
+      const h = border ? 3 : 2.2;
+      (border ? wallsB : walls).push({ x, y: h / 2, z, sx: 1, sy: 1, sz: 1, c: jit(th.ws, mc, r, .06) });
       caps.push({ x, y: h + .07, z, sx: 1.04, sy: .14, sz: 1.04, c: jit(th.wt, mc + 7, r, .08) });
       if (!border && hash(mc + 3, r + 9) > .55) caps.push({ x: x + (hash(mc, r + 2) - .5) * .5, y: h + .2, z: z + (hash(mc + 2, r) - .5) * .5, sx: .3, sy: .14, sz: .3, c: jit(th.wt, mc, r + 5, .12) });
       continue;
@@ -88,9 +97,9 @@ export function buildWorld(scene, map) {
     if (t === 'i') ice.push({ x, y: -.15 + fy, z, sx: 1, sy: .3, sz: 1, c: jit('#b9dcf0', mc, r, .05) });
     else floor.push({ x, y: -.15 + fy, z, sx: 1, sy: .3, sz: 1, c: jit(checker, mc, r, .03) });
     if (t === 'g') {
-      const n = 4 + Math.floor(hash(mc, r + 1) * 3);
+      const n = 6 + Math.floor(hash(mc, r + 1) * 3);
       for (let k = 0; k < n; k++) {
-        const h = .45 + hash(mc + k, r) * .45, s = .32 + hash(mc, r + k) * .26;
+        const h = .6 + hash(mc + k, r) * .7, s = .3 + hash(mc, r + k) * .22;
         const bx = x + (hash(mc + k * 3, r + 1) - .5) * .6 * (c < W / 2 ? 1 : -1), bz = z + (hash(mc + 1, r + k * 3) - .5) * .6;
         bush.push({ x: bx, y: h / 2, z: bz, sx: s, sy: h, sz: s, ry: hash(mc, r * k) * 1.5, c: jit(k % 2 ? th.b1 : th.b2, mc + k, r, .1), ph: hash(c, r + k) * 6, h, c0: c, r0: r });
       }
@@ -102,7 +111,8 @@ export function buildWorld(scene, map) {
   const stdM = o => new THREE.MeshStandardMaterial(Object.assign({ color: '#fff', roughness: .85 }, o));
   g.add(inst(BOX, stdM({ map: floorTex() }), floor, false, true));
   if (ice.length) g.add(inst(BOX, stdM({ roughness: .08, metalness: .1 }), ice, false, true));
-  g.add(inst(BOX, stdM({ roughness: .8, map: brickTex() }), walls, true, true));
+  g.add(inst(wallGeo(2.2), stdM({ roughness: .8, map: brickTex() }), walls, true, true));
+  g.add(inst(wallGeo(3), stdM({ roughness: .8, map: brickTex() }), wallsB, true, true));
   g.add(inst(BOX, stdM({ roughness: .7, map: slabTex() }), caps, true, true));
   if (bed.length) g.add(inst(BOX, stdM({ roughness: 1 }), bed, false, true));
   // 물 / 용암
@@ -149,7 +159,7 @@ export function buildWorld(scene, map) {
   buildProps(g, look, W, R, th);
   return {
     group: g, look,
-    update(t, fighters) {
+    update(t, fighters, eye) {
       for (const a of anim) a(t);
       if (bushMesh) {     // 덤불 흔들기: 안에 누가 있으면 크게
         const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
@@ -157,7 +167,8 @@ export function buildWorld(scene, map) {
           let k = .04;
           for (const f of fighters) if (!f.dead && Math.floor(f.x) === o.c0 && Math.floor(f.y) === o.r0) k = .1 + Math.min(1, f.moving) * .12;
           o.k = (o.k ?? k) + (k - (o.k ?? k)) * .1;
-          e.set(Math.sin(t * 2.4 + o.ph) * o.k, o.ry, Math.cos(t * 2.1 + o.ph) * o.k); q.setFromEuler(e); s.set(o.sx, o.sy, o.sz); p.set(o.x, o.y, o.z);
+          const near = eye ? Math.hypot(o.x - eye.x, o.z - eye.z) : 9, k2 = near < 1.6 ? Math.max(.12, (near - .5) / 1.1) : 1;      // 1인칭: 내가 들어간 덤불은 낮아져서 앞이 보이게
+          e.set(Math.sin(t * 2.4 + o.ph) * o.k, o.ry, Math.cos(t * 2.1 + o.ph) * o.k); q.setFromEuler(e); s.set(o.sx, o.sy * k2, o.sz); p.set(o.x, o.y * k2, o.z);
           M.compose(p, q, s); bushMesh.setMatrixAt(i, M);
         });
         bushMesh.instanceMatrix.needsUpdate = true;

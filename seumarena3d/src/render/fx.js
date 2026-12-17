@@ -119,25 +119,28 @@ export class FX {
     this.glow = new Pool(scene, 2600, new THREE.MeshBasicMaterial({ color: '#fff', toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), false);
     this.rings = []; this.lights = []; this.objs = []; this.shotV = new Map(); this.zoneV = new Map(); this.strikeV = new Map(); this.trails = [];
     for (let i = 0; i < 6; i++) { const l = new THREE.PointLight('#fff', 0, 6, 1.6); l.castShadow = false; scene.add(l); this.lights.push({ l, life: 0, L: 1, I: 0 }); }
-    this.shake = 0; this.kick = new THREE.Vector3();
+    this.shake = 0; this.kick = new THREE.Vector3(); this.k = 1; this.eye = null;
   }
   /* 기본 도구 */
   burst(x, y, z, o = {}) {
-    const n = o.n ?? 12, col = new THREE.Color(o.color || '#fff'), pool = o.glow ? this.glow : this.lit;
+    if (this.tooClose(x, y, z)) return;
+    const n = o.n ?? 12, col = new THREE.Color(o.color || '#fff'), pool = o.glow ? this.glow : this.lit, K = this.k;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, sp = (o.speed ?? 4) * rnd(.4, 1), up = (o.up ?? 3) * rnd(.4, 1.1);
       const c = col.clone(); if (o.jitter !== false) c.offsetHSL(0, 0, rnd(-.08, .08));
       const L = (o.life ?? .7) * rnd(.6, 1.2);
       pool.add({ x: x + rnd(-.1, .1) * (o.spread ?? 1), y: y + rnd(-.05, .05), z: z + rnd(-.1, .1) * (o.spread ?? 1), vx: Math.cos(a) * sp, vy: up, vz: Math.sin(a) * sp,
-        life: L, L, s: (o.size ?? .12) * rnd(.6, 1.3), c, g: o.g ?? 12, drag: o.drag ?? 1.5, spin: rnd(-10, 10), rx: rnd(0, 6), ry: rnd(0, 6), fade: !!o.glow, bright: o.bright, bounce: o.bounce });
+        life: L, L, s: (o.size ?? .12) * K * rnd(.6, 1.3), c, g: o.g ?? 12, drag: o.drag ?? 1.5, spin: rnd(-10, 10), rx: rnd(0, 6), ry: rnd(0, 6), fade: !!o.glow, bright: o.bright, bounce: o.bounce });
     }
   }
   puff(x, y, z, o = {}) {        // 연기처럼 천천히 오르는 큐브
+    if (this.tooClose(x, y, z)) return;
     for (let i = 0; i < (o.n ?? 6); i++) {
       const L = (o.life ?? 1) * rnd(.7, 1.2);
-      this.lit.add({ x: x + rnd(-.3, .3) * (o.spread ?? 1), y: y + rnd(0, .2), z: z + rnd(-.3, .3) * (o.spread ?? 1), vx: rnd(-.5, .5), vy: rnd(.6, 1.6) * (o.up ?? 1), vz: rnd(-.5, .5), life: L, L, s: (o.size ?? .3) * rnd(.6, 1.2), c: new THREE.Color(o.color || '#888').offsetHSL(0, 0, rnd(-.05, .05)), g: -.5, drag: 1.2, spin: rnd(-2, 2), rx: rnd(0, 6), ry: rnd(0, 6), bounce: false });
+      this.lit.add({ x: x + rnd(-.3, .3) * (o.spread ?? 1), y: y + rnd(0, .2), z: z + rnd(-.3, .3) * (o.spread ?? 1), vx: rnd(-.5, .5), vy: rnd(.6, 1.6) * (o.up ?? 1), vz: rnd(-.5, .5), life: L, L, s: (o.size ?? .3) * this.k * rnd(.6, 1.2), c: new THREE.Color(o.color || '#888').offsetHSL(0, 0, rnd(-.05, .05)), g: -.5, drag: 1.2, spin: rnd(-2, 2), rx: rnd(0, 6), ry: rnd(0, 6), bounce: false });
     }
   }
+  tooClose(x, y, z) { const e = this.eye; return !!e && (x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2 < 4; }
   spark(x, y, z, vx, vy, vz, color, life = .4, size = .08, g = 0) {
     this.glow.add({ x, y, z, vx, vy, vz, life, L: life, s: size, c: new THREE.Color(color), g, drag: 2, spin: 8, rx: 0, ry: 0, fade: true, bounce: false });
   }
@@ -148,7 +151,7 @@ export class FX {
   }
   flash(x, y, z, color, I = 6, life = .25, distance = 6) {
     let best = this.lights[0]; for (const L of this.lights) if (L.life <= 0) { best = L; break; } else if (L.life < best.life) best = L;
-    best.l.position.set(x, y, z); best.l.color.set(color); best.l.distance = distance; best.life = life; best.L = life; best.I = I;
+    best.l.position.set(x, y, z); best.l.color.set(color); best.l.distance = distance; best.life = life; best.L = life; best.I = I * (this.k < 1 ? .45 : 1);
   }
   addShake(k) { this.shake = Math.min(1.2, this.shake + k); }
   arc(f, range, half, color) {       // 근접 휘두르기 잔상
