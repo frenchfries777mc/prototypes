@@ -2,9 +2,11 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>SeumArena 3D (프로토타입)</title>
-<meta name="claude:search" content="큐브(복셀)로 만든 3D 탑다운 아레나 난투 게임 프로토타입. 기사·마법사·궁수·폭발광 중 하나를 골라 봇과 3대3 팀 아웃 또는 1대1 듀얼을 해요. WASD와 마우스, 또는 터치 스틱으로 조작하고 스킬·궁극기·각성을 써요. 브롤 스타즈 같은 팀 대전 액션 장르예요.">
+<meta name="claude:search" content="큐브로 만든 1인칭 3D 아레나 난투 게임 프로토타입. 기사·마법사·궁수·폭발광 중 하나를 골라 봇과 5대5 팀 아웃이나 1대1 듀얼을 큰 맵에서 해요. PC는 WASD와 마우스, 휴대폰은 이동 스틱과 화면 끌기로 조작하고 스킬·궁극기·각성을 써요. 평면 스틱맨 캐릭터와 어두운 바탕에 민트색 버튼을 쓴 팀 대전 액션 게임이에요.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=IBM+Plex+Sans+KR:wght@500;600;700&family=Black+Han+Sans&display=swap">
 <script type="importmap">{"imports":{"three":"./vendor/three.bundle.min.js"}}</script>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -21,9 +23,9 @@
   <canvas id="mini" width="200" height="200"></canvas>
   <div id="lockHint">화면을 클릭하면 마우스로 둘러볼 수 있어요</div>
   <div id="top">
-    <div class="sc blue"><b id="s0">0</b></div>
+    <b id="s0" class="sc blue">0</b>
     <div id="clock"><div id="time">2:30</div><div id="modeName">팀 아웃</div></div>
-    <div class="sc red"><b id="s1">0</b></div>
+    <b id="s1" class="sc red">0</b>
   </div>
   <div id="feed"></div>
   <div id="center"></div>
@@ -36,45 +38,47 @@
       <div id="awBar" title="각성 게이지"><i id="awFill"></i><span id="awT">각성</span></div>
     </div>
   </div>
-  <div id="bar">
-    <div class="slot" id="slotDash"><div class="ic">»</div><div class="cd"></div><div class="key">Shift</div><div class="nm">대쉬</div></div>
-    <div class="slot" id="slot0"><div class="ic"></div><div class="cd"></div><div class="key">F</div><div class="nm"></div></div>
-    <div class="slot" id="slot1"><div class="ic"></div><div class="cd"></div><div class="key">E</div><div class="nm"></div></div>
-    <div class="slot ult" id="slotUlt"><div class="ic"></div><div class="cd"></div><div class="key">R</div><div class="nm"></div></div>
-  </div>
   <div id="touch">
     <div id="stickL" class="stick"><i></i></div>
-    <button id="tFire">공격</button>
-    <button id="tDash">»</button><button id="tS0">1</button><button id="tS1">2</button><button id="tUlt">궁</button>
+    <div id="lookHint">여기를 끌어서 둘러보기</div>
   </div>
-  <button id="pauseBtn" title="일시정지 (Esc)">❚❚</button>
+  <div id="bar">
+    <button class="slot" id="slotDash" tabindex="-1"><span class="nm">대쉬</span><span class="key">Shift</span><span class="cd"></span></button>
+    <button class="slot" id="slot0" tabindex="-1"><span class="nm"></span><span class="key">F</span><span class="cd"></span></button>
+    <button class="slot" id="slot1" tabindex="-1"><span class="nm"></span><span class="key">E</span><span class="cd"></span></button>
+    <button class="slot ult" id="slotUlt" tabindex="-1"><span class="nm"></span><span class="key">R</span><span class="cd"></span></button>
+    <button class="slot fire" id="slotFire" tabindex="-1" aria-label="공격"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" /><path d="M20 3v9M20 28v9M3 20h9M28 20h9" /></svg></button>
+  </div>
+  <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 20 20"><rect x="5" y="4" width="3.5" height="12" rx="1"/><rect x="11.5" y="4" width="3.5" height="12" rx="1"/></svg></button>
 </div>
 
 <!-- 로비 -->
 <div id="lobby">
-  <div id="lobbyIn">
-    <div id="logo"><span class="cube"></span>SEUM<b>ARENA</b><em>3D</em></div>
-    <div id="tag">1인칭으로 다시 만든 SeumArena · 5대5 큰 맵 · 프로토타입</div>
-    <div class="row">
-      <div class="col heroes">
-        <h3>캐릭터</h3>
-        <div id="heroList"></div>
-      </div>
-      <div class="col detail">
-        <div id="heroDetail"></div>
-        <h3>스킬 고르기 <small>2개 · 먼저 고른 것이 1번 칸(F, 5초), 다음이 2번 칸(E, 10초)</small></h3>
-        <div id="skillList"></div>
-      </div>
+  <header id="lhead">
+    <div id="logo">Seum<b>Arena</b><em>3D</em></div>
+    <div id="opts">
+      <label class="chip"><span>모드</span><select id="optMode"></select></label>
+      <label class="chip"><span>맵</span><select id="optMap"></select></label>
+      <label class="chip"><span>봇</span><select id="optBot"><option value="0">쉬움</option><option value="1" selected>보통</option><option value="2">어려움</option></select></label>
+      <label class="chip"><span>화질</span><select id="optQ"><option value="high">높음</option><option value="low">낮음</option></select></label>
     </div>
-    <div class="row opts">
-      <label>모드 <select id="optMode"></select></label>
-      <label>맵 <select id="optMap"></select></label>
-      <label>봇 <select id="optBot"><option value="0">쉬움</option><option value="1" selected>보통</option><option value="2">어려움</option></select></label>
-      <label>화질 <select id="optQ"><option value="high">높음</option><option value="low">낮음</option></select></label>
-      <button id="play">경기 시작</button>
-    </div>
-    <div id="keys">WASD 이동 · 마우스로 둘러보기 · 왼쪽 클릭 공격 · Shift/Q 대쉬 · F·E 스킬 · R/Space/오른쪽 클릭 궁극기 · 아래를 보면 가까이 던져요 · M 소리 · Esc 일시정지</div>
-  </div>
+  </header>
+  <main id="lmain">
+    <section id="stage">
+      <div id="heroBig"><img id="heroImg" alt=""></div>
+      <div id="heroList"></div>
+    </section>
+    <section id="info">
+      <div id="heroDetail"></div>
+      <div id="skHead">스킬 2개 고르기 <small id="skHint"></small></div>
+      <div id="skillList"></div>
+      <div id="heroMore" class="trio"></div>
+    </section>
+    <footer id="lfoot">
+      <div id="keys"></div>
+      <button id="play">Play<small>경기 시작</small></button>
+    </footer>
+  </main>
 </div>
 
 <!-- 결과 -->
@@ -82,13 +86,18 @@
   <div class="panel">
     <h1 id="resT">승리!</h1>
     <div id="resS"></div>
-    <table id="resTable"></table>
+    <div class="scroll"><table id="resTable"></table></div>
     <div class="btns"><button id="again">다시 하기</button><button id="toLobby" class="ghost">로비로</button></div>
   </div>
 </div>
 <div id="pause" hidden>
   <div class="panel">
     <h1>일시정지</h1>
+    <div class="set">
+      <label>둘러보기 감도 <input type="range" id="optSens" min="0.4" max="2.2" step="0.1"><output id="sensV"></output></label>
+      <label class="tog touchOnly"><input type="checkbox" id="optAssist"> 조준 보조 (적 쪽으로 살짝 끌어줘요)</label>
+      <label class="tog touchOnly"><input type="checkbox" id="optAuto"> 자동 공격 (조준선에 적이 있으면 쏴요)</label>
+    </div>
     <div class="btns"><button id="resume">계속하기</button><button id="quit" class="ghost">경기 나가기</button></div>
   </div>
 </div>

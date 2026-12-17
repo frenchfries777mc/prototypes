@@ -60,12 +60,20 @@ const floorTex = () => TEX.floor ||= pixTex((px, n) => {      // 바닥 타일: 
     px(x, y, v);
   }
 });
+/* 원작 SeumArena 지도 그림(arena-src/mapart.js)에서 그대로 떼어 온 벽 그림: 윗면 판석(_top)과 앞면 널빤지(_front) */
+const ORIG = {};
+function origTex(id, part) {
+  const key = id + part; if (ORIG[key]) return ORIG[key];
+  const t = new THREE.TextureLoader().load(`assets/walls/${id}_${part}.png`);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return ORIG[key] = t;
+}
+const WALL_ART = ['flag_desert', 'flag_forest', 'flag_city', 'flag_lava', 'flag_castle', 'flag_canal', 'big_island', 'big_temple', 'big_snow', 'big_crater'];
 const jit = (c, a, b, k) => C(c).offsetHSL(0, 0, (hash(a, b) - .5) * k);
 
 export function buildWorld(scene, map) {
   const g = new THREE.Group(); scene.add(g);
   const grid = map.grid, R = grid.length, W = grid[0].length, th = map.th, look = lookOf(map);
-  const anim = [];
+  const anim = [], art = WALL_ART.includes(map.id);
   const wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], water = [], bed = [], pads = [], deco = [];
   for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
     const t = grid[r][c], x = c + .5, z = r + .5, mc = Math.min(c, W - 1 - c);      // mc: 거울 대칭 무늬
@@ -73,8 +81,8 @@ export function buildWorld(scene, map) {
     if (t === '#') {
       const border = c === 0 || r === 0 || c === W - 1 || r === R - 1;
       const h = border ? 3 : 2.2;
-      (border ? wallsB : walls).push({ x, y: h / 2, z, sx: 1, sy: 1, sz: 1, c: jit(th.ws, mc, r, .06) });
-      caps.push({ x, y: h + .07, z, sx: 1.04, sy: .14, sz: 1.04, c: jit(th.wt, mc + 7, r, .08) });
+      (border ? wallsB : walls).push({ x, y: h / 2, z, sx: 1, sy: 1, sz: 1, c: art ? jit('#ffffff', mc, r, .05) : jit(th.ws, mc, r, .06) });
+      caps.push({ x, y: h + .04, z, sx: 1.02, sy: .08, sz: 1.02, c: art ? jit('#ffffff', mc + 7, r, .04) : jit(th.wt, mc + 7, r, .08) });
       if (false) caps.push({ x: x + (hash(mc, r + 2) - .5) * .5, y: h + .2, z: z + (hash(mc + 2, r) - .5) * .5, sx: .3, sy: .14, sz: .3, c: jit(th.wt, mc, r + 5, .12) });
       continue;
     }
@@ -101,9 +109,16 @@ export function buildWorld(scene, map) {
   const stdM = o => new THREE.MeshStandardMaterial(Object.assign({ color: '#fff', roughness: .85 }, o));
   g.add(inst(BOX, stdM({ map: floorTex() }), floor, false, true));
   if (ice.length) g.add(inst(BOX, stdM({ roughness: .08, metalness: .1 }), ice, false, true));
-  g.add(inst(wallGeo(2.2), stdM({ roughness: .8, map: brickTex() }), walls, true, true));
-  g.add(inst(wallGeo(3), stdM({ roughness: .8, map: brickTex() }), wallsB, true, true));
-  g.add(inst(BOX, stdM({ roughness: .7, map: slabTex() }), caps, true, true));
+  if (art) {      // 옆면은 원작 벽 앞면(널빤지)을 벽 높이에 맞춰 세우고, 윗면은 원작 판석
+    const side = stdM({ roughness: .9, map: origTex(map.id, 'front') }), top = stdM({ roughness: .85, map: origTex(map.id, 'top') });
+    g.add(inst(new THREE.BoxGeometry(1, 2.2, 1), side, walls, true, true));
+    g.add(inst(new THREE.BoxGeometry(1, 3, 1), side, wallsB, true, true));
+    g.add(inst(BOX, top, caps, true, true));
+  } else {
+    g.add(inst(wallGeo(2.2), stdM({ roughness: .8, map: brickTex() }), walls, true, true));
+    g.add(inst(wallGeo(3), stdM({ roughness: .8, map: brickTex() }), wallsB, true, true));
+    g.add(inst(BOX, stdM({ roughness: .7, map: slabTex() }), caps, true, true));
+  }
   if (bed.length) g.add(inst(BOX, stdM({ roughness: 1 }), bed, false, true));
   // 물 / 용암
   const lava = map.id === 'forge';

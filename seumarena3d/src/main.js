@@ -109,7 +109,8 @@ function toScreen(v) { proj.copy(v).project(camera); return [(proj.x * .5 + .5) 
 /* ---------- 입력 (1인칭) ---------- */
 const keys = {}, mouse = { down: false };
 let touchUI = false, yaw = 0, pitch = -.08, locked = false, wantLock = false;
-const SENS = () => +(LS('sens') ?? 1) * .0022;
+const OPT = { sens: clamp(+(LS('sens') ?? 1) || 1, .4, 2.2), assist: LS('assist') !== '0', auto: LS('auto') !== '0' };
+const SENS = () => OPT.sens * .0022;
 const EYE = .98;
 addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT') return;
@@ -147,38 +148,91 @@ addEventListener('pointermove', e => {
 addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && e.button === 0) mouse.down = false; });
 function look(dx, dy, k) { yaw += dx * k; pitch = clamp(pitch - dy * k, -1.25, .9); }
 
-/* 터치: 왼쪽은 이동 스틱, 오른쪽은 끌어서 둘러보기, 버튼으로 공격·스킬 */
+/* 버튼: 마우스든 손가락이든 누르는 순간 발동 */
+let touchFire = false, wantFire = false;
+const press = el => { el.classList.add('press'); clearTimeout(el._pt); el._pt = setTimeout(() => el.classList.remove('press'), 130); };
+const ACT = { slotDash: p => p.input.dash = true, slot0: p => p.input.sk[0] = true, slot1: p => p.input.sk[1] = true, slotUlt: p => p.input.ult = true };
+for (const id in ACT) $(id).addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation(); initAudio(); press($(id));
+  const p = player(); if (p && mode === 'play' && !paused) ACT[id](p);
+});
+
+/* 터치: 왼쪽 아무 데나 누르면 그 자리에 이동 스틱, 오른쪽은 끌어서 둘러보기, 공격 버튼은 누른 채 끌면 쏘면서 둘러보기 */
 const sticks = {};
+const LOOK_K = () => .0056 * OPT.sens;
 function touchSetup() {
+  if (touchUI) return;
   touchUI = true; document.body.classList.add('touch');
-  const btn = (id, fn, up) => { const el = $(id); el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); initAudio(); const p = player(); if (p && mode === 'play') fn(p); }); if (up) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, up); };
-  btn('tDash', p => p.input.dash = true); btn('tS0', p => p.input.sk[0] = true); btn('tS1', p => p.input.sk[1] = true); btn('tUlt', p => p.input.ult = true);
-  btn('tFire', () => { mouse.down = true; }, () => { mouse.down = false; });
+  if (!$('lobby').hidden) buildLobby();
 }
+$('slotFire').addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation(); initAudio();
+  touchFire = true; $('slotFire').classList.add('press'); sticks.F = { id: e.pointerId, lx: e.clientX, ly: e.clientY };
+});
+function stickHome() { const el = $('stickL'); el.style.left = el.style.top = el.style.bottom = ''; el.classList.remove('on'); el.querySelector('i').style.transform = ''; }
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch' || mode !== 'play') return;
   if (!touchUI) touchSetup();
-  const side = e.clientX < innerWidth * .4 ? 'L' : 'R';
-  sticks[side] = { id: e.pointerId, ox: e.clientX, oy: e.clientY, lx: e.clientX, ly: e.clientY, dx: 0, dy: 0 };
-  if (side === 'L') { const el = $('stickL'); el.style.left = (e.clientX - 65) + 'px'; el.style.top = (e.clientY - 65) + 'px'; el.style.bottom = 'auto'; }
+  initAudio();
+  if (e.clientX < innerWidth * .42 && !sticks.L) {
+    const R = 75, x = clamp(e.clientX, R + 8, innerWidth * .42), y = clamp(e.clientY, R + 60, innerHeight - R - 8);
+    sticks.L = { id: e.pointerId, ox: x, oy: y, dx: 0, dy: 0 };
+    const el = $('stickL'); el.style.left = (x - R) + 'px'; el.style.top = (y - R) + 'px'; el.style.bottom = 'auto'; el.classList.add('on');
+    stickMove(e);
+  } else if (!sticks.R) { sticks.R = { id: e.pointerId, lx: e.clientX, ly: e.clientY }; $('lookHint').classList.add('gone'); }
 });
+function stickMove(e) {
+  const L = sticks.L; let dx = (e.clientX - L.ox) / 60, dy = (e.clientY - L.oy) / 60; const l = Math.hypot(dx, dy);
+  if (l > 1) { dx /= l; dy /= l; } if (l < .12) { dx = dy = 0; }      // 가운데 조금은 멈춤
+  L.dx = dx; L.dy = dy; $('stickL').querySelector('i').style.transform = `translate(${dx * 46}px,${dy * 46}px)`;
+}
 addEventListener('pointermove', e => {
   if (e.pointerType !== 'touch') return;
-  const L = sticks.L, R = sticks.R;
-  if (L && L.id === e.pointerId) {
-    let dx = (e.clientX - L.ox) / 55, dy = (e.clientY - L.oy) / 55; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
-    L.dx = dx; L.dy = dy; $('stickL').querySelector('i').style.transform = `translate(${dx * 40}px,${dy * 40}px)`;
-  } else if (R && R.id === e.pointerId) { look(e.clientX - R.lx, e.clientY - R.ly, .006); R.lx = e.clientX; R.ly = e.clientY; }
+  if (sticks.L && sticks.L.id === e.pointerId) return stickMove(e);
+  for (const k of ['R', 'F']) { const s = sticks[k]; if (s && s.id === e.pointerId) { look(e.clientX - s.lx, e.clientY - s.ly, LOOK_K()); s.lx = e.clientX; s.ly = e.clientY; } }
 });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
   if (e.pointerType !== 'touch') return;
-  for (const side of ['L', 'R']) { const s = sticks[side]; if (s && s.id === e.pointerId) { sticks[side] = null; if (side === 'L') $('stickL').querySelector('i').style.transform = ''; } }
+  if (sticks.L && sticks.L.id === e.pointerId) { sticks.L = null; stickHome(); }
+  if (sticks.R && sticks.R.id === e.pointerId) sticks.R = null;
+  if (sticks.F && sticks.F.id === e.pointerId) { sticks.F = null; touchFire = false; $('slotFire').classList.remove('press'); }
 });
+
+/* 조준 보조 (터치): 조준선 근처의 보이는 적 쪽으로 시선을 살짝 끌어 주고, 자동 공격이면 겨눠졌을 때 쏜다 */
+let assistT = null;
+function updateAssist(p, dt) {
+  assistT = null;
+  if (!touchUI || !p || p.dead || mode !== 'play' || S.phase !== 'play') { $('xh').classList.remove('on'); return; }
+  const lob = p.h.id === 'grenade', reach = lob ? p.h.range : Math.max(p.h.range, 6) + 2;
+  let best = null, bs = 1e9;
+  for (const f of S.fighters) {
+    if (f.dead || f.team === p.team) continue;
+    const d = Math.hypot(f.x - p.x, f.y - p.y); if (d > reach + .5) continue;
+    if (f.inBush && !S.fighters.some(a => a.team === p.team && !a.dead && visibleTo(a, f))) continue;
+    if (!lob && !losClear(p.x, p.y, f.x, f.y)) continue;
+    let da = Math.atan2(f.y - p.y, f.x - p.x) - yaw; da = Math.atan2(Math.sin(da), Math.cos(da));
+    const cone = Math.max(.1, Math.atan2(.55, d)); if (Math.abs(da) > cone * 3) continue;
+    const sc = Math.abs(da) * 4 + d * .04; if (sc < bs) { bs = sc; best = { f, d, da, cone }; }
+  }
+  assistT = best;
+  if (best && OPT.assist) {
+    yaw += best.da * Math.min(1, dt * (touchFire || sticks.L ? 6 : 3));
+    if (lob) pitch += (pitchFor(p, best.d) - pitch) * Math.min(1, dt * 4);
+  }
+  $('xh').classList.toggle('on', !!(best && Math.abs(best.da) < best.cone * 1.2));
+}
+function pitchFor(p, d) { let lo = -1.25, hi = .9; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (aimDistance(p, m) < d) lo = m; else hi = m; } return (lo + hi) / 2; }
+function autoFire(p) {
+  if (!touchUI || !OPT.auto || !assistT || p.dead) return false;
+  const t = assistT;
+  if (p.h.id === 'grenade') return Math.abs(aimDistance(p) - t.d) < 1.1 && Math.abs(t.da) < .25;
+  return t.d <= p.h.range + .35 && Math.abs(t.da) < t.cone * 1.2;
+}
 
 /* 보는 방향 → 판 계산의 조준점. 아래를 볼수록 가까운 땅을 짚는다 (던지기·내려찍기·화살비 거리) */
 /* 위아래 각도 → 거리: 고개를 들수록 멀리, 숙일수록 가까이 (폭발광은 사거리 안에서 전부 쓰게) */
-function aimDistance(p = player()) {
-  const max = p && p.h.id === 'grenade' ? p.h.range : 10, k = clamp((pitch + .8) / (.8 + .3), 0, 1);
+function aimDistance(p = player(), pt = pitch) {
+  const max = p && p.h.id === 'grenade' ? p.h.range : 10, k = clamp((pt + .8) / (.8 + .3), 0, 1);
   return .9 + (max - .9) * k * k * .35 + (max - .9) * k * .65;
 }
 function readPlayer(p) {
@@ -191,7 +245,7 @@ function readPlayer(p) {
   let mx = cf * f - sf * s, my = sf * f + cf * s; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
   inp.mx = mx; inp.my = my;
   const d = aimDistance(); inp.ax = p.x + cf * d; inp.ay = p.y + sf * d;
-  inp.fire = mouse.down;
+  inp.fire = wantFire = mouse.down || touchFire || autoFire(p);
 }
 
 /* ---------- 조준 표시: 폭발광은 떨어질 자리 원 ---------- */
@@ -359,24 +413,25 @@ function setupHud() {
   $('modeName').textContent = S.mode.name;
   if (!p) return;
   $('meName').textContent = p.h.name; $('portrait').style.backgroundImage = `url(${portraits[p.hero] || ''})`;
-  p.sk.forEach((s, i) => { const el = $('slot' + i); el.querySelector('.ic').textContent = s.icon; el.querySelector('.nm').textContent = s.name; el.title = s.desc; });
-  $('slotUlt').querySelector('.ic').textContent = p.h.ult.icon; $('slotUlt').querySelector('.nm').textContent = p.h.ult.name;
-  $('slot0').querySelector('.key').textContent = touchUI ? '1' : 'F'; $('slot1').querySelector('.key').textContent = touchUI ? '2' : 'E';
+  p.sk.forEach((s, i) => { const el = $('slot' + i); el.querySelector('.nm').textContent = s.name; el.title = s.desc; });
+  $('slotUlt').querySelector('.nm').textContent = p.h.ult.name; $('slotUlt').title = p.h.ult.desc;
+  for (const k in slotState) delete slotState[k];
 }
 const slotState = {};
 function setCd(id, left, total) {
   const el = $(id); const p = clamp(left / total, 0, 1) * 100;
   el.querySelector('.cd').style.setProperty('--p', p + '%'); el.querySelector('.cd').textContent = left > 0 ? (left >= 1 ? Math.ceil(left) : left.toFixed(1)) : '';
   const ready = left <= 0; if (ready && slotState[id] === false) { el.classList.remove('ready'); void el.offsetWidth; el.classList.add('ready'); if (id === 'slotUlt') sfx('click'); }
+  if (slotState[id] !== ready) el.classList.toggle('cool', !ready);
   slotState[id] = ready;
-  if (id === 'slotUlt') el.style.boxShadow = ready ? '0 0 22px #ffcf3a' : '';
+  if (id === 'slotUlt') el.style.setProperty('--q', (100 - p) + '%');
 }
 let lastScore = [0, 0];
 function updateHud() {
   const p = player();
   const t = Math.max(0, Math.ceil(S.timeLeft)); $('time').textContent = S.mode.time ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : `${S.round}판`;
   $('time').classList.toggle('ot', S.overtime);
-  for (const i of [0, 1]) if (S.score[i] !== lastScore[i]) { $('s' + i).textContent = S.score[i]; const el = $('s' + i).parentElement; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  for (const i of [0, 1]) if (S.score[i] !== lastScore[i]) { $('s' + i).textContent = S.score[i]; const el = $('s' + i); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   lastScore = S.score.slice();
   if (!p) return;
   $('meHp').style.width = (p.hp / p.mhp * 100) + '%'; $('meHpT').textContent = Math.ceil(p.hp);
@@ -639,16 +694,23 @@ function showResult() {
   $('resTable').innerHTML = '<tr><th>캐릭터</th><th>처치</th><th>쓰러짐</th><th>준 피해</th></tr>' + rows.map(f => `<tr class="${f.team ? 'r' : 'b'}${f.isPlayer ? ' me' : ''}"><td>${f.isPlayer ? '나 · ' : ''}${f.h.name}</td><td>${f.kills}</td><td>${f.deaths}</td><td>${f.dealt.toLocaleString()}</td></tr>`).join('');
   sfx(won ? 'win' : 'lose');
 }
-function setPause(on) { paused = on; $('pause').hidden = !on; if (on) mouse.down = false; }
+function setPause(on) { paused = on; $('pause').hidden = !on; if (on) { mouse.down = false; touchFire = false; } }
 $('resume').onclick = () => { setPause(false); lock(); };
 $('quit').onclick = () => { setPause(false); toLobby(); };
 $('again').onclick = () => { $('result').hidden = true; begin(lastOpts); };
 $('toLobby').onclick = () => toLobby();
 $('pauseBtn').onclick = () => setPause(true);
+{
+  const sv = () => { $('sensV').textContent = OPT.sens.toFixed(1); };
+  $('optSens').value = OPT.sens; sv();
+  $('optSens').oninput = e => { OPT.sens = +e.target.value; SS('sens', OPT.sens); sv(); };
+  $('optAssist').checked = OPT.assist; $('optAssist').onchange = e => { OPT.assist = e.target.checked; SS('assist', OPT.assist ? 1 : 0); };
+  $('optAuto').checked = OPT.auto; $('optAuto').onchange = e => { OPT.auto = e.target.checked; SS('auto', OPT.auto ? 1 : 0); };
+}
 function toLobby() { $('result').hidden = true; $('hud').hidden = true; $('lobby').hidden = false; attract(); }
 
 /* ---------- 로비 ---------- */
-const portraits = {};
+const portraits = {}, portraitsBig = {};
 function makePortraits() {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.setSize(200, 200); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -658,30 +720,38 @@ function makePortraits() {
   for (const id of ROSTER) {
     const ch = makeCharacter(HEROES[id], 0); ch.ring.visible = false; sc.add(ch.root);
     animate(ch, { x: 0, y: 0, z: 0, aim: .35, moving: 0, swingT: -9, swingKind: '', flash: 0, stun: 0, spawnT: 0, aw: { t: 0 }, dots: [], hero: id, id: 1 }, 0, .016, 0, cam); ch.fig.rotation.x = 0;
-    r.render(sc, cam); portraits[id] = r.domElement.toDataURL(); sc.remove(ch.root);
+    r.setSize(200, 200); r.render(sc, cam); portraits[id] = r.domElement.toDataURL();
+    r.setSize(520, 520); cam.position.set(.3, .95, 3.1); cam.lookAt(.1, .62, 0); r.render(sc, cam); portraitsBig[id] = r.domElement.toDataURL();
+    cam.position.set(.35, 1.25, 2.7); cam.lookAt(.12, .62, 0); sc.remove(ch.root);
   }
   r.dispose();
 }
+const ROLE = { sword: '근접 돌격', wizard: '원거리 마법', bow: '원거리 저격', grenade: '범위 폭발' };
 function buildLobby() {
   const hl = $('heroList'); hl.innerHTML = '';
   for (const id of ROSTER) {
-    const h = HEROES[id], el = document.createElement('div'); el.className = 'hero' + (id === pick.hero ? ' on' : '');
+    const h = HEROES[id], el = document.createElement('button'); el.className = 'hero' + (id === pick.hero ? ' on' : ''); el.setAttribute('aria-label', h.name);
     el.innerHTML = `<img src="${portraits[id]}" alt=""><span>${h.name}</span>`;
-    el.onclick = () => { pick.hero = id; SS('hero', id); sfx('click'); buildLobby(); };
+    el.onclick = () => { if (pick.hero === id) return; pick.hero = id; SS('hero', id); sfx('click'); buildLobby(); };
     hl.appendChild(el);
   }
-  const h = HEROES[pick.hero];
-  $('heroDetail').innerHTML = `<h2>${h.name}</h2><div class="blurb">${h.blurb}</div>
-    <div class="stats"><div>체력 <b>${h.hp.toLocaleString()}</b></div><div>공격 <b>${h.type === 'melee' ? '근접' : '원거리'}</b> · ${h.cd}초마다</div><div>사거리 <b>${h.range}</b>타일</div><div>무기 <b>${h.weapon}</b></div></div>
-    <div class="pas"><b>패시브 · ${h.passive.name}</b> — ${h.passive.desc}</div>
-    <div class="ul"><b>궁극기 · ${h.ult.name}</b> — ${h.ult.desc} (45초, 처치하면 10초 줄어듦)</div>
-    <div class="awk"><b>각성</b> — ${h.aw.desc} (12.5초, 스킬·궁극기 충전 2배)</div>`;
+  const h = HEROES[pick.hero], img = $('heroImg');
+  if (img.dataset.id !== pick.hero) { img.src = portraitsBig[pick.hero] || portraits[pick.hero]; img.dataset.id = pick.hero; img.style.animation = 'none'; void img.offsetWidth; img.style.animation = ''; }
+  const bar = (label, v, txt) => `<span>${label}</span><div class="bar"><i style="width:${Math.round(clamp(v, .06, 1) * 100)}%"></i></div><b>${txt}</b>`;
+  $('heroDetail').innerHTML = `<h2>${h.name}</h2>
+    <div class="role"><b>${ROLE[h.id] || (h.type === 'melee' ? '근접' : '원거리')}</b>${h.blurb.replace(/^[^·]*·\s*/, '')}</div>
+    <div class="stats">${bar('체력', h.hp / 5000, h.hp.toLocaleString())}${bar('사거리', h.range / 11, h.range + '타일')}${bar('공격 속도', .45 / h.cd, h.cd + '초')}</div>
+`;
+  $('heroMore').innerHTML = `<div class="t-pas"><b>패시브 · ${h.passive.name}</b>${h.passive.desc}</div>
+    <div class="t-ult"><b>궁극기 · ${h.ult.name}</b>${h.ult.desc}</div>
+    <div class="t-aw"><b>각성</b>${h.aw.desc}</div>`;
   let lo = pick.lo[pick.hero]; if (!Array.isArray(lo) || lo.length !== 2 || !lo.every(k => h.skills.some(s => s.id === k))) lo = h.loadout.slice();
   pick.lo[pick.hero] = lo;
+  $('skHint').textContent = touchUI ? '먼저 고른 것이 1번(5초), 다음이 2번(10초)' : '먼저 고른 것이 F(5초), 다음이 E(10초)';
   const sl = $('skillList'); sl.innerHTML = '';
   for (const s of h.skills) {
-    const i = lo.indexOf(s.id), el = document.createElement('div'); el.className = 'sk' + (i >= 0 ? ' on' : '');
-    el.innerHTML = `<div class="i">${s.icon}</div><div><div class="t">${s.name}<em>${s.tag}</em></div><div class="d">${s.desc}</div></div><div class="n">${i >= 0 ? (i === 0 ? '1번 · F' : '2번 · E') : ''}</div>`;
+    const i = lo.indexOf(s.id), el = document.createElement('button'); el.className = 'sk' + (i >= 0 ? ' on' : '');
+    el.innerHTML = `<div class="t">${s.name}<em>${s.tag}</em></div><div class="d">${s.desc}</div><div class="n">${i >= 0 ? (touchUI ? i + 1 : i === 0 ? 'F' : 'E') : ''}</div>`;
     el.onclick = () => {
       const cur = pick.lo[pick.hero]; const k = cur.indexOf(s.id);
       if (k >= 0) { if (cur.length > 1) cur.splice(k, 1); } else { cur.push(s.id); if (cur.length > 2) cur.shift(); }
@@ -690,9 +760,10 @@ function buildLobby() {
     };
     sl.appendChild(el);
   }
+  $('keys').innerHTML = touchUI ? '' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · 마우스 둘러보기 · 왼쪽 클릭 공격 · <kbd>Shift</kbd> 대쉬 · <kbd>F</kbd> <kbd>E</kbd> 스킬 · <kbd>R</kbd>/오른쪽 클릭 궁극기 · <kbd>Esc</kbd> 일시정지';
 }
 function initOptions() {
-  $('optMode').innerHTML = Object.values(MODES).map(m => `<option value="${m.id}">${m.name} — ${m.desc}</option>`).join('');
+  $('optMode').innerHTML = Object.values(MODES).map(m => `<option value="${m.id}">${m.name} (${m.per}대${m.per})</option>`).join('');
   $('optMode').value = pick.mode;
   $('optMap').innerHTML = '<option value="-1">무작위</option>' + MAPS.map((m, i) => `<option value="${i}">${m.name}</option>`).join('');
   $('optMap').value = pick.map; $('optBot').value = pick.bot; $('optQ').value = quality;
@@ -719,14 +790,14 @@ function frame(now) {
     let scale = 1; if (slowmo > 0) { slowmo -= dt; scale = .3; }
     S.timeScale = scale;
     const me = player();
-    if (mode === 'play' && me && !auto) readPlayer(me);
+    if (mode === 'play' && me && !auto) { updateAssist(me, dt); readPlayer(me); }
     if (auto && me) { yaw = me.aim; }
     simAcc += dt;
     let n = 0;
     while (simAcc >= SIM_DT && n < 4) {
       for (const f of S.fighters) if (f.bot) think(f, SIM_DT);
       step(SIM_DT); onEvents(); simAcc -= SIM_DT; n++;
-      if (me && !auto) { me.input.fire = mouse.down && !touchUI; }
+      if (me && !auto) me.input.fire = wantFire;
     }
     if (n === 4) simAcc = 0;
     // 숫자 세기
