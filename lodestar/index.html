@@ -90,12 +90,28 @@
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
 <!-- 판 실시간 알림(ff-live.js): 「내 활동」을 켠 사람의 Taloric 에게만 내 킬·죽음·성석 점수와 판 결과를 알려요. 꺼져 있으면 읽기 함수는 불리지도 않고, 로그인하지 않았으면 아무것도 하지 않아요. -->
-<script src="https://frenchfries777.com/games/ff-live.js?v=20261208a" async></script>
+<script src="https://frenchfries777.com/games/ff-live.js?v=20261217a" async></script>
 <script>
 (function () { var n = 0; (function w() { if (window.FFLive) { try { FFLive.watch({ game: 'lodestar', read: function () {
   var p = G && G.player; if (!p) return null;
   var t = p.team | 0, hp = p.maxHp > 0 ? Math.max(0, Math.round(p.hp / p.maxHp * 100)) : 0;
-  var r = { state: { 킬: p.kills | 0, 죽음: p.deaths | 0, 체력: hp + '%', 성석: (G.score[t] | 0) + ':' + (G.score[1 - t] | 0) }, ev: { kill: p.kills | 0, death: p.deaths | 0, level: (G.score[t] | 0) }, label: { level: '성석 점수' }, over: null };
+  var st = { 킬: p.kills | 0, 죽음: p.deaths | 0, 체력: hp + '%', 성석: (G.score[t] | 0) + ':' + (G.score[1 - t] | 0) };
+  try {   // 훈수가 쓸 수 있게 알고 있는 것을 최대한 보낸다(덧붙이는 정보가 틀려도 기본 정보는 그대로 가게 따로 감싼다)
+    var nm = function (x) { return String(x == null ? '' : x).replace(/[^가-힣A-Za-z0-9 ]/g, '').slice(0, 24); };
+    st.영웅 = nm(p.name); st.어시스트 = p.assists | 0; st.성석점수 = G.score[t] | 0; st.상대점수 = G.score[1 - t] | 0; st.승리점수 = WIN_SCORE;
+    st.남은초 = Math.max(0, Math.ceil(G.timeLeft)); if (G.overtime) st.연장전 = '예';
+    var cr = G.stone.carrier, S0 = G.stone.state;
+    st.성석위치 = cr ? (cr === p ? '내가 듦' : cr.team === t ? '아군이 듦' : '적이 듦') : (S0 === 'center' ? '가운데' : S0 === 'wait' ? '곧 나옴' : '바닥에 떨어짐');
+    st.성석x = Math.round(G.stone.x); st.성석y = Math.round(G.stone.y);
+    st.마나 = Math.round(p.mp); st.최대마나 = Math.round(p.maxMp); st.궁극기 = Math.round(p.ult) + '%';
+    st.스킬1쿨 = Math.ceil(p.cds[0] * 10) / 10; st.스킬2쿨 = Math.ceil(p.cds[1] * 10) / 10; st.스킬3쿨 = Math.ceil(p.cds[2] * 10) / 10; st.스킬4쿨 = Math.ceil(p.cds[3] * 10) / 10;
+    if (p.dead) { st.상태 = '죽어 있음'; st.부활초 = Math.ceil(p.respawnT || 0); } else st.상태 = p.carry ? '성석을 들고 있음' : '보통';
+    var mates = G.heroes.filter(function (h) { return h !== p && h.team === t; }), foes = G.heroes.filter(function (h) { return h.team !== t; });
+    st.아군생존 = mates.filter(function (h) { return !h.dead; }).length; st.적생존 = foes.filter(function (h) { return !h.dead; }).length;
+    var nd = 1e9; foes.forEach(function (h) { if (!h.dead) nd = Math.min(nd, Math.hypot(p.x - h.x, p.y - h.y)); }); if (nd < 1e9) st.가까운적거리 = Math.round(nd);
+    st.x = Math.round(p.x); st.y = Math.round(p.y);
+  } catch (e) { /* 덧붙이는 정보가 틀려도 기본 정보는 간다 */ }
+  var r = { state: st, ev: { kill: p.kills | 0, death: p.deaths | 0, level: (G.score[t] | 0) }, label: { level: '성석 점수' }, over: null };
   if (G.over) r.over = G.over.winner === t ? 'win' : G.over.winner === 1 - t ? 'lose' : 'end';
   return r; } }); } catch (e) { /* 알림 실패가 게임을 막지 않게 */ } } else if (++n < 80) setTimeout(w, 500); })(); })();
 </script>

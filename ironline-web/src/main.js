@@ -546,7 +546,21 @@ window.__game = { net: () => ({ role, humans: role === 'hub' ? net.humans : hubH
 { let n = 0; (function w() { if (window.FFLive) { try { FFLive.watch({ game: 'ironline', read() {
   if (!me || !sim || sim.time <= 0) return null;
   const t = me.team | 0, hp = Math.max(0, Math.round(me.hp | 0));
-  const r = { state: { 킬: me.kills | 0, 죽음: me.deaths | 0, 체력: hp, 티켓: (sim.tickets[t] | 0) + ':' + (sim.tickets[1 - t] | 0) }, ev: { kill: me.kills | 0, death: me.deaths | 0 }, over: null };
+  const st = { 킬: me.kills | 0, 죽음: me.deaths | 0, 체력: hp, 티켓: (sim.tickets[t] | 0) + ':' + (sim.tickets[1 - t] | 0) };
+  try {   // 훈수가 쓸 수 있게 알고 있는 것을 최대한 보낸다(덧붙이는 정보가 틀려도 기본 정보는 그대로 가게 따로 감싼다)
+    const w = WEAPONS[me.weapon], cl = CLASSES[me.cls];
+    st.우리티켓 = sim.tickets[t] | 0; st.상대티켓 = sim.tickets[1 - t] | 0; st.경과초 = Math.floor(sim.time);
+    if (cl) st.병과 = cl.name; if (w) { st.무기 = w.name; st.최대탄 = w.mag; }
+    st.탄약 = me.reloadT > 0 ? 0 : me.ammo | 0; if (me.reloadT > 0) st.장전중 = '예';
+    st.최대체력 = me.maxHp | 0; st.상태 = me.alive ? '살아 있음' : '죽어 있음'; if (!me.alive) st.부활초 = Math.ceil(me.respawnT || 0);
+    st.거점 = sim.pts.length; st.우리거점 = sim.owned(t); st.상대거점 = sim.owned(1 - t); st.중립거점 = st.거점 - st.우리거점 - st.상대거점;
+    let bi = -1, bd = 1e9; sim.pts.forEach((p, i) => { const d = Math.hypot(me.x - p.x, me.z - p.z); if (d < bd) { bd = d; bi = i; } });
+    if (bi >= 0) { const o = sim.pts[bi].owner; st.가까운거점 = (bi + 1) + '번 ' + (o === t ? '우리' : o === 1 - t ? '상대' : '중립'); st.거점거리 = Math.round(bd); }
+    const mates = sim.units.filter((u) => u.team === t && u.alive).length, foes = sim.units.filter((u) => u.team !== t && u.alive).length;
+    st.아군생존 = mates; st.적생존 = foes;
+    st.x = Math.round(me.x); st.z = Math.round(me.z);
+  } catch (e) { /* 덧붙이는 정보가 틀려도 기본 정보는 간다 */ }
+  const r = { state: st, ev: { kill: me.kills | 0, death: me.deaths | 0 }, over: null };
   if (sim.winner >= 0) r.over = sim.winner === t ? 'win' : 'lose';
   return r; } }); } catch (e) { /* 알림 실패가 게임을 막지 않게 */ } } else if (++n < 80) setTimeout(w, 500); })(); }
 window.__ready = true;
