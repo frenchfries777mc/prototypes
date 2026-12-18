@@ -880,5 +880,5 @@ attract();
 $('loading').remove();
 requestAnimationFrame(frame);
 if (params.has('play')) $('play').click();
-window.__S = S; window.__pitch = v => { pitch = v; }; window.__yaw = v => { yaw = v; };
+window.__S = S; window.__W = () => world; window.__pitch = v => { pitch = v; }; window.__yaw = v => { yaw = v; };
 window.__adv = sec => { for (let i = 0; i < sec * 60; i++) { for (const f of S.fighters) if (f.bot) think(f, SIM_DT); step(SIM_DT); onEvents(); } };      // 시험용: 판을 빨리 감기

@@ -200,7 +200,7 @@ export function buildWorld(scene, map) {
   if (bush.length) {
     bushMesh = inst(BOX, stdM({ roughness: .9 }), bush, true, true); g.add(bushMesh);
     // 내가 덤불 안에 있을 때 주변 덤불만 이쪽(반투명)으로 옮겨 그림
-    bushGhost = inst(BOX, stdM({ roughness: .9, transparent: true, opacity: .3, depthWrite: false }), bush, false, false); bushGhost.renderOrder = 3; g.add(bushGhost);
+    bushGhost = inst(BOX, stdM({ roughness: .9, transparent: true, opacity: .3, depthWrite: false }), bush, false, false); bushGhost.renderOrder = 3; bushGhost.frustumCulled = false; g.add(bushGhost);
   }
   // 패드
   const padMats = {
@@ -227,7 +227,7 @@ export function buildWorld(scene, map) {
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -.31, R / 2); ground.receiveShadow = true; g.add(ground);
   buildProps(g, look, W, R, th);
   return {
-    group: g, look,
+    group: g, look, dbg: () => ({ bushMesh, bushGhost }),
     update(t, fighters, eye) {
       for (const a of anim) a(t);
       if (bushMesh) {     // 덤불 흔들기: 안에 누가 있으면 크게. 내가 덤불 안이면 주변 덤불은 투명하게
