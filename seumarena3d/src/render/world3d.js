@@ -132,7 +132,7 @@ export function buildWorld(scene, map) {
   const grid = map.grid, R = grid.length, W = grid[0].length, th = map.th, look = lookOf(map);
   const anim = [], art = WALL_ART.includes(map.id);
   const wallsC = [], wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], bushBase = [], water = [], pads = [], deco = [];
-  const b2s = sat(th.b2, 1.3), bushCol = [C(th.b1), mix(th.b1, b2s, .5), b2s, mix(b2s, '#ffffff', .45)];
+  const b2s = sat(th.b2, 1.3), bushCol = [C(th.b1), mix(th.b1, b2s, .5), b2s, mix(b2s, '#ffffff', .25)];
   for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
     const t = grid[r][c], x = c + .5, z = r + .5, mc = Math.min(c, W - 1 - c);      // mc: 거울 대칭 무늬
     const checker = (c + r) % 2 ? th.f1 : th.f2;
@@ -149,8 +149,8 @@ export function buildWorld(scene, map) {
     if (t === 'i') ice.push({ x, y: -.15 + fy, z, sx: 1, sy: .3, sz: 1, c: jit('#b9dcf0', mc, r, .05) });
     else floor.push({ x, y: -.15 + fy, z, sx: 1, sy: .3, sz: 1, c: jit(checker, mc, r, .03) });
     if (t === 'g') {      // 원작 '솜털 덤불': 어두운 밑동 위에 둥근 잎 뭉치를 세 층으로 쌓고, 위로 갈수록 밝게
-      bushBase.push({ x, y: .26, z, sx: 1, sy: .52, sz: 1, c: mix(th.b1, '#000', .15) });
-      const tiers = [[.62, .3, bushCol[0], 2], [.84, .26, bushCol[1], 2], [1.02, .22, bushCol[2], 1]];
+      bushBase.push({ x, y: .2, z, sx: 1, sy: .4, sz: 1, c: mix(th.b1, '#000', .15) });
+      const tiers = [[.46, .27, bushCol[0], 2], [.62, .23, bushCol[1], 2], [.74, .2, bushCol[2], 1]];      // 꼭대기가 눈높이(.98)보다 낮아서 안에 들어가도 앞이 보임
       tiers.forEach(([y, rad, col, n], ti) => {
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
           const k = ti * 9 + j * 3 + i, ox = n === 1 ? 0 : (i - .5) * .48, oz = n === 1 ? 0 : (j - .5) * .48;
@@ -158,7 +158,7 @@ export function buildWorld(scene, map) {
           bush.push({ x: x + ox + (hash(mc + k, r) - .5) * .1, y, z: z + oz + (hash(mc, r + k) - .5) * .1, sx: rr * 2, sy: rr * 1.7, sz: rr * 2, ry: hash(mc, r + k * 7) * 3, c: col, ph: hash(c, r) * 6, c0: c, r0: r });
         }
       });
-      for (let i = 0; i < 3; i++) bush.push({ x: x + (hash(mc * 3 + i, r + 530) - .5) * .5, y: 1.12, z: z + (hash(mc * 3 + i, r + 531) - .5) * .5, sx: .13, sy: .05, sz: .08, ry: hash(mc + i, r) * 3, c: bushCol[3], ph: hash(c, r) * 6, c0: c, r0: r });
+      for (let i = 0; i < 3; i++) bush.push({ x: x + (hash(mc * 3 + i, r + 530) - .5) * .5, y: .86, z: z + (hash(mc * 3 + i, r + 531) - .5) * .5, sx: .13, sy: .05, sz: .08, ry: hash(mc + i, r) * 3, c: bushCol[3], ph: hash(c, r) * 6, c0: c, r0: r });
     }
     if (t === 'h') pads.push({ kind: 'h', x, z });
     if (t === 'p') pads.push({ kind: 'p', x, z, dir: c < W / 2 ? 1 : -1 });
@@ -240,9 +240,8 @@ export function buildWorld(scene, map) {
           let k = .04;
           for (const f of fighters) if (!f.dead && Math.floor(f.x) === o.c0 && Math.floor(f.y) === o.r0) k = .1 + Math.min(1, f.moving) * .12;
           o.k = (o.k ?? k) + (k - (o.k ?? k)) * .1;
-          const near = eye ? Math.hypot(o.x - eye.x, o.z - eye.z) : 9, k2 = near < 1.6 ? Math.max(.12, (near - .5) / 1.1) : 1;      // 1인칭: 내가 들어간 덤불은 낮아져서 앞이 보이게
-          e.set(0, o.ry, 0); q.setFromEuler(e); s.set(o.sx, o.sy * k2, o.sz);
-          p.set(o.x + Math.sin(t * 2.4 + o.ph) * o.k * o.y * .6, o.y * k2, o.z + Math.cos(t * 2.1 + o.ph) * o.k * o.y * .6);
+          e.set(0, o.ry, 0); q.setFromEuler(e); s.set(o.sx, o.sy, o.sz);
+          p.set(o.x + Math.sin(t * 2.4 + o.ph) * o.k * o.y * .6, o.y, o.z + Math.cos(t * 2.1 + o.ph) * o.k * o.y * .6);
           M.compose(p, q, s); bushMesh.setMatrixAt(i, M);
         });
         bushMesh.instanceMatrix.needsUpdate = true;
