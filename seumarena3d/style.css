@@ -253,3 +253,24 @@ body.touch .slot.ult { width: 76px; height: 76px; right: 40px; bottom: 150px; }
 @keyframes dd { to { opacity: 0; } }
 #mini { position: absolute; top: calc(66px + var(--st)); left: calc(12px + var(--sl)); width: 190px; border-radius: 12px; background: rgba(12,14,19,.6); border: 1px solid var(--line); image-rendering: pixelated; }
 @media (prefers-reduced-motion: reduce) { #heroImg, .panel, #center.show { animation: none; } }
+
+/* 총 게임: 탄약·재장전·조준경 */
+#awBar { display: none !important; }
+#ammo { position: absolute; right: calc(24px + var(--sr)); bottom: calc(232px + var(--sb)); display: flex; align-items: baseline; gap: 6px; background: rgba(12,14,19,.72); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px; font-family: var(--font); color: var(--ink); }
+#ammo b { font: 700 34px/1 var(--font); min-width: 1.3em; text-align: right; }
+#ammo small { font: 700 16px var(--font); color: var(--dim); }
+#ammo span { font: 700 13px var(--kr); color: var(--gold); margin-left: 4px; }
+#ammo.low b { color: var(--red); }
+#ammo.rel b { opacity: .45; }
+#slotReload { display: none; }
+body.touch #slotReload { display: flex; width: 58px; height: 58px; right: 212px; bottom: 172px; background: #2a3040; color: var(--ink); box-shadow: 0 4px 0 #161a23, 0 6px 16px rgba(0,0,0,.35); }
+body.touch #slotReload .nm { font-size: 11px; }
+body.touch #ammo { right: auto; left: calc(66px + var(--sl)); bottom: auto; top: calc(66px + var(--st)); padding: 3px 10px; }
+body.touch #ammo b { font-size: 26px; }
+#scope { position: absolute; inset: 0; display: none; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0 min(34vh, 34vw), rgba(0,0,0,.92) calc(min(34vh, 34vw) + 2px)); }
+#scope::before, #scope::after { content: ''; position: absolute; background: rgba(0,0,0,.85); }
+#scope::before { left: 50%; top: calc(50% - min(34vh, 34vw)); width: 2px; height: calc(min(34vh, 34vw) * 2); transform: translateX(-1px); }
+#scope::after { top: 50%; left: calc(50% - min(34vh, 34vw)); height: 2px; width: calc(min(34vh, 34vw) * 2); transform: translateY(-1px); }
+#scope i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ff4d4d; }
+body.scoped #scope { display: block; }
+body.scoped #xh { visibility: hidden; }

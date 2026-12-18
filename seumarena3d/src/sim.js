@@ -9,7 +9,7 @@ export const RESPAWN = 3, SPAWN_SHIELD = 1.5, AW_TIME = 12.5;
 export const R_BODY = .31;
 
 export const MODES = {
-  team: { id: 'team', name: '팀 아웃', desc: '5대5 · 먼저 15킬 하는 팀이 이겨요 · 3분', per: 5, win: 15, time: 180, respawn: true },
+  team: { id: 'team', name: '팀 아웃', desc: '5대5 · 먼저 30킬 하는 팀이 이겨요 · 3분', per: 5, win: 30, time: 180, respawn: true },
   duel: { id: 'duel', name: '듀얼 배틀', desc: '1대1 · 3판 2선승 · 부활 없음', per: 1, win: 2, time: 0, respawn: false, rounds: true },
 };
 
@@ -116,11 +116,11 @@ export function makeFighter(team, slot, heroId, o = {}) {
     atkCd: 0, dashCd: 0, skCd: [0, 0], ultCd: ULT_CD * .5, sk: (o.loadout || h.loadout || h.skills.slice(0, 2).map(s => s.id)).map(k => h.skills.find(s => s.id === k)),
     dash: null, knock: null, stun: 0, root: 0, slowT: 0, slowK: 1, buffs: {}, dots: [], shield: 0, spawnT: 0,
     lastAtk: -9, lastHurt: -9, lastBy: null, swingT: -9, swingKind: '', castT: -9, flash: 0, chan: null,
-    aw: { g: 0, t: 0 }, st: {}, moving: 0, inBush: false, seenT: 0, ai: {}, input: blankInput(),
+    aw: { g: 0, t: 0 }, st: {}, moving: 0, ammo: h.gun ? h.gun.mag : 0, reloadT: 0, ads: false, inBush: false, seenT: 0, ai: {}, input: blankInput(),
   };
   return f;
 }
-export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false });
+export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false, reload: false, ads: false });
 
 export function startMatch(o) {
   const mode = MODES[o.mode || 'team'];
@@ -177,7 +177,7 @@ export function damage(t, amt, by, o = {}) {
   if (t.shield > 0) { const s = Math.min(t.shield, a); t.shield -= s; a -= s; }
   a = Math.round(a);
   t.hp -= a; t.lastHurt = S.t; t.flash = .12; if (by) { t.lastBy = by; by.dealt += a; by.lastAtk = S.t; }
-  emit('hit', { f: t, by, amt: a, x: t.x, y: t.y, crit: !!o.crit, heavy: !!o.heavy || a >= 600, kind: o.kind || '' });
+  emit('hit', { f: t, by, amt: a, x: t.x, y: t.y, crit: !!o.crit, heavy: !!o.heavy || a >= t.mhp * .4, kind: o.kind || '' });
   if (by && o.aw && by.h.aw && by.h.aw.kind === o.aw && by.aw.t <= 0) awGain(by, o.awN || 1);
   if (t.hp <= 0) kill(t, by || t.lastBy, o);
   return true;
@@ -225,7 +225,7 @@ function stepShots(dt) {
         if (e.dead || e.team === s.team || s.hitSet.has(e) || e.z > 1.2) continue;
         if (Math.hypot(e.x - s.x, e.y - s.y) > e.r + s.r) continue;
         s.hitSet.add(e);
-        if (s.onHit) s.onHit(s, e); else damage(e, s.dmg, s.owner, { aw: s.aw, kind: s.kind });
+        if (s.onHit) s.onHit(s, e); else damage(e, s.dmg, s.owner, { aw: s.aw, kind: s.kind, heavy: s.heavy });
         if (!s.pierce) { s.dead = true; s.onEnd && s.onEnd(s, e); emit('shotEnd', { s, e }); break; }
       }
       if (!s.dead && s.trav >= s.range) { s.dead = true; s.onEnd && s.onEnd(s, null); emit('shotEnd', { s, fizzle: true }); }
@@ -288,8 +288,16 @@ function useUlt(f) {
 }
 function basicAtk(f) {
   if (f.atkCd > 0 || !canAct(f) || f.chan) return;
+  const g = f.h.gun, inf = B(f, 'rapid');
+  if (g && !inf) { if (f.reloadT > 0) return; if (f.ammo <= 0) { startReload(f); return; } }
   f.h.attack(f, { aw: f.aw.t > 0 });
-  f.atkCd = f.h.cd; f.lastAtk = S.t;
+  f.atkCd = f.h.cd * (inf ? 1 - inf.v * .6 : 1); f.lastAtk = S.t;
+  if (g && !inf) { f.ammo--; if (f.ammo <= 0) startReload(f); }
+}
+/* 재장전: 탄창이 비면 저절로, R 로 언제든 */
+export function startReload(f) {
+  const g = f.h.gun; if (!g || f.dead || f.reloadT > 0 || f.ammo >= g.mag || B(f, 'rapid')) return;
+  f.reloadT = g.reload; emit('reload', { f });
 }
 
 /* ---------- 프레임 ---------- */
@@ -327,6 +335,8 @@ function stepFighter(f, dt) {
     return;
   }
   // 시간
+  if (f.reloadT > 0) { f.reloadT -= dt; if (f.reloadT <= 0) { f.reloadT = 0; f.ammo = f.h.gun.mag; emit('reloaded', { f }); } }
+  f.ads = !!inp.ads;
   f.atkCd -= dt; f.dashCd -= dt; f.flash -= dt; f.spawnT -= dt; f.stun -= dt; f.root -= dt; f.slowT -= dt;
   const charge = f.aw.t > 0 ? 2 : 1;
   for (let i = 0; i < 2; i++) f.skCd[i] -= dt * charge;
@@ -362,6 +372,7 @@ function stepFighter(f, dt) {
     let mx = inp.mx, my = inp.my; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     if (f.stun > 0 || f.root > 0 || f.chan?.lock || S.phase !== 'play') { mx = 0; my = 0; }
     let spd = SPEED * (f.h.spd || 1) * (B(f, 'haste') ? 1 + B(f, 'haste').v : 1) * (f.slowT > 0 ? f.slowK : 1) * (f.chan?.slow || 1);
+    if (f.ads) spd *= .65;
     for (const z of S.zones) if (z.allyHaste && z.team === f.team && Math.hypot(f.x - z.x, f.y - z.y) < z.r) spd *= 1 + z.allyHaste;
     if (tt === 'i') {       // 얼음: 미끄러짐
       f.vx += (mx * spd - f.vx) * Math.min(1, dt * 2.2); f.vy += (my * spd - f.vy) * Math.min(1, dt * 2.2);
@@ -374,7 +385,9 @@ function stepFighter(f, dt) {
     if (inp.dash) tryDash(f, inp.mx, inp.my);
     for (let i = 0; i < 2; i++) if (inp.sk[i]) useSkill(f, i);
     if (inp.ult) useUlt(f);
+    if (inp.reload) startReload(f);
     if (inp.fire) basicAtk(f);
+    inp.reload = false;
     inp.dash = false; inp.sk[0] = inp.sk[1] = false; inp.ult = false;
   }
 }
@@ -387,7 +400,7 @@ function separate() {      // 몸끼리 살짝 밀어내기
   }
 }
 function respawn(f) {
-  f.dead = false; f.hp = f.mhp; placeAtSpawn(f); f.spawnT = SPAWN_SHIELD; f.atkCd = 0; emit('respawn', { f });
+  f.dead = false; f.hp = f.mhp; placeAtSpawn(f); f.spawnT = SPAWN_SHIELD; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; emit('respawn', { f });
 }
 
 /* ---------- 맵 환경: 용암 분출 ---------- */
@@ -397,7 +410,7 @@ function erupt() {
   const [c, r] = pick(vs);
   for (const cc of [c, S.cols - 1 - c]) strike(null, cc + .5, r + .5, 1.22, 1.4, s => {
     for (const e of S.fighters) if (!e.dead && Math.hypot(e.x - s.x, e.y - s.y) < s.r + e.r) {
-      if (damage(e, 280, null, { kind: 'fire' })) { knockF(e, s.x, s.y, 1.6); e.slowT = 1.5; e.slowK = .7; addDot(e, { t: 2, dps: 50, by: null, kind: 'fire' }); }
+      if (damage(e, 40, null, { kind: 'fire' })) { knockF(e, s.x, s.y, 1.6); e.slowT = 1.5; e.slowK = .7; addDot(e, { t: 2, dps: 8, by: null, kind: 'fire' }); }
     }
     emit('blast', { x: s.x, y: s.y, r: s.r, kind: 'lava' });
   }, { kind: 'vent' });
@@ -430,6 +443,6 @@ function finish(w, delay = 0) {
 }
 function nextRound() {
   S.round++; S.shots = []; S.zones = []; S.strikes = [];
-  for (const f of S.fighters) { f.dead = false; f.hp = f.mhp; f.dots = []; f.buffs = {}; f.stun = 0; f.skCd = [0, 0]; f.dashCd = 0; f.atkCd = 0; placeAtSpawn(f); f.spawnT = 0; }
+  for (const f of S.fighters) { f.dead = false; f.hp = f.mhp; f.dots = []; f.buffs = {}; f.stun = 0; f.skCd = [0, 0]; f.dashCd = 0; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; placeAtSpawn(f); f.spawnT = 0; }
   S.phase = 'intro'; S.phaseT = 1.6; emit('round', { n: S.round });
 }

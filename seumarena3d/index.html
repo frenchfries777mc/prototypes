@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>SeumClash</title>
-<meta name="claude:search" content="큐브로 만든 1인칭 3D 아레나 난투 게임 프로토타입. 기사·마법사·궁수·폭발광 중 하나를 골라 봇과 5대5 팀 아웃이나 1대1 듀얼을 큰 맵에서 해요. PC는 WASD와 마우스, 휴대폰은 이동 스틱과 화면 끌기로 조작하고 스킬·궁극기·각성을 써요. 평면 스틱맨 캐릭터와 어두운 바탕에 민트색 버튼을 쓴 팀 대전 액션 게임이에요.">
+<meta name="claude:search" content="큐브로 만든 1인칭 3D 총 게임 프로토타입. 돌격병·침투병·돌파병·저격수 중 하나를 골라 소총·기관단총·산탄총·저격총으로 봇과 5대5 팀 아웃이나 1대1 듀얼을 큰 맵에서 하는 총 게임이에요. 탄창과 재장전, 조준, 스킬과 궁극기가 있어요. 평면 스틱맨 캐릭터와 어두운 바탕에 민트색 버튼을 쓴 팀 대전 액션 게임이에요.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=IBM+Plex+Sans+KR:wght@500;600;700&family=Black+Han+Sans&display=swap">
 <script type="importmap">{"imports":{"three":"./vendor/three.bundle.min.js"}}</script>
@@ -32,11 +32,13 @@
   <div id="me">
     <div id="portrait"></div>
     <div id="meInfo">
-      <div id="meName">기사</div>
-      <div class="hpbar big"><i id="meHp"></i><span id="meHpT">4158</span></div>
+      <div id="meName">돌격병</div>
+      <div class="hpbar big"><i id="meHp"></i><span id="meHpT">150</span></div>
       <div id="awBar" title="각성 게이지"><i id="awFill"></i><span id="awT">각성</span></div>
     </div>
   </div>
+  <div id="ammo"><b id="ammoN">30</b><small id="ammoM">/ 30</small><span id="ammoR"></span></div>
+  <div id="scope"><i></i></div>
   <div id="touch">
     <div id="stickL" class="stick"><i></i></div>
   </div>
@@ -44,7 +46,8 @@
     <button class="slot" id="slotDash" tabindex="-1"><span class="nm">대쉬</span><span class="key">Shift</span><span class="cd"></span></button>
     <button class="slot" id="slot0" tabindex="-1"><span class="nm"></span><span class="key">F</span><span class="cd"></span></button>
     <button class="slot" id="slot1" tabindex="-1"><span class="nm"></span><span class="key">E</span><span class="cd"></span></button>
-    <button class="slot ult" id="slotUlt" tabindex="-1"><span class="nm"></span><span class="key">R</span><span class="cd"></span></button>
+    <button class="slot ult" id="slotUlt" tabindex="-1"><span class="nm"></span><span class="key">Q</span><span class="cd"></span></button>
+    <button class="slot" id="slotReload" tabindex="-1"><span class="nm">재장전</span><span class="cd"></span></button>
     <button class="slot fire" id="slotFire" tabindex="-1" aria-label="공격"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" /><path d="M20 3v9M20 28v9M3 20h9M28 20h9" /></svg></button>
   </div>
   <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 20 20"><rect x="5" y="4" width="3.5" height="12" rx="1"/><rect x="11.5" y="4" width="3.5" height="12" rx="1"/></svg></button>

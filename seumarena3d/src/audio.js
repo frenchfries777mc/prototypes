@@ -57,6 +57,12 @@ export function sfx(name, k = 1) {
     case 'win': [523, 659, 784, 1046, 1318].forEach((f, i) => tone('triangle', f, f, .3, .18, { delay: i * .1 })); break;
     case 'lose': [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f * .98, .35, .16, { delay: i * .14 })); break;
     case 'warn': tone('square', 600, 600, .08, .06 * v); tone('square', 600, 600, .08, .06 * v, { delay: .14 }); break;
+    case 'rifle': noise(.12, .55 * v, { f0: 3200, f1: 500 }); tone('square', 180, 60, .07, .14 * v); break;
+    case 'smg': noise(.08, .45 * v, { f0: 3800, f1: 900 }); tone('square', 240, 90, .05, .1 * v); break;
+    case 'shotgun': noise(.32, .95 * v, { f0: 2400, f1: 140 }); tone('sine', 110, 40, .25, .45 * v); break;
+    case 'sniper': noise(.5, 1 * v, { f0: 4200, f1: 120 }); tone('sawtooth', 160, 40, .35, .3 * v); tone('sine', 90, 30, .5, .4 * v); break;
+    case 'reload': noise(.05, .25, { type: 'bandpass', f0: 1800, q: 3 }); tone('square', 300, 200, .04, .06); break;
+    case 'reloaded': noise(.06, .35, { type: 'bandpass', f0: 2600, q: 4 }); tone('square', 700, 500, .04, .07, { delay: .05 }); break;
     case 'fire': noise(.4, .2 * v, { type: 'bandpass', f0: 900, f1: 400, q: .6 }); break;
   }
 }

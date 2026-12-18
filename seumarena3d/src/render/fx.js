@@ -94,6 +94,8 @@ function shotMesh(s) {
       else add(stdMat('#7cff6a', { emissive: '#2f9a20', emissiveIntensity: 1.5, roughness: .2 }), .24, .24, .24);
       break;
     }
+    case 'bullet': add(addMat('#ffe7a8', .95), .9, .025, .025, -.35); break;      // 예광탄 줄
+    case 'pierce': add(addMat('#9fe8ff', 1), 1.4, .05, .05, -.5); break;
     case 'wave': add(addMat('#d8ecff', .8), .35, .25, 1.1); break;
     case 'beam': add(addMat('#e8f0ff', .9), .25, .1, .9); break;
     default: add(stdMat('#fff', { emissive: '#fff', emissiveIntensity: 2 }), .15, .15, .15);
@@ -169,7 +171,7 @@ export class FX {
       live.add(s.id);
       let v = this.shotV.get(s.id);
       if (!v) { v = { g: shotMesh(s), s }; this.scene.add(v.g); this.shotV.set(s.id, v); }
-      const y = s.lob ? s.z : (s.kind === 'wave' ? .15 : .55);
+      const y = s.lob ? s.z : s.hy ?? (s.kind === 'wave' ? .15 : .55);
       v.g.position.set(s.x, y, s.y);
       if (s.kind === 'bolt' || s.kind === 'orb') { v.g.rotation.x += dt * 9; v.g.rotation.y += dt * 7; this.spark(s.x, y, s.y, rnd(-.4, .4), rnd(-.2, .4), rnd(-.4, .4), s.kind === 'orb' ? '#c09aff' : '#a477ff', .3, s.kind === 'orb' ? .16 : .09); }
       else if (s.lob) { v.g.rotation.x += dt * 8; v.g.rotation.z += dt * 5; if (Math.random() < .6) this.spark(s.x, y + .18, s.y, rnd(-.3, .3), .8, rnd(-.3, .3), s.kind === 'molotov' ? '#ff7a1a' : '#ffb02e', .25, .05); }
