@@ -122,8 +122,9 @@ addEventListener('keydown', e => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') p.input.dash = true;
   if (e.code === 'KeyF' || e.code === 'Digit1') p.input.sk[0] = true;
   if (e.code === 'KeyE' || e.code === 'Digit2') p.input.sk[1] = true;
-  if (e.code === 'KeyQ' || e.code === 'Space') { p.input.ult = true; e.preventDefault(); }
-  if (e.code === 'KeyR') p.input.reload = true;
+  if (e.code === 'KeyR') p.input.ult = true;
+  if (e.code === 'Space') { p.input.jump = true; e.preventDefault(); }
+  if (e.code === 'KeyQ') p.input.reload = true;
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; mouse.ads = false; });
@@ -150,7 +151,7 @@ function look(dx, dy, k) { k *= camera.fov / 74; yaw += dx * k; pitch = clamp(pi
 /* 버튼: 마우스든 손가락이든 누르는 순간 발동 */
 let touchFire = false, wantFire = false;
 const press = el => { el.classList.add('press'); clearTimeout(el._pt); el._pt = setTimeout(() => el.classList.remove('press'), 130); };
-const ACT = { slotDash: p => p.input.dash = true, slot0: p => p.input.sk[0] = true, slot1: p => p.input.sk[1] = true, slotUlt: p => p.input.ult = true, slotReload: p => p.input.reload = true };
+const ACT = { slotDash: p => p.input.dash = true, slot0: p => p.input.sk[0] = true, slot1: p => p.input.sk[1] = true, slotUlt: p => p.input.ult = true, slotReload: p => p.input.reload = true, slotJump: p => p.input.jump = true };
 for (const id in ACT) $(id).addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation(); initAudio(); press($(id));
   const p = player(); if (p && mode === 'play' && !paused) ACT[id](p);
@@ -442,7 +443,7 @@ function updateHud() {
   setCd('slotDash', p.dashCd, 1.5); setCd('slot0', p.skCd[0], 5); setCd('slot1', p.skCd[1], 10); setCd('slotUlt', p.ultCd, 45);
   { const g = p.h.gun, inf = B(p, 'rapid'), el = $('ammo');
     $('ammoN').textContent = inf ? '∞' : p.ammo; $('ammoM').textContent = '/ ' + g.mag;
-    $('ammoR').textContent = p.reloadT > 0 ? '재장전 중' : (!touchUI && p.ammo <= g.mag * .25 && !inf ? 'R 재장전' : '');
+    $('ammoR').textContent = p.reloadT > 0 ? '재장전 중' : (!touchUI && p.ammo <= g.mag * .25 && !inf ? 'Q 재장전' : '');
     el.classList.toggle('low', !inf && p.ammo <= g.mag * .25); el.classList.toggle('rel', p.reloadT > 0);
     setCd('slotReload', p.reloadT, g.reload); }
   const on = p.aw.t > 0; $('awBar').classList.toggle('on', on);

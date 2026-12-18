@@ -120,7 +120,7 @@ export function makeFighter(team, slot, heroId, o = {}) {
   };
   return f;
 }
-export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false, reload: false, ads: false });
+export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false, reload: false, ads: false, jump: false });
 
 export function startMatch(o) {
   const mode = MODES[o.mode || 'team'];
@@ -143,7 +143,7 @@ export function startMatch(o) {
 }
 function placeAtSpawn(f) {
   const p = spawnPoint(f.team, f.slot, S.mode.per);
-  f.x = p.x; f.y = p.y; f.z = 0; f.vx = f.vy = 0; f.dash = null; f.knock = null; f.aim = f.team === 0 ? 0 : Math.PI;
+  f.x = p.x; f.y = p.y; f.z = 0; f.vz = 0; f.vx = f.vy = 0; f.dash = null; f.knock = null; f.aim = f.team === 0 ? 0 : Math.PI;
 }
 export const player = () => S.fighters.find(f => f.isPlayer);
 
@@ -354,6 +354,10 @@ function stepFighter(f, dt) {
   if (!f.dead && (Math.abs(inp.ax - f.x) + Math.abs(inp.ay - f.y)) > .01 && f.stun <= 0) { f.aim = Math.atan2(inp.ay - f.y, inp.ax - f.x); f.tx = inp.ax; f.ty = inp.ay; }
   // 채널링 스킬 (칼 회전 등)
   if (f.chan) { f.chan.t -= dt; f.chan.step && f.chan.step(f, dt); if (f.chan && f.chan.t <= 0) { const c = f.chan; f.chan = null; c.end && c.end(f); } }
+  // 점프: 땅에 있을 때만, 대쉬 중엔 안 됨 (높이 약 0.85칸, 0.65초)
+  if (inp.jump && !f.dash && f.z <= 0 && f.stun <= 0 && f.root <= 0 && S.phase === 'play') { f.vz = 5.2; emit('jump', { f }); }
+  inp.jump = false;
+  if (!f.dash && (f.z > 0 || f.vz > 0)) { f.vz -= 16 * dt; f.z += f.vz * dt; if (f.z <= 0) { f.z = 0; f.vz = 0; emit('land', { f }); } }
   // 대쉬·돌진
   if (f.dash) {
     const d = f.dash, st = Math.min(dt, d.t);

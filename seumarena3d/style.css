@@ -272,3 +272,8 @@ body.touch #ammo b { font-size: 26px; }
 #scope i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ff4d4d; }
 body.scoped #scope { display: block; }
 body.scoped #xh { visibility: hidden; }
+
+/* 점프 (PC는 스페이스, 폰은 버튼) */
+#slotJump { display: none; }
+body.touch #slotJump { display: flex; width: 62px; height: 62px; right: 236px; bottom: 54px; background: #2a3040; color: var(--ink); box-shadow: 0 4px 0 #161a23, 0 6px 16px rgba(0,0,0,.35); }
+body.touch #slotJump .nm { font-size: 12px; }
