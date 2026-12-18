@@ -175,9 +175,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .slot.ready { animation: ready .4s; }
 @keyframes ready { 50% { transform: scale(1.12); } }
 #slotDash { width: 62px; height: 62px; }
-#slot0 { width: 72px; height: 72px; right: 118px; bottom: 4px; }
-#slot1 { width: 72px; height: 72px; right: 128px; bottom: 74px; }
-#slotDash { right: 40px; bottom: 120px; }
+#slot0 { width: 72px; height: 72px; right: 0; bottom: 0; }
+#slot1 { width: 72px; height: 72px; right: 84px; bottom: 0; }
+#slotDash { right: 6px; bottom: 84px; }
 .slot.ult { width: 92px; height: 92px; right: 0; bottom: 0; background: #161a23; color: var(--ink); box-shadow: 0 6px 16px rgba(0,0,0,.4); }
 .slot.ult::before { content: ''; position: absolute; inset: 0; border-radius: 50%; padding: 5px; background: conic-gradient(var(--gold) var(--q, 100%), rgba(255,255,255,.12) 0);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }

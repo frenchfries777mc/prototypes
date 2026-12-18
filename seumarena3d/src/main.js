@@ -122,9 +122,8 @@ addEventListener('keydown', e => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') p.input.dash = true;
   if (e.code === 'KeyF' || e.code === 'Digit1') p.input.sk[0] = true;
   if (e.code === 'KeyE' || e.code === 'Digit2') p.input.sk[1] = true;
-  if (e.code === 'KeyR') p.input.ult = true;
   if (e.code === 'Space') { p.input.jump = true; e.preventDefault(); }
-  if (e.code === 'KeyQ') p.input.reload = true;
+  if (e.code === 'KeyR') p.input.reload = true;
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; mouse.ads = false; });
@@ -140,6 +139,10 @@ canvas.addEventListener('pointerdown', e => {
   if (e.button === 0) mouse.down = true;
   if (e.button === 2) mouse.ads = true;
 });
+// 이미 한 버튼을 누른 상태에서 다른 버튼을 누르면 브라우저가 pointerdown 대신 pointermove만 보냄 → 눌린 버튼(buttons)으로 직접 맞춤
+// mousedown/mouseup은 버튼마다 따로 옴 (우클릭 조준 중 좌클릭 발사)
+addEventListener('mousedown', e => { if (mode !== 'play') return; if (e.button === 0) mouse.down = true; if (e.button === 2) mouse.ads = true; });
+addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.ads = false; });
 addEventListener('pointermove', e => {
   if (e.pointerType === 'touch' || mode !== 'play' || paused) return;
   if (!locked && !mouse.down) return;      // 잠금이 안 되는 곳: 누른 채 끌어서 둘러보기
@@ -151,7 +154,7 @@ function look(dx, dy, k) { k *= camera.fov / 74; yaw += dx * k; pitch = clamp(pi
 /* 버튼: 마우스든 손가락이든 누르는 순간 발동 */
 let touchFire = false, wantFire = false;
 const press = el => { el.classList.add('press'); clearTimeout(el._pt); el._pt = setTimeout(() => el.classList.remove('press'), 130); };
-const ACT = { slotDash: p => p.input.dash = true, slot0: p => p.input.sk[0] = true, slot1: p => p.input.sk[1] = true, slotUlt: p => p.input.ult = true, slotReload: p => p.input.reload = true, slotJump: p => p.input.jump = true };
+const ACT = { slotDash: p => p.input.dash = true, slot0: p => p.input.sk[0] = true, slot1: p => p.input.sk[1] = true, slotReload: p => p.input.reload = true, slotJump: p => p.input.jump = true };
 for (const id in ACT) $(id).addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation(); initAudio(); press($(id));
   const p = player(); if (p && mode === 'play' && !paused) ACT[id](p);
@@ -419,7 +422,6 @@ function setupHud() {
   if (!p) return;
   $('meName').textContent = p.h.name; $('portrait').style.backgroundImage = `url(${portraits[p.hero] || ''})`;
   p.sk.forEach((s, i) => { const el = $('slot' + i); el.querySelector('.nm').textContent = s.name; el.title = s.desc; });
-  $('slotUlt').querySelector('.nm').textContent = p.h.ult.name; $('slotUlt').title = p.h.ult.desc;
   for (const k in slotState) delete slotState[k];
 }
 const slotState = {};
@@ -440,10 +442,10 @@ function updateHud() {
   lastScore = S.score.slice();
   if (!p) return;
   $('meHp').style.width = (p.hp / p.mhp * 100) + '%'; $('meHpT').textContent = Math.ceil(p.hp);
-  setCd('slotDash', p.dashCd, 1.5); setCd('slot0', p.skCd[0], 5); setCd('slot1', p.skCd[1], 10); setCd('slotUlt', p.ultCd, 45);
+  setCd('slotDash', p.dashCd, 1.5); setCd('slot0', p.skCd[0], 5); setCd('slot1', p.skCd[1], 10);
   { const g = p.h.gun, inf = B(p, 'rapid'), el = $('ammo');
     $('ammoN').textContent = inf ? '∞' : p.ammo; $('ammoM').textContent = '/ ' + g.mag;
-    $('ammoR').textContent = p.reloadT > 0 ? '재장전 중' : (!touchUI && p.ammo <= g.mag * .25 && !inf ? 'Q 재장전' : '');
+    $('ammoR').textContent = p.reloadT > 0 ? '재장전 중' : (!touchUI && p.ammo <= g.mag * .25 && !inf ? 'R 재장전' : '');
     el.classList.toggle('low', !inf && p.ammo <= g.mag * .25); el.classList.toggle('rel', p.reloadT > 0);
     setCd('slotReload', p.reloadT, g.reload); }
   const on = p.aw.t > 0; $('awBar').classList.toggle('on', on);
@@ -754,7 +756,6 @@ function buildLobby() {
     <div class="stats">${bar('체력', h.hp / 190, h.hp)}${bar('사거리', h.range / 17, h.range + '타일')}${bar('연사 속도', .072 / h.cd, (1 / h.cd).toFixed(1) + '발/초')}${bar('한 발 피해', (h.gun.dmg * (h.gun.pellets || 1)) / 135, h.gun.pellets ? h.gun.dmg + '×' + h.gun.pellets : h.gun.dmg)}${bar('탄창', h.gun.mag / 35, h.gun.mag + '발')}</div>
 `;
   $('heroMore').innerHTML = `<div class="t-pas"><b>무기 · ${h.weapon}</b>${h.blurb.replace(/^[^·]*·\s*/, '')}</div>
-    <div class="t-ult"><b>궁극기 · ${h.ult.name}</b>${h.ult.desc}</div>
     <div class="t-aw"><b>재장전</b>탄창 ${h.gun.mag}발 · ${h.gun.reload}초${h.spd !== 1 ? ` · 이동 속도 ${Math.round(h.spd * 100)}%` : ''}</div>`;
   let lo = pick.lo[pick.hero]; if (!Array.isArray(lo) || lo.length !== 2 || !lo.every(k => h.skills.some(s => s.id === k))) lo = h.loadout.slice();
   pick.lo[pick.hero] = lo;
@@ -871,5 +872,5 @@ attract();
 $('loading').remove();
 requestAnimationFrame(frame);
 if (params.has('play')) $('play').click();
-window.__S = S; window.__W = () => world; window.__pitch = v => { pitch = v; }; window.__yaw = v => { yaw = v; };
+window.__S = S; window.__M = mouse; window.__W = () => world; window.__pitch = v => { pitch = v; }; window.__yaw = v => { yaw = v; };
 window.__adv = sec => { for (let i = 0; i < sec * 60; i++) { for (const f of S.fighters) if (f.bot) think(f, SIM_DT); step(SIM_DT); onEvents(); } };      // 시험용: 판을 빨리 감기

@@ -84,7 +84,6 @@ export function think(f, dt) {
       if (k === 'engage') want = see && d <= r && (melee ? d > 1.2 : (d < 2.2 || low));
       if (want && Math.random() < L.sk * dt * 2) inp.sk[i] = true;
     }
-    if (f.ultCd <= 0 && d <= f.h.ult.ai.range && see && Math.random() < L.ult * dt * 2) inp.ult = true;
     // 피하기 대쉬
     if (f.dashCd <= 0) {
       if (e.h.type === 'melee' && !melee && d < 2 && Math.random() < L.kdash * dt * 3) { const aw = angTo(e, f); inp.mx = Math.cos(aw); inp.my = Math.sin(aw); inp.dash = true; }

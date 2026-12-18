@@ -388,7 +388,6 @@ function stepFighter(f, dt) {
   if (f.isPlayer || f.bot) {
     if (inp.dash) tryDash(f, inp.mx, inp.my);
     for (let i = 0; i < 2; i++) if (inp.sk[i]) useSkill(f, i);
-    if (inp.ult) useUlt(f);
     if (inp.reload) startReload(f);
     if (inp.fire) basicAtk(f);
     inp.reload = false;
