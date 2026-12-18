@@ -131,8 +131,7 @@ export function buildWorld(scene, map) {
   const g = new THREE.Group(); scene.add(g);
   const grid = map.grid, R = grid.length, W = grid[0].length, th = map.th, look = lookOf(map);
   const anim = [], art = WALL_ART.includes(map.id);
-  const wallsC = [], wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], bushBase = [], water = [], pads = [], deco = [];
-  const b2s = sat(th.b2, 1.3), bushCol = [C(th.b1), mix(th.b1, b2s, .5), b2s, mix(b2s, '#ffffff', .25)];
+  const wallsC = [], wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], water = [], pads = [], deco = [];
   for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
     const t = grid[r][c], x = c + .5, z = r + .5, mc = Math.min(c, W - 1 - c);      // mc: 거울 대칭 무늬
     const checker = (c + r) % 2 ? th.f1 : th.f2;
@@ -148,17 +147,13 @@ export function buildWorld(scene, map) {
     const fy = (hash(mc, r) - .5) * .04;
     if (t === 'i') ice.push({ x, y: -.15 + fy, z, sx: 1, sy: .3, sz: 1, c: jit('#b9dcf0', mc, r, .05) });
     else floor.push({ x, y: -.15 + fy, z, sx: 1, sy: .3, sz: 1, c: jit(checker, mc, r, .03) });
-    if (t === 'g') {      // 원작 '솜털 덤불': 어두운 밑동 위에 둥근 잎 뭉치를 세 층으로 쌓고, 위로 갈수록 밝게
-      bushBase.push({ x, y: .2, z, sx: 1, sy: .4, sz: 1, c: mix(th.b1, '#000', .15) });
-      const tiers = [[.46, .27, bushCol[0], 2], [.62, .23, bushCol[1], 2], [.74, .2, bushCol[2], 1]];      // 꼭대기가 눈높이(.98)보다 낮아서 안에 들어가도 앞이 보임
-      tiers.forEach(([y, rad, col, n], ti) => {
-        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-          const k = ti * 9 + j * 3 + i, ox = n === 1 ? 0 : (i - .5) * .48, oz = n === 1 ? 0 : (j - .5) * .48;
-          const rr = rad * (1 + (hash(mc * 3 + i, r * 3 + j + ti) - .5) * .25);
-          bush.push({ x: x + ox + (hash(mc + k, r) - .5) * .1, y, z: z + oz + (hash(mc, r + k) - .5) * .1, sx: rr * 2, sy: rr * 1.7, sz: rr * 2, ry: hash(mc, r + k * 7) * 3, c: col, ph: hash(c, r) * 6, c0: c, r0: r });
-        }
-      });
-      for (let i = 0; i < 3; i++) bush.push({ x: x + (hash(mc * 3 + i, r + 530) - .5) * .5, y: .86, z: z + (hash(mc * 3 + i, r + 531) - .5) * .5, sx: .13, sy: .05, sz: .08, ry: hash(mc + i, r) * 3, c: bushCol[3], ph: hash(c, r) * 6, c0: c, r0: r });
+    if (t === 'g') {
+      const n = 6 + Math.floor(hash(mc, r + 1) * 3);
+      for (let k = 0; k < n; k++) {
+        const h = .6 + hash(mc + k, r) * .7, s = .3 + hash(mc, r + k) * .22;
+        const bx = x + (hash(mc + k * 3, r + 1) - .5) * .6 * (c < W / 2 ? 1 : -1), bz = z + (hash(mc + 1, r + k * 3) - .5) * .6;
+        bush.push({ x: bx, y: h / 2, z: bz, sx: s, sy: h, sz: s, ry: hash(mc, r * k) * 1.5, c: jit(k % 2 ? th.b1 : th.b2, mc + k, r, .1), ph: hash(c, r + k) * 6, h, c0: c, r0: r });
+      }
     }
     if (t === 'h') pads.push({ kind: 'h', x, z });
     if (t === 'p') pads.push({ kind: 'p', x, z, dir: c < W / 2 ? 1 : -1 });
@@ -201,10 +196,11 @@ export function buildWorld(scene, map) {
     });
   }
   // 덤불 (흔들림)
-  if (bushBase.length) g.add(inst(BOX, stdM({ roughness: .95 }), bushBase, true, true));
-  let bushMesh = null;
+  let bushMesh = null, bushGhost = null;
   if (bush.length) {
-    bushMesh = inst(new THREE.IcosahedronGeometry(.5, 1), stdM({ roughness: .9, flatShading: true }), bush, true, true); g.add(bushMesh);
+    bushMesh = inst(BOX, stdM({ roughness: .9 }), bush, true, true); g.add(bushMesh);
+    // 내가 덤불 안에 있을 때 주변 덤불만 이쪽(반투명)으로 옮겨 그림
+    bushGhost = inst(BOX, stdM({ roughness: .9, transparent: true, opacity: .3, depthWrite: false }), bush, false, false); bushGhost.renderOrder = 3; g.add(bushGhost);
   }
   // 패드
   const padMats = {
@@ -234,17 +230,19 @@ export function buildWorld(scene, map) {
     group: g, look,
     update(t, fighters, eye) {
       for (const a of anim) a(t);
-      if (bushMesh) {     // 덤불 흔들기: 안에 누가 있으면 크게
-        const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
+      if (bushMesh) {     // 덤불 흔들기: 안에 누가 있으면 크게. 내가 덤불 안이면 주변 덤불은 투명하게
+        const M = new THREE.Matrix4(), Z = new THREE.Matrix4().makeScale(0, 0, 0), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
+        const inBush = eye && (grid[Math.floor(eye.z)] || '')[Math.floor(eye.x)] === 'g';
         bush.forEach((o, i) => {
           let k = .04;
           for (const f of fighters) if (!f.dead && Math.floor(f.x) === o.c0 && Math.floor(f.y) === o.r0) k = .1 + Math.min(1, f.moving) * .12;
           o.k = (o.k ?? k) + (k - (o.k ?? k)) * .1;
-          e.set(0, o.ry, 0); q.setFromEuler(e); s.set(o.sx, o.sy, o.sz);
-          p.set(o.x + Math.sin(t * 2.4 + o.ph) * o.k * o.y * .6, o.y, o.z + Math.cos(t * 2.1 + o.ph) * o.k * o.y * .6);
-          M.compose(p, q, s); bushMesh.setMatrixAt(i, M);
+          e.set(Math.sin(t * 2.4 + o.ph) * o.k, o.ry, Math.cos(t * 2.1 + o.ph) * o.k); q.setFromEuler(e); s.set(o.sx, o.sy, o.sz); p.set(o.x, o.y, o.z);
+          M.compose(p, q, s);
+          const ghost = inBush && Math.hypot(o.x - eye.x, o.z - eye.z) < 2.6;
+          bushMesh.setMatrixAt(i, ghost ? Z : M); bushGhost.setMatrixAt(i, ghost ? M : Z);
         });
-        bushMesh.instanceMatrix.needsUpdate = true;
+        bushMesh.instanceMatrix.needsUpdate = bushGhost.instanceMatrix.needsUpdate = true;
       }
     },
     dispose() { scene.remove(g); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); },

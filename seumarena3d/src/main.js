@@ -276,14 +276,14 @@ const vm = new THREE.Group(); vm.scale.setScalar(.72); camera.add(vm); scene.add
 let vmHero = null; const vmParts = {};
 function buildViewModel(p) {
   vm.clear(); vmHero = p.hero;
-  const B = new THREE.BoxGeometry(1, 1, 1);
-  const M = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c, depthTest: false, depthWrite: false, toneMapped: o.glow ? false : true }, o.glow ? {} : {}));
-  const box = (parent, m, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0) => { const b = new THREE.Mesh(B, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.renderOrder = 1000; parent.add(b); return b; };
+  const B = new THREE.BoxGeometry(1, 1, 1); let nOrd = 0;
+  const M = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c, transparent: true, depthTest: false, depthWrite: false, toneMapped: o.glow ? false : true }, o.glow ? {} : {}));
+  const box = (parent, m, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0) => { const b = new THREE.Mesh(B, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.renderOrder = 1000 + (nOrd++); parent.add(b); return b; };      // 나중에 만든 부품이 위에 그려짐
   const tc = TEAM_COLORS[p.team], skin = M(tc);
   const hand = new THREE.Group(); vm.add(hand); vmParts.hand = hand;
   const left = p.hero === 'bow';
-  hand.position.set(left ? -.24 : .3, left ? -.16 : -.3, left ? -.7 : -.66); vmParts.home = hand.position.clone();
-  box(hand, skin, .07, .07, .55, 0, -.02, .3, .12, left ? -.25 : .25, 0);      // 팔 (화면 밖에서 손까지)
+  hand.position.set(left ? -.2 : .3, left ? -.09 : -.3, left ? -.72 : -.66); vmParts.home = hand.position.clone();
+  box(hand, skin, left ? .05 : .07, left ? .05 : .07, .55, 0, -.02, .3, .12, left ? -.25 : .25, 0);      // 팔 (화면 밖에서 손까지)
   const w = new THREE.Group(); hand.add(w); vmParts.w = w;
   if (p.hero === 'sword') {
     box(w, M('#8a5a2b'), .035, .12, .035, 0, .02, 0); box(w, M('#8a5a2b'), .16, .03, .04, 0, .08, 0);
@@ -293,14 +293,19 @@ function buildViewModel(p) {
     box(w, M('#6b4423'), .035, .85, .035, 0, .25, 0); box(w, M('#ffd84a'), .11, .11, .11, 0, .7, 0); box(w, M('#ff3040', { glow: 1 }), .08, .08, .08, 0, .7, .0, .6, .6, 0);
     w.rotation.set(-.35, 0, -.2);
   } else if (p.hero === 'bow') {
-    const wood = M('#c9a05a');
-    w.scale.setScalar(.58);
-    const lb = new THREE.Group(); w.add(lb); lb.rotation.y = -1.05;      // 옆으로 살짝 돌려서 활 모양 ')' 이 보이게
-    for (let i = -4; i <= 4; i++) box(lb, wood, .035, .12, .035, 0, i * .085, i * i * .008, Math.atan(i * .188), 0, 0);      // 손잡이는 앞, 양 끝은 시위 쪽으로 휨
-    vmParts.str = box(lb, M('#efe6cf'), .006, .7, .006, 0, 0, .13);
-    const arrow = new THREE.Group(); w.add(arrow); vmParts.arrow = arrow;
-    box(arrow, M('#7a4a22'), .016, .016, .5, .02, 0, -.0); box(arrow, M('#9aa3b5'), .04, .04, .06, .02, 0, -.28);
-    w.rotation.set(0, 0, .15);
+    // 활 한 벌(활대·시위·화살)을 한 묶음(lb)에 넣어 같이 돌린다: 손잡이는 앞, 양 끝은 내 쪽으로 휘고, 화살은 시위에서 앞으로
+    const wood = M('#b8823e'), dark = M('#4a2c14');
+    w.scale.setScalar(.62);
+    const lb = new THREE.Group(); w.add(lb); lb.rotation.set(0, -.38, 0); vmParts.lb = lb;
+    for (let i = -4; i <= 4; i++) box(lb, i === 0 ? dark : wood, i === 0 ? .055 : .04, .12, i === 0 ? .055 : .04, 0, i * .085, i * i * .009, Math.atan(i * .212), 0, 0);
+    box(lb, wood, .03, .05, .03, 0, .38, .16, .8, 0, 0); box(lb, wood, .03, .05, .03, 0, -.38, .16, -.8, 0, 0);      // 활 끝 고리
+    const sm = M('#f3ecd8');
+    vmParts.s1 = box(lb, sm, .007, 1, .007, 0, 0, 0); vmParts.s2 = box(lb, sm, .007, 1, .007, 0, 0, 0);
+    const arrow = new THREE.Group(); lb.add(arrow); vmParts.arrow = arrow; arrow.position.x = .028;
+    box(arrow, M('#7a4a22'), .016, .016, .66, 0, 0, -.33);
+    box(arrow, M('#cfd6e4'), .036, .036, .08, 0, 0, -.68, 0, 0, Math.PI / 4);
+    box(arrow, M('#e04040'), .004, .03, .07, 0, .014, -.05); box(arrow, M('#d8d2c4'), .004, .03, .07, 0, -.014, -.05);
+    w.rotation.set(0, 0, .22);
   } else if (p.hero === 'grenade') {
     box(w, M('#2a2a2e'), .14, .14, .14, 0, .06, 0, .3, .3, 0); box(w, M('#ffb02e', { glow: 1 }), .025, .06, .025, .04, .16, 0, 0, 0, -.4);
   }
@@ -360,8 +365,13 @@ function updateViewModel(p, dt) {
   } else if (p.hero === 'bow') {
     // 다음 화살까지 시위를 점점 당김, 쏘면 탁 놓음
     const cd = p.h.cd * .65, pull = clamp(1 - p.atkCd / cd, 0, 1), snap = ts >= 0 && ts < .12 ? 1 - ts / .12 : 0;
-    if (vmParts.arrow) { vmParts.arrow.visible = pull > .15 || ts > .35; vmParts.arrow.position.z = .12 + pull * .14; }
-    const str = vmParts.str; if (str) { str.position.z = .13 + pull * .14; str.position.x = snap ? Math.sin(S.t * 90) * .012 * snap : 0; }
+    const nock = .144 + pull * .2, tipY = .34, tipZ = .144;
+    if (vmParts.arrow) { vmParts.arrow.visible = pull > .15 || ts > .35; vmParts.arrow.position.z = nock; }
+    const wob = snap ? Math.sin(S.t * 90) * .012 * snap : 0;
+    for (const [seg, sy] of [[vmParts.s1, 1], [vmParts.s2, -1]]) if (seg) {      // 시위: 활 끝 → 화살 꼬리(당긴 만큼 V 자)
+      const dy = tipY, dz = nock - tipZ, len = Math.hypot(dy, dz);
+      seg.position.set(wob, sy * dy / 2, tipZ + dz / 2); seg.scale.set(.007, len, .007); seg.rotation.set(-sy * Math.atan2(dz, dy), 0, 0);
+    }
     h.position.z += .06 * snap - .03 * pull; h.rotation.z = .1 * snap; h.position.x += pull * .02;
   } else if (p.hero === 'grenade') {
     // 던지면 손이 앞으로 휙, 폭탄은 다음 공격이 가까워지면 다시 손에
