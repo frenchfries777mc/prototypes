@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>SeumClash</title>
+<meta name="claude:search" content="큐브로 만든 1인칭 3D 총 게임 프로토타입. 돌격병·침투병·돌파병·저격수 중 하나를 골라 소총·기관단총·산탄총·저격총으로 봇과 5대5 팀 아웃이나 1대1 듀얼을 큰 맵에서 하는 총 게임이에요. 탄창과 재장전, 조준, 스킬과 궁극기가 있어요. 평면 스틱맨 캐릭터와 어두운 바탕에 민트색 버튼을 쓴 팀 대전 액션 게임이에요.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=IBM+Plex+Sans+KR:wght@500;600;700&family=Black+Han+Sans&display=swap">
+<script type="importmap">{"imports":{"three":"./vendor/three.bundle.min.js"}}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- 경기 화면 -->
+<div id="hud" hidden>
+  <div id="labels"></div>
+  <div id="nums"></div>
+  <div id="vignette"></div>
+  <div id="xh"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="dmgdir"></div>
+  <canvas id="mini" width="200" height="200"></canvas>
+  <div id="top">
+    <b id="s0" class="sc blue">0</b>
+    <div id="clock"><div id="time">2:30</div><div id="modeName">팀 아웃</div></div>
+    <b id="s1" class="sc red">0</b>
+  </div>
+  <div id="feed"></div>
+  <div id="center"></div>
+  <div id="sub"></div>
+  <div id="me">
+    <div id="portrait"></div>
+    <div id="meInfo">
+      <div id="meName">돌격병</div>
+      <div class="hpbar big"><i id="meHp"></i><span id="meHpT">150</span></div>
+      <div id="awBar" title="각성 게이지"><i id="awFill"></i><span id="awT">각성</span></div>
+    </div>
+  </div>
+  <div id="ammo"><b id="ammoN">30</b><small id="ammoM">/ 30</small><span id="ammoR"></span></div>
+  <div id="scope"><i></i></div>
+  <div id="touch">
+    <div id="stickL" class="stick"><i></i></div>
+  </div>
+  <div id="bar">
+    <button class="slot" id="slotDash" tabindex="-1"><span class="nm">대쉬</span><span class="key">Shift</span><span class="cd"></span></button>
+    <button class="slot" id="slot0" tabindex="-1"><span class="nm"></span><span class="key">F</span><span class="cd"></span></button>
+    <button class="slot" id="slot1" tabindex="-1"><span class="nm"></span><span class="key">E</span><span class="cd"></span></button>
+    <button class="slot ult" id="slotUlt" tabindex="-1"><span class="nm"></span><span class="key">R</span><span class="cd"></span></button>
+    <button class="slot" id="slotReload" tabindex="-1"><span class="nm">재장전</span><span class="cd"></span></button>
+    <button class="slot" id="slotJump" tabindex="-1"><span class="nm">점프</span></button>
+    <button class="slot fire" id="slotFire" tabindex="-1" aria-label="공격"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" /><path d="M20 3v9M20 28v9M3 20h9M28 20h9" /></svg></button>
+  </div>
+</div>
+
+<!-- 로비: 원작 SeumArena 로비 배치 (가운데 위 로고, 왼쪽 큰 캐릭터, 오른쪽 기울어진 메뉴 버튼) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mi-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="mi-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="mi-man" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2.6"/><path d="M12 8v7M6 11h12M12 15l-4 6M12 15l4 6"/></g></symbol>
+  <symbol id="mi-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke-linecap="round"/></g></symbol>
+  <symbol id="mi-swords" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l11 11M20 4L9 15M13 17l4 4M11 17l-4 4M16 14l3 3M8 14l-3 3"/></g></symbol>
+</svg>
+<div id="lobby">
+  <div class="brand"><h1>Seum<span>Clash</span></h1></div>
+  <div id="lobbyChar"><img id="heroImg" alt=""><div id="lobbyCharName"></div></div>
+  <div id="menuScreen">
+    <button class="mfb" id="modeChip"><span class="mIco"><svg><use href="#mi-swords"/></svg></span><span class="mTxt"><b id="modeChipName"></b><small id="modeChipMeta"></small></span><span class="mArr">&rsaquo;</span></button>
+    <button class="mfb go" id="play"><svg class="mi"><use href="#mi-play"/></svg><span>게임 시작</span></button>
+    <button class="mfb" id="goMap"><svg class="mi"><use href="#mi-map"/></svg><span>맵 선택</span></button>
+    <button class="mfb" id="goChar"><svg class="mi"><use href="#mi-man"/></svg><span>캐릭터</span></button>
+    <div id="lobbyPick"></div>
+  </div>
+
+  <div class="screen" id="charScreen" hidden><div class="card">
+    <h2>캐릭터</h2>
+    <div id="heroList"></div>
+    <div class="cbody">
+      <div id="heroDetail"></div>
+      <div id="skHead">스킬 2개 고르기 <small id="skHint"></small></div>
+      <div id="skillList"></div>
+      <div id="heroMore" class="trio"></div>
+    </div>
+    <div class="btns"><button class="ok" data-close>확인</button></div>
+  </div></div>
+  <div class="screen" id="mapScreen" hidden><div class="card">
+    <h2>맵 선택</h2>
+    <div id="mapList"></div>
+    <div class="btns"><button class="ok" data-close>확인</button></div>
+  </div></div>
+  <div class="screen" id="modeScreen" hidden><div class="card">
+    <h2>모드</h2>
+    <div id="modeList"></div>
+    <div class="seg"><span>화질</span><div id="qSeg"></div></div>
+    <div class="btns"><button class="ok" data-close>확인</button></div>
+  </div></div>
+</div>
+
+<!-- 결과 -->
+<div id="result" hidden>
+  <div class="panel">
+    <h1 id="resT">승리!</h1>
+    <div id="resS"></div>
+    <div class="scroll"><table id="resTable"></table></div>
+    <div class="btns"><button id="again">다시 하기</button><button id="toLobby" class="ghost">로비로</button></div>
+  </div>
+</div>
+<div id="loading">불러오는 중…</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
