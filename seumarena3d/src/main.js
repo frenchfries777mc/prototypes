@@ -49,7 +49,7 @@ addEventListener('resize', resize);
 let world = null, fx = new FX(scene, camera), chars = new Map(), mode = 'lobby', paused = false;
 let slowmo = 0, fovKick = 0, camPos = new THREE.Vector3(12, 14, 20), camLook = new THREE.Vector3(12, 0, 8);
 const LS = k => { try { return localStorage.getItem('sa3d.' + k); } catch (e) { return null; } }, SS = (k, v) => { try { localStorage.setItem('sa3d.' + k, v); } catch (e) { } };
-const pick = { hero: LS('hero') && HEROES[LS('hero')] ? LS('hero') : 'sword', mode: LS('mode') || 'team', map: LS('map') ?? '-1', bot: +(LS('bot') ?? 1), lo: {} };
+const pick = { hero: LS('hero') && HEROES[LS('hero')] ? LS('hero') : 'sword', mode: LS('mode') || 'team', map: LS('map') ?? '-1', bot: 1, lo: {} };
 try { pick.lo = JSON.parse(LS('lo') || '{}'); } catch (e) { }
 let motes = null;
 
@@ -117,7 +117,6 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (mode !== 'play') return;
   const p = player();
-  if (e.code === 'Escape' || e.code === 'KeyP') { setPause(!paused); return; }
   if (e.code === 'KeyM') { const m = toggleMute(); flashSub(m ? '소리 끔' : '소리 켬'); }
   if (!p || e.repeat || paused) return;
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyQ') p.input.dash = true;
@@ -131,7 +130,6 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 function lock() { if (touchUI || locked) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
-  if (!locked && mode === 'play' && !paused && $('result').hidden && !touchUI) setPause(true);      // Esc 로 마우스가 풀리면 일시정지
 });
 canvas.addEventListener('pointerdown', e => {
   initAudio();
@@ -179,7 +177,7 @@ canvas.addEventListener('pointerdown', e => {
     sticks.L = { id: e.pointerId, ox: x, oy: y, dx: 0, dy: 0 };
     const el = $('stickL'); el.style.left = (x - R) + 'px'; el.style.top = (y - R) + 'px'; el.style.bottom = 'auto'; el.classList.add('on');
     stickMove(e);
-  } else if (!sticks.R) { sticks.R = { id: e.pointerId, lx: e.clientX, ly: e.clientY }; $('lookHint').classList.add('gone'); }
+  } else if (!sticks.R) { sticks.R = { id: e.pointerId, lx: e.clientX, ly: e.clientY }; }
 });
 function stickMove(e) {
   const L = sticks.L; let dx = (e.clientX - L.ox) / 60, dy = (e.clientY - L.oy) / 60; const l = Math.hypot(dx, dy);
@@ -775,7 +773,6 @@ function buildLobby() {
   lobbyMenu();
 }
 /* 로비 메뉴: 모드 칩·맵·캐릭터 화면 (원작처럼 버튼을 누르면 카드가 열림) */
-const BOT_NAMES = ['쉬움', '보통', '어려움'];
 function mapThumb(m) {
   const g0 = m.grid, R = g0.length, W = g0[0].length, k = 3, c = document.createElement('canvas'); c.width = W * k; c.height = R * k; const g = c.getContext('2d'), th = m.th;
   const col = { '#': th.wt, 'g': th.b1, 'w': th.wa, 'i': '#cfe6f5', 'h': '#5dff8a', 'p': '#7fe9ff', 'v': '#ff6a1a' };
@@ -785,12 +782,10 @@ function mapThumb(m) {
 const thumbs = {};
 function lobbyMenu() {
   const m = MODES[pick.mode] || MODES.team, mi = +pick.map;
-  $('modeChipName').textContent = m.name; $('modeChipMeta').textContent = `${m.per}대${m.per} · ${mi >= 0 ? MAPS[mi].name : '무작위 맵'} · 봇 ${BOT_NAMES[pick.bot]}`;
+  $('modeChipName').textContent = m.name; $('modeChipMeta').textContent = `${m.per}대${m.per} · ${mi >= 0 ? MAPS[mi].name : '무작위 맵'}`;
   const h = HEROES[pick.hero], lo = pick.lo[pick.hero] || h.loadout, nm = id => (h.skills.find(x => x.id === id) || {}).name || '';
   $('lobbyPick').innerHTML = `캐릭터 <b>${h.name}</b> · 스킬 <b>${nm(lo[0])} / ${nm(lo[1])}</b>`;
   $('lobbyCharName').innerHTML = `${h.name}<small>${ROLE[h.id] || ''}</small>`;
-  $('keys').innerHTML = touchUI ? '왼쪽을 누르면 이동 스틱 · 오른쪽을 끌어서 둘러보기<br>큰 동그라미 버튼을 누르고 끌면 쏘면서 조준'
-    : '<kbd>WASD</kbd> 이동 · <kbd>마우스</kbd> 둘러보기 · <kbd>클릭</kbd> 공격 · <kbd>Shift</kbd> 대쉬<br><kbd>F</kbd> 1스킬 · <kbd>E</kbd> 2스킬 · <kbd>R</kbd> 궁극기 · <kbd>Esc</kbd> 일시정지';
 }
 function openScreen(id) { for (const x of ['charScreen', 'mapScreen', 'modeScreen']) $(x).hidden = x !== id; $('lobby').classList.toggle('sub', !!id); if (id) sfx('click'); }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { openScreen(null); lobbyMenu(); };
@@ -804,7 +799,6 @@ function buildModeList() {
   $('modeList').innerHTML = Object.values(MODES).map(m => `<button class="modec${pick.mode === m.id ? ' on' : ''}" data-id="${m.id}"><span class="mIco"><svg><use href="#mi-swords"/></svg></span><span><b>${m.name}</b><small>${m.desc}</small></span></button>`).join('');
   for (const el of $('modeList').children) el.onclick = () => { pick.mode = el.dataset.id; SS('mode', pick.mode); sfx('click'); buildModeList(); };
   const seg = (id, list, cur, fn) => { $(id).innerHTML = list.map(([v, t]) => `<button class="${String(v) === String(cur) ? 'on' : ''}" data-v="${v}">${t}</button>`).join(''); for (const el of $(id).children) el.onclick = () => { fn(el.dataset.v); sfx('click'); buildModeList(); }; };
-  seg('botSeg', BOT_NAMES.map((t, i) => [i, t]), pick.bot, v => { pick.bot = +v; SS('bot', pick.bot); });
   seg('qSeg', [['high', '높음'], ['low', '낮음']], quality, v => { quality = v; SS('q', quality); applyQuality(); bloom.strength = quality === 'high' ? (world ? world.look.bloom : .6) : 0; });
 }
 function initOptions() {
@@ -876,5 +870,5 @@ attract();
 $('loading').remove();
 requestAnimationFrame(frame);
 if (params.has('play')) $('play').click();
-window.__S = S; window.__pitch = v => { pitch = v; };
+window.__S = S; window.__pitch = v => { pitch = v; }; window.__yaw = v => { yaw = v; };
 window.__adv = sec => { for (let i = 0; i < sec * 60; i++) { for (const f of S.fighters) if (f.bot) think(f, SIM_DT); step(SIM_DT); onEvents(); } };      // 시험용: 판을 빨리 감기

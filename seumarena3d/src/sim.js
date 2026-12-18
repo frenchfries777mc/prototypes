@@ -59,6 +59,7 @@ function collides(x, y, r, fly) {
   }
   return false;
 }
+export const canStand = (x, y, r = R_BODY) => !collides(x, y, r);
 export function moveBody(f, dx, dy, fly) {
   let hit = false;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / .15));
@@ -69,6 +70,8 @@ export function moveBody(f, dx, dy, fly) {
   }
   return hit;
 }
+/* 물·벽 속에 갇히면 가장 가까운 빈 자리로 꺼낸다 */
+export function unstick(f) { if (collides(f.x, f.y, f.r)) { const p = freeNear(f.x, f.y); f.x = p.x; f.y = p.y; } }
 export function freeNear(x, y) {
   if (!collides(x, y, R_BODY)) return { x, y };
   for (let rad = .5; rad < 14; rad += .5) for (let a = 0; a < 16; a++) {
@@ -348,13 +351,14 @@ function stepFighter(f, dt) {
     if (d.arc) f.z = Math.sin(clamp(1 - (d.t - st) / d.T, 0, 1) * Math.PI) * d.arc;
     if (d.onStep) d.onStep(f, d);
     if (d.touch) for (const e of S.fighters) if (!e.dead && e.team !== f.team && !d.hit.has(e) && dist(f, e) < f.r + e.r + .25) { d.hit.add(e); d.touch(f, e, d); if (!f.dash) break; }
-    if (f.dash) { d.t -= st; if (d.t <= 0 || (wall && d.stopOnWall !== false && !d.fly)) { f.dash = null; f.z = 0; d.end && d.end(f, d); } }
+    if (f.dash) { d.t -= st; if (d.t <= 0 || (wall && d.stopOnWall !== false && !d.fly)) { f.dash = null; f.z = 0; unstick(f); d.end && d.end(f, d); } }
     f.moving = 1;
   } else if (f.knock) {
     const k = f.knock, st = Math.min(dt, k.t);
     moveBody(f, k.vx * st, k.vy * st); k.t -= st; if (k.t <= 0) f.knock = null;
   } else {
-    // 걷기
+    // 걷기 (혹시 물·벽 속에 끼어 있으면 먼저 꺼낸다)
+    unstick(f);
     let mx = inp.mx, my = inp.my; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     if (f.stun > 0 || f.root > 0 || f.chan?.lock || S.phase !== 'play') { mx = 0; my = 0; }
     let spd = SPEED * (f.h.spd || 1) * (B(f, 'haste') ? 1 + B(f, 'haste').v : 1) * (f.slowT > 0 ? f.slowK : 1) * (f.chan?.slow || 1);

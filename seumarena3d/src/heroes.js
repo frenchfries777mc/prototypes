@@ -2,7 +2,7 @@
 // 스킬은 원본처럼 캐릭터마다 여러 개 중 2개를 골라 1번 칸(5초)·2번 칸(10초)에 넣는다.
 import {
   S, HEROES, ROSTER, emit, damage, shoot, blast, arcHit, strike, zone, lunge, stunF, knockF, addDot, heal, awGain,
-  clamp, dist, angTo, angDiff, rnd, losClear, wallAt, moveBody,
+  clamp, dist, angTo, angDiff, rnd, losClear, wallAt, moveBody, canStand,
 } from './sim.js';
 
 /* 도구 */
@@ -15,7 +15,7 @@ function nearestFoe(f, range, from = f) {
   return best;
 }
 function landPoint(f, ang, d) {       // 뛰어넘는 스킬이 벽 위에 떨어지지 않게 가장 먼 빈 자리
-  for (let k = d; k > .2; k -= .25) { const x = f.x + Math.cos(ang) * k, y = f.y + Math.sin(ang) * k; if (!wallAt(x, y) && x > 1.3 && y > 1.3 && x < S.cols - 1.3 && y < S.rows - 1.3) return k; }
+  for (let k = d; k > .2; k -= .25) { const x = f.x + Math.cos(ang) * k, y = f.y + Math.sin(ang) * k; if (canStand(x, y) && x > 1.3 && y > 1.3 && x < S.cols - 1.3 && y < S.rows - 1.3) return k; }
   return 0;
 }
 function def(h) { HEROES[h.id] = h; ROSTER.push(h.id); h.loadout = h.loadout || h.skills.slice(0, 2).map(s => s.id); }

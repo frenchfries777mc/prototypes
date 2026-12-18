@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>SeumArena 3D (프로토타입)</title>
+<title>SeumClash</title>
 <meta name="claude:search" content="큐브로 만든 1인칭 3D 아레나 난투 게임 프로토타입. 기사·마법사·궁수·폭발광 중 하나를 골라 봇과 5대5 팀 아웃이나 1대1 듀얼을 큰 맵에서 해요. PC는 WASD와 마우스, 휴대폰은 이동 스틱과 화면 끌기로 조작하고 스킬·궁극기·각성을 써요. 평면 스틱맨 캐릭터와 어두운 바탕에 민트색 버튼을 쓴 팀 대전 액션 게임이에요.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=IBM+Plex+Sans+KR:wght@500;600;700&family=Black+Han+Sans&display=swap">
@@ -21,7 +21,6 @@
   <div id="xh"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="dmgdir"></div>
   <canvas id="mini" width="200" height="200"></canvas>
-  <div id="lockHint">화면을 클릭하면 마우스로 둘러볼 수 있어요</div>
   <div id="top">
     <b id="s0" class="sc blue">0</b>
     <div id="clock"><div id="time">2:30</div><div id="modeName">팀 아웃</div></div>
@@ -40,7 +39,6 @@
   </div>
   <div id="touch">
     <div id="stickL" class="stick"><i></i></div>
-    <div id="lookHint">여기를 끌어서 둘러보기</div>
   </div>
   <div id="bar">
     <button class="slot" id="slotDash" tabindex="-1"><span class="nm">대쉬</span><span class="key">Shift</span><span class="cd"></span></button>
@@ -61,7 +59,7 @@
   <symbol id="mi-swords" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l11 11M20 4L9 15M13 17l4 4M11 17l-4 4M16 14l3 3M8 14l-3 3"/></g></symbol>
 </svg>
 <div id="lobby">
-  <div class="brand"><h1>Seum<span>Arena</span><em>3D</em></h1><div class="ver">1인칭 3D로 다시 만든 SeumArena · 5대5 큰 맵</div></div>
+  <div class="brand"><h1>Seum<span>Clash</span></h1></div>
   <div id="lobbyChar"><img id="heroImg" alt=""><div id="lobbyCharName"></div></div>
   <div id="menuScreen">
     <button class="mfb" id="modeChip"><span class="mIco"><svg><use href="#mi-swords"/></svg></span><span class="mTxt"><b id="modeChipName"></b><small id="modeChipMeta"></small></span><span class="mArr">&rsaquo;</span></button>
@@ -69,7 +67,6 @@
     <button class="mfb" id="goMap"><svg class="mi"><use href="#mi-map"/></svg><span>맵 선택</span></button>
     <button class="mfb" id="goChar"><svg class="mi"><use href="#mi-man"/></svg><span>캐릭터</span></button>
     <div id="lobbyPick"></div>
-    <p class="keys" id="keys"></p>
   </div>
 
   <div class="screen" id="charScreen" hidden><div class="card">
@@ -91,7 +88,6 @@
   <div class="screen" id="modeScreen" hidden><div class="card">
     <h2>모드</h2>
     <div id="modeList"></div>
-    <div class="seg"><span>봇 실력</span><div id="botSeg"></div></div>
     <div class="seg"><span>화질</span><div id="qSeg"></div></div>
     <div class="btns"><button class="ok" data-close>확인</button></div>
   </div></div>

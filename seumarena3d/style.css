@@ -22,7 +22,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .brand h1 { margin: 0; font: 700 clamp(40px, 8vw, 85px)/1 var(--font); letter-spacing: .5px; color: var(--ink); text-shadow: 0 6px 18px rgba(0,0,0,.6); }
 .brand h1 span { color: var(--red); }
 .brand h1 em { font: 700 .3em/1 var(--font); font-style: normal; color: var(--teal-ink); background: var(--teal); padding: 4px 8px 2px; border-radius: 6px; margin-left: 10px; vertical-align: .9em; text-shadow: none; }
-.brand .ver { font: 700 clamp(13px, 2.2vw, 22px) var(--font); color: #c9ced8; margin-top: 6px; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
 #lobbyChar { position: absolute; left: calc(4vw + var(--sl)); bottom: 6vh; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 #heroImg { width: min(400px, 36vw, 62vh); height: auto; filter: drop-shadow(0 10px 18px rgba(0,0,0,.5)); animation: heroIn .35s cubic-bezier(.2,1.3,.4,1); }
 @keyframes heroIn { from { transform: translateY(10px) scale(.94); opacity: 0; } }
@@ -48,8 +47,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .mIco svg { width: 18px; height: 18px; }
 #lobbyPick { margin: 4px 0 10px; text-align: center; font-weight: 700; font-size: 15px; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
 #lobbyPick b { color: var(--gold); }
-.keys { margin: 0; font-size: 13px; line-height: 1.65; color: #c9ced8; text-align: center; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
-.keys kbd { font: 600 11px var(--kr); color: var(--ink); background: rgba(20,23,31,.85); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
 #lobby.sub .brand, #lobby.sub #menuScreen, #lobby.sub #lobbyChar { visibility: hidden; }
 
 /* 메뉴에서 여는 카드 (원작의 캐릭터·맵 화면처럼 가운데 카드) */
@@ -99,14 +96,14 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* 휴대폰 가로: 원작 휴대폰 로비처럼 로고는 왼쪽 위, 버튼은 오른쪽 위부터 */
 @media (max-height: 520px) {
   .brand { left: calc(16px + var(--sl)); top: calc(10px + var(--st)); transform: none; text-align: left; }
-  .brand h1 { font-size: 38px; } .brand .ver { font-size: 12px; margin-top: 2px; }
+  .brand h1 { font-size: 38px; }
   #heroImg { width: min(300px, 34vw, 66vh); }
   #lobbyChar { left: calc(10vw + var(--sl)); bottom: 2vh; }
   #lobbyCharName { font-size: 21px; margin-top: -26px; }
   #menuScreen { top: calc(12px + var(--st)); transform: none; width: min(280px, 42vw); }
   .mfb { min-height: 42px; margin-bottom: 9px; font-size: 18px; } .mfb.go { min-height: 48px; font-size: 21px; }
   #modeChip .mTxt b { font-size: 16px; } #modeChip .mTxt small { font-size: 11px; }
-  #lobbyPick { font-size: 12px; margin: 0 0 4px; } .keys { font-size: 11px; line-height: 1.5; }
+  #lobbyPick { font-size: 12px; margin: 0 0 4px; }
   .card { padding: 10px 12px; gap: 7px; border-radius: 14px; } .card h2 { font-size: 20px; }
   .hero { width: 58px; border-radius: 11px; } .hero span { font-size: 10px; }
   .stats { display: flex; gap: 12px; justify-content: center; font-size: 11px; } .stats .bar { display: none; } .stats b { font-size: 13px; margin-left: 3px; }
@@ -207,8 +204,6 @@ body.touch #center { font-size: 48px; }
 .stick { position: absolute; left: calc(70px + var(--sl)); bottom: calc(40px + var(--sb)); width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.22); pointer-events: none; transition: opacity .2s; opacity: .7; }
 .stick i { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: rgba(255,255,255,.4); box-shadow: 0 2px 10px rgba(0,0,0,.3); }
 .stick.on { opacity: 1; border-color: rgba(63,224,197,.7); } .stick.on i { background: var(--teal); }
-#lookHint { position: absolute; right: 24%; top: 60%; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.55); pointer-events: none; transition: opacity .6s; }
-#lookHint.gone { opacity: 0; }
 body.touch #bar { right: calc(14px + var(--sr)); bottom: calc(12px + var(--sb)); width: 300px; height: 250px; }
 body.touch .slot.fire { display: grid; place-items: center; width: 112px; height: 112px; right: 22px; bottom: 26px; background: rgba(255,255,255,.16); border: 3px solid rgba(255,255,255,.55); box-shadow: 0 6px 18px rgba(0,0,0,.3); color: #fff; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 body.touch .slot.fire svg { width: 46px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
@@ -257,6 +252,4 @@ body.touch .slot.ult { width: 76px; height: 76px; right: 40px; bottom: 150px; }
 #dmgdir div { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; border-top: 6px solid rgba(255,40,40,.9); filter: blur(1px); animation: dd 1s forwards; }
 @keyframes dd { to { opacity: 0; } }
 #mini { position: absolute; top: calc(66px + var(--st)); left: calc(12px + var(--sl)); width: 190px; border-radius: 12px; background: rgba(12,14,19,.6); border: 1px solid var(--line); image-rendering: pixelated; }
-#lockHint { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); background: rgba(12,14,19,.78); border: 1px solid var(--line); padding: 8px 16px; border-radius: 12px; font-size: 14px; display: none; }
-body.unlocked #lockHint { display: block; }
 @media (prefers-reduced-motion: reduce) { #heroImg, .panel, #center.show { animation: none; } }

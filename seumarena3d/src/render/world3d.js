@@ -86,12 +86,53 @@ function sideTex(id, n, crackAt) {
 }
 const WALL_ART = ['flag_desert', 'flag_forest', 'flag_city', 'flag_lava', 'flag_castle', 'flag_canal', 'big_island', 'big_temple', 'big_snow', 'big_crater'];
 const jit = (c, a, b, k) => C(c).offsetHSL(0, 0, (hash(a, b) - .5) * k);
+/* 원작 색 섞기(msMix·msSat)와 용암 판정(msLava) 그대로 */
+const SR = THREE.SRGBColorSpace, hx = c => '#' + C(c).getHexString();
+const mixHex = (a, b, t) => { const A = C(a).getRGB({}, SR), B = C(b).getRGB({}, SR); return new THREE.Color().setRGB(A.r + (B.r - A.r) * t, A.g + (B.g - A.g) * t, A.b + (B.b - A.b) * t, SR); };
+const mix = mixHex;
+const sat = (c, k) => { const o = {}; C(c).getHSL(o, SR); return new THREE.Color().setHSL(o.h, Math.min(1, o.s * k + (o.s > .05 ? .08 : 0)), o.l, SR); };
+const isLava = th => { const o = {}; C(th.wa).getHSL(o, SR); return o.h * 360 < 45 && o.s > .5; };
+/* 물 그림: 원작 mapart.js 의 물처럼 밝은 물 + 가장자리 얕은 띠 + 하얀 거품 줄 + 가운데는 짙게 */
+function waterTex(grid, th, lava) {
+  const R = grid.length, W = grid[0].length, P = 16, cv = document.createElement('canvas'); cv.width = W * P; cv.height = R * P;
+  const g = cv.getContext('2d'), img = g.createImageData(cv.width, cv.height), d = img.data;
+  const isW = (c, r) => r < 0 || r >= R || c < 0 || c >= W ? true : grid[r][c] === 'w';
+  const rgb = c => { const k = C(c).getRGB({}, SR); return [k.r, k.g, k.b].map(v => Math.round(v * 255)); };
+  const base = rgb(lava ? C(th.wa) : mix(th.wa, '#00a0ff', .25)), pale = rgb(lava ? '#ffc04a' : '#9fe3ff'), deep = rgb(lava ? '#6a0e00' : '#00305a'), foam = rgb(lava ? '#ffe08a' : '#ffffff');
+  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
+    if (grid[r][c] !== 'w') continue;
+    for (let py = 0; py < P; py++) for (let px = 0; px < P; px++) {
+      const x = c + (px + .5) / P, y = r + (py + .5) / P; let dm = 9;
+      for (let rr = r - 3; rr <= r + 3; rr++) for (let cc = c - 3; cc <= c + 3; cc++) {
+        if (isW(cc, rr)) continue;
+        const dx = Math.max(cc - x, 0, x - cc - 1), dy = Math.max(rr - y, 0, y - rr - 1); dm = Math.min(dm, Math.hypot(dx, dy));
+      }
+      let col = base.slice();
+      const put = (k, a) => { for (let i = 0; i < 3; i++) col[i] += (k[i] - col[i]) * a; };
+      put(pale, .55 * (1 - sm(.05, .4, dm)));
+      put(deep, .45 * sm(.45, 1.4, dm));
+      const ring = 1 - sm(.025, .05, Math.abs(dm - .125)); put(foam, .85 * ring);
+      const i = ((r * P + py) * cv.width + c * P + px) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/* 원작 msWave: 물 칸마다 하얀 물결 두 줄이 좌우로 흔들림 */
+function waveTex() {
+  if (TEX.wave) return TEX.wave;
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 24; const g = cv.getContext('2d');
+  g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(6, 18); g.quadraticCurveTo(32, 2, 58, 18); g.stroke();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return TEX.wave = t;
+}
 
 export function buildWorld(scene, map) {
   const g = new THREE.Group(); scene.add(g);
   const grid = map.grid, R = grid.length, W = grid[0].length, th = map.th, look = lookOf(map);
   const anim = [], art = WALL_ART.includes(map.id);
-  const wallsC = [], wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], water = [], bed = [], pads = [], deco = [];
+  const wallsC = [], wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], bushBase = [], water = [], pads = [], deco = [];
+  const b2s = sat(th.b2, 1.3), bushCol = [C(th.b1), mix(th.b1, b2s, .5), b2s, mix(b2s, '#ffffff', .45)];
   for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
     const t = grid[r][c], x = c + .5, z = r + .5, mc = Math.min(c, W - 1 - c);      // mc: 거울 대칭 무늬
     const checker = (c + r) % 2 ? th.f1 : th.f2;
@@ -103,21 +144,21 @@ export function buildWorld(scene, map) {
       if (false) caps.push({ x: x + (hash(mc, r + 2) - .5) * .5, y: h + .2, z: z + (hash(mc + 2, r) - .5) * .5, sx: .3, sy: .14, sz: .3, c: jit(th.wt, mc, r + 5, .12) });
       continue;
     }
-    if (t === 'w') {
-      bed.push({ x, y: -.45, z, sx: 1, sy: .3, sz: 1, c: C(th.wa).multiplyScalar(.45) });
-      water.push({ x, y: -.12, z, sx: 1, sy: .06, sz: 1, c: jit((c + r) % 2 ? th.wa : th.wa2, c, r, .05), ph: hash(c, r) * 6 });
-      continue;
-    }
+    if (t === 'w') { water.push({ x, z, ph: c * 1.3 + r * .7 }); continue; }
     const fy = (hash(mc, r) - .5) * .04;
     if (t === 'i') ice.push({ x, y: -.15 + fy, z, sx: 1, sy: .3, sz: 1, c: jit('#b9dcf0', mc, r, .05) });
     else floor.push({ x, y: -.15 + fy, z, sx: 1, sy: .3, sz: 1, c: jit(checker, mc, r, .03) });
-    if (t === 'g') {
-      const n = 6 + Math.floor(hash(mc, r + 1) * 3);
-      for (let k = 0; k < n; k++) {
-        const h = .6 + hash(mc + k, r) * .7, s = .3 + hash(mc, r + k) * .22;
-        const bx = x + (hash(mc + k * 3, r + 1) - .5) * .6 * (c < W / 2 ? 1 : -1), bz = z + (hash(mc + 1, r + k * 3) - .5) * .6;
-        bush.push({ x: bx, y: h / 2, z: bz, sx: s, sy: h, sz: s, ry: hash(mc, r * k) * 1.5, c: jit(k % 2 ? th.b1 : th.b2, mc + k, r, .1), ph: hash(c, r + k) * 6, h, c0: c, r0: r });
-      }
+    if (t === 'g') {      // 원작 '솜털 덤불': 어두운 밑동 위에 둥근 잎 뭉치를 세 층으로 쌓고, 위로 갈수록 밝게
+      bushBase.push({ x, y: .26, z, sx: 1, sy: .52, sz: 1, c: mix(th.b1, '#000', .15) });
+      const tiers = [[.62, .3, bushCol[0], 2], [.84, .26, bushCol[1], 2], [1.02, .22, bushCol[2], 1]];
+      tiers.forEach(([y, rad, col, n], ti) => {
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+          const k = ti * 9 + j * 3 + i, ox = n === 1 ? 0 : (i - .5) * .48, oz = n === 1 ? 0 : (j - .5) * .48;
+          const rr = rad * (1 + (hash(mc * 3 + i, r * 3 + j + ti) - .5) * .25);
+          bush.push({ x: x + ox + (hash(mc + k, r) - .5) * .1, y, z: z + oz + (hash(mc, r + k) - .5) * .1, sx: rr * 2, sy: rr * 1.7, sz: rr * 2, ry: hash(mc, r + k * 7) * 3, c: col, ph: hash(c, r) * 6, c0: c, r0: r });
+        }
+      });
+      for (let i = 0; i < 3; i++) bush.push({ x: x + (hash(mc * 3 + i, r + 530) - .5) * .5, y: 1.12, z: z + (hash(mc * 3 + i, r + 531) - .5) * .5, sx: .13, sy: .05, sz: .08, ry: hash(mc + i, r) * 3, c: bushCol[3], ph: hash(c, r) * 6, c0: c, r0: r });
     }
     if (t === 'h') pads.push({ kind: 'h', x, z });
     if (t === 'p') pads.push({ kind: 'p', x, z, dir: c < W / 2 ? 1 : -1 });
@@ -137,24 +178,33 @@ export function buildWorld(scene, map) {
     g.add(inst(wallGeo(3), stdM({ roughness: .8, map: brickTex() }), wallsB, true, true));
     g.add(inst(BOX, stdM({ roughness: .7, map: slabTex() }), caps, true, true));
   }
-  if (bed.length) g.add(inst(BOX, stdM({ roughness: 1 }), bed, false, true));
-  // 물 / 용암
-  const lava = map.id === 'forge';
-  let waterMesh = null;
+  // 물 / 용암: 맵 전체 물 그림 한 장 + 칸마다 물결 두 줄
+  const lava = isLava(th);
   if (water.length) {
-    waterMesh = inst(BOX, stdM(lava ? { emissive: '#ff4a08', emissiveIntensity: .7, roughness: .6 } : { transparent: true, opacity: .82, roughness: .05, metalness: .2 }), water, false, true);
-    g.add(waterMesh);
+    const wm = stdM(lava ? { map: waterTex(grid, th, true), emissive: '#ffffff', emissiveMap: null, emissiveIntensity: 0, roughness: .7 } : { map: waterTex(grid, th, false), roughness: .18, metalness: .05 });
+    if (lava) { wm.emissiveMap = wm.map; wm.emissiveIntensity = .4; }
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(W, R), wm); plane.rotation.x = -Math.PI / 2; plane.position.set(W / 2, -.1, R / 2); plane.receiveShadow = true; g.add(plane);
+    const PG = new THREE.PlaneGeometry(1, 1); PG.rotateX(-Math.PI / 2);
+    const wmat = new THREE.MeshBasicMaterial({ map: waveTex(), color: lava ? '#ffe08a' : '#ffffff', transparent: true, opacity: .6, depthWrite: false });
+    const mk = list => { const m = inst(PG, wmat, list, false, false); m.renderOrder = 2; g.add(m); return m; };
+    const wa = water.map(o => ({ x: o.x - .5 + 20 / 64, y: -.09, z: o.z - .5 + 22 / 64, sx: .3, sy: 1, sz: .11 })), wb = water.map(o => ({ x: o.x - .5 + 42 / 64, y: -.09, z: o.z - .5 + 42 / 64, sx: .3, sy: 1, sz: .11 }));
+    const ma = mk(wa), mb = mk(wb);
     anim.push(t => {
-      const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-      water.forEach((o, i) => { s.set(1, .06, 1); M.compose(new THREE.Vector3(o.x, -.13 + Math.sin(t * 1.6 + o.ph + o.x * .5) * .035, o.z), q, s); waterMesh.setMatrixAt(i, M); });
-      waterMesh.instanceMatrix.needsUpdate = true;
-      if (lava) waterMesh.material.emissiveIntensity = .6 + Math.sin(t * 2) * .15;
+      const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(.3, 1, .11), p = new THREE.Vector3();
+      water.forEach((o, i) => {
+        const off = Math.sin(t * 1.6 + o.ph) * 5 / 64;
+        p.set(wa[i].x + off, -.09, wa[i].z); M.compose(p, q, sc); ma.setMatrixAt(i, M);
+        p.set(wb[i].x - off, -.09, wb[i].z); M.compose(p, q, sc); mb.setMatrixAt(i, M);
+      });
+      ma.instanceMatrix.needsUpdate = mb.instanceMatrix.needsUpdate = true;
+      if (lava) wm.emissiveIntensity = .36 + Math.sin(t * 2) * .08;
     });
   }
   // 덤불 (흔들림)
+  if (bushBase.length) g.add(inst(BOX, stdM({ roughness: .95 }), bushBase, true, true));
   let bushMesh = null;
   if (bush.length) {
-    bushMesh = inst(BOX, stdM({ roughness: .9 }), bush, true, true); g.add(bushMesh);
+    bushMesh = inst(new THREE.IcosahedronGeometry(.5, 1), stdM({ roughness: .9, flatShading: true }), bush, true, true); g.add(bushMesh);
   }
   // 패드
   const padMats = {
@@ -191,7 +241,8 @@ export function buildWorld(scene, map) {
           for (const f of fighters) if (!f.dead && Math.floor(f.x) === o.c0 && Math.floor(f.y) === o.r0) k = .1 + Math.min(1, f.moving) * .12;
           o.k = (o.k ?? k) + (k - (o.k ?? k)) * .1;
           const near = eye ? Math.hypot(o.x - eye.x, o.z - eye.z) : 9, k2 = near < 1.6 ? Math.max(.12, (near - .5) / 1.1) : 1;      // 1인칭: 내가 들어간 덤불은 낮아져서 앞이 보이게
-          e.set(Math.sin(t * 2.4 + o.ph) * o.k, o.ry, Math.cos(t * 2.1 + o.ph) * o.k); q.setFromEuler(e); s.set(o.sx, o.sy * k2, o.sz); p.set(o.x, o.y * k2, o.z);
+          e.set(0, o.ry, 0); q.setFromEuler(e); s.set(o.sx, o.sy * k2, o.sz);
+          p.set(o.x + Math.sin(t * 2.4 + o.ph) * o.k * o.y * .6, o.y * k2, o.z + Math.cos(t * 2.1 + o.ph) * o.k * o.y * .6);
           M.compose(p, q, s); bushMesh.setMatrixAt(i, M);
         });
         bushMesh.instanceMatrix.needsUpdate = true;
