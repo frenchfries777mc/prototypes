@@ -50,7 +50,6 @@
     <button class="slot" id="slotReload" tabindex="-1"><span class="nm">재장전</span><span class="cd"></span></button>
     <button class="slot fire" id="slotFire" tabindex="-1" aria-label="공격"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" /><path d="M20 3v9M20 28v9M3 20h9M28 20h9" /></svg></button>
   </div>
-  <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 20 20"><rect x="5" y="4" width="3.5" height="12" rx="1"/><rect x="11.5" y="4" width="3.5" height="12" rx="1"/></svg></button>
 </div>
 
 <!-- 로비: 원작 SeumArena 로비 배치 (가운데 위 로고, 왼쪽 큰 캐릭터, 오른쪽 기울어진 메뉴 버튼) -->
@@ -103,17 +102,6 @@
     <div id="resS"></div>
     <div class="scroll"><table id="resTable"></table></div>
     <div class="btns"><button id="again">다시 하기</button><button id="toLobby" class="ghost">로비로</button></div>
-  </div>
-</div>
-<div id="pause" hidden>
-  <div class="panel">
-    <h1>일시정지</h1>
-    <div class="set">
-      <label>둘러보기 감도 <input type="range" id="optSens" min="0.4" max="2.2" step="0.1"><output id="sensV"></output></label>
-      <label class="tog touchOnly"><input type="checkbox" id="optAssist"> 조준 보조 (적 쪽으로 살짝 끌어줘요)</label>
-      <label class="tog touchOnly"><input type="checkbox" id="optAuto"> 자동 공격 (조준선에 적이 있으면 쏴요)</label>
-    </div>
-    <div class="btns"><button id="resume">계속하기</button><button id="quit" class="ghost">경기 나가기</button></div>
   </div>
 </div>
 <div id="loading">불러오는 중…</div>

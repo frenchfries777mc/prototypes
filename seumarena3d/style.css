@@ -162,8 +162,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 #awBar span { position: absolute; inset: 0; font-size: 9px; font-weight: 700; display: grid; place-items: center; text-shadow: 0 1px 0 #000; }
 #awBar.on i { background: linear-gradient(90deg, #ffd34a, #fff6c0, #ffd34a); background-size: 200% 100%; animation: shine 1s linear infinite; }
 @keyframes shine { to { background-position: -200% 0; } }
-#pauseBtn { position: absolute; top: calc(12px + var(--st)); left: calc(12px + var(--sl)); pointer-events: auto; background: rgba(12,14,19,.72); border: 1px solid var(--line); border-radius: 12px; width: 44px; height: 44px; display: grid; place-items: center; }
-#pauseBtn svg { width: 18px; fill: var(--ink); }
 
 /* 스킬 버튼: 원작처럼 민트색 동그라미 + 이름 + 키, 궁극기는 어두운 원에 금색 충전 고리 */
 #bar { position: absolute; right: calc(20px + var(--sr)); bottom: calc(18px + var(--sb)); width: 250px; height: 200px; }
@@ -219,7 +217,7 @@ body.touch .slot.ult { width: 76px; height: 76px; right: 40px; bottom: 150px; }
 }
 
 /* ================= 결과·일시정지 ================= */
-#result, #pause { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8,9,14,.62); padding: 12px; }
+#result { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8,9,14,.62); padding: 12px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 20px 26px; width: min(560px, 100%); max-height: 100%; overflow: auto; text-align: center; animation: bigIn .4s cubic-bezier(.2,1.4,.4,1); }
 .panel h1 { margin: 0 0 4px; font: 400 44px/1.1 var(--title); } .panel h1.win { color: var(--gold); } .panel h1.lose { color: var(--red); }
 #resS { color: var(--dim); font-size: 14px; }

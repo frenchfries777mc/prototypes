@@ -16,7 +16,7 @@ export const LOOK = {
 };
 
 const LOOK_OF = { flag_desert: 'desert', flag_forest: 'forest', flag_city: 'neon', flag_lava: 'forge', flag_castle: 'forest', flag_canal: 'forest', big_island: 'desert', big_temple: 'desert', big_snow: 'lake', big_crater: 'forge' };
-export const lookOf = map => LOOK[map.id] || LOOK[LOOK_OF[map.id]] || LOOK.forest;
+export const lookOf = map => LOOK[map.look] || LOOK[map.id] || LOOK[LOOK_OF[map.art ?? map.id]] || LOOK.forest;
 /* 옆면 UV 를 높이만큼 늘려 벽돌이 늘어나지 않게 */
 function wallGeo(h) {
   const g = new THREE.BoxGeometry(1, h, 1), uv = g.attributes.uv;
@@ -94,7 +94,7 @@ const sat = (c, k) => { const o = {}; C(c).getHSL(o, SR); return new THREE.Color
 const isLava = th => { const o = {}; C(th.wa).getHSL(o, SR); return o.h * 360 < 45 && o.s > .5; };
 /* 물 그림: 원작 mapart.js 의 물처럼 밝은 물 + 가장자리 얕은 띠 + 하얀 거품 줄 + 가운데는 짙게 */
 function waterTex(grid, th, lava) {
-  const R = grid.length, W = grid[0].length, P = 16, cv = document.createElement('canvas'); cv.width = W * P; cv.height = R * P;
+  const R = grid.length, W = grid[0].length, P = W > 100 ? 12 : 16, cv = document.createElement('canvas'); cv.width = W * P; cv.height = R * P;
   const g = cv.getContext('2d'), img = g.createImageData(cv.width, cv.height), d = img.data;
   const isW = (c, r) => r < 0 || r >= R || c < 0 || c >= W ? true : grid[r][c] === 'w';
   const rgb = c => { const k = C(c).getRGB({}, SR); return [k.r, k.g, k.b].map(v => Math.round(v * 255)); };
@@ -130,7 +130,7 @@ function waveTex() {
 export function buildWorld(scene, map) {
   const g = new THREE.Group(); scene.add(g);
   const grid = map.grid, R = grid.length, W = grid[0].length, th = map.th, look = lookOf(map);
-  const anim = [], art = WALL_ART.includes(map.id);
+  const anim = [], art = WALL_ART.includes(map.art ?? map.id);
   const wallsC = [], wallsB = [], floor = [], ice = [], walls = [], caps = [], bush = [], water = [], pads = [], deco = [];
   for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
     const t = grid[r][c], x = c + .5, z = r + .5, mc = Math.min(c, W - 1 - c);      // mc: 거울 대칭 무늬
@@ -163,7 +163,7 @@ export function buildWorld(scene, map) {
   g.add(inst(BOX, stdM({ map: floorTex() }), floor, false, true));
   if (ice.length) g.add(inst(BOX, stdM({ roughness: .08, metalness: .1 }), ice, false, true));
   if (art) {      // 옆면은 원작 벽 앞면(널빤지)을 벽 높이에 맞춰 세우고, 윗면은 원작 판석
-    const top = stdM({ roughness: .85, map: origTex(map.id, 'top') }), side = (n, c) => stdM({ roughness: .9, map: sideTex(map.id, n, c) });
+    const top = stdM({ roughness: .85, map: origTex(map.art ?? map.id, 'top') }), side = (n, c) => stdM({ roughness: .9, map: sideTex(map.art ?? map.id, n, c) });
     g.add(inst(new THREE.BoxGeometry(1, wallH(false), 1), side(2, -1), walls, true, true));
     if (wallsC.length) g.add(inst(new THREE.BoxGeometry(1, wallH(false), 1), side(2, 0), wallsC, true, true));
     g.add(inst(new THREE.BoxGeometry(1, wallH(true), 1), side(3, -1), wallsB, true, true));

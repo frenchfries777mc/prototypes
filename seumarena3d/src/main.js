@@ -49,7 +49,7 @@ addEventListener('resize', resize);
 let world = null, fx = new FX(scene, camera), chars = new Map(), mode = 'lobby', paused = false;
 let slowmo = 0, fovKick = 0, camPos = new THREE.Vector3(12, 14, 20), camLook = new THREE.Vector3(12, 0, 8);
 const LS = k => { try { return localStorage.getItem('sa3d.' + k); } catch (e) { return null; } }, SS = (k, v) => { try { localStorage.setItem('sa3d.' + k, v); } catch (e) { } };
-const pick = { hero: LS('hero') && HEROES[LS('hero')] ? LS('hero') : 'rifle', mode: LS('mode') || 'team', map: LS('map') ?? '-1', bot: 1, lo: {} };
+const pick = { hero: LS('hero') && HEROES[LS('hero')] ? LS('hero') : 'rifle', mode: LS('mode') || 'team', map: (+LS('map') >= 0 && +LS('map') < MAPS.length) ? LS('map') : '-1', bot: 1, lo: {} };
 try { pick.lo = JSON.parse(LS('lo') || '{}'); } catch (e) { }
 let motes = null;
 
@@ -275,7 +275,7 @@ function updateAim(p) {
 
 /* ---------- 1인칭 손과 무기 ---------- */
 const vm = new THREE.Group(); vm.scale.setScalar(.72); camera.add(vm); scene.add(camera);
-let vmHero = null; const vmParts = {};
+let vmHero = null; const vmParts = {}; const UPV = new THREE.Vector3(0, 1, 0);
 function buildViewModel(p) {
   vm.clear(); vmHero = p.hero;
   const B = new THREE.BoxGeometry(1, 1, 1); let nOrd = 0;
@@ -302,7 +302,14 @@ function buildViewModel(p) {
     box(w, blk, .05, .05, .26, 0, .09, -.06); box(w, lt, .056, .056, .03, 0, .09, -.2); box(w, lt, .056, .056, .03, 0, .09, .08);
     mag = box(w, dk, .045, .08, .07, 0, -.08, -.05); box(w, wood, .07, .12, .26, 0, -.03, .24); box(w, lt, .015, .015, .07, .05, .03, .06, 0, 0, 1.1); tipZ = -.88; sightY = .09;
   }
-  box(w, skin, .08, .1, .1, 0, -.11, .04); box(w, skin, .075, .06, .12, 0, -.05, -.33);      // 손잡이를 쥔 손, 앞손
+  // 스틱맨 팔: 화면 아래 바깥(어깨)에서 총 쥔 손까지 팀 색 막대로 이어짐
+  const armM = new THREE.MeshBasicMaterial({ color: tc, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const ball = new THREE.SphereGeometry(1, 14, 10), stick = new THREE.CylinderGeometry(1, 1, 1, 10);
+  vmParts.arms = [[new THREE.Vector3(0, -.11, .04), new THREE.Vector3(.34, -.62, -.05)], [new THREE.Vector3(0, -.05, -.33), new THREE.Vector3(-.16, -.66, -.12)]].map(([grip, sh]) => {
+    const a = new THREE.Mesh(stick, armM); a.renderOrder = 999; vm.add(a);
+    const hb = new THREE.Mesh(ball, armM); hb.renderOrder = 999; hb.scale.setScalar(.028); vm.add(hb);
+    return { a, hb, grip, sh };
+  });
   vmParts.mag = mag; vmParts.magY = mag ? mag.position.y : 0; vmParts.tipZ = tipZ * SC; vmParts.sightY = sightY * SC;
 }
 let vmAds = 0, vmRec = 0, vmPhase = 0, vmLastSwing = -9, camKick = 0, camRoll = 0, vmSide = 1, vmFrom = 1, vmLastT = -9, trailDir = 1;
@@ -354,6 +361,14 @@ function updateViewModel(p, dt) {
   if (k === 'throw' && ts >= 0 && ts < .45) { const q = Math.sin(ts / .45 * Math.PI); h.position.y -= .25 * q; h.rotation.x -= .6 * q; }
   vm.visible = vm.visible && !(p.hero === 'sniper' && vmAds > .8);
   if (p.dash) h.position.y -= .07;
+  if (vmParts.arms) {
+    h.updateMatrix(); w.updateMatrix();
+    for (const A of vmParts.arms) {
+      const q = A.grip.clone().applyMatrix4(w.matrix).applyMatrix4(h.matrix), d = q.clone().sub(A.sh), L = d.length();
+      A.hb.position.copy(q); A.a.position.copy(A.sh).addScaledVector(d, .5);
+      A.a.quaternion.setFromUnitVectors(UPV, d.divideScalar(L)); A.a.scale.set(.018, L, .018);
+    }
+  }
   // 잔상·총구 빛
   trailT -= dt; muzzleT -= dt;
   trailMat.opacity = Math.max(0, trailT / .16) * .45;
@@ -699,19 +714,9 @@ function showResult() {
   $('resTable').innerHTML = '<tr><th>캐릭터</th><th>처치</th><th>쓰러짐</th><th>준 피해</th></tr>' + rows.map(f => `<tr class="${f.team ? 'r' : 'b'}${f.isPlayer ? ' me' : ''}"><td>${f.isPlayer ? '나 · ' : ''}${f.h.name}</td><td>${f.kills}</td><td>${f.deaths}</td><td>${f.dealt.toLocaleString()}</td></tr>`).join('');
   sfx(won ? 'win' : 'lose');
 }
-function setPause(on) { paused = on; $('pause').hidden = !on; if (on) { mouse.down = false; touchFire = false; } }
-$('resume').onclick = () => { setPause(false); lock(); };
-$('quit').onclick = () => { setPause(false); toLobby(); };
+// 일시정지 창(감도·경기 나가기)은 없앰: 경기가 끝나면 결과 화면에서 로비로
 $('again').onclick = () => { $('result').hidden = true; begin(lastOpts); };
 $('toLobby').onclick = () => toLobby();
-$('pauseBtn').onclick = () => setPause(true);
-{
-  const sv = () => { $('sensV').textContent = OPT.sens.toFixed(1); };
-  $('optSens').value = OPT.sens; sv();
-  $('optSens').oninput = e => { OPT.sens = +e.target.value; SS('sens', OPT.sens); sv(); };
-  $('optAssist').checked = OPT.assist; $('optAssist').onchange = e => { OPT.assist = e.target.checked; SS('assist', OPT.assist ? 1 : 0); };
-  $('optAuto').checked = OPT.auto; $('optAuto').onchange = e => { OPT.auto = e.target.checked; SS('auto', OPT.auto ? 1 : 0); };
-}
 function toLobby() { $('result').hidden = true; $('hud').hidden = true; $('lobby').hidden = false; openScreen(null); lobbyMenu(); attract(); }
 
 /* ---------- 로비 ---------- */
