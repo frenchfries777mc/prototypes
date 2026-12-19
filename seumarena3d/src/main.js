@@ -420,7 +420,7 @@ function updateMinimap() {
 function setupHud() {
   const p = player();
   $('hud').hidden = false; $('lobby').hidden = true; $('result').hidden = true;
-  $('modeName').textContent = S.mode.name;
+
   if (!p) return;
   $('meName').textContent = p.h.name; $('portrait').style.backgroundImage = `url(${portraits[p.hero] || ''})`;
   p.sk.forEach((s, i) => { const el = $('slot' + i); el.querySelector('.nm').textContent = s.name; el.title = s.desc; });
@@ -710,19 +710,19 @@ function begin(opts) {
   if (opts.player) { mode = 'play'; setupHud(); introCount = S.phaseT; endT = 0; const p = player(); camLook.set(p.x, 0, p.y); yaw = p.team === 0 ? 0 : Math.PI; pitch = -.08; vmHero = null; if (auto) p.bot = true; lock(); }
   else { mode = 'lobby'; $('hud').hidden = true; }
 }
+// 로비·모드·버튼 없이 켜자마자 5대5 경기, 끝나면 결과를 잠깐 보여주고 다른 맵으로 다음 경기
+function startGame() { $('result').hidden = true; begin({ mode: 'team', map: Math.floor(Math.random() * MAPS.length), bot: 1, player: { hero: pick.hero, loadout: pick.lo[pick.hero], name: '나' } }); }
 function attract() { begin({ mode: 'team', map: Math.floor(Math.random() * MAPS.length), bot: 1 }); }
 function showResult() {
   const me = player(), w = S.winner, won = me && w === me.team;
   $('result').hidden = false;
   const h = $('resT'); h.textContent = w < 0 ? '무승부' : won ? '승리!' : '패배'; h.className = w < 0 ? '' : won ? 'win' : 'lose';
-  $('resS').textContent = `${S.mode.name} · ${S.map.name} · ${S.score[0]} : ${S.score[1]}`;
+  $('resS').textContent = `${S.map.name} · ${S.score[0]} : ${S.score[1]}`;
   const rows = S.fighters.slice().sort((a, b) => a.team - b.team || b.kills - a.kills);
   $('resTable').innerHTML = '<tr><th>캐릭터</th><th>처치</th><th>쓰러짐</th><th>준 피해</th></tr>' + rows.map(f => `<tr class="${f.team ? 'r' : 'b'}${f.isPlayer ? ' me' : ''}"><td>${f.isPlayer ? '나 · ' : ''}${f.h.name}</td><td>${f.kills}</td><td>${f.deaths}</td><td>${f.dealt.toLocaleString()}</td></tr>`).join('');
   sfx(won ? 'win' : 'lose');
 }
 // 일시정지 창(감도·경기 나가기)은 없앰: 경기가 끝나면 결과 화면에서 로비로
-$('again').onclick = () => { $('result').hidden = true; begin(lastOpts); };
-$('toLobby').onclick = () => toLobby();
 function toLobby() { $('result').hidden = true; $('hud').hidden = true; $('lobby').hidden = false; openScreen(null); lobbyMenu(); attract(); }
 
 /* ---------- 로비 ---------- */
@@ -845,7 +845,7 @@ function frame(now) {
       const before = Math.ceil(introCount); introCount -= dt; const after = Math.ceil(introCount);
       if (after !== before && after > 0) { big(String(after), .6); sfx('count'); }
     }
-    if (mode === 'play' && S.phase === 'end') { endT -= dt; if (endT <= 0 && $('result').hidden && endT > -99) { endT = -100; showResult(); } }
+    if (mode === 'play' && S.phase === 'end') { endT -= dt; if (endT <= 0 && $('result').hidden && endT > -99) { endT = -100; showResult(); } if (endT < -100 - 7) startGame(); }
     if (mode === 'lobby' && S.phase === 'end' && S.phaseT <= 0) attract();
     if (centerT > 0) { centerT -= dt; if (centerT <= 0) $('center').textContent = ''; }
     updateChars(dt, t);
@@ -871,9 +871,8 @@ applyQuality();
 makePortraits();
 initOptions(); buildLobby();
 if ('ontouchstart' in window && matchMedia('(pointer: coarse)').matches) touchSetup();
-attract();
+startGame();
 $('loading').remove();
 requestAnimationFrame(frame);
-if (params.has('play')) $('play').click();
 window.__S = S; window.__M = mouse; window.__W = () => world; window.__pitch = v => { pitch = v; }; window.__yaw = v => { yaw = v; };
 window.__adv = sec => { for (let i = 0; i < sec * 60; i++) { for (const f of S.fighters) if (f.bot) think(f, SIM_DT); step(SIM_DT); onEvents(); } };      // 시험용: 판을 빨리 감기

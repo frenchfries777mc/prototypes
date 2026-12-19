@@ -278,3 +278,7 @@ body.scoped #xh { visibility: hidden; }
 body.touch #slotJump { display: flex; width: 62px; height: 62px; right: 236px; bottom: 54px; background: #2a3040; color: var(--ink); box-shadow: 0 4px 0 #161a23, 0 6px 16px rgba(0,0,0,.35); }
 body.touch #slotJump .nm { font-size: 12px; }
 body.touch #slotDash.on { background: var(--gold); box-shadow: 0 4px 0 #b8951f, 0 0 18px rgba(255,213,74,.5); }
+
+/* 로비·로고·버튼 없음: PC에서는 화면 버튼을 숨김 (폰은 조작에 필요한 터치 버튼만) */
+#lobby { display: none !important; }
+body:not(.touch) #bar { display: none !important; }
