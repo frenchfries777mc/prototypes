@@ -95,6 +95,10 @@ function shotMesh(s) {
       break;
     }
     case 'bullet': add(addMat('#ffe7a8', .95), .9, .025, .025, -.35); break;      // 예광탄 줄
+    case 'zap': add(addMat('#7ff0e0', 1), .7, .06, .06, -.25); add(addMat('#ffffff', 1), .3, .03, .03); break;
+    case 'laser': add(addMat('#d6a8ff', 1), 2.4, .04, .04, -1.1); add(addMat('#ffffff', 1), 1.6, .018, .018, -.8); break;
+    case 'flame': add(addMat('#ff7a1a', .35), .2, .2, .2).rotation.set(.6, .6, 0); add(addMat('#ffd54a', .4), .1, .1, .1); break;
+    case 'rocket': add(stdMat('#5e6b3a'), .5, .1, .1); add(stdMat('#c9a04a'), .12, .08, .08, .3); add(addMat('#ffb347', 1), .2, .07, .07, -.32); break;
     case 'pierce': add(addMat('#9fe8ff', 1), 1.4, .05, .05, -.5); break;
     case 'wave': add(addMat('#d8ecff', .8), .35, .25, 1.1); break;
     case 'beam': add(addMat('#e8f0ff', .9), .25, .1, .9); break;
@@ -180,6 +184,8 @@ export class FX {
       if (s.kind === 'arrow' && s.big) this.spark(s.x, y, s.y, 0, 0, 0, '#7fe0ff', .25, .07);
       if (s.kind === 'wave' || s.kind === 'beam') { v.g.rotation.y = -s.ang; if (s.kind === 'wave') this.burst(s.x, .1, s.y, { n: 1, color: '#8a7a6a', speed: 1, up: 2, life: .5, size: .12 }); }
       if (s.kind === 'sticky') v.g.rotation.y += dt * 6;
+      if (s.kind === 'flame') { const k = Math.min(2.2, .5 + s.trav * .35); v.g.scale.setScalar(k); v.g.rotation.x += dt * 8; if (Math.random() < .3) this.spark(s.x, y, s.y, rnd(-.3, .3), rnd(.5, 1.5), rnd(-.3, .3), Math.random() < .5 ? '#ff7a1a' : '#ffd24a', .3, .08); }
+      if (s.kind === 'rocket') { this.puff(s.x - Math.cos(s.ang) * .4, y, s.y - Math.sin(s.ang) * .4, { n: 1, color: '#9a948a', life: .7, size: .18, up: .3 }); this.spark(s.x - Math.cos(s.ang) * .35, y, s.y - Math.sin(s.ang) * .35, 0, 0, 0, '#ffb347', .15, .1); }
       if (s.kind === 'hook') this.chain(v, s.owner, s.x, s.y);
     }
     for (const [id, v] of this.shotV) if (!live.has(id)) { this.scene.remove(v.g); if (v.line) this.scene.remove(v.line); this.shotV.delete(id); }
@@ -214,6 +220,11 @@ export class FX {
       if (v.sword) { this.temp(v.sword, 1.4, { sink: 1 }); v.g.remove(v.sword); v.sword.position.set(v.s.x, .2, v.s.y); }
       this.strikeV.delete(id);
     }
+  }
+  zap(x1, y1, x2, y2) {      // 체인 코일: 적과 적 사이 전기 줄
+    const d = Math.hypot(x2 - x1, y2 - y1), m = new THREE.Mesh(BOX, addMat('#7ff0e0', 1));
+    m.scale.set(d, .05, .05); m.position.set((x1 + x2) / 2, .8, (y1 + y2) / 2); m.rotation.set(0, -Math.atan2(y2 - y1, x2 - x1), 0);
+    this.temp(m, .18, { fade: 1 }); this.burst(x2, .8, y2, { n: 6, color: '#7ff0e0', glow: true, speed: 3, up: 1, life: .2, size: .06, g: 0 });
   }
   chain(v, from, x, y) {
     if (!v.line) {

@@ -47,7 +47,7 @@ export function think(f, dt) {
     goal = healSpot(f);
   } else if (e) {
     const d = dist(f, e), see = losClear(f.x, f.y, e.x, e.y);
-    const want = melee ? .6 : range * (f.hero === 'sniper' ? .75 : f.hero === 'shotgun' ? .55 : .62);
+    const want = melee ? .6 : range * (f.h.cat === 'sr' ? .75 : f.h.cat === 'sg' ? .55 : f.h.id === 'inferno' ? .5 : .62);
     if (!see || d > want + 1.2) goal = e;
     else {
       if (a.strafeT <= 0) { a.strafeT = rnd(.5, 1.3); a.sdir = Math.random() < .5 ? -1 : 1; }
@@ -71,24 +71,11 @@ export function think(f, dt) {
     inp.ax = f.x + Math.cos(aa) * dd; inp.ay = f.y + Math.sin(aa) * dd;
     const see = losClear(f.x, f.y, e.x, e.y);
     if (see && d < range + (melee ? .2 : .3)) inp.fire = true;
-    inp.ads = f.hero === 'sniper' && see;
-    // 스킬
-    for (let i = 0; i < 2; i++) {
-      const s = f.sk[i]; if (!s || f.skCd[i] > 0) continue;
-      const r = s.ai.range, k = s.ai.kind;
-      let want = d <= r && see;
-      if (k === 'peel') want = d < r;
-      if (k === 'close') want = d < r + .2;
-      if (k === 'self') want = f.hp / f.mhp < .55;
-      if (k === 'escape') want = d < r || low;
-      if (k === 'engage') want = see && d <= r && (melee ? d > 1.2 : (d < 2.2 || low));
-      if (want && Math.random() < L.sk * dt * 2) inp.sk[i] = true;
-    }
+    inp.ads = (f.h.gun.scope || f.h.cat === 'sp') && see && d > 4;
     inp.sprint = !see && d > 6;      // 적이 안 보이면 달려서 접근
   } else {
     inp.ads = false; inp.sprint = true;      // 싸움이 없으면 달려서 이동
     if (f.h.gun && f.ammo < f.h.gun.mag * .6) inp.reload = true;      // 싸움이 없을 때 미리 재장전
-    if (f.sk.some(s => s.ai.kind === 'self') && f.hp / f.mhp < .7) f.sk.forEach((s, i) => { if (s.ai.kind === 'self' && f.skCd[i] <= 0) inp.sk[i] = true; });
     if (Math.hypot(mx, my) > .1) { inp.ax = f.x + mx * 3; inp.ay = f.y + my * 3; }
   }
 }

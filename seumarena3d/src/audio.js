@@ -61,6 +61,14 @@ export function sfx(name, k = 1) {
     case 'smg': noise(.08, .45 * v, { f0: 3800, f1: 900 }); tone('square', 240, 90, .05, .1 * v); break;
     case 'shotgun': noise(.32, .95 * v, { f0: 2400, f1: 140 }); tone('sine', 110, 40, .25, .45 * v); break;
     case 'sniper': noise(.5, 1 * v, { f0: 4200, f1: 120 }); tone('sawtooth', 160, 40, .35, .3 * v); tone('sine', 90, 30, .5, .4 * v); break;
+    case 'lmg': noise(.14, .6 * v, { f0: 2600, f1: 300 }); tone('square', 140, 50, .08, .16 * v); break;
+    case 'pistol': noise(.1, .5 * v, { f0: 3600, f1: 700 }); tone('square', 260, 90, .05, .12 * v); break;
+    case 'quiet': noise(.07, .22 * v, { type: 'bandpass', f0: 1800, f1: 600, q: 1 }); tone('sine', 300, 120, .04, .06 * v); break;
+    case 'zap': tone('sawtooth', 1800, 300, .12, .1 * v); noise(.1, .25 * v, { type: 'highpass', f0: 4000 }); break;
+    case 'flame': noise(.12, .18 * v, { type: 'bandpass', f0: 700, f1: 300, q: .5 }); break;
+    case 'laser': tone('sine', 1600, 1500, .07, .05 * v); tone('square', 800, 780, .07, .02 * v); break;
+    case 'rocket': noise(.5, .6 * v, { type: 'bandpass', f0: 400, f1: 1600, q: .7 }); tone('sawtooth', 90, 200, .4, .12 * v); break;
+    case 'gl': tone('sine', 180, 80, .15, .35 * v); noise(.12, .3 * v, { f0: 900, f1: 200 }); break;
     case 'reload': noise(.05, .25, { type: 'bandpass', f0: 1800, q: 3 }); tone('square', 300, 200, .04, .06); break;
     case 'reloaded': noise(.06, .35, { type: 'bandpass', f0: 2600, q: 4 }); tone('square', 700, 500, .04, .07, { delay: .05 }); break;
     case 'fire': noise(.4, .2 * v, { type: 'bandpass', f0: 900, f1: 400, q: .6 }); break;

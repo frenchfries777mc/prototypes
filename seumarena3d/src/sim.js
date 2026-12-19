@@ -179,7 +179,7 @@ export function damage(t, amt, by, o = {}) {
   t.hp -= a; t.lastHurt = S.t; t.flash = .12; if (by) { t.lastBy = by; by.dealt += a; by.lastAtk = S.t; }
   emit('hit', { f: t, by, amt: a, x: t.x, y: t.y, crit: !!o.crit, heavy: !!o.heavy || a >= t.mhp * .4, kind: o.kind || '' });
   if (by && o.aw && by.h.aw && by.h.aw.kind === o.aw && by.aw.t <= 0) awGain(by, o.awN || 1);
-  if (t.hp <= 0) kill(t, by || t.lastBy, o);
+  if (t.hp <= 0) kill(t, by || t.lastBy, Object.assign({ hitAmt: a }, o));
   return true;
 }
 export function awGain(f, n) {
@@ -192,7 +192,7 @@ function kill(t, by, o) {
   for (const z of S.zones) if (z.stuck === t) z.stuck = null;
   if (by && by !== t) { by.kills++; by.streak++; by.ultCd = Math.max(0, by.ultCd - ULT_KILL); }
   if (S.mode.id === 'team') S.score[1 - t.team]++;
-  emit('kill', { f: t, by: by && by !== t ? by : null, x: t.x, y: t.y });
+  emit('kill', { f: t, by: by && by !== t ? by : null, x: t.x, y: t.y, hitAmt: o.hitAmt || 0 });
   checkEnd();
 }
 
@@ -388,7 +388,6 @@ function stepFighter(f, dt) {
   }
   // 입력 → 행동
   if (f.isPlayer || f.bot) {
-    for (let i = 0; i < 2; i++) if (inp.sk[i]) useSkill(f, i);
     if (inp.reload) startReload(f);
     if (inp.fire) basicAtk(f);
     inp.reload = false;

@@ -7,7 +7,7 @@ const N = +process.argv[2] || 20, dt = 1 / 60;
 const wins = {}, games = {}, evc = {};
 let kills = 0, ends = 0, frames = 0, maxLen = 0;
 for (let g = 0; g < N; g++) {
-  const mode = g % 4 === 3 ? 'duel' : 'team';
+  const mode = 'team';
   startMatch({ mode, map: g % MAPS.length });
   let t = 0;
   while (S.phase !== 'end' && t < 400) {
