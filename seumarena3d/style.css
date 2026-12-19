@@ -277,3 +277,4 @@ body.scoped #xh { visibility: hidden; }
 #slotJump { display: none; }
 body.touch #slotJump { display: flex; width: 62px; height: 62px; right: 236px; bottom: 54px; background: #2a3040; color: var(--ink); box-shadow: 0 4px 0 #161a23, 0 6px 16px rgba(0,0,0,.35); }
 body.touch #slotJump .nm { font-size: 12px; }
+body.touch #slotDash.on { background: var(--gold); box-shadow: 0 4px 0 #b8951f, 0 0 18px rgba(255,213,74,.5); }

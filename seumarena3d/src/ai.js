@@ -84,14 +84,9 @@ export function think(f, dt) {
       if (k === 'engage') want = see && d <= r && (melee ? d > 1.2 : (d < 2.2 || low));
       if (want && Math.random() < L.sk * dt * 2) inp.sk[i] = true;
     }
-    // 피하기 대쉬
-    if (f.dashCd <= 0) {
-      if (e.h.type === 'melee' && !melee && d < 2 && Math.random() < L.kdash * dt * 3) { const aw = angTo(e, f); inp.mx = Math.cos(aw); inp.my = Math.sin(aw); inp.dash = true; }
-      else if (melee && d > 2 && d < 4.5 && see && Math.random() < L.kdash * dt) { inp.mx = Math.cos(angTo(f, e)); inp.my = Math.sin(angTo(f, e)); inp.dash = true; }
-      else if (low && d < 4 && Math.random() < dt * 2) inp.dash = true;
-    }
+    inp.sprint = !see && d > 6;      // 적이 안 보이면 달려서 접근
   } else {
-    inp.ads = false;
+    inp.ads = false; inp.sprint = true;      // 싸움이 없으면 달려서 이동
     if (f.h.gun && f.ammo < f.h.gun.mag * .6) inp.reload = true;      // 싸움이 없을 때 미리 재장전
     if (f.sk.some(s => s.ai.kind === 'self') && f.hp / f.mhp < .7) f.sk.forEach((s, i) => { if (s.ai.kind === 'self' && f.skCd[i] <= 0) inp.sk[i] = true; });
     if (Math.hypot(mx, my) > .1) { inp.ax = f.x + mx * 3; inp.ay = f.y + my * 3; }

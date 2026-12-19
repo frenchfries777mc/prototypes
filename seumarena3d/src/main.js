@@ -119,7 +119,6 @@ addEventListener('keydown', e => {
   const p = player();
   if (e.code === 'KeyM') { const m = toggleMute(); flashSub(m ? '소리 끔' : '소리 켬'); }
   if (!p || e.repeat || paused) return;
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') p.input.dash = true;
   if (e.code === 'KeyF' || e.code === 'Digit1') p.input.sk[0] = true;
   if (e.code === 'KeyE' || e.code === 'Digit2') p.input.sk[1] = true;
   if (e.code === 'Space') { p.input.jump = true; e.preventDefault(); }
@@ -152,9 +151,9 @@ addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && e.button =
 function look(dx, dy, k) { k *= camera.fov / 74; yaw += dx * k; pitch = clamp(pitch - dy * k, -1.25, .9); }
 
 /* 버튼: 마우스든 손가락이든 누르는 순간 발동 */
-let touchFire = false, wantFire = false;
+let touchFire = false, wantFire = false, runToggle = false;
 const press = el => { el.classList.add('press'); clearTimeout(el._pt); el._pt = setTimeout(() => el.classList.remove('press'), 130); };
-const ACT = { slotDash: p => p.input.dash = true, slot0: p => p.input.sk[0] = true, slot1: p => p.input.sk[1] = true, slotReload: p => p.input.reload = true, slotJump: p => p.input.jump = true };
+const ACT = { slotDash: () => { runToggle = !runToggle; $('slotDash').classList.toggle('on', runToggle); }, slot0: p => p.input.sk[0] = true, slot1: p => p.input.sk[1] = true, slotReload: p => p.input.reload = true, slotJump: p => p.input.jump = true };
 for (const id in ACT) $(id).addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation(); initAudio(); press($(id));
   const p = player(); if (p && mode === 'play' && !paused) ACT[id](p);
@@ -250,6 +249,7 @@ function readPlayer(p) {
   const d = aimDistance(); inp.ax = p.x + cf * d; inp.ay = p.y + sf * d;
   inp.fire = wantFire = mouse.down || touchFire || autoFire(p);
   inp.ads = mouse.ads && !p.dead;
+  inp.sprint = !!(keys.ShiftLeft || keys.ShiftRight || runToggle);
 }
 
 /* ---------- 조준 표시: 폭발광은 떨어질 자리 원 ---------- */
@@ -316,7 +316,7 @@ function buildViewModel(p) {
   });
   vmParts.mag = mag; vmParts.magY = mag ? mag.position.y : 0; vmParts.tipZ = tipZ * SC; vmParts.sightY = sightY * SC;
 }
-let vmAds = 0, vmRec = 0, vmPhase = 0, vmLastSwing = -9, camKick = 0, camRoll = 0, vmSide = 1, vmFrom = 1, vmLastT = -9, trailDir = 1;
+let vmRun = 0, vmAds = 0, vmRec = 0, vmPhase = 0, vmLastSwing = -9, camKick = 0, camRoll = 0, vmSide = 1, vmFrom = 1, vmLastT = -9, trailDir = 1;
 /* 카메라 앞에 그리는 휘두르기 잔상 (부채꼴 띠) */
 const trailMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
 const trail = new THREE.Mesh(new THREE.RingGeometry(.42, .62, 40, 1, 0, 2.6), trailMat); trail.renderOrder = 999; camera.add(trail);
@@ -365,6 +365,8 @@ function updateViewModel(p, dt) {
   if (k === 'throw' && ts >= 0 && ts < .45) { const q = Math.sin(ts / .45 * Math.PI); h.position.y -= .25 * q; h.rotation.x -= .6 * q; }
   vm.visible = vm.visible && !(p.hero === 'sniper' && vmAds > .8);
   if (p.dash) h.position.y -= .07;
+  vmRun += ((p.sprint ? 1 : 0) - vmRun) * Math.min(1, dt * 10);      // 달리면 총을 내리고 비스듬히
+  if (vmRun > .01) { h.position.y -= .09 * vmRun; h.position.x -= .04 * vmRun; h.rotation.y += .6 * vmRun; h.rotation.x -= .25 * vmRun; h.position.y += Math.sin(vmPhase * 1.3) * .015 * vmRun; }
   if (vmParts.arms) {
     h.updateMatrix(); w.updateMatrix();
     for (const A of vmParts.arms) {
@@ -442,7 +444,7 @@ function updateHud() {
   lastScore = S.score.slice();
   if (!p) return;
   $('meHp').style.width = (p.hp / p.mhp * 100) + '%'; $('meHpT').textContent = Math.ceil(p.hp);
-  setCd('slotDash', p.dashCd, 1.5); setCd('slot0', p.skCd[0], 5); setCd('slot1', p.skCd[1], 10);
+setCd('slot0', p.skCd[0], 5); setCd('slot1', p.skCd[1], 10);
   { const g = p.h.gun, inf = B(p, 'rapid'), el = $('ammo');
     $('ammoN').textContent = inf ? '∞' : p.ammo; $('ammoM').textContent = '/ ' + g.mag;
     $('ammoR').textContent = p.reloadT > 0 ? '재장전 중' : (!touchUI && p.ammo <= g.mag * .25 && !inf ? 'R 재장전' : '');
@@ -665,6 +667,7 @@ function updateCamera(dt, t) {
     camLook.copy(camPos).add(fwd);
     if (me.ads && me.reloadT <= 0) fov = me.hero === 'sniper' ? 22 : 54;
     if (me.dash) fov += 8;
+    if (me.sprint) fov += 7;
     if (B(me, 'haste')) fov += 5;
   } else if (mode === 'play' && me) {
     // 쓰러지면 위에서 내려다봄

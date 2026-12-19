@@ -120,7 +120,7 @@ export function makeFighter(team, slot, heroId, o = {}) {
   };
   return f;
 }
-export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false, reload: false, ads: false, jump: false });
+export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false, reload: false, ads: false, jump: false, sprint: false });
 
 export function startMatch(o) {
   const mode = MODES[o.mode || 'team'];
@@ -377,6 +377,8 @@ function stepFighter(f, dt) {
     if (f.stun > 0 || f.root > 0 || f.chan?.lock || S.phase !== 'play') { mx = 0; my = 0; }
     let spd = SPEED * (f.h.spd || 1) * (B(f, 'haste') ? 1 + B(f, 'haste').v : 1) * (f.slowT > 0 ? f.slowK : 1) * (f.chan?.slow || 1);
     if (f.ads) spd *= .65;
+    f.sprint = !!inp.sprint && !f.ads && !inp.fire && (mx || my) && f.stun <= 0;      // Shift 달리기: 조준·사격 중엔 안 됨
+    if (f.sprint) spd *= 1.5;
     for (const z of S.zones) if (z.allyHaste && z.team === f.team && Math.hypot(f.x - z.x, f.y - z.y) < z.r) spd *= 1 + z.allyHaste;
     if (tt === 'i') {       // 얼음: 미끄러짐
       f.vx += (mx * spd - f.vx) * Math.min(1, dt * 2.2); f.vy += (my * spd - f.vy) * Math.min(1, dt * 2.2);
@@ -386,7 +388,6 @@ function stepFighter(f, dt) {
   }
   // 입력 → 행동
   if (f.isPlayer || f.bot) {
-    if (inp.dash) tryDash(f, inp.mx, inp.my);
     for (let i = 0; i < 2; i++) if (inp.sk[i]) useSkill(f, i);
     if (inp.reload) startReload(f);
     if (inp.fire) basicAtk(f);
