@@ -9,7 +9,7 @@ export const RESPAWN = 3, SPAWN_SHIELD = 1.5, AW_TIME = 12.5;
 export const R_BODY = .31;
 
 export const MODES = {
-  team: { id: 'team', name: '팀 아웃', desc: '5대5 · 먼저 30킬 하는 팀이 이겨요 · 3분', per: 5, win: 30, time: 180, respawn: true },
+  team: { id: 'team', name: '팀 아웃', desc: '8대8 · 먼저 60킬 하는 팀이 이겨요 · 3분', per: 8, win: 60, time: 180, respawn: true },
   duel: { id: 'duel', name: '듀얼 배틀', desc: '1대1 · 3판 2선승 · 부활 없음', per: 1, win: 2, time: 0, respawn: false, rounds: true },
 };
 
@@ -381,7 +381,7 @@ function stepFighter(f, dt) {
     let spd = SPEED * (f.h.spd || 1) * (B(f, 'haste') ? 1 + B(f, 'haste').v : 1) * (f.slowT > 0 ? f.slowK : 1) * (f.chan?.slow || 1);
     if (f.ads) spd *= .65;
     f.sprint = !!inp.sprint && !f.ads && !inp.fire && (mx || my) && f.stun <= 0;      // Shift 달리기: 조준·사격 중엔 안 됨
-    if (f.sprint) spd *= 1.5;
+    if (f.sprint) spd *= 1.7;
     for (const z of S.zones) if (z.allyHaste && z.team === f.team && Math.hypot(f.x - z.x, f.y - z.y) < z.r) spd *= 1 + z.allyHaste;
     if (tt === 'i') {       // 얼음: 미끄러짐
       f.vx += (mx * spd - f.vx) * Math.min(1, dt * 2.2); f.vy += (my * spd - f.vy) * Math.min(1, dt * 2.2);
@@ -405,8 +405,28 @@ function separate() {      // 몸끼리 살짝 밀어내기
     if (d > 0 && d < m) { const p = (m - d) / 2, nx = dx / d, ny = dy / d; moveBody(a, -nx * p, -ny * p); moveBody(b, nx * p, ny * p); }
   }
 }
+/* 전선 부활: 적과 가장 가까운(하지만 지금 싸우고 있지 않은) 아군 뒤쪽에서 되살아난다. 마땅한 아군이 없으면 기지 */
+function frontSpawn(f) {
+  const foes = S.fighters.filter(e => e.team !== f.team && !e.dead);
+  let best = null, bs = 1e9;
+  for (const m of S.fighters) {
+    if (m === f || m.team !== f.team || m.dead || m.spawnT > 0) continue;
+    let dn = 1e9, near = false;
+    for (const e of foes) { const d = Math.hypot(e.x - m.x, e.y - m.y); dn = Math.min(dn, d); if (d < 9) near = true; }
+    if (near || dn > 60) continue;
+    if (dn < bs) { bs = dn; best = m; }
+  }
+  if (!best) return null;
+  const home = f.team === 0 ? -1 : 1;      // 자기 기지 쪽으로 조금 물러난 자리
+  for (let k = 0; k < 8; k++) {
+    const p = freeNear(best.x + home * rnd(3, 6), best.y + rnd(-2.5, 2.5));
+    if (foes.every(e => Math.hypot(e.x - p.x, e.y - p.y) > 9 && !losClear(e.x, e.y, p.x, p.y))) return p;
+  }
+  return null;
+}
 function respawn(f) {
-  f.dead = false; f.hp = f.mhp; placeAtSpawn(f); f.spawnT = SPAWN_SHIELD; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; emit('respawn', { f });
+  f.dead = false; f.hp = f.mhp; placeAtSpawn(f);
+  { const p = frontSpawn(f); if (p) { f.x = p.x; f.y = p.y; } } f.spawnT = SPAWN_SHIELD; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; emit('respawn', { f });
 }
 
 /* ---------- 맵 환경: 용암 분출 ---------- */

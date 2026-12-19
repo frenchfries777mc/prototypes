@@ -103,6 +103,9 @@ function roamSpot(f) {
   const a = f.ai;
   if (!a.roam || dist(f, a.roam) < 1 || S.t > a.roamT) {
     a.roamT = S.t + rnd(3, 6);
+    // 대개 가장 가까운 적 쪽(대충 그 근처)으로 간다: 큰 맵에서도 싸움이 나게
+    let foe = null, fd = 1e9; for (const e of S.fighters) if (e.team !== f.team && !e.dead) { const d = dist(f, e); if (d < fd) { fd = d; foe = e; } }
+    if (foe && Math.random() < .8) { for (let k = 0; k < 20; k++) { const x = foe.x + rnd(-6, 6), y = foe.y + rnd(-6, 6); if (x > 1 && y > 1 && x < S.cols - 1 && y < S.rows - 1 && !blocksWalk(Math.floor(x), Math.floor(y))) { a.roam = { x, y }; return a.roam; } } }
     for (let k = 0; k < 20; k++) { const x = rnd(3, S.cols - 3), y = rnd(2, S.rows - 2); if (!blocksWalk(Math.floor(x), Math.floor(y))) { a.roam = { x, y }; break; } }
   }
   return a.roam || { x: S.cols / 2, y: S.rows / 2 };
