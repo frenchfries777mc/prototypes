@@ -3,7 +3,7 @@ import { S, dist, angTo, losClear, flowFrom, rnd, clamp, tileAt, blocksWalk, bus
 
 const LV = [
   { aim: .26, lead: .45, react: .38, sk: .55, ult: .5, kdash: .5 },     // 쉬움
-  { aim: .15, lead: .75, react: .24, sk: .9, ult: .8, kdash: .8 },      // 보통
+  { aim: .15, hs: .14, lead: .75, react: .24, sk: .9, ult: .8, kdash: .8 },      // 보통
   { aim: .08, lead: .9, react: .14, sk: 1.3, ult: 1.2, kdash: 1.2 },    // 어려움
 ];
 export let BOT_LEVEL = 1;
@@ -69,12 +69,13 @@ export function think(f, dt) {
     a.errK = clamp((a.errK ?? 1) * .98 + (Math.random() - .5) * .1, .5, 1.5);
     const px = e.x + (e.vx || 0) * t, py = e.y + (e.vy || 0) * t, aa = Math.atan2(py - f.y, px - f.x) + err, dd = Math.hypot(px - f.x, py - f.y);
     inp.ax = f.x + Math.cos(aa) * dd; inp.ay = f.y + Math.sin(aa) * dd;
+    f.slope = ((e.z || 0) + (Math.random() < (L.hs ?? .14) ? .95 : .3 + Math.random() * .4) - (f.z || 0) - .98) / Math.max(1, d);      // 가끔 머리를 노린다
     const see = losClear(f.x, f.y, e.x, e.y);
     if (see && d < range + (melee ? .2 : .3)) inp.fire = true;
     inp.ads = (f.h.gun.scope || f.h.cat === 'sp') && see && d > 4;
     inp.sprint = !see && d > 6;      // 적이 안 보이면 달려서 접근
   } else {
-    inp.ads = false; inp.sprint = true;      // 싸움이 없으면 달려서 이동
+    f.slope = 0; inp.ads = false; inp.sprint = true;      // 싸움이 없으면 달려서 이동
     if (f.h.gun && f.ammo < f.h.gun.mag * .6) inp.reload = true;      // 싸움이 없을 때 미리 재장전
     if (Math.hypot(mx, my) > .1) { inp.ax = f.x + mx * 3; inp.ay = f.y + my * 3; }
   }

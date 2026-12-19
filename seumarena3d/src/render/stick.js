@@ -170,6 +170,17 @@ export function animate(ch, f, t, dt, simT, cam = CAM) {
   } else if (!(f.dash && f.z <= .05) && f.hero === 'sword' && mv < .1) a = phi + Math.PI / 2 - .35;
   if (f.chan && f.chan.kind === 'spin') { body.scale.x = Math.cos(simT * 30) >= 0 ? 1 : -1; a = Math.PI / 2; }
   arm.rotation.z = a;
+  // 맞으면 맞은 방향으로 몸이 꺾인다 (옆으로 기울고, 멀어지는 쪽이면 뒤로 젖혀짐)
+  head.position.x = 0;
+  if (ch.flinch > 0) {
+    ch.flinch = Math.max(0, ch.flinch - dt * 6); const q = ch.flinch * ch.flinch, da = ch.flinchA || 0;
+    const hx = Math.cos(da) * cy - Math.sin(da) * sy;
+    const away = cam ? (Math.cos(da) * (f.x - cam.position.x) + Math.sin(da) * (f.y - cam.position.z)) / (Math.hypot(f.x - cam.position.x, f.y - cam.position.z) || 1) : 0;
+    body.rotation.z -= hx * .55 * q; fig.rotation.x = TILT - Math.max(0, away) * .5 * q;
+    torso.rotation.z = -hx * want * .25 * q;
+    if (ch.flinchHead) head.position.x = (hx * want * .12 + .05) * q;
+    root.position.x += Math.cos(da) * .12 * q; root.position.z += Math.sin(da) * .12 * q;
+  }
   // 맞으면 찌그러짐
   const fl = Math.max(0, f.flash) / .12;
   const sq = 1 + fl * .1; fig.scale.set(sq, 1 / sq, 1);
@@ -181,7 +192,7 @@ export function animate(ch, f, t, dt, simT, cam = CAM) {
   const key = Math.round(fl * 20) + Math.round(aw * 20) * 100;
   if (key !== ch.flashK) {
     ch.flashK = key;
-    for (const m of ch.mats) { m.color.copy(m.userData.base); if (aw) m.color.lerp(GOLD, aw); if (fl) m.color.lerp(WHITE, fl * .85); }
+    for (const m of ch.mats) { m.color.copy(m.userData.base); if (aw) m.color.lerp(GOLD, aw); if (fl) m.color.lerp(WHITE, Math.min(1, fl * 1.2)); }
   }
 }
 const WHITE = new THREE.Color('#ffffff'), GOLD = new THREE.Color('#ffe07a');

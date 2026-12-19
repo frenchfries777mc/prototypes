@@ -1,7 +1,7 @@
 // 화면·입력·HUD·카메라를 묶는다. 판 계산은 sim.js, 큐브 모양은 render/*.
 import * as THREE from 'three';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from 'three';
-import { S, MODES, HEROES, ROSTER, startMatch, step, player, dist, clamp, rnd, B, losClear } from './sim.js';
+import { S, MODES, HEROES, ROSTER, startMatch, step, player, dist, clamp, rnd, B, losClear, wallAt } from './sim.js';
 import { CATS, TIERS } from './heroes.js';
 import { gunSvg, gunInner } from './guns2d.js';
 import * as PG from './progress.js';
@@ -97,6 +97,41 @@ function makeLabel(f) {
   return { el, say: el.querySelector('.say'), hp: el.querySelector('.hpbar i'), ghost: el.querySelector('.hpbar b'), aw: el.querySelector('.aw i'), sayT: 0, last: -1 };
 }
 function say(f, text, t = 1.2) { const ch = chars.get(f.id); if (!ch) return; ch.label.say.textContent = text; ch.label.sayT = t; }
+
+/* ---------- 타격감 도우미 ---------- */
+const MUZ_COL = { coil: '#7ff0e0', laser: '#d6a8ff', flame: '#ff8a2a' };
+let xhPop = 0, xhGap = -1;
+// 처치: 스틱맨 막대(팔·다리·몸)와 머리, 총이 맞은 방향으로 날아가며 흩어진다
+function ragdoll(f, dir, head) {
+  const tc = new THREE.Color(TEAM_COLORS[f.team]), ux = Math.cos(dir), uz = Math.sin(dir), z0 = f.z || 0;
+  const piece = (y, sx, sy, sz, c, sp, up) => fx.lit.add({ x: f.x + rnd(-.08, .08), y: y + z0, z: f.y + rnd(-.08, .08), vx: ux * sp + rnd(-1.2, 1.2), vy: up, vz: uz * sp + rnd(-1.2, 1.2),
+    life: rnd(1.6, 2.2), L: 2, s: .1, sx, sy, sz, c, g: 14, drag: .7, spin: rnd(-14, 14), rx: rnd(0, 6), ry: rnd(0, 6), shrink: true });
+  piece(.22, .85, 4.2, .85, tc, rnd(2.5, 4), rnd(2, 4)); piece(.22, .85, 4.2, .85, tc, rnd(2.5, 4), rnd(2, 4));      // 다리
+  piece(.6, .9, 3.4, .9, tc, rnd(3, 4.5), rnd(3, 4.5));      // 몸
+  piece(.62, .85, 3.4, .85, tc, rnd(3, 5), rnd(3, 5));      // 팔
+  piece(.95, 3, 3, .6, tc, head ? rnd(5, 7) : rnd(3, 4.5), head ? rnd(6, 8) : rnd(3.5, 5));      // 머리
+  piece(.65, 5, .8, .6, new THREE.Color('#3a3f4a'), rnd(1.5, 3), rnd(2.5, 4));      // 총
+}
+// 벽 탄흔: 총알이 들어온 벽면을 찾아 그 높이에 붙인다
+function bulletHole(s) {
+  const dx = Math.cos(s.ang), dz = Math.sin(s.ang);
+  let px = s.x, pz = s.y; for (let i = 0; i < 12 && wallAt(px, pz); i++) { px -= dx * .03; pz -= dz * .03; }
+  const wc = Math.floor(s.x), wr = Math.floor(s.y), pc = Math.floor(px), pr = Math.floor(pz);
+  let x, z, nx = 0, nz = 0;
+  if (pc !== wc) { x = dx > 0 ? wc : wc + 1; nx = dx > 0 ? -1 : 1; z = pz + (x - px) / dx * dz; }
+  else if (pr !== wr) { z = dz > 0 ? wr : wr + 1; nz = dz > 0 ? -1 : 1; x = px + (z - pz) / dz * dx; }
+  else return;
+  const h = s.h0 + s.slope * s.trav; if (h < .04 || h > 2.6) return;
+  fx.decal(x, h, z, nx, nz);
+  fx.burst(x + nx * .05, h, z + nz * .05, { n: 4, color: S.map.th.wt, speed: 1.5, up: 1.5, life: .4, size: .04, dir: Math.atan2(nz, nx), cone: .9 });
+}
+function updateCrosshair(p, dt) {
+  xhPop *= Math.exp(-dt * 9);
+  let g = 5;
+  if (p && !p.dead && p.h.gun) { const gun = p.h.gun; g += Math.min(14, gun.spread * (1 + Math.min(1, p.moving || 0) * (gun.moveSpread ?? 1.2)) * (p.ads ? gun.adsK ?? .45 : 1) * 160); }
+  g = Math.round((g + xhPop) * 2) / 2;
+  if (g !== xhGap) { xhGap = g; $('xh').style.setProperty('--g', g + 'px'); }
+}
 
 /* ---------- 데미지 숫자 ---------- */
 const nums = [];
@@ -249,6 +284,7 @@ function readPlayer(p) {
   const d = aimDistance(); inp.ax = p.x + cf * d; inp.ay = p.y + sf * d;
   inp.fire = wantFire = mouse.down || touchFire || autoFire(p);
   inp.ads = mouse.ads && !p.dead;
+  p.slope = Math.tan(pitch);
   inp.sprint = !!(keys.ShiftLeft || keys.ShiftRight || runToggle);
 }
 
@@ -376,7 +412,9 @@ function vmFire(p, k) {
     const g = p.h.gun, big = g.rec >= 1.2, mdl = p.h.model;
     vmRec = g.rec; muzzleT = big ? .09 : .05; flashMat.color.set(mdl === 'coil' ? '#7ff0e0' : mdl === 'laser' ? '#d6a8ff' : mdl === 'flame' ? '#ff8a2a' : '#ffd27a'); if (p.h.quiet) muzzleT = .02;
     const H = vmParts.home; muzzle.position.set(H.x * (1 - vmAds), H.y + .02 + (-vmParts.sightY - .035 - H.y) * vmAds, H.z + vmParts.tipZ);
-    camKick = big ? .035 : .008; pitch = clamp(pitch + g.kick * (p.ads ? .6 : 1), -1.25, .9);
+    camKick = (big ? .05 : .016) * (p.ads ? .7 : 1); camRoll += (Math.random() - .5) * .02 * g.rec; pitch = clamp(pitch + g.kick * (p.ads ? .6 : 1), -1.25, .9);
+    if (big) { fx.addShake(.05 * g.rec); fovKick = Math.max(fovKick, 1.5 * g.rec); }
+    xhPop = Math.min(14, xhPop + 1.5 + g.rec * 2);
   }
 }
 function updateViewModel(p, dt) {
@@ -394,7 +432,7 @@ function updateViewModel(p, dt) {
   const g = p.h.gun, rt = p.reloadT > 0 ? 1 - p.reloadT / g.reload : -1;
   vmAds += ((p.ads && rt < 0 ? 1 : 0) - vmAds) * Math.min(1, dt * 14);
   h.position.x += (0 - home.x) * vmAds; h.position.y += (-vmParts.sightY - .035 - home.y) * vmAds; h.position.z += .08 * vmAds;
-  h.position.z += .07 * vmRec; h.rotation.x = .16 * vmRec; vmRec *= Math.exp(-dt * (p.h.gun.scope ? 7 : 16));
+  h.position.z += .1 * vmRec; h.position.y -= .012 * vmRec; h.rotation.x = .2 * vmRec; vmRec *= Math.exp(-dt * (p.h.gun.scope ? 7 : 16));
   if (rt >= 0) {
     const k = Math.sin(Math.min(1, rt * 1.15) * Math.PI);
     h.rotation.x -= .45 * k; h.rotation.z = .5 * k; h.position.y -= .06 * k;
@@ -524,28 +562,39 @@ function onEvents() {
       case 'gun': {
         const f = e.f, k = f === me ? 1 : nearK(f.x, f.y);
         { const m = f.h.model; sfx(f.h.quiet ? 'quiet' : { rifle: 'rifle', smg: 'smg', shotgun: 'shotgun', sniper: 'sniper', lmg: 'lmg', pistol: 'pistol', crossbow: 'arrow', gl: 'gl', coil: 'zap', flame: 'flame', rpg: 'rocket', laser: 'laser' }[m] || 'rifle', k); }
-        if (!(f === me && fps()) && !f.h.quiet) { const ch = chars.get(f.id); if (ch) { const q = tipWorld(ch, tmpV); fx.flash(q.x, q.y, q.z, '#ffc860', 2.5, .06, 3); fx.burst(q.x, q.y, q.z, { n: 2, color: '#ffd27a', glow: true, speed: 1.5, up: .3, life: .08, size: .06, g: 0 }); } }
+        if (f === me && fps() && !f.h.quiet) {      // 총구 섬광: 주변 벽·바닥이 잠깐 밝아짐
+          const g = f.h.gun, cp = camera.position; fx.flash(cp.x + Math.cos(yaw) * .9, cp.y - .1, cp.z + Math.sin(yaw) * .9, MUZ_COL[f.h.model] || '#ffc860', 1.6 + (g.rec || 1) * .8, .05, 4.5);
+          sfx('thump', .6 + Math.min(.6, (g.rec || 1) * .3));
+        }
+        if (!(f === me && fps()) && !f.h.quiet) { const ch = chars.get(f.id); if (ch) { const q = tipWorld(ch, tmpV); fx.flash(q.x, q.y, q.z, MUZ_COL[f.h.model] || '#ffc860', 2.2, .06, 3.5); fx.burst(q.x, q.y, q.z, { n: 2, color: '#ffd27a', glow: true, speed: 1.5, up: .3, life: .08, size: .06, g: 0 }); } }
         break;
       }
       case 'reload': if (e.f === me) sfx('reload'); break;
       case 'reloaded': if (e.f === me) sfx('reloaded'); break;
       case 'shotEnd': {
         const s = e.s;
+        if (e.wall && s.h0 !== undefined) bulletHole(s);
         if (e.wall && (s.kind === 'bullet' || s.kind === 'pierce')) { fx.burst(s.x, s.hy || .8, s.y, { n: 3, color: S.map.th.wt, speed: 2, up: 1.5, life: .35, size: .05 }); fx.burst(s.x, s.hy || .8, s.y, { n: 2, color: '#ffe2a0', glow: true, speed: 2.5, up: .5, life: .1, size: .04, g: 0 }); }
         else if (e.wall) { fx.burst(s.x, .55, s.y, { n: 5, color: S.map.th.wt, speed: 2.5, up: 2, life: .5, size: .07 }); fx.burst(s.x, .55, s.y, { n: 3, color: KIND_COLOR[s.kind] || '#fff', glow: true, speed: 2, up: 1, life: .2, size: .06 }); }
         if (e.fizzle && (s.kind === 'bolt' || s.kind === 'orb')) fx.burst(s.x, .55, s.y, { n: 6, color: '#b48cff', glow: true, speed: 1.5, up: .5, life: .3, size: .06, g: 0 });
         break;
       }
       case 'hit': {
-        const f = e.f, col = KIND_COLOR[e.kind] || '#fff', y = .7 + f.z;
+        const f = e.f, col = KIND_COLOR[e.kind] || '#fff', y = (e.head ? .95 : .55) + f.z;
+        const hd = e.dir ?? (e.by ? Math.atan2(f.y - e.by.y, f.x - e.by.x) : Math.random() * 6.28);
+        { const ch = chars.get(f.id); if (ch && f !== me) { ch.flinch = Math.min(1, (ch.flinch || 0) * .5 + (e.heavy || e.head ? 1 : .7)); ch.flinchA = hd; ch.flinchHead = e.head ? 1 : 0; } }
         if (f === me && fps()) { sfx('hitme'); hurtFlash = Math.min(.5, hurtFlash + (e.amt / f.mhp) * 3); fx.addShake(e.heavy ? .3 : .1); dmgDir(e.by); break; }
-        if (me && e.by === me) hitMarker(e.heavy ? 'hit heavy' : 'hit');
-        fx.burst(f.x, y, f.y, { n: e.heavy ? 10 : 5, color: TEAM_COLORS[f.team], speed: e.heavy ? 4 : 2.5, up: 2.5, life: .55, size: .09 });
-        fx.burst(f.x, y, f.y, { n: e.heavy ? 8 : 4, color: col, glow: true, speed: e.heavy ? 5 : 3, up: 1.5, life: .25, size: .07, g: 0 });
         const mine = me && e.by === me, onMe = me && f === me;
-        if (mine || onMe) num(f.x, 1.3 + f.z, f.y, Math.round(e.amt), onMe ? 'me' : e.crit ? 'crit' : (mine && e.heavy) ? 'big' : '');
+        if (mine) { hitMarker(e.head ? 'hit head' : e.heavy ? 'hit heavy' : 'hit'); xhPop = Math.min(14, xhPop + (e.head ? 7 : 3.5)); }
+        // 피격 파편: 총알이 지나간 쪽으로 팀 색 조각과 불꽃이 튄다
+        const big2 = e.heavy || e.head, bx = f.x - Math.cos(hd) * .15, bz = f.y - Math.sin(hd) * .15;
+        fx.burst(bx, y, bz, { n: big2 ? 14 : 7, color: TEAM_COLORS[f.team], speed: big2 ? 5.5 : 3.5, up: 2.2, life: .6, size: .08, dir: hd, cone: .75, near: 1 });
+        fx.burst(bx, y, bz, { n: big2 ? 10 : 5, color: '#fff1c4', glow: true, speed: big2 ? 9 : 6, up: 1, life: .12, size: .05, g: 0, dir: hd, cone: .5, near: 1 });
+        fx.burst(bx, y, bz, { n: 3, color: col, glow: true, speed: 2, up: 1, life: .2, size: .07, g: 0, near: 1 });
+        if (e.head) { fx.burst(f.x, y + .1, f.y, { n: 12, color: '#ffd54a', glow: true, speed: 4, up: 3, life: .35, size: .07, g: 6, near: 1 }); fx.flash(f.x, y, f.y, '#ffd54a', 3, .12, 3); }
+        if (mine || onMe) num(f.x, 1.3 + f.z, f.y, Math.round(e.amt), onMe ? 'me' : e.head ? 'head' : e.crit ? 'crit' : (mine && e.heavy) ? 'big' : '');
         if (onMe) { sfx('hitme'); hurtFlash = Math.min(.45, hurtFlash + (e.amt / f.mhp) * 3); fx.addShake(e.heavy ? .35 : .12); }
-        else if (mine) { sfx('hit', 1); if (e.heavy && (e.kind === 'slash' || e.kind === 'hook')) S.hitstop = .055; fx.addShake(e.heavy ? .18 : .05); }
+        else if (mine) { sfx(e.head ? 'head' : 'hit2', 1); if (e.heavy && (e.kind === 'slash' || e.kind === 'hook')) S.hitstop = .055; fx.addShake(e.heavy ? .18 : .05); }
         else sfx('hit', nearK(f.x, f.y) * .5);
         break;
       }
@@ -590,14 +639,14 @@ function onEvents() {
       case 'kill': {
         const f = e.f, ch = chars.get(f.id);
         // 큐브로 부서짐
-        fx.burst(f.x, .6, f.y, { n: 36, color: TEAM_COLORS[f.team], speed: 5, up: 6, life: 1.6, size: .15, drag: .8 });
-        fx.burst(f.x, .6, f.y, { n: 10, color: f.h.look.accent, speed: 4, up: 6, life: 1.6, size: .13, drag: .8 });
+        fx.burst(f.x, .6, f.y, { n: 18, color: TEAM_COLORS[f.team], speed: 5, up: 5, life: 1.4, size: .12, drag: .8, near: 1 });
+        ragdoll(f, e.dir ?? (e.by ? Math.atan2(f.y - e.by.y, f.x - e.by.x) : Math.random() * 6.28), e.head);
         fx.burst(f.x, .6, f.y, { n: 16, color: '#ffffff', glow: true, speed: 6, up: 3, life: .4, size: .09, g: 0 });
         fx.ring(f.x, f.y, 2, TEAM_COLORS[f.team], .5); fx.flash(f.x, 1, f.y, TEAM_COLORS[f.team], 8, .4, 6);
         if (ch) ch.root.visible = false;
         feed(e.by, f);
         if (e.by === me && me.h.cat === 'sr' && e.hitAmt >= 80) snipes++;
-        if (e.by === me) { hitMarker('kill'); sfx('kill'); big(me.streak >= 3 ? `${me.streak}연속 처치!` : '처치!', 1, '#ffcf3a'); slowmo = .35; }
+        if (e.by === me) { hitMarker(e.head ? 'kill head' : 'kill'); xhPop = 14; sfx(e.head ? 'headkill' : 'kill2'); big(me.streak >= 3 ? `${me.streak}연속 처치!` : e.head ? '헤드샷!' : '처치!', 1, e.head ? '#ffd54a' : '#ffcf3a'); slowmo = .35; fx.addShake(.12); fovKick = Math.max(fovKick, 2.5); }
         else if (f === me) { sfx('die'); big('쓰러졌어요', 1.2, '#ff7272'); slowmo = .5; }
         else sfx('hit', nearK(f.x, f.y));
         shakeAt(f.x, f.y, .3);
@@ -740,7 +789,7 @@ function begin(opts) {
   startMatch(opts);
   for (const n of nums) n.el.remove(); nums.length = 0; $('labels').innerHTML = ''; $('feed').innerHTML = '';
   setupScene();
-  snipes = 0; resHold = 0; lastScore = [0, 0]; $('s0').textContent = 0; $('s1').textContent = 0;
+  snipes = 0; resHold = 0; fx.clearDecals(); lastScore = [0, 0]; $('s0').textContent = 0; $('s1').textContent = 0;
   if (opts.player) { mode = 'play'; setupHud(); introCount = S.phaseT; endT = 0; const p = player(); camLook.set(p.x, 0, p.y); yaw = p.team === 0 ? 0 : Math.PI; pitch = -.08; vmHero = null; if (auto) p.bot = true; lock(); }
   else { mode = 'lobby'; $('hud').hidden = true; }
 }
@@ -891,7 +940,7 @@ function frame(now) {
     fx.sync(dt * scale, t); fx.update(dt * scale);
     world && world.update(t, S.fighters, fps() ? camera.position : null);
     updateMotes(dt, t);
-    updateAim(me); updateViewModel(me, dt); updateMinimap();
+    updateAim(me); updateViewModel(me, dt); updateCrosshair(me, dt); updateMinimap();
     if (mode === 'play') updateHud();
     for (let i = nums.length - 1; i >= 0; i--) {
       const q = nums[i]; q.t += dt; q.p.y += dt * (1.6 - q.t * 2); q.p.x += q.vx * dt;

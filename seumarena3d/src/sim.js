@@ -177,7 +177,7 @@ export function damage(t, amt, by, o = {}) {
   if (t.shield > 0) { const s = Math.min(t.shield, a); t.shield -= s; a -= s; }
   a = Math.round(a);
   t.hp -= a; t.lastHurt = S.t; t.flash = .12; if (by) { t.lastBy = by; by.dealt += a; by.lastAtk = S.t; }
-  emit('hit', { f: t, by, amt: a, x: t.x, y: t.y, crit: !!o.crit, heavy: !!o.heavy || a >= t.mhp * .4, kind: o.kind || '' });
+  emit('hit', { f: t, by, amt: a, x: t.x, y: t.y, crit: !!o.crit, head: !!o.head, dir: o.dir, heavy: !!o.heavy || a >= t.mhp * .4, kind: o.kind || '' });
   if (by && o.aw && by.h.aw && by.h.aw.kind === o.aw && by.aw.t <= 0) awGain(by, o.awN || 1);
   if (t.hp <= 0) kill(t, by || t.lastBy, Object.assign({ hitAmt: a }, o));
   return true;
@@ -192,11 +192,12 @@ function kill(t, by, o) {
   for (const z of S.zones) if (z.stuck === t) z.stuck = null;
   if (by && by !== t) { by.kills++; by.streak++; by.ultCd = Math.max(0, by.ultCd - ULT_KILL); }
   if (S.mode.id === 'team') S.score[1 - t.team]++;
-  emit('kill', { f: t, by: by && by !== t ? by : null, x: t.x, y: t.y, hitAmt: o.hitAmt || 0 });
+  emit('kill', { f: t, by: by && by !== t ? by : null, x: t.x, y: t.y, hitAmt: o.hitAmt || 0, head: !!o.head, dir: o.dir });
   checkEnd();
 }
 
 /* ---------- 투사체 ---------- */
+const HEADK = { bullet: 1.5, pierce: 1.5, arrow: 1.5, laser: 1.5 };      // 헤드샷 배율
 export function shoot(f, ang, o) {
   const s = Object.assign({
     id: id(), owner: f, team: f.team, x: f.x + Math.cos(ang) * .35, y: f.y + Math.sin(ang) * .35, ang,
@@ -204,6 +205,7 @@ export function shoot(f, ang, o) {
   }, o);
   s.vx = Math.cos(ang) * s.spd; s.vy = Math.sin(ang) * s.spd;
   if (s.lob) { s.sx = s.x; s.sy = s.y; s.flight = s.lob.T; s.ft = 0; s.wallPass = true; }
+  if (HEADK[s.kind]) { s.h0 = (f.z || 0) + .98; s.slope = f.slope || 0; }      // 위아래 조준: 머리에 맞으면 헤드샷
   S.shots.push(s); emit('shot', { s, f }); return s;
 }
 function stepShots(dt) {
@@ -225,7 +227,8 @@ function stepShots(dt) {
         if (e.dead || e.team === s.team || s.hitSet.has(e) || e.z > 1.2) continue;
         if (Math.hypot(e.x - s.x, e.y - s.y) > e.r + s.r) continue;
         s.hitSet.add(e);
-        if (s.onHit) s.onHit(s, e); else damage(e, s.dmg, s.owner, { aw: s.aw, kind: s.kind, heavy: s.heavy });
+        const rel = s.h0 !== undefined ? s.h0 + s.slope * s.trav - e.z : 0, head = rel > .78 && rel < 1.16;
+        if (s.onHit) s.onHit(s, e); else damage(e, s.dmg * (head ? HEADK[s.kind] : 1), s.owner, { aw: s.aw, kind: s.kind, heavy: s.heavy, head, crit: head, dir: s.ang });
         if (!s.pierce) { s.dead = true; s.onEnd && s.onEnd(s, e); emit('shotEnd', { s, e }); break; }
       }
       if (!s.dead && s.trav >= s.range) { s.dead = true; s.onEnd && s.onEnd(s, null); emit('shotEnd', { s, fizzle: true }); }

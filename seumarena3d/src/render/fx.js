@@ -129,10 +129,10 @@ export class FX {
   }
   /* 기본 도구 */
   burst(x, y, z, o = {}) {
-    if (this.tooClose(x, y, z)) return;
+    if (o.near ? this.tooClose(x, y, z, .6) : this.tooClose(x, y, z)) return;
     const n = o.n ?? 12, col = new THREE.Color(o.color || '#fff'), pool = o.glow ? this.glow : this.lit, K = this.k;
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, sp = (o.speed ?? 4) * rnd(.4, 1), up = (o.up ?? 3) * rnd(.4, 1.1);
+      const a = o.dir !== undefined ? o.dir + rnd(-1, 1) * (o.cone ?? .7) : Math.random() * Math.PI * 2, sp = (o.speed ?? 4) * rnd(.4, 1), up = (o.up ?? 3) * rnd(.4, 1.1);
       const c = col.clone(); if (o.jitter !== false) c.offsetHSL(0, 0, rnd(-.08, .08));
       const L = (o.life ?? .7) * rnd(.6, 1.2);
       pool.add({ x: x + rnd(-.1, .1) * (o.spread ?? 1), y: y + rnd(-.05, .05), z: z + rnd(-.1, .1) * (o.spread ?? 1), vx: Math.cos(a) * sp, vy: up, vz: Math.sin(a) * sp,
@@ -146,7 +146,19 @@ export class FX {
       this.lit.add({ x: x + rnd(-.3, .3) * (o.spread ?? 1), y: y + rnd(0, .2), z: z + rnd(-.3, .3) * (o.spread ?? 1), vx: rnd(-.5, .5), vy: rnd(.6, 1.6) * (o.up ?? 1), vz: rnd(-.5, .5), life: L, L, s: (o.size ?? .3) * this.k * rnd(.6, 1.2), c: new THREE.Color(o.color || '#888').offsetHSL(0, 0, rnd(-.05, .05)), g: -.5, drag: 1.2, spin: rnd(-2, 2), rx: rnd(0, 6), ry: rnd(0, 6), bounce: false });
     }
   }
-  tooClose(x, y, z) { const e = this.eye; return !!e && (x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2 < 4; }
+  tooClose(x, y, z, r = 2) { const e = this.eye; return !!e && (x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2 < r * r; }
+  /* 벽 탄흔: 작은 검은 판을 벽면에 붙인다 (오래된 것부터 지움) */
+  decal(x, y, z, nx, nz) {
+    if (!this.dec) {
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 240);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(240 * 3), 3); m.count = 0; m.frustumCulled = false; m.renderOrder = 2; this.scene.add(m); this.dec = { m, i: 0 };
+    }
+    const D = this.dec, sz = rnd(.09, .14);
+    tmpE.set(0, Math.atan2(nx, nz), rnd(0, 6)); tmpQ.setFromEuler(tmpE); tmpS.set(sz, sz, 1); tmpP.set(x + nx * .012, y, z + nz * .012);
+    tmpM.compose(tmpP, tmpQ, tmpS); D.m.setMatrixAt(D.i, tmpM); D.m.setColorAt(D.i, tmpC.set('#14161b'));
+    D.i = (D.i + 1) % 240; D.m.count = Math.max(D.m.count, D.i === 0 ? 240 : D.i); D.m.instanceMatrix.needsUpdate = true; D.m.instanceColor.needsUpdate = true;
+  }
+  clearDecals() { if (this.dec) { this.dec.m.count = 0; this.dec.i = 0; } }
   spark(x, y, z, vx, vy, vz, color, life = .4, size = .08, g = 0) {
     this.glow.add({ x, y, z, vx, vy, vz, life, L: life, s: size, c: new THREE.Color(color), g, drag: 2, spin: 8, rx: 0, ry: 0, fade: true, bounce: false });
   }
