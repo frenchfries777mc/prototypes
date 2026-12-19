@@ -60,14 +60,17 @@
   <symbol id="mi-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke-linecap="round"/></g></symbol>
   <symbol id="mi-swords" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l11 11M20 4L9 15M13 17l4 4M11 17l-4 4M16 14l3 3M8 14l-3 3"/></g></symbol>
 </svg>
-<div id="lobby" hidden>
-  <div id="lobbyChar"><img id="heroImg" alt=""><div id="lobbyCharName"></div></div>
+<div id="lobby">
+  <div id="lbBg"><i></i><i></i></div>
+  <div id="lbInfo"><div class="k">CLASS <span id="lbNum">01</span> / 04</div><div id="lbName"></div><div id="lbSub"></div></div>
+  <div id="lbClasses"></div>
+  <div id="lobbyChar"><img id="heroImg" alt=""></div>
+  <div id="lbStats"></div>
   <div id="menuScreen">
-    <button class="mfb" id="modeChip"><span class="mIco"><svg><use href="#mi-swords"/></svg></span><span class="mTxt"><b id="modeChipName"></b><small id="modeChipMeta"></small></span><span class="mArr">&rsaquo;</span></button>
-    <button class="mfb go" id="play"><svg class="mi"><use href="#mi-play"/></svg><span>게임 시작</span></button>
-    <button class="mfb" id="goMap"><svg class="mi"><use href="#mi-map"/></svg><span>맵 선택</span></button>
-    <button class="mfb" id="goChar"><svg class="mi"><use href="#mi-man"/></svg><span>캐릭터</span></button>
-    <div id="lobbyPick"></div>
+    <button class="lbRow" id="goMap"><svg class="mi" style="color:var(--gold)"><use href="#mi-map"/></svg><span>맵</span><b id="lbMap" class="gold">무작위</b><em>&rsaquo;</em></button>
+    <button class="lbRow" id="goChar"><svg class="mi" style="color:var(--teal)" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>스킬</span><b id="lbSk"></b><em>&rsaquo;</em></button>
+    <button class="lbGo" id="play"><svg class="mi"><use href="#mi-play"/></svg>경기 시작</button>
+    <div class="lbFoot">5 대 5 · 먼저 30킬 · 3분</div>
   </div>
 
   <div class="screen" id="charScreen" hidden><div class="card">

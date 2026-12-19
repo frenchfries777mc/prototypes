@@ -785,15 +785,19 @@ function mapThumb(m) {
   return c.toDataURL();
 }
 const thumbs = {};
+const BLURB = { rifle: '어디서나 무난한 주력', smg: '빠르게 파고드는 근접 사격', shotgun: '가까이서 한 방', sniper: '먼 거리 한 발' };
 function lobbyMenu() {
-  const m = MODES[pick.mode] || MODES.team, mi = +pick.map;
-  $('modeChipName').textContent = m.name; $('modeChipMeta').textContent = `${m.per}대${m.per} · ${mi >= 0 ? MAPS[mi].name : '무작위 맵'}`;
-  const h = HEROES[pick.hero], lo = pick.lo[pick.hero] || h.loadout, nm = id => (h.skills.find(x => x.id === id) || {}).name || '';
-  $('lobbyPick').innerHTML = `캐릭터 <b>${h.name}</b> · 스킬 <b>${nm(lo[0])} / ${nm(lo[1])}</b>`;
-  $('lobbyCharName').innerHTML = `${h.name}<small>${ROLE[h.id] || ''}</small>`;
+  const mi = +pick.map, h = HEROES[pick.hero], lo = pick.lo[pick.hero] || h.loadout, nm = id => (h.skills.find(x => x.id === id) || {}).name || '';
+  $('lbNum').textContent = '0' + (ROSTER.indexOf(h.id) + 1); $('lbName').textContent = h.name; $('lbSub').textContent = `${ROLE[h.id] || h.weapon} · ${BLURB[h.id] || ''}`;
+  $('lbClasses').innerHTML = ROSTER.map((id, i) => `<button class="lbCls${id === pick.hero ? ' on' : ''}" data-id="${id}"><i>0${i + 1}</i>${HEROES[id].name}</button>`).join('');
+  for (const el of $('lbClasses').children) el.onclick = () => { if (pick.hero === el.dataset.id) return; pick.hero = el.dataset.id; SS('hero', pick.hero); sfx('click'); buildLobby(); lobbyMenu(); };
+  const g = h.gun, st = (l, v, t) => `<div class="lbSt"><span>${l}</span><div class="bar"><i style="width:${Math.round(clamp(v, .06, 1) * 100)}%"></i></div><b>${t}</b></div>`;
+  $('lbStats').innerHTML = st('체력', h.hp / 300, h.hp) + st('사거리', h.range / 17, h.range) + st('연사', (1 / h.cd) / 14, (1 / h.cd).toFixed(1) + '/s') + st('한 발 피해', g.dmg * (g.pellets || 1) / 135, g.pellets ? g.dmg + '×' + g.pellets : g.dmg) + st('탄창', g.mag / 35, g.mag);
+  $('lbMap').textContent = mi >= 0 ? MAPS[mi].name : '무작위';
+  $('lbSk').textContent = `${nm(lo[0])} · ${nm(lo[1])}`;
 }
 function openScreen(id) { for (const x of ['charScreen', 'mapScreen', 'modeScreen']) $(x).hidden = x !== id; $('lobby').classList.toggle('sub', !!id); if (id) sfx('click'); }
-for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { openScreen(null); lobbyMenu(); };
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { openScreen(null); buildLobby(); lobbyMenu(); };
 for (const x of ['charScreen', 'mapScreen', 'modeScreen']) $(x).addEventListener('pointerdown', e => { if (e.target === $(x)) { openScreen(null); lobbyMenu(); } });
 function buildMapList() {
   const opts = [{ i: -1, name: '무작위', desc: '경기마다 큰 맵 하나를 골라요' }].concat(MAPS.map((m, i) => ({ i, name: m.name, desc: m.desc, m })));
@@ -807,14 +811,13 @@ function buildModeList() {
   seg('qSeg', [['high', '높음'], ['low', '낮음']], quality, v => { quality = v; SS('q', quality); applyQuality(); bloom.strength = quality === 'high' ? (world ? world.look.bloom : .6) : 0; });
 }
 function initOptions() {
-  $('modeChip').onclick = () => { buildModeList(); openScreen('modeScreen'); };
   $('goMap').onclick = () => { buildMapList(); openScreen('mapScreen'); };
   $('goChar').onclick = () => { buildLobby(); openScreen('charScreen'); };
   lobbyMenu();
   $('play').onclick = () => {
     initAudio(); sfx('click');
     const mi = +pick.map;
-    begin({ mode: pick.mode, map: mi >= 0 ? mi : Math.floor(Math.random() * MAPS.length), bot: pick.bot, player: { hero: pick.hero, loadout: pick.lo[pick.hero], name: '나' } });
+    begin({ mode: 'team', map: mi >= 0 ? mi : Math.floor(Math.random() * MAPS.length), bot: pick.bot, player: { hero: pick.hero, loadout: pick.lo[pick.hero], name: '나' } });
   };
 }
 
@@ -845,7 +848,7 @@ function frame(now) {
       const before = Math.ceil(introCount); introCount -= dt; const after = Math.ceil(introCount);
       if (after !== before && after > 0) { big(String(after), .6); sfx('count'); }
     }
-    if (mode === 'play' && S.phase === 'end') { endT -= dt; if (endT <= 0 && $('result').hidden && endT > -99) { endT = -100; showResult(); } if (endT < -100 - 7) startGame(); }
+    if (mode === 'play' && S.phase === 'end') { endT -= dt; if (endT <= 0 && $('result').hidden && endT > -99) { endT = -100; showResult(); } if (endT < -100 - 7) toLobby(); }
     if (mode === 'lobby' && S.phase === 'end' && S.phaseT <= 0) attract();
     if (centerT > 0) { centerT -= dt; if (centerT <= 0) $('center').textContent = ''; }
     updateChars(dt, t);
@@ -871,7 +874,7 @@ applyQuality();
 makePortraits();
 initOptions(); buildLobby();
 if ('ontouchstart' in window && matchMedia('(pointer: coarse)').matches) touchSetup();
-startGame();
+attract();
 $('loading').remove();
 requestAnimationFrame(frame);
 window.__S = S; window.__M = mouse; window.__W = () => world; window.__pitch = v => { pitch = v; }; window.__yaw = v => { yaw = v; };

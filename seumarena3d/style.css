@@ -279,4 +279,43 @@ body.touch #slotJump { display: flex; width: 62px; height: 62px; right: 236px; b
 body.touch #slotJump .nm { font-size: 12px; }
 body.touch #slotDash.on { background: var(--gold); box-shadow: 0 4px 0 #b8951f, 0 0 18px rgba(255,213,74,.5); }
 
-#lobby { display: none !important; }
+
+/* ===== 로비 A안: 왼쪽 직업 정보·직업 버튼, 가운데 캐릭터, 오른쪽 능력치·맵·스킬·경기 시작 ===== */
+#lobby { background: radial-gradient(ellipse 60% 75% at 32% 64%, rgba(21,50,46,.82), rgba(12,14,19,.93) 70%); }
+#lbBg { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px); background-size: 48px 48px; }
+#lbBg i { position: absolute; top: 0; bottom: 0; transform: skewX(-12deg); }
+#lbBg i:first-child { left: 47%; width: 12.5%; background: rgba(63,224,197,.05); }
+#lbBg i:last-child { left: 61%; width: 2.3%; background: rgba(255,77,77,.08); }
+#lbInfo { position: absolute; left: calc(5vw + var(--sl)); top: calc(7vh + var(--st)); }
+#lbInfo .k { font: 700 14px var(--font); letter-spacing: 3px; color: var(--teal); }
+#lbName { font: 400 clamp(40px, 5vw, 64px)/1.05 var(--title); color: #fff; margin-top: 4px; }
+#lbSub { font: 500 16px var(--kr); color: #b8c0d0; margin-top: 6px; }
+#lbClasses { position: absolute; left: calc(5vw + var(--sl)); top: calc(7vh + var(--st) + 150px); display: flex; flex-direction: column; gap: 10px; }
+.lbCls { width: 150px; height: 54px; border-radius: 12px; border: 1px solid #262b36; background: var(--panel); color: var(--ink); font: 600 16px var(--kr); display: flex; align-items: center; gap: 10px; padding: 0 14px; transform: skewX(-8deg); transition: transform .12s, filter .12s; }
+.lbCls i { font: 700 13px var(--font); font-style: normal; opacity: .7; }
+.lbCls:hover { filter: brightness(1.2); transform: skewX(-8deg) translateX(4px); }
+.lbCls.on { background: var(--teal); border-color: var(--teal); color: #08251f; }
+#lobbyChar { left: 30%; bottom: 2vh; transform: translateX(-50%); }
+#heroImg { width: min(520px, 42vw, 78vh); }
+#lbStats { position: absolute; right: calc(5vw + var(--sr)); top: calc(7vh + var(--st)); width: min(400px, 34vw); box-sizing: border-box; background: rgba(20,23,31,.85); border: 1px solid #262b36; border-radius: 14px; padding: 16px 22px; display: flex; flex-direction: column; gap: 10px; }
+.lbSt { display: grid; grid-template-columns: 86px minmax(0, 1fr) 64px; align-items: center; gap: 12px; font: 500 14px var(--kr); color: var(--dim); }
+.lbSt .bar { height: 8px; border-radius: 4px; background: #262b36; overflow: hidden; } .lbSt .bar i { display: block; height: 100%; background: var(--teal); border-radius: 4px; transition: width .25s; }
+.lbSt b { font: 700 16px var(--font); color: var(--ink); text-align: right; }
+#menuScreen { right: calc(5vw + var(--sr)); top: auto; bottom: calc(7vh + var(--sb)); transform: none; width: min(400px, 34vw); display: flex; flex-direction: column; gap: 12px; }
+.lbRow { height: 62px; border: 1px solid #262b36; border-radius: 12px; background: var(--panel); color: var(--ink); font: 600 17px var(--kr); transform: skewX(-8deg); display: flex; align-items: center; gap: 14px; padding: 0 20px; transition: filter .12s, transform .12s; }
+.lbRow:hover { filter: brightness(1.2); transform: skewX(-8deg) translateX(-4px); }
+.lbRow .mi { width: 22px; height: 22px; flex: none; }
+.lbRow b { margin-left: auto; font: 600 15px var(--kr); color: #b8c0d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .lbRow b.gold { color: var(--gold); font-size: 17px; }
+.lbRow em { font-style: normal; color: #5d6678; font-size: 24px; }
+.lbGo { height: 92px; border: none; border-radius: 14px; background: var(--red); color: #fff; font: 400 34px var(--title); letter-spacing: .02em; transform: skewX(-8deg); box-shadow: 0 8px 0 #b32e2e, 0 18px 40px rgba(255,77,77,.25); display: flex; align-items: center; justify-content: center; gap: 14px; transition: filter .12s, transform .12s; }
+.lbGo .mi { width: 26px; height: 26px; } .lbGo:hover { filter: brightness(1.1); transform: skewX(-8deg) translateY(-2px); } .lbGo:active { transform: skewX(-8deg) translateY(4px); box-shadow: 0 3px 0 #b32e2e; }
+.lbFoot { font: 500 14px var(--kr); color: var(--dim); text-align: right; padding-right: 10px; }
+#lobby.sub #lbInfo, #lobby.sub #lbClasses, #lobby.sub #lbStats { visibility: hidden; }
+/* 폰 가로 화면 */
+@media (max-height: 520px) {
+  #lbInfo { top: calc(10px + var(--st)); } #lbName { font-size: 34px; } #lbSub { font-size: 13px; margin-top: 2px; }
+  #lbClasses { top: calc(98px + var(--st)); gap: 6px; } .lbCls { width: 120px; height: 40px; font-size: 14px; }
+  #heroImg { width: min(360px, 36vw, 78vh); } #lobbyChar { left: 36%; }
+  #lbStats { top: calc(10px + var(--st)); padding: 10px 14px; gap: 5px; width: min(300px, 36vw); } .lbSt { font-size: 12px; grid-template-columns: 64px minmax(0,1fr) 48px; gap: 8px; } .lbSt b { font-size: 13px; }
+  #menuScreen { bottom: calc(10px + var(--sb)); width: min(300px, 36vw); gap: 7px; } .lbRow { height: 42px; font-size: 14px; } .lbRow b { font-size: 12px; } .lbGo { height: 60px; font-size: 24px; } .lbFoot { font-size: 11px; }
+}
