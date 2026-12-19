@@ -3,7 +3,7 @@ import { HEROES, ROSTER } from './sim.js';
 import { CATS } from './heroes.js';
 
 const KEY = 'sa3d.prog';
-const blank = () => ({ xp: 0, kills: {}, snipe: 0, lmgMvp: 0, pistolWins: 0, best: {}, unlocked: [], seen: [], matches: 0 });
+const blank = () => ({ xp: 0, kills: {}, snipe: 0, lmgMvp: 0, pistolWins: 0, best: {}, unlocked: [], seen: [], matches: 0, wins: 0, deaths: 0, heads: 0, dealt: 0 });
 let P = blank();
 try { P = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } };
@@ -42,13 +42,13 @@ function refresh() {
 }
 
 /* 경기 결과 반영: me = 내 fighter, won/draw, snipes = 이번 판 한 발 처치 수 */
-export function award(me, w, snipes) {
+export function award(me, w, snipes, heads = 0) {
   const cat = me.h.cat, won = w === me.team, before = level();
   const mvp = me.kills > 0 && me.kills >= me.teamBest;
   const items = [['경기 끝까지', 30], [`처치 ${me.kills}번`, me.kills * 5], [won ? '승리' : w < 0 ? '무승부' : '패배', won ? 60 : 15]];
   if (mvp) items.push(['팀 최다 처치', 20]);
   const gained = items.reduce((a, b) => a + b[1], 0);
-  P.xp += gained; P.matches++;
+  P.xp += gained; P.matches++; if (won) P.wins++; P.deaths += me.deaths || 0; P.heads += heads; P.dealt += Math.round(me.dealt || 0);
   P.kills[cat] = (P.kills[cat] || 0) + me.kills;
   P.best[cat] = Math.max(P.best[cat] || 0, me.kills);
   if (cat === 'sr') P.snipe += snipes;

@@ -128,7 +128,7 @@ function bulletHole(s) {
 function updateCrosshair(p, dt) {
   xhPop *= Math.exp(-dt * 9);
   let g = 5;
-  if (p && !p.dead && p.h.gun) { const gun = p.h.gun; g += Math.min(14, gun.spread * (1 + Math.min(1, p.moving || 0) * (gun.moveSpread ?? 1.2)) * (p.ads ? gun.adsK ?? .45 : 1) * 160); }
+  if (p && !p.dead && p.h.gun) { const gun = p.h.gun; g += Math.min(14, gun.spread * (1 + Math.min(1, p.moving || 0) * (gun.moveSpread ?? .6)) * (p.ads ? gun.adsK ?? .45 : 1) * 160); }
   g = Math.round((g + xhPop) * 2) / 2;
   if (g !== xhGap) { xhGap = g; $('xh').style.setProperty('--g', g + 'px'); }
 }
@@ -646,6 +646,7 @@ function onEvents() {
         if (ch) ch.root.visible = false;
         feed(e.by, f);
         if (e.by === me && me.h.cat === 'sr' && e.hitAmt >= 80) snipes++;
+        if (e.by === me && e.head) heads++;
         if (e.by === me) { hitMarker(e.head ? 'kill head' : 'kill'); xhPop = 14; sfx(e.head ? 'headkill' : 'kill2'); big(me.streak >= 3 ? `${me.streak}연속 처치!` : e.head ? '헤드샷!' : '처치!', 1, e.head ? '#ffd54a' : '#ffcf3a'); slowmo = .35; fx.addShake(.12); fovKick = Math.max(fovKick, 2.5); }
         else if (f === me) { sfx('die'); big('쓰러졌어요', 1.2, '#ff7272'); slowmo = .5; }
         else sfx('hit', nearK(f.x, f.y));
@@ -789,7 +790,7 @@ function begin(opts) {
   startMatch(opts);
   for (const n of nums) n.el.remove(); nums.length = 0; $('labels').innerHTML = ''; $('feed').innerHTML = '';
   setupScene();
-  snipes = 0; resHold = 0; fx.clearDecals(); lastScore = [0, 0]; $('s0').textContent = 0; $('s1').textContent = 0;
+  snipes = 0; heads = 0; resHold = 0; fx.clearDecals(); lastScore = [0, 0]; $('s0').textContent = 0; $('s1').textContent = 0;
   if (opts.player) { mode = 'play'; setupHud(); introCount = S.phaseT; endT = 0; const p = player(); camLook.set(p.x, 0, p.y); yaw = p.team === 0 ? 0 : Math.PI; pitch = -.08; vmHero = null; if (auto) p.bot = true; lock(); }
   else { mode = 'lobby'; $('hud').hidden = true; }
 }
@@ -806,7 +807,7 @@ function showResult() {
   // 경험치·해금
   if (me) {
     me.teamBest = Math.max(...S.fighters.filter(f => f.team === me.team).map(f => f.kills));
-    const r = PG.award(me, w, snipes), A = r.after, B0 = r.before;
+    const r = PG.award(me, w, snipes, heads), A = r.after, B0 = r.before;
     const up = A.lv > B0.lv;
     $('resXp').innerHTML = r.items.map(([t, v]) => `<div class="xpl"><span>${t}</span><b>+${v}</b></div>`).join('') +
       `<div class="xpl"><span>모두</span><b>+${r.gained} 경험치</b></div>` + (up ? `<div class="up">레벨 업! ${B0.lv} → ${A.lv}</div>` : '') +
@@ -816,7 +817,7 @@ function showResult() {
     resHold = r.got.length ? 4 : 0;
   }
 }
-let snipes = 0, resHold = 0;
+let snipes = 0, heads = 0, resHold = 0;
 // 일시정지 창(감도·경기 나가기)은 없앰: 경기가 끝나면 결과 화면에서 로비로
 function toLobby() { $('result').hidden = true; $('hud').hidden = true; $('lobby').hidden = false; openScreen(null); lobbyMenu(); attract(); }
 
@@ -855,7 +856,7 @@ function lobbyMenu() {
   const mi = +pick.map, w = HEROES[pick.hero];
   $('lbTier').innerHTML = tierOf(w); $('lbName').textContent = w.name; $('lbSub').textContent = w.blurb;
   $('heroSvg').innerHTML = heroSvg(w);
-  const L = PG.level(); $('lvN').textContent = L.lv; $('lvBar').style.width = (L.cur / L.next * 100) + '%'; $('lvT').textContent = `${L.cur.toLocaleString()} / ${L.next.toLocaleString()}`;
+  $('lbLv').innerHTML = `LV <span>${PG.level().lv}</span>`;
   $('lbMap').textContent = mi >= 0 ? MAPS[mi].name : '무작위';
   $('lbWc').textContent = `${PG.openCount()} / ${ROSTER.length}`; $('wNew').hidden = !PG.anyNew();
 }
@@ -890,11 +891,28 @@ function buildWeapons() {
   $('wsLock').innerHTML = open ? '' : PG.conds(w).map(c => `<div class="cnd${c.v >= c.n ? ' ok' : ''}"><div class="row"><span>${c.txt}</span><b>${Math.min(c.v, c.n).toLocaleString()} / ${c.n.toLocaleString()}</b></div><div class="bar"><i style="width:${Math.min(100, c.v / c.n * 100)}%"></i></div></div>`).join('');
   $('wsPick').disabled = !open; $('wsPick').textContent = open ? (w.id === pick.hero ? '선택한 무기' : '이 무기로 선택') : '잠겨 있어요';
 }
+/* ---------- 프로필 화면 ---------- */
+function buildProfile() {
+  const P = PG.progress, L = PG.level(), tot = Object.values(P.kills).reduce((a, b) => a + b, 0);
+  $('pfLvN').textContent = L.lv; $('pfBar').style.width = (L.cur / L.next * 100) + '%';
+  $('pfNext').textContent = `${(L.next - L.cur).toLocaleString()} 경험치`; $('pfTot').textContent = `${L.cur.toLocaleString()} / ${L.next.toLocaleString()} · 누적 ${P.xp.toLocaleString()}`;
+  const card = (l, v, s = '') => `<div class="pfc"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
+  $('pfStats').innerHTML = card('경기', P.matches.toLocaleString()) + card('승리', P.wins.toLocaleString(), P.matches ? `승률 ${Math.round(P.wins / P.matches * 100)}%` : '')
+    + card('처치', tot.toLocaleString(), `K/D ${(tot / Math.max(1, P.deaths)).toFixed(2)}`) + card('헤드샷 처치', P.heads.toLocaleString())
+    + card('준 피해', P.dealt.toLocaleString()) + card('열린 무기', `${PG.openCount()} / ${ROSTER.length}`);
+  $('pfCats').innerHTML = CATS.filter(c => c.id !== 'sp').concat(CATS.filter(c => c.id === 'sp')).map(c => `<div class="pfr"><span>${c.name}</span><b>${(P.kills[c.id] || 0).toLocaleString()}<small>처치</small></b><b>${P.best[c.id] || 0}<small>한 판 최다</small></b></div>`).join('');
+  const locked = ROSTER.map(id => HEROES[id]).filter(w => !PG.isOpen(w.id)).map(w => ({ w, c: PG.conds(w) }))
+    .map(o => ({ ...o, k: o.c.reduce((a, c) => a + Math.min(1, c.v / c.n), 0) / Math.max(1, o.c.length) })).sort((a, b) => b.k - a.k || (a.w.un.lv || 0) - (b.w.un.lv || 0)).slice(0, 3);
+  $('pfNextW').innerHTML = locked.length ? locked.map(({ w, c }) => `<div class="pfw"><div class="top">${gunSvg(w, 120, 52)}<div><div class="tr" style="color:${TIERS[w.tier]}">${w.tier} · ${CATS.find(x => x.id === w.cat).name}</div><b>${w.name}</b></div></div>${c.map(x => `<div class="cnd${x.v >= x.n ? ' ok' : ''}"><div class="row"><span>${x.txt}</span><b>${Math.min(x.v, x.n).toLocaleString()} / ${x.n.toLocaleString()}</b></div><div class="bar"><i style="width:${Math.min(100, x.v / x.n * 100)}%"></i></div></div>`).join('')}</div>`).join('') : '<div class="pfDone">모든 무기를 열었어요</div>';
+}
+function openProfile() { buildProfile(); $('profScreen').hidden = false; sfx('click'); }
 function openWeapons() { ws.sel = pick.hero; ws.cat = 'all'; buildWeapons(); $('wpnScreen').hidden = false; sfx('click'); }
 function closeWeapons() { $('wpnScreen').hidden = true; lobbyMenu(); }
 function initOptions() {
   $('goMap').onclick = () => { buildMapList(); openScreen('mapScreen'); };
   $('goWpn').onclick = openWeapons;
+  $('goProf').onclick = openProfile;
+  $('pfBack').onclick = () => { sfx('click'); $('profScreen').hidden = true; lobbyMenu(); };
   $('wsBack').onclick = () => { sfx('click'); closeWeapons(); };
   $('wsPick').onclick = () => { if (!PG.isOpen(ws.sel)) return; pick.hero = ws.sel; SS('hero', pick.hero); PG.markSeen(ws.sel); sfx('click'); closeWeapons(); };
   lobbyMenu();

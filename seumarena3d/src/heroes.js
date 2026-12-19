@@ -12,27 +12,27 @@ export const CATS = [
   { id: 'sp', name: '특수', en: 'SPECIAL' },
 ];
 export const TIERS = { '일반': '#9aa3b5', '고급': '#5aa9ff', '희귀': '#b77cff', '영웅': '#ffd54a' };
-const HP = 200;
+const HP = 300;
 
 /* 종류별 기본값 */
 const BASE = {
-  ar: { spd: 46, spread: .028, reload: 1.8, move: 1, model: 'rifle', kick: .005, rec: .55 },
-  smg: { spd: 42, spread: .062, reload: 1.5, move: 1.12, moveSpread: .5, model: 'smg', kick: .0035, rec: .45 },
-  sg: { spd: 36, spread: .19, reload: 2.2, move: 1, adsK: .7, pellets: 9, model: 'shotgun', kick: .025, rec: 1.3 },
-  sr: { spd: 70, spread: .045, reload: 2.5, move: .95, adsK: .02, moveSpread: 2, r: .07, scope: true, heavy: true, model: 'sniper', kick: .03, rec: 1.6 },
-  lmg: { spd: 44, spread: .05, reload: 3.4, move: .88, model: 'lmg', kick: .006, rec: .6 },
-  pistol: { spd: 40, spread: .03, reload: 1.3, move: 1.1, model: 'pistol', kick: .012, rec: .8 },
+  ar: { spd: 260, spread: .018, reload: 1.8, move: 1, model: 'rifle', kick: .005, rec: .55 },
+  smg: { spd: 240, spread: .04, reload: 1.5, move: 1.12, moveSpread: .5, model: 'smg', kick: .0035, rec: .45 },
+  sg: { spd: 200, spread: .15, reload: 2.2, move: 1, adsK: .7, pellets: 9, model: 'shotgun', kick: .025, rec: 1.3 },
+  sr: { spd: 320, spread: .04, reload: 2.5, move: .95, adsK: .02, moveSpread: 2, r: .1, scope: true, heavy: true, model: 'sniper', kick: .03, rec: 1.6 },
+  lmg: { spd: 250, spread: .032, reload: 3.4, move: .88, model: 'lmg', kick: .006, rec: .6 },
+  pistol: { spd: 240, spread: .02, reload: 1.3, move: 1.1, model: 'pistol', kick: .012, rec: .8 },
   sp: { spd: 40, spread: .03, reload: 2, move: 1, model: 'rifle', kick: .01, rec: .8 },
 };
 
 /* 총 쏘기: 움직이면 더 퍼지고, 조준(우클릭)하면 덜 퍼짐 */
 function fireGun(f, o = {}) {
   const g = f.h.gun, n = g.pellets || 1;
-  const spread = g.spread * (1 + Math.min(1, f.moving) * (g.moveSpread ?? 1.2)) * (f.ads ? g.adsK ?? .45 : 1);
+  const spread = g.spread * (1 + Math.min(1, f.moving) * (g.moveSpread ?? .6)) * (f.ads ? g.adsK ?? .45 : 1);
   f.swingT = S.t; f.swingKind = 'gun';
   for (let i = 0; i < n; i++) {
     const a = f.aim + (Math.random() - .5) * 2 * spread;
-    shoot(f, a, Object.assign({ kind: 'bullet', spd: g.spd, r: g.r || .08, dmg: g.dmg, range: g.range * rnd(.95, 1.05), hy: .82, heavy: g.heavy, gun: f.hero, cat: f.h.cat }, o));
+    shoot(f, a, Object.assign({ kind: 'bullet', spd: g.spd, r: g.r || .12, dmg: g.dmg, range: g.range * rnd(.95, 1.05), hy: .82, heavy: g.heavy, gun: f.hero, cat: f.h.cat }, o));
   }
   emit('gun', { f, hero: f.hero });
 }
@@ -146,11 +146,11 @@ for (const w of LIST) {
   const sg = w.cat === 'sg', pel = w.pellets || b.pellets || 1;
   const gun = {
     mag: w.mag, reload: w.reload ?? b.reload, dmg: Math.round(w.dmg / pel * 10) / 10, pellets: pel > 1 ? pel : 0,
-    spd: b.spd, spread: b.spread * (w.spreadK || 1), range: sg ? w.rng + 2.5 : w.rng * 1.1, adsK: b.adsK, moveSpread: b.moveSpread, r: b.r,
+    spd: b.spd, spread: b.spread * (w.spreadK || 1), range: sg ? w.rng + 3 : Math.max(22, w.rng * 2), adsK: b.adsK, moveSpread: b.moveSpread, r: b.r,
     scope: !!b.scope, heavy: b.heavy || w.dmg >= 50, kick: b.kick, rec: b.rec, heat: !!w.heat,
   };
   const h = Object.assign({}, w, {
-    hp: HP, cd: 1 / w.rof, range: sg ? w.rng + 1 : w.rng * .92, spd: w.move ?? b.move, type: 'ranged', weapon: CATS.find(c => c.id === w.cat).name,
+    hp: HP, cd: 1 / w.rof, range: sg ? w.rng + 1.5 : w.rng * 1.3, spd: w.move ?? b.move, type: 'ranged', weapon: CATS.find(c => c.id === w.cat).name,
     model: w.model || b.model, gun, skills: [], loadout: [], aw: { kind: 'none', need: 999, desc: '' }, look: { hat: { ar: 'helmet', smg: 'cap', sg: 'beret', sr: 'hood', lmg: 'helmet', pistol: 'cap', sp: 'goggles' }[w.cat], weapon: 'gun' },
     attack: w.fire || (f => fireGun(f, w.pierce ? { pierce: true, wallPass: true, kind: 'pierce' } : w.burn ? { kind: 'bullet', onHit(s, e) { damage(e, s.dmg, f, { kind: 'fire' }); const d = e.dots.find(x => x.kind === 'fire' && x.by === f); if (d) d.t = 1.5; else addDot(e, { t: 1.5, dps: 14, by: f, kind: 'fire' }); } } : {})),
   });

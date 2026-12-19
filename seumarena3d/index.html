@@ -61,9 +61,9 @@
   <div id="lbBg"><i></i><i></i></div>
   <div id="lbInfo"><div class="k" id="lbTier"></div><div id="lbName"></div><div id="lbSub"></div></div>
   <div id="lbLogo">Seum<b>clash</b></div>
-  <div id="lbLevel"><span>LV</span><b id="lvN">1</b><div class="bar"><i id="lvBar"></i></div><small id="lvT"></small></div>
   <div id="lobbyChar"><svg id="heroSvg" viewBox="0 0 520 460" role="img" aria-label="고른 무기를 든 스틱맨"></svg></div>
   <div id="menuScreen">
+    <button class="lbRow prof" id="goProf"><svg class="mi" style="color:#fff" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>프로필</span><b id="lbLv"></b><em>&rsaquo;</em></button>
     <button class="lbRow" id="goMap"><svg class="mi" style="color:var(--gold)"><use href="#mi-map"/></svg><span>맵</span><b id="lbMap" class="gold">무작위</b><em>&rsaquo;</em></button>
     <button class="lbRow wpn" id="goWpn"><svg class="mi" style="color:var(--teal)" viewBox="0 0 24 24"><path d="M3 10h13l2-2h3v4h-3l-1 1H9l-1 5H5l1-5H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>무기 선택</span><i class="newb" id="wNew" hidden>NEW</i><b id="lbWc"></b><em>&rsaquo;</em></button>
     <button class="lbGo" id="play"><svg class="mi"><use href="#mi-play"/></svg>경기 시작</button>
@@ -88,6 +88,22 @@
     <div id="wsLock"></div>
     <button id="wsPick">이 무기로 선택</button>
     <button id="wsBack">&larr; 로비로 돌아가기</button>
+  </div>
+</div>
+
+<!-- 프로필 -->
+<div id="profScreen" hidden>
+  <div id="pfMain">
+    <div class="k">PROFILE</div>
+    <div id="pfHead"><div id="pfLv"><small>LV</small><b id="pfLvN">1</b></div><div id="pfXp"><div class="row"><span>다음 레벨까지</span><b id="pfNext"></b></div><div class="bar"><i id="pfBar"></i></div><small id="pfTot"></small></div></div>
+    <div id="pfStats"></div>
+    <div class="k sm">무기 종류별 기록</div>
+    <div id="pfCats"></div>
+  </div>
+  <div id="pfSide">
+    <div class="k">다음 해금</div>
+    <div id="pfNextW"></div>
+    <button id="pfBack">&larr; 로비로 돌아가기</button>
   </div>
 </div>
 
