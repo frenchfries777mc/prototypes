@@ -118,6 +118,53 @@ function special(k) {
     o.push(R(90, 52, 70, 6, '#b77cff', 3)); o.push(R(180, 48, 60, 14, '#c6cbd6', 6));
     o.push(P([[240, 44], [262, 55], [240, 66]], '#b77cff')); o.push(P([[244, 50], [254, 55], [244, 60]], '#f3e8ff'));
     o.push(P([[90, 68], [104, 68], [98, 94], [84, 94]], '#7a8296')); o.push(R(110, 30, 34, 12, '#7a8296', 4)); o.push(C(138, 36, 3, '#b77cff'));
+  } else if (k === 'disc') {      // 리턴 디스크: 톱날 원반을 쏘면 되돌아온다
+    o.push(P([[70, 52], [70, 66], [40, 72], [12, 72], [12, 54], [40, 50]], '#2f3a46')); o.push(R(10, 52, 6, 22, D));
+    o.push(R(70, 44, 96, 26, '#2f3a46', 6)); o.push(R(74, 46, 88, 3, L, 1)); o.push(R(166, 50, 40, 14, D, 3));
+    o.push(C(222, 57, 26, '#ff8a2a')); o.push(C(222, 57, 18, '#2b1a10')); o.push(C(222, 57, 8, '#ffd54a'));
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; o.push(P([[222 + Math.cos(a) * 24, 57 + Math.sin(a) * 24], [222 + Math.cos(a + .25) * 32, 57 + Math.sin(a + .25) * 32], [222 + Math.cos(a + .4) * 24, 57 + Math.sin(a + .4) * 24]], '#ff8a2a')); }
+    o.push(P([[86, 70], [100, 70], [94, 96], [80, 96]], D)); o.push(R(104, 32, 30, 12, D, 4)); o.push(R(108, 35, 22, 6, '#ff8a2a', 2));
+  } else if (k === 'freeze') {      // 블리자드: 맞은 적을 얼려 느리게
+    o.push(P([[70, 50], [70, 64], [40, 70], [12, 70], [12, 54], [40, 50]], '#cfe3f0')); o.push(R(10, 52, 6, 20, '#6f8aa0'));
+    o.push(R(70, 42, 90, 26, '#e6f2fa', 8)); o.push(R(74, 44, 82, 3, '#ffffff', 1));
+    o.push(R(100, 68, 46, 26, '#5ab8ff', 10)); o.push(R(104, 71, 38, 4, '#c8ecff', 2));
+    o.push(R(160, 48, 70, 14, '#6f8aa0', 5)); for (let i = 0; i < 4; i++) o.push(R(168 + i * 15, 44, 6, 22, '#9fd4ff', 3));
+    o.push(P([[230, 44], [258, 50], [258, 60], [230, 66]], '#6f8aa0'));
+    o.push(`<g stroke="#bfe8ff" stroke-width="3" stroke-linecap="round"><path d="M268 43 v24 M257 49 l22 12 M257 61 l22 -12"/></g>`);
+    o.push(P([[82, 68], [96, 68], [90, 94], [76, 94]], '#6f8aa0'));
+  } else if (k === 'pinball') {      // 핀볼: 벽에 맞으면 한 번 튕긴다
+    o.push(R(60, 44, 70, 24, '#ff4fa3', 6)); o.push(R(64, 46, 62, 3, '#ffc2e0', 1)); o.push(R(30, 50, 32, 6, D, 2)); o.push(R(26, 48, 6, 22, D, 2));
+    o.push(R(130, 48, 80, 12, D, 3)); o.push(R(210, 46, 16, 16, D, 3));
+    for (let i = 0; i < 4; i++) o.push(C(146 + i * 16, 54, 4, '#ffd54a'));
+    o.push(P([[84, 68], [98, 68], [92, 94], [78, 94]], D)); o.push(R(104, 66, 14, 30, '#ff4fa3', 3));
+    o.push(`<path d="M232 30 l10 14 l12 -8 l8 16" fill="none" stroke="#ffd54a" stroke-width="3" stroke-dasharray="4 4"/>`); o.push(C(262, 52, 5, '#ffd54a'));
+  } else if (k === 'seeker') {      // 시커: 조준선 근처 적에게 휘어 날아가는 유도탄
+    o.push(P([[70, 50], [70, 64], [40, 72], [12, 72], [12, 54], [40, 50]], '#26303c')); o.push(R(10, 52, 6, 22, D));
+    o.push(R(70, 42, 110, 28, '#26303c', 6)); o.push(R(74, 44, 102, 3, '#5f6f84', 1));
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) o.push(C(150 + c * 12, 50 + r * 12, 4, '#ff4d4d'));
+    o.push(R(180, 46, 60, 18, D, 4)); o.push(P([[240, 44], [256, 55], [240, 66]], D));
+    o.push(R(92, 26, 46, 14, D, 4)); o.push(`<circle cx="115" cy="33" r="5" fill="none" stroke="#ff4d4d" stroke-width="2"/>`); o.push(R(114, 32, 2, 2, '#ff4d4d', 0));
+    o.push(P([[84, 70], [98, 70], [92, 96], [78, 96]], D));
+  } else if (k === 'gravity') {      // 그래비티 웰: 적을 빨아들였다가 터지는 구체
+    o.push(P([[70, 50], [70, 64], [40, 72], [12, 72], [12, 54], [40, 50]], '#1b1630')); o.push(R(10, 52, 6, 22, '#3a2d60'));
+    o.push(R(70, 40, 100, 32, '#1b1630', 8)); o.push(R(74, 42, 92, 3, '#6d5bd0', 1));
+    o.push(`<path d="M170 40 q30 -12 60 0 v32 q-30 12 -60 0 z" fill="#2a2148"/>`);
+    o.push(C(236, 56, 20, '#120d24')); o.push(`<circle cx="236" cy="56" r="20" fill="none" stroke="#9c7bff" stroke-width="3"/><circle cx="236" cy="56" r="12" fill="none" stroke="#c6b2ff" stroke-width="2" stroke-dasharray="5 4"/>`); o.push(C(236, 56, 5, '#efe7ff'));
+    o.push(P([[86, 72], [100, 72], [94, 98], [80, 98]], '#3a2d60')); o.push(R(96, 28, 40, 12, '#3a2d60', 4)); o.push(R(100, 31, 32, 6, '#9c7bff', 2));
+  } else if (k === 'nail') {      // 타카: 맞은 적을 잠깐 바닥에 박아 둔다
+    o.push(R(40, 46, 120, 30, '#ffb02e', 8)); o.push(R(44, 48, 112, 4, '#ffe0a0', 2)); o.push(R(40, 66, 120, 10, '#2b2f36', 3));
+    o.push(R(160, 50, 60, 14, D, 3)); o.push(R(220, 44, 26, 26, '#2b2f36', 4)); o.push(R(246, 54, 18, 6, '#c9ced8', 1));
+    o.push(R(70, 76, 110, 12, D, 3)); for (let i = 0; i < 9; i++) o.push(R(76 + i * 11, 78, 4, 8, '#c9ced8', 0));
+    o.push(P([[52, 76], [70, 76], [64, 104], [46, 104]], '#2b2f36'));
+  } else if (k === 'shock') {      // 쇼크 캐논: 앞쪽 부채꼴로 밀쳐내는 충격파
+    o.push(P([[60, 50], [60, 66], [34, 72], [10, 72], [10, 54], [34, 50]], B)); o.push(R(8, 52, 6, 22, D));
+    o.push(R(60, 40, 90, 34, B, 8)); o.push(R(64, 42, 82, 3, L, 1));
+    o.push(P([[150, 44], [210, 30], [232, 30], [232, 84], [210, 84], [150, 70]], D));
+    for (let i = 0; i < 3; i++) o.push(`<path d="M${244 + i * 10} ${36 + i * 2} q12 21 0 ${42 - i * 4}" fill="none" stroke="#3fe0c5" stroke-width="${4 - i}" stroke-linecap="round" opacity="${1 - i * .25}"/>`);
+    o.push(R(166, 50, 40, 14, '#3fe0c5', 4)); o.push(P([[82, 74], [96, 74], [90, 100], [76, 100]], D));
+  } else if (k === 'akimbo') {      // 쌍권총: 양손으로 번갈아 쏜다
+    const one = (dx, dy, c) => { o.push(R(dx + 60, dy + 18, 108, 16, c, 3)); o.push(R(dx + 62, dy + 18, 104, 2, L, 1)); o.push(R(dx + 66, dy + 33, 90, 10, D, 3)); o.push(P([[dx + 70, dy + 40], [dx + 94, dy + 40], [dx + 84, dy + 80], [dx + 58, dy + 78]], D)); for (let i = 0; i < 4; i++) o.push(R(dx + 70 + i * 5, dy + 22, 2, 9, D, 0)); };
+    one(40, 22, '#c9a04a'); one(0, 0, B);
   }
   return o.join('');
 }
@@ -136,3 +183,14 @@ export function gunSvg(w, width = 260, height = 104) {
 }
 /* 캐릭터 손에 들린 총 (로비 그림): 총만 <g> 로, 대략 260 폭 */
 export function gunInner(w) { const a = w.art; return a.special ? special(a.special) : a.pistol ? pistol(a) : gun(a); }
+
+/* 스킨: 기본 회색 부품 색을 스킨 색으로 바꾼다 */
+export const SKINS = {
+  gold: { name: '황금', map: { '#3e444f': '#7a5a12', '#626a79': '#d4a520', '#858ea0': '#f2cf5a', '#b4bccb': '#fff1b8' } },
+  neon: { name: '네온', map: { '#3e444f': '#141a2a', '#626a79': '#2a1f4a', '#858ea0': '#ff4fd8', '#b4bccb': '#7ff0ff' } },
+  camo: { name: '정글 위장', map: { '#3e444f': '#2f3a22', '#626a79': '#5b6b3a', '#858ea0': '#8a7a4a', '#b4bccb': '#b8b08a' } },
+  lava: { name: '용암', map: { '#3e444f': '#1c1210', '#626a79': '#3a1a12', '#858ea0': '#ff5a1a', '#b4bccb': '#ffc23a' } },
+  frost: { name: '서리', map: { '#3e444f': '#3a5068', '#626a79': '#9fc4e0', '#858ea0': '#d8eefc', '#b4bccb': '#ffffff' } },
+  candy: { name: '캔디', map: { '#3e444f': '#7a2a5a', '#626a79': '#ff8ac8', '#858ea0': '#8af0d0', '#b4bccb': '#fff0fa' } },
+};
+export function skinSvg(svg, id) { const m = SKINS[id]; if (!m) return svg; return svg.replace(/#[0-9a-f]{6}/gi, c => m.map[c.toLowerCase()] || c); }
