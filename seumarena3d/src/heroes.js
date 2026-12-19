@@ -35,14 +35,14 @@ const grenadeSkill = { id: 'frag', name: '수류탄', tag: '공격', icon: '●'
 
 /* ================= 돌격병 ================= */
 def({
-  id: 'rifle', name: '돌격병', weapon: '돌격소총', type: 'ranged', hp: 150, cd: .115, range: 11, spd: 1,
+  id: 'rifle', name: '돌격병', weapon: '돌격소총', type: 'ranged', hp: 240, cd: .115, range: 11, spd: 1,
   blurb: '중거리 · 연사가 빠르고 정확한 만능 소총',
   look: { hat: 'helmet', weapon: 'rifle' },
   gun: { mag: 30, reload: 1.8, dmg: 21, spd: 46, spread: .028, range: 13 },
   attack(f) { fireGun(f); },
   skills: [
-    { id: 'medkit', name: '구급상자', tag: '회복', icon: '✚', desc: '바로 체력 55 회복', ai: { range: 99, kind: 'self' },
-      use(f) { if (f.hp >= f.mhp) return false; heal(f, 55, f); emit('blast', { x: f.x, y: f.y, r: .7, by: f, kind: 'heal' }); } },
+    { id: 'medkit', name: '구급상자', tag: '회복', icon: '✚', desc: '바로 체력 90 회복', ai: { range: 99, kind: 'self' },
+      use(f) { if (f.hp >= f.mhp) return false; heal(f, 90, f); emit('blast', { x: f.x, y: f.y, r: .7, by: f, kind: 'heal' }); } },
     grenadeSkill,
   ],
   ult: { name: '공습', icon: '✈', desc: '조준한 방향 일직선으로 폭격 6발 (발당 90 피해)', ai: { range: 10 },
@@ -54,7 +54,7 @@ def({
 
 /* ================= 침투병 ================= */
 def({
-  id: 'smg', name: '침투병', weapon: '기관단총', type: 'ranged', hp: 130, cd: .072, range: 7.5, spd: 1.12,
+  id: 'smg', name: '침투병', weapon: '기관단총', type: 'ranged', hp: 210, cd: .072, range: 7.5, spd: 1.12,
   blurb: '근거리 · 아주 빠른 연사와 빠른 발로 파고들어요',
   look: { hat: 'cap', weapon: 'smg' },
   gun: { mag: 35, reload: 1.5, dmg: 12, spd: 42, spread: .065, range: 9, moveSpread: .5 },
@@ -71,7 +71,7 @@ def({
 
 /* ================= 돌파병 ================= */
 def({
-  id: 'shotgun', name: '돌파병', weapon: '산탄총', type: 'ranged', hp: 180, cd: .85, range: 4.8, spd: 1,
+  id: 'shotgun', name: '돌파병', weapon: '산탄총', type: 'ranged', hp: 290, cd: .85, range: 4.8, spd: 1,
   blurb: '근거리 · 가까이서 한 방에 크게 터트리는 산탄총',
   look: { hat: 'beret', weapon: 'shotgun' },
   gun: { mag: 6, reload: 2.2, dmg: 15, pellets: 9, spd: 36, spread: .19, range: 6.5, adsK: .7 },
@@ -90,7 +90,7 @@ def({
 
 /* ================= 저격수 ================= */
 def({
-  id: 'sniper', name: '저격수', weapon: '저격총', type: 'ranged', hp: 110, cd: 1.25, range: 17, spd: .95,
+  id: 'sniper', name: '저격수', weapon: '저격총', type: 'ranged', hp: 180, cd: 1.25, range: 17, spd: .95,
   blurb: '원거리 · 우클릭으로 조준경을 보고 멀리서 한 방',
   look: { hat: 'hood', weapon: 'sniper' },
   gun: { mag: 5, reload: 2.5, dmg: 95, spd: 70, spread: .045, range: 22, adsK: .02, moveSpread: 2, r: .07 },

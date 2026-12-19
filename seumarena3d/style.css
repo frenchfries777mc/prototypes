@@ -279,6 +279,4 @@ body.touch #slotJump { display: flex; width: 62px; height: 62px; right: 236px; b
 body.touch #slotJump .nm { font-size: 12px; }
 body.touch #slotDash.on { background: var(--gold); box-shadow: 0 4px 0 #b8951f, 0 0 18px rgba(255,213,74,.5); }
 
-/* 로비·로고·버튼 없음: PC에서는 화면 버튼을 숨김 (폰은 조작에 필요한 터치 버튼만) */
 #lobby { display: none !important; }
-body:not(.touch) #bar { display: none !important; }
