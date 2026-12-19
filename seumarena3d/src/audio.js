@@ -39,9 +39,9 @@ export function sfx(name, k = 1) {
     case 'hit': tone('square', 240, 90, .06, .15 * v); noise(.05, .25 * v, { f0: 3500 }); break;
     case 'hitme': tone('sawtooth', 160, 60, .12, .22 * v); noise(.08, .3 * v, { f0: 1200 }); break;
     case 'hit2': tone('sine', 150, 55, .09, .5 * v); tone('square', 2200, 1400, .03, .07 * v); noise(.05, .35 * v, { f0: 2600 }); break;      // 맞힘: 둔탁한 퍽 + 짧은 틱
-    case 'head': tone('sine', 150, 55, .09, .5 * v); tone('sine', 2600, 2500, .22, .16 * v); tone('triangle', 1300, 1290, .25, .12 * v); noise(.05, .3 * v, { type: 'highpass', f0: 3000 }); break;      // 헤드샷: 금속 핑
-    case 'kill2': tone('sine', 95, 35, .4, .7); noise(.18, .4, { f0: 900, f1: 120 }); tone('sine', 1046, 1046, .45, .16, { delay: .03 }); tone('sine', 1568, 1568, .4, .1, { delay: .03 }); break;      // 처치: 묵직한 쿵 + 딩
-    case 'headkill': tone('sine', 95, 35, .4, .7); tone('sine', 2093, 2093, .55, .14); tone('sine', 1568, 1568, .55, .14, { delay: .06 }); tone('sine', 2637, 2637, .6, .1, { delay: .12 }); break;
+    case 'head': tone('sine', 150, 55, .09, .5 * v); tone('square', 1900, 1500, .035, .06 * v); noise(.04, .4 * v, { type: 'highpass', f0: 3500 }); noise(.07, .3 * v, { type: 'bandpass', f0: 1200, q: 2 }); break;      // 헤드샷: 울리는 핑 대신 짧고 단단한 '탁'
+    case 'kill2': tone('sine', 110, 32, .3, .75); noise(.16, .5, { f0: 1100, f1: 120 }); tone('square', 420, 220, .06, .07, { delay: .02 }); break;      // 처치: 묵직한 '쿵' (띵 소리 없음)
+    case 'headkill': tone('sine', 110, 32, .3, .75); noise(.16, .5, { f0: 1100, f1: 120 }); noise(.05, .45, { type: 'highpass', f0: 3500 }); tone('square', 520, 260, .07, .08, { delay: .02 }); break;
     case 'thump': tone('sine', 110, 38, .14, .4 * v); break;      // 내 총소리 밑에 까는 저음
     case 'crit': tone('square', 880, 1760, .08, .12 * v); tone('square', 1320, 2200, .1, .08 * v, { delay: .04 }); break;
     case 'dash': noise(.2, .3 * v, { type: 'bandpass', f0: 500, f1: 2400, q: 1.5 }); break;
