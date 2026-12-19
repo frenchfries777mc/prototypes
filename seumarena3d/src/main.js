@@ -536,7 +536,7 @@ function big(text, t = 1.2, color = '#fff') { const el = $('center'); el.textCon
 function flashSub(text, t = 1.2) { const el = $('sub'); el.textContent = text; el.dataset.lock = '1'; clearTimeout(flashSub.h); flashSub.h = setTimeout(() => { el.dataset.lock = ''; el.textContent = ''; }, t * 1000); }
 function feed(a, b, how) {
   const el = document.createElement('div');
-  const nm = f => `<span class="${f.team ? 'r' : 'b'}">${f.isPlayer ? '나' : f.name}</span>`;
+  const nm = f => `<span class="${f.team ? 'r' : 'b'}">${f.isPlayer ? esc(myName()) : f.name}</span>`;
   el.innerHTML = a ? `${nm(a)}<span class="x">${how || '⚔'}</span>${nm(b)}` : `<span class="x">☠</span>${nm(b)}`;
   $('feed').prepend(el); setTimeout(() => el.remove(), 4200);
   while ($('feed').children.length > 5) $('feed').lastChild.remove();
@@ -802,7 +802,7 @@ function showResult() {
   const h = $('resT'); h.textContent = w < 0 ? '무승부' : won ? '승리!' : '패배'; h.className = w < 0 ? '' : won ? 'win' : 'lose';
   $('resS').textContent = `${S.map.name} · ${S.score[0]} : ${S.score[1]}`;
   const rows = S.fighters.slice().sort((a, b) => a.team - b.team || b.kills - a.kills);
-  $('resTable').innerHTML = '<tr><th>무기</th><th>처치</th><th>쓰러짐</th><th>준 피해</th></tr>' + rows.map(f => `<tr class="${f.team ? 'r' : 'b'}${f.isPlayer ? ' me' : ''}"><td>${f.isPlayer ? '나 · ' : ''}${f.h.name}</td><td>${f.kills}</td><td>${f.deaths}</td><td>${f.dealt.toLocaleString()}</td></tr>`).join('');
+  $('resTable').innerHTML = '<tr><th>무기</th><th>처치</th><th>쓰러짐</th><th>준 피해</th></tr>' + rows.map(f => `<tr class="${f.team ? 'r' : 'b'}${f.isPlayer ? ' me' : ''}"><td>${f.isPlayer ? esc(myName()) + ' · ' : ''}${f.h.name}</td><td>${f.kills}</td><td>${f.deaths}</td><td>${f.dealt.toLocaleString()}</td></tr>`).join('');
   sfx(won ? 'win' : 'lose');
   // 경험치·해금
   if (me) {
@@ -856,7 +856,7 @@ function lobbyMenu() {
   const mi = +pick.map, w = HEROES[pick.hero];
   $('lbTier').innerHTML = tierOf(w); $('lbName').textContent = w.name; $('lbSub').textContent = w.blurb;
   $('heroSvg').innerHTML = heroSvg(w);
-  $('lbLv').innerHTML = `LV <span>${PG.level().lv}</span>`;
+  $('lbLv').innerHTML = `LV <span>${PG.level().lv}</span>`; $('lbProfN').textContent = ACC.nick || '프로필';
   $('lbMap').textContent = mi >= 0 ? MAPS[mi].name : '무작위';
   $('lbWc').textContent = `${PG.openCount()} / ${ROSTER.length}`; $('wNew').hidden = !PG.anyNew();
 }
@@ -891,8 +891,29 @@ function buildWeapons() {
   $('wsLock').innerHTML = open ? '' : PG.conds(w).map(c => `<div class="cnd${c.v >= c.n ? ' ok' : ''}"><div class="row"><span>${c.txt}</span><b>${Math.min(c.v, c.n).toLocaleString()} / ${c.n.toLocaleString()}</b></div><div class="bar"><i style="width:${Math.min(100, c.v / c.n * 100)}%"></i></div></div>`).join('');
   $('wsPick').disabled = !open; $('wsPick').textContent = open ? (w.id === pick.hero ? '선택한 무기' : '이 무기로 선택') : '잠겨 있어요';
 }
+/* ---------- 계정: Frenchfries777 로그인 (사이트에서만. claude.ai 미리보기에서는 바깥 스크립트가 막혀 게스트) ---------- */
+const ACC = { nick: '', uid: null, on: false };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const myName = () => ACC.nick || '나';
+const SITE = 'https://frenchfries777.com/games/prototypes/seumclash/';
+function accSync() {
+  const A = window.FFAuth; let u = null; try { u = A && A.user && A.user(); } catch (e) { }
+  ACC.on = !!A; ACC.uid = u ? u.id : null;
+  ACC.nick = u ? (String((A.nickname && A.nickname()) || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || '플레이어') : '';
+  if (!$('lobby').hidden) lobbyMenu(); if (!$('profScreen').hidden) buildProfile();
+}
+function accButton() {
+  const A = window.FFAuth;
+  if (ACC.uid) { try { A.openProfile(ACC.uid, { game: 'seumclash' }); } catch (e) { } }
+  else if (A && A.openLogin) { try { A.openLogin(); } catch (e) { } }
+}
+if (window.FFAuth) { try { ACC.on = true; FFAuth.ready.then(accSync, () => { }); FFAuth.onChange(accSync); if (FFAuth.onNick) FFAuth.onNick(accSync); } catch (e) { } }
+
 /* ---------- 프로필 화면 ---------- */
 function buildProfile() {
+  $('pfName').textContent = ACC.nick || '게스트';
+  $('pfAccT').textContent = ACC.uid ? 'Frenchfries777 계정으로 로그인했어요 · 기록이 계정에 저장돼요' : ACC.on ? '로그인하면 기록이 계정에 저장되고 닉네임이 붙어요' : '로그인은 frenchfries777.com 게임 페이지에서 할 수 있어요';
+  $('pfAcc').hidden = !ACC.on; $('pfAcc').textContent = ACC.uid ? '내 계정' : '로그인'; $('pfSite').hidden = ACC.on;
   const P = PG.progress, L = PG.level(), tot = Object.values(P.kills).reduce((a, b) => a + b, 0);
   $('pfLvN').textContent = L.lv; $('pfBar').style.width = (L.cur / L.next * 100) + '%';
   $('pfNext').textContent = `${(L.next - L.cur).toLocaleString()} 경험치`; $('pfTot').textContent = `${L.cur.toLocaleString()} / ${L.next.toLocaleString()} · 누적 ${P.xp.toLocaleString()}`;
@@ -912,6 +933,7 @@ function initOptions() {
   $('goMap').onclick = () => { buildMapList(); openScreen('mapScreen'); };
   $('goWpn').onclick = openWeapons;
   $('goProf').onclick = openProfile;
+  $('pfAcc').onclick = () => { sfx('click'); accButton(); };
   $('pfBack').onclick = () => { sfx('click'); $('profScreen').hidden = true; lobbyMenu(); };
   $('wsBack').onclick = () => { sfx('click'); closeWeapons(); };
   $('wsPick').onclick = () => { if (!PG.isOpen(ws.sel)) return; pick.hero = ws.sel; SS('hero', pick.hero); PG.markSeen(ws.sel); sfx('click'); closeWeapons(); };
@@ -919,7 +941,7 @@ function initOptions() {
   $('play').onclick = () => {
     initAudio(); sfx('click');
     const mi = +pick.map;
-    begin({ mode: 'team', map: mi >= 0 ? mi : Math.floor(Math.random() * MAPS.length), bot: pick.bot, player: { hero: pick.hero, name: '나' } });
+    begin({ mode: 'team', map: mi >= 0 ? mi : Math.floor(Math.random() * MAPS.length), bot: pick.bot, player: { hero: pick.hero, name: myName() } });
   };
 }
 

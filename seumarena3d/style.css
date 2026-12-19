@@ -431,3 +431,10 @@ body.touch #slotDash.on { background: var(--gold); box-shadow: 0 4px 0 #b8951f, 
 @media (max-height: 520px), (max-width: 900px) {
   #pfBack { position: fixed; right: calc(14px + var(--sr)); bottom: calc(8px + var(--sb)); background: var(--panel); border: 1px solid #2f3542; border-radius: 10px; padding: 8px 14px; z-index: 2; }
 }
+#pfAccRow { display: flex; align-items: center; gap: 16px; flex: none; }
+#pfAccRow > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#pfName { font: 400 34px/1.1 var(--title); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #pfAccT { font: 500 13px var(--kr); color: var(--dim); }
+#pfAcc, #pfSite { flex: none; height: 40px; padding: 0 18px; border-radius: 10px; border: none; background: var(--teal); color: #08251f; font: 700 15px var(--kr); display: inline-flex; align-items: center; text-decoration: none; transform: skewX(-8deg); }
+#pfAcc[hidden], #pfSite[hidden] { display: none; }
+#pfSite { background: #262b36; color: var(--ink); }
+@media (max-height: 520px), (max-width: 900px) { #pfName { font-size: 22px; } #pfAccT { font-size: 11px; } #pfAcc, #pfSite { height: 32px; padding: 0 12px; font-size: 13px; } }
