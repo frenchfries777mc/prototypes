@@ -9,7 +9,7 @@ export const RESPAWN = 3, SPAWN_SHIELD = 1.5, AW_TIME = 12.5;
 export const R_BODY = .31;
 
 export const MODES = {
-  team: { id: 'team', name: '팀 아웃', desc: '5대5 · 먼저 30킬 하는 팀이 이겨요 · 3분', per: 5, win: 30, time: 180, respawn: true },
+  team: { id: 'team', name: '팀 아웃', desc: '8대8 · 먼저 60킬 하는 팀이 이겨요 · 3분', per: 8, win: 60, time: 180, respawn: true },
   duel: { id: 'duel', name: '듀얼 배틀', desc: '1대1 · 3판 2선승 · 부활 없음', per: 1, win: 2, time: 0, respawn: false, rounds: true },
 };
 
@@ -120,7 +120,7 @@ export function makeFighter(team, slot, heroId, o = {}) {
   };
   return f;
 }
-export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false, reload: false, ads: false, jump: false });
+export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false, reload: false, ads: false, jump: false, sprint: false });
 
 export function startMatch(o) {
   const mode = MODES[o.mode || 'team'];
@@ -177,9 +177,9 @@ export function damage(t, amt, by, o = {}) {
   if (t.shield > 0) { const s = Math.min(t.shield, a); t.shield -= s; a -= s; }
   a = Math.round(a);
   t.hp -= a; t.lastHurt = S.t; t.flash = .12; if (by) { t.lastBy = by; by.dealt += a; by.lastAtk = S.t; }
-  emit('hit', { f: t, by, amt: a, x: t.x, y: t.y, crit: !!o.crit, heavy: !!o.heavy || a >= t.mhp * .4, kind: o.kind || '' });
+  emit('hit', { f: t, by, amt: a, x: t.x, y: t.y, crit: !!o.crit, head: !!o.head, dir: o.dir, heavy: !!o.heavy || a >= t.mhp * .4, kind: o.kind || '' });
   if (by && o.aw && by.h.aw && by.h.aw.kind === o.aw && by.aw.t <= 0) awGain(by, o.awN || 1);
-  if (t.hp <= 0) kill(t, by || t.lastBy, o);
+  if (t.hp <= 0) kill(t, by || t.lastBy, Object.assign({ hitAmt: a }, o));
   return true;
 }
 export function awGain(f, n) {
@@ -192,11 +192,12 @@ function kill(t, by, o) {
   for (const z of S.zones) if (z.stuck === t) z.stuck = null;
   if (by && by !== t) { by.kills++; by.streak++; by.ultCd = Math.max(0, by.ultCd - ULT_KILL); }
   if (S.mode.id === 'team') S.score[1 - t.team]++;
-  emit('kill', { f: t, by: by && by !== t ? by : null, x: t.x, y: t.y });
+  emit('kill', { f: t, by: by && by !== t ? by : null, x: t.x, y: t.y, hitAmt: o.hitAmt || 0, head: !!o.head, dir: o.dir });
   checkEnd();
 }
 
 /* ---------- 투사체 ---------- */
+const HEADK = { bullet: 1.5, pierce: 1.5, arrow: 1.5, laser: 1.5 };      // 헤드샷 배율
 export function shoot(f, ang, o) {
   const s = Object.assign({
     id: id(), owner: f, team: f.team, x: f.x + Math.cos(ang) * .35, y: f.y + Math.sin(ang) * .35, ang,
@@ -204,6 +205,7 @@ export function shoot(f, ang, o) {
   }, o);
   s.vx = Math.cos(ang) * s.spd; s.vy = Math.sin(ang) * s.spd;
   if (s.lob) { s.sx = s.x; s.sy = s.y; s.flight = s.lob.T; s.ft = 0; s.wallPass = true; }
+  if (HEADK[s.kind]) { s.h0 = (f.z || 0) + .98; s.slope = f.slope || 0; }      // 위아래 조준: 머리에 맞으면 헤드샷
   S.shots.push(s); emit('shot', { s, f }); return s;
 }
 function stepShots(dt) {
@@ -225,7 +227,8 @@ function stepShots(dt) {
         if (e.dead || e.team === s.team || s.hitSet.has(e) || e.z > 1.2) continue;
         if (Math.hypot(e.x - s.x, e.y - s.y) > e.r + s.r) continue;
         s.hitSet.add(e);
-        if (s.onHit) s.onHit(s, e); else damage(e, s.dmg, s.owner, { aw: s.aw, kind: s.kind, heavy: s.heavy });
+        const rel = s.h0 !== undefined ? s.h0 + s.slope * s.trav - e.z : 0, head = rel > .78 && rel < 1.16;
+        if (s.onHit) s.onHit(s, e); else damage(e, s.dmg * (head ? HEADK[s.kind] : 1), s.owner, { aw: s.aw, kind: s.kind, heavy: s.heavy, head, crit: head, dir: s.ang });
         if (!s.pierce) { s.dead = true; s.onEnd && s.onEnd(s, e); emit('shotEnd', { s, e }); break; }
       }
       if (!s.dead && s.trav >= s.range) { s.dead = true; s.onEnd && s.onEnd(s, null); emit('shotEnd', { s, fizzle: true }); }
@@ -377,6 +380,8 @@ function stepFighter(f, dt) {
     if (f.stun > 0 || f.root > 0 || f.chan?.lock || S.phase !== 'play') { mx = 0; my = 0; }
     let spd = SPEED * (f.h.spd || 1) * (B(f, 'haste') ? 1 + B(f, 'haste').v : 1) * (f.slowT > 0 ? f.slowK : 1) * (f.chan?.slow || 1);
     if (f.ads) spd *= .65;
+    f.sprint = !!inp.sprint && !f.ads && !inp.fire && (mx || my) && f.stun <= 0;      // Shift 달리기: 조준·사격 중엔 안 됨
+    if (f.sprint) spd *= 1.7;
     for (const z of S.zones) if (z.allyHaste && z.team === f.team && Math.hypot(f.x - z.x, f.y - z.y) < z.r) spd *= 1 + z.allyHaste;
     if (tt === 'i') {       // 얼음: 미끄러짐
       f.vx += (mx * spd - f.vx) * Math.min(1, dt * 2.2); f.vy += (my * spd - f.vy) * Math.min(1, dt * 2.2);
@@ -386,9 +391,6 @@ function stepFighter(f, dt) {
   }
   // 입력 → 행동
   if (f.isPlayer || f.bot) {
-    if (inp.dash) tryDash(f, inp.mx, inp.my);
-    for (let i = 0; i < 2; i++) if (inp.sk[i]) useSkill(f, i);
-    if (inp.ult) useUlt(f);
     if (inp.reload) startReload(f);
     if (inp.fire) basicAtk(f);
     inp.reload = false;
@@ -403,8 +405,28 @@ function separate() {      // 몸끼리 살짝 밀어내기
     if (d > 0 && d < m) { const p = (m - d) / 2, nx = dx / d, ny = dy / d; moveBody(a, -nx * p, -ny * p); moveBody(b, nx * p, ny * p); }
   }
 }
+/* 전선 부활: 적과 가장 가까운(하지만 지금 싸우고 있지 않은) 아군 뒤쪽에서 되살아난다. 마땅한 아군이 없으면 기지 */
+function frontSpawn(f) {
+  const foes = S.fighters.filter(e => e.team !== f.team && !e.dead);
+  let best = null, bs = 1e9;
+  for (const m of S.fighters) {
+    if (m === f || m.team !== f.team || m.dead || m.spawnT > 0) continue;
+    let dn = 1e9, near = false;
+    for (const e of foes) { const d = Math.hypot(e.x - m.x, e.y - m.y); dn = Math.min(dn, d); if (d < 9) near = true; }
+    if (near || dn > 60) continue;
+    if (dn < bs) { bs = dn; best = m; }
+  }
+  if (!best) return null;
+  const home = f.team === 0 ? -1 : 1;      // 자기 기지 쪽으로 조금 물러난 자리
+  for (let k = 0; k < 8; k++) {
+    const p = freeNear(best.x + home * rnd(3, 6), best.y + rnd(-2.5, 2.5));
+    if (foes.every(e => Math.hypot(e.x - p.x, e.y - p.y) > 9 && !losClear(e.x, e.y, p.x, p.y))) return p;
+  }
+  return null;
+}
 function respawn(f) {
-  f.dead = false; f.hp = f.mhp; placeAtSpawn(f); f.spawnT = SPAWN_SHIELD; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; emit('respawn', { f });
+  f.dead = false; f.hp = f.mhp; placeAtSpawn(f);
+  { const p = frontSpawn(f); if (p) { f.x = p.x; f.y = p.y; } } f.spawnT = SPAWN_SHIELD; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; emit('respawn', { f });
 }
 
 /* ---------- 맵 환경: 용암 분출 ---------- */

@@ -95,6 +95,10 @@ function shotMesh(s) {
       break;
     }
     case 'bullet': add(addMat('#ffe7a8', .95), .9, .025, .025, -.35); break;      // 예광탄 줄
+    case 'zap': add(addMat('#7ff0e0', 1), .7, .06, .06, -.25); add(addMat('#ffffff', 1), .3, .03, .03); break;
+    case 'laser': add(addMat('#d6a8ff', 1), 2.4, .04, .04, -1.1); add(addMat('#ffffff', 1), 1.6, .018, .018, -.8); break;
+    case 'flame': add(addMat('#ff7a1a', .35), .2, .2, .2).rotation.set(.6, .6, 0); add(addMat('#ffd54a', .4), .1, .1, .1); break;
+    case 'rocket': add(stdMat('#5e6b3a'), .5, .1, .1); add(stdMat('#c9a04a'), .12, .08, .08, .3); add(addMat('#ffb347', 1), .2, .07, .07, -.32); break;
     case 'pierce': add(addMat('#9fe8ff', 1), 1.4, .05, .05, -.5); break;
     case 'wave': add(addMat('#d8ecff', .8), .35, .25, 1.1); break;
     case 'beam': add(addMat('#e8f0ff', .9), .25, .1, .9); break;
@@ -125,10 +129,10 @@ export class FX {
   }
   /* 기본 도구 */
   burst(x, y, z, o = {}) {
-    if (this.tooClose(x, y, z)) return;
+    if (o.near ? this.tooClose(x, y, z, .6) : this.tooClose(x, y, z)) return;
     const n = o.n ?? 12, col = new THREE.Color(o.color || '#fff'), pool = o.glow ? this.glow : this.lit, K = this.k;
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, sp = (o.speed ?? 4) * rnd(.4, 1), up = (o.up ?? 3) * rnd(.4, 1.1);
+      const a = o.dir !== undefined ? o.dir + rnd(-1, 1) * (o.cone ?? .7) : Math.random() * Math.PI * 2, sp = (o.speed ?? 4) * rnd(.4, 1), up = (o.up ?? 3) * rnd(.4, 1.1);
       const c = col.clone(); if (o.jitter !== false) c.offsetHSL(0, 0, rnd(-.08, .08));
       const L = (o.life ?? .7) * rnd(.6, 1.2);
       pool.add({ x: x + rnd(-.1, .1) * (o.spread ?? 1), y: y + rnd(-.05, .05), z: z + rnd(-.1, .1) * (o.spread ?? 1), vx: Math.cos(a) * sp, vy: up, vz: Math.sin(a) * sp,
@@ -142,7 +146,19 @@ export class FX {
       this.lit.add({ x: x + rnd(-.3, .3) * (o.spread ?? 1), y: y + rnd(0, .2), z: z + rnd(-.3, .3) * (o.spread ?? 1), vx: rnd(-.5, .5), vy: rnd(.6, 1.6) * (o.up ?? 1), vz: rnd(-.5, .5), life: L, L, s: (o.size ?? .3) * this.k * rnd(.6, 1.2), c: new THREE.Color(o.color || '#888').offsetHSL(0, 0, rnd(-.05, .05)), g: -.5, drag: 1.2, spin: rnd(-2, 2), rx: rnd(0, 6), ry: rnd(0, 6), bounce: false });
     }
   }
-  tooClose(x, y, z) { const e = this.eye; return !!e && (x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2 < 4; }
+  tooClose(x, y, z, r = 2) { const e = this.eye; return !!e && (x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2 < r * r; }
+  /* 벽 탄흔: 작은 검은 판을 벽면에 붙인다 (오래된 것부터 지움) */
+  decal(x, y, z, nx, nz) {
+    if (!this.dec) {
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 240);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(240 * 3), 3); m.count = 0; m.frustumCulled = false; m.renderOrder = 2; this.scene.add(m); this.dec = { m, i: 0 };
+    }
+    const D = this.dec, sz = rnd(.09, .14);
+    tmpE.set(0, Math.atan2(nx, nz), rnd(0, 6)); tmpQ.setFromEuler(tmpE); tmpS.set(sz, sz, 1); tmpP.set(x + nx * .012, y, z + nz * .012);
+    tmpM.compose(tmpP, tmpQ, tmpS); D.m.setMatrixAt(D.i, tmpM); D.m.setColorAt(D.i, tmpC.set('#14161b'));
+    D.i = (D.i + 1) % 240; D.m.count = Math.max(D.m.count, D.i === 0 ? 240 : D.i); D.m.instanceMatrix.needsUpdate = true; D.m.instanceColor.needsUpdate = true;
+  }
+  clearDecals() { if (this.dec) { this.dec.m.count = 0; this.dec.i = 0; } }
   spark(x, y, z, vx, vy, vz, color, life = .4, size = .08, g = 0) {
     this.glow.add({ x, y, z, vx, vy, vz, life, L: life, s: size, c: new THREE.Color(color), g, drag: 2, spin: 8, rx: 0, ry: 0, fade: true, bounce: false });
   }
@@ -180,6 +196,8 @@ export class FX {
       if (s.kind === 'arrow' && s.big) this.spark(s.x, y, s.y, 0, 0, 0, '#7fe0ff', .25, .07);
       if (s.kind === 'wave' || s.kind === 'beam') { v.g.rotation.y = -s.ang; if (s.kind === 'wave') this.burst(s.x, .1, s.y, { n: 1, color: '#8a7a6a', speed: 1, up: 2, life: .5, size: .12 }); }
       if (s.kind === 'sticky') v.g.rotation.y += dt * 6;
+      if (s.kind === 'flame') { const k = Math.min(2.2, .5 + s.trav * .35); v.g.scale.setScalar(k); v.g.rotation.x += dt * 8; if (Math.random() < .3) this.spark(s.x, y, s.y, rnd(-.3, .3), rnd(.5, 1.5), rnd(-.3, .3), Math.random() < .5 ? '#ff7a1a' : '#ffd24a', .3, .08); }
+      if (s.kind === 'rocket') { this.puff(s.x - Math.cos(s.ang) * .4, y, s.y - Math.sin(s.ang) * .4, { n: 1, color: '#9a948a', life: .7, size: .18, up: .3 }); this.spark(s.x - Math.cos(s.ang) * .35, y, s.y - Math.sin(s.ang) * .35, 0, 0, 0, '#ffb347', .15, .1); }
       if (s.kind === 'hook') this.chain(v, s.owner, s.x, s.y);
     }
     for (const [id, v] of this.shotV) if (!live.has(id)) { this.scene.remove(v.g); if (v.line) this.scene.remove(v.line); this.shotV.delete(id); }
@@ -214,6 +232,11 @@ export class FX {
       if (v.sword) { this.temp(v.sword, 1.4, { sink: 1 }); v.g.remove(v.sword); v.sword.position.set(v.s.x, .2, v.s.y); }
       this.strikeV.delete(id);
     }
+  }
+  zap(x1, y1, x2, y2) {      // 체인 코일: 적과 적 사이 전기 줄
+    const d = Math.hypot(x2 - x1, y2 - y1), m = new THREE.Mesh(BOX, addMat('#7ff0e0', 1));
+    m.scale.set(d, .05, .05); m.position.set((x1 + x2) / 2, .8, (y1 + y2) / 2); m.rotation.set(0, -Math.atan2(y2 - y1, x2 - x1), 0);
+    this.temp(m, .18, { fade: 1 }); this.burst(x2, .8, y2, { n: 6, color: '#7ff0e0', glow: true, speed: 3, up: 1, life: .2, size: .06, g: 0 });
   }
   chain(v, from, x, y) {
     if (!v.line) {

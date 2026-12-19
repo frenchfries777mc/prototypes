@@ -81,16 +81,33 @@ export function makeCharacter(hero, team) {
     weapon.add(mesh(new THREE.PlaneGeometry(.025, .42), M('#7a4a22'), 0, -.12, .004));
     weapon.add(mesh(polyGeo([[-.04, 0], [.04, 0], [0, -.07]]), M('#9aa3b5'), 0, -.33, .005));
     tip.position.y = -.38;
-  } else if (look.weapon === 'rifle' || look.weapon === 'smg' || look.weapon === 'shotgun' || look.weapon === 'sniper') {
-    // 총: 팔 방향(-Y)으로 총열. 개머리판은 손 뒤쪽
-    const W2 = look.weapon, dark = M('#23262c'), mid = M('#3d434d'), wd = M('#8a5a2b');
-    const L = W2 === 'sniper' ? .62 : W2 === 'shotgun' ? .52 : W2 === 'smg' ? .3 : .46;
-    weapon.add(mesh(new THREE.PlaneGeometry(.075, L * .55), mid, 0, -L * .2, .004));      // 몸통
-    weapon.add(mesh(new THREE.PlaneGeometry(.032, L * .5), dark, 0, -L * .7, .004));      // 총열
-    weapon.add(mesh(new THREE.PlaneGeometry(.06, .16), W2 === 'shotgun' || W2 === 'sniper' ? wd : dark, 0, .1, .003));      // 개머리판
-    if (W2 !== 'shotgun') weapon.add(mesh(new THREE.PlaneGeometry(.1, .05), dark, -.07, -L * .2, .005, 0));      // 탄창
-    if (W2 === 'sniper') weapon.add(mesh(new THREE.PlaneGeometry(.045, .2), M('#16181c'), .055, -L * .25, .006));      // 조준경
-    if (W2 === 'shotgun') weapon.add(mesh(new THREE.PlaneGeometry(.07, .1), wd, 0, -L * .55, .006));      // 펌프
+  } else if (look.weapon === 'gun') {
+    // 총: 팔 방향(-Y)으로 총열. 무기 종류(model)와 그림 색(art)으로 모양을 만든다
+    const md = hero.model, a = hero.art || {}, dark = M('#23262c'), body = M(a.rc || (md === 'laser' ? '#d9dde6' : md === 'rpg' ? '#4c5a3a' : md === 'flame' ? '#5a2a2a' : '#3d434d'));
+    const stockM = M(a.wood || a.sc || '#3d434d'), handM = M(a.wood && (a.hand === 'wood' || a.hand === 'pumpw') ? a.wood : a.hc || '#4a515d');
+    const L = { sniper: .64, shotgun: .54, smg: .32, lmg: .56, pistol: .2, crossbow: .44, gl: .4, coil: .44, flame: .46, rpg: .66, laser: .46 }[md] || .46;
+    if (md === 'rpg') {
+      weapon.add(mesh(new THREE.PlaneGeometry(.09, L), body, 0, -L * .35, .004));
+      weapon.add(mesh(polyGeo([[-.06, 0], [.06, 0], [0, -.12]]), M('#c9a04a'), 0, -L * .85, .005));
+      weapon.add(mesh(new THREE.PlaneGeometry(.04, .07), dark, -.06, -.02, .005));
+    } else if (md === 'pistol') {
+      weapon.add(mesh(new THREE.PlaneGeometry(.06, L), body, 0, -L * .45, .004));
+      weapon.add(mesh(new THREE.PlaneGeometry(.09, .045), dark, -.04, -.03, .005));
+    } else {
+      weapon.add(mesh(new THREE.PlaneGeometry(.075, L * .5), body, 0, -L * .2, .004));      // 몸통
+      weapon.add(mesh(new THREE.PlaneGeometry(.065, L * .25), handM, 0, -L * .55, .0045));      // 총열덮개
+      weapon.add(mesh(new THREE.PlaneGeometry(md === 'lmg' ? .04 : .03, L * .4), dark, 0, -L * .8, .004));      // 총열
+      if (a.stock !== 'none' && a.stock !== 'wire') weapon.add(mesh(new THREE.PlaneGeometry(.06, .16), stockM, 0, .1, .003));      // 개머리판
+      if (a.mag === 'drum') weapon.add(mesh(new THREE.CircleGeometry(.06, 16), dark, -.08, -L * .2, .005));
+      else if (a.mag === 'box') weapon.add(mesh(new THREE.PlaneGeometry(.1, .1), dark, -.08, -L * .2, .005));
+      else if (a.mag && a.mag !== 'none') weapon.add(mesh(new THREE.PlaneGeometry(.1, .05), dark, -.07, -L * .2, .005, 0));      // 탄창
+      if (a.opt === 'scope') weapon.add(mesh(new THREE.PlaneGeometry(.045, .2), M('#16181c'), .055, -L * .25, .006));      // 조준경
+      if (md === 'flame') weapon.add(mesh(new THREE.CircleGeometry(.06, 16), M('#c0303a'), -.08, -L * .3, .006));
+      if (md === 'coil') { const c = M('#3fe0c5'); glow.push(c); for (let i = 0; i < 3; i++) weapon.add(mesh(new THREE.PlaneGeometry(.1, .018), c, 0, -L * (.6 + i * .1), .006)); }
+      if (md === 'laser') { const c = M('#b77cff'); glow.push(c); weapon.add(mesh(new THREE.PlaneGeometry(.03, L * .4), c, 0, -L * .3, .006)); }
+      if (md === 'crossbow') weapon.add(mesh(new THREE.PlaneGeometry(.34, .03), M('#858ea0'), 0, -L * .85, .006));
+      if (a.stripe) { const c = M(a.stripe); weapon.add(mesh(new THREE.PlaneGeometry(.015, L * .4), c, .03, -L * .2, .006)); }
+    }
     tip.position.y = -L * .95;
   } else if (look.weapon === 'bomb') {
     weapon.add(mesh(new THREE.CircleGeometry(.085, 24), M('#2a2a2e'), 0, -.07, .004));
@@ -153,6 +170,17 @@ export function animate(ch, f, t, dt, simT, cam = CAM) {
   } else if (!(f.dash && f.z <= .05) && f.hero === 'sword' && mv < .1) a = phi + Math.PI / 2 - .35;
   if (f.chan && f.chan.kind === 'spin') { body.scale.x = Math.cos(simT * 30) >= 0 ? 1 : -1; a = Math.PI / 2; }
   arm.rotation.z = a;
+  // 맞으면 맞은 방향으로 몸이 꺾인다 (옆으로 기울고, 멀어지는 쪽이면 뒤로 젖혀짐)
+  head.position.x = 0;
+  if (ch.flinch > 0) {
+    ch.flinch = Math.max(0, ch.flinch - dt * 6); const q = ch.flinch * ch.flinch, da = ch.flinchA || 0;
+    const hx = Math.cos(da) * cy - Math.sin(da) * sy;
+    const away = cam ? (Math.cos(da) * (f.x - cam.position.x) + Math.sin(da) * (f.y - cam.position.z)) / (Math.hypot(f.x - cam.position.x, f.y - cam.position.z) || 1) : 0;
+    body.rotation.z -= hx * .55 * q; fig.rotation.x = TILT - Math.max(0, away) * .5 * q;
+    torso.rotation.z = -hx * want * .25 * q;
+    if (ch.flinchHead) head.position.x = (hx * want * .12 + .05) * q;
+    root.position.x += Math.cos(da) * .12 * q; root.position.z += Math.sin(da) * .12 * q;
+  }
   // 맞으면 찌그러짐
   const fl = Math.max(0, f.flash) / .12;
   const sq = 1 + fl * .1; fig.scale.set(sq, 1 / sq, 1);
@@ -164,7 +192,7 @@ export function animate(ch, f, t, dt, simT, cam = CAM) {
   const key = Math.round(fl * 20) + Math.round(aw * 20) * 100;
   if (key !== ch.flashK) {
     ch.flashK = key;
-    for (const m of ch.mats) { m.color.copy(m.userData.base); if (aw) m.color.lerp(GOLD, aw); if (fl) m.color.lerp(WHITE, fl * .85); }
+    for (const m of ch.mats) { m.color.copy(m.userData.base); if (aw) m.color.lerp(GOLD, aw); if (fl) m.color.lerp(WHITE, Math.min(1, fl * 1.2)); }
   }
 }
 const WHITE = new THREE.Color('#ffffff'), GOLD = new THREE.Color('#ffe07a');
