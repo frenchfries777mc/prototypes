@@ -1,6 +1,6 @@
 // 무기 30종. 캐릭터(병과)는 없고, 무기를 골라 싸운다. 스킬·궁극기 없음.
 // 각 무기는 sim 쪽에서 "hero" 자리에 들어간다 (f.h = 무기). 체력은 모두 200.
-import { S, HEROES, ROSTER, emit, damage, shoot, blast, addDot, rnd, clamp, zone, moveBody, arcHit, stunF, wallAt, angDiff, angTo, losClear, heal } from './sim.js';
+import { S, HEROES, ROSTER, emit, damage, shoot, blast, addDot, rnd, clamp, zone, moveBody, arcHit, stunF, knockF, lunge, wallAt, angDiff, angTo, losClear, heal } from './sim.js';
 
 export const CATS = [
   { id: 'ar', name: '돌격소총', en: 'ASSAULT RIFLE' },
@@ -10,9 +10,17 @@ export const CATS = [
   { id: 'lmg', name: '기관총', en: 'LMG' },
   { id: 'pistol', name: '권총', en: 'PISTOL' },
   { id: 'sp', name: '특수', en: 'SPECIAL' },
+  { id: 'melee', name: '냉병기', en: 'MELEE' },
 ];
+/* 장착 칸: 일반 무기 · 특수 무기 · 냉병기 하나씩. 전투 중 1·2·3 으로 바꿈 */
+export const SLOTS = [
+  { id: 'main', name: '일반 무기', cats: ['ar', 'smg', 'sg', 'sr', 'lmg', 'pistol'], def: 'k7' },
+  { id: 'sp', name: '특수 무기', cats: ['sp'], def: 'pop' },
+  { id: 'melee', name: '냉병기', cats: ['melee'], def: 'knife' },
+];
+export const slotOf = w => SLOTS.findIndex(s => s.cats.includes(w.cat));
 export const TIERS = { '일반': '#9aa3b5', '고급': '#5aa9ff', '희귀': '#b77cff', '영웅': '#ffd54a', '전설': '#ff6a3a' };
-const HP = 300;
+const HP = 400;
 
 /* 종류별 기본값 */
 const BASE = {
@@ -23,6 +31,7 @@ const BASE = {
   lmg: { spd: 250, spread: .032, reload: 3.4, move: .88, model: 'lmg', kick: .006, rec: .6 },
   pistol: { spd: 240, spread: .02, reload: 1.3, move: 1.1, model: 'pistol', kick: .012, rec: .8 },
   sp: { spd: 40, spread: .03, reload: 2, move: 1, model: 'rifle', kick: .01, rec: .8 },
+  melee: { move: 1.12, model: 'knife' },
 };
 
 /* 총 쏘기: 움직이면 더 퍼지고, 조준(우클릭)하면 덜 퍼짐 */
@@ -96,11 +105,11 @@ const LIST = [
   // 특수
   { id: 'crossbow', name: '볼트 크로스', cat: 'sp', tier: '희귀', blurb: '조용히 꿰뚫는 석궁 화살', dmg: 110, rof: 1, rng: 16, mag: 1, un: { lv: 38 }, reload: 1.1, quiet: 1, model: 'crossbow', art: { special: 'crossbow' },
     fire(f) { f.swingT = S.t; f.swingKind = 'gun'; const s = f.ads ? .004 : .02; shoot(f, f.aim + (Math.random() - .5) * 2 * s, { kind: 'arrow', spd: 30, r: .1, dmg: 110, range: 18, pierce: true, hy: .82, heavy: true, cat: 'sp' }); emit('gun', { f, hero: f.hero }); } },
-  { id: 'gl', name: '썬더 GL', cat: 'sp', tier: '희귀', blurb: '벽 너머로 떨어져 터지는 유탄', dmg: 70, rof: 1.3, rng: 12, mag: 6, un: { lv: 40 }, reload: 2.8, model: 'gl', art: { special: 'gl' },
+  { id: 'gl', name: '썬더 GL', cat: 'sp', tier: '희귀', blurb: '벽 너머로 멀리 떨어져 터지는 유탄', dmg: 70, rof: 1.3, rng: 22, lob: 1, mag: 6, un: { lv: 40 }, reload: 2.8, model: 'gl', art: { special: 'gl' },
     fire(f) {
       f.swingT = S.t; f.swingKind = 'gun';
-      const p = aimPt(f, 12, 2), d = Math.hypot(p.x - f.x, p.y - f.y);
-      shoot(f, f.aim, { kind: 'bomb', lob: { tx: p.x, ty: p.y, T: .3 + d * .05, h: 1 + d * .14 }, onLand(s) { blast(f, s.x, s.y, 1.6, 70, { kind: 'boom', heavy: true, knock: .8 }); } });
+      const p = aimPt(f, 22, 2), d = Math.hypot(p.x - f.x, p.y - f.y);
+      shoot(f, f.aim, { kind: 'bomb', lob: { tx: p.x, ty: p.y, T: .3 + d * .04, h: 1 + d * .16 }, onLand(s) { blast(f, s.x, s.y, 1.6, 70, { kind: 'boom', heavy: true, knock: .8 }); } });
       emit('gun', { f, hero: f.hero });
     } },
   { id: 'coil', name: '체인 코일', cat: 'sp', tier: '영웅', blurb: '맞은 적에서 옆 적에게 전기가 튀는', dmg: 34, rof: 3, rng: 12, mag: 12, un: { lv: 42 }, reload: 2, model: 'coil', art: { special: 'coil' },
@@ -207,17 +216,54 @@ const LEGEND = [
 ];
 LIST.push(...LEGEND);
 
+/* ---------- 냉병기: 총알 없이 앞을 벤다. 재장전 없음 ---------- */
+function swingAt(f, w) {
+  const M = w.melee;
+  f.swingT = S.t; f.swingKind = 'slash';
+  if (M.lunge && f.root <= 0) lunge(f, f.aim, M.lunge, .12, { stopOnWall: true });
+  let n = 0;
+  for (const e of S.fighters) {
+    if (e.dead || e.team === f.team) continue;
+    const d = Math.hypot(e.x - f.x, e.y - f.y); if (d > M.range + e.r + (M.lunge || 0) * .6) continue;
+    if (Math.abs(angDiff(f.aim, angTo(f, e))) > M.half + Math.atan2(e.r, Math.max(d, .1))) continue;
+    if (!losClear(f.x, f.y, e.x, e.y)) continue;
+    const back = M.back && Math.abs(angDiff(e.aim, angTo(f, e))) < 1.1;      // 등 뒤에서 찌르면 두 배
+    if (damage(e, w.dmg * (back ? M.back : 1), f, { kind: 'slash', heavy: w.dmg >= 100 || back, crit: back, dir: f.aim })) {
+      n++; if (M.knock) knockF(e, f.x, f.y, M.knock); if (M.stun) stunF(e, M.stun);
+    }
+  }
+  emit('swing', { f, range: M.range, half: M.half, color: M.color || '#ffffff', n });
+  if (M.slam) emit('blast', { x: f.x + Math.cos(f.aim) * 1.4, y: f.y + Math.sin(f.aim) * 1.4, r: 1.3, by: f, kind: 'slamfx' });
+}
+const MELEE = [
+  { id: 'knife', name: '컴뱃 나이프', cat: 'melee', tier: '일반', blurb: '빠르게 찌르고, 등 뒤에서 찌르면 두 배', dmg: 55, rof: 2.6, rng: 1.7, un: { start: 1 }, model: 'knife', art: { special: 'knife' }, melee: { range: 1.7, half: .7, back: 2 } },
+  { id: 'machete', name: '마체테', cat: 'melee', tier: '고급', blurb: '넓게 휘둘러 여럿을 벤다', dmg: 70, rof: 1.8, rng: 2, un: { lv: 5 }, model: 'machete', art: { special: 'machete' }, melee: { range: 2, half: 1, color: '#e8f0ff' } },
+  { id: 'axe', name: '소방 도끼', cat: 'melee', tier: '고급', blurb: '느리지만 한 번에 크게, 맞으면 밀려나요', dmg: 115, rof: .95, rng: 2, un: { lv: 11 }, model: 'axe', art: { special: 'axe' }, melee: { range: 2, half: .7, knock: .9, color: '#ff8a5a' } },
+  { id: 'baton', name: '쇼크 배턴', cat: 'melee', tier: '희귀', blurb: '맞은 적이 잠깐 감전돼 멈춰요', dmg: 55, rof: 2, rng: 1.9, un: { lv: 20, kills: ['melee', 60] }, model: 'baton', art: { special: 'baton' }, melee: { range: 1.9, half: .75, stun: .45, color: '#7ff0e0' } },
+  { id: 'katana', name: '카타나', cat: 'melee', tier: '희귀', blurb: '벨 때마다 앞으로 파고드는 칼', dmg: 85, rof: 1.7, rng: 2.3, un: { lv: 27, kills: ['melee', 120] }, model: 'katana', art: { special: 'katana' }, melee: { range: 2.3, half: .8, lunge: 1.6, color: '#dfe9ff' } },
+  { id: 'hammer', name: '파괴 망치', cat: 'melee', tier: '영웅', blurb: '땅을 내려찍어 날려 보내요', dmg: 150, rof: .7, rng: 2.2, un: { lv: 36, ch: 'melee8' }, move: 1.02, model: 'hammer', art: { special: 'hammer' }, melee: { range: 2.2, half: .9, knock: 1.6, stun: .3, slam: 1, color: '#ffd54a' } },
+];
+for (const w of MELEE) w.fire = f => swingAt(f, w);
+const POP = { id: 'pop', name: '팝 런처', cat: 'sp', tier: '일반', blurb: '작은 유탄을 던지듯 쏘는 기본 특수 무기', dmg: 55, rof: .9, rng: 18, lob: 1, mag: 3, un: { start: 1 }, reload: 2.4, model: 'gl', art: { special: 'pop' },
+  fire(f) {
+    f.swingT = S.t; f.swingKind = 'gun';
+    const p = aimPt(f, 18, 2), d = Math.hypot(p.x - f.x, p.y - f.y);
+    shoot(f, f.aim, { kind: 'bomb', lob: { tx: p.x, ty: p.y, T: .28 + d * .04, h: .8 + d * .15 }, onLand(s) { blast(f, s.x, s.y, 1.4, 55, { kind: 'boom', knock: .5 }); } });
+    emit('gun', { f, hero: f.hero });
+  } };
+LIST.push(POP, ...MELEE);
+
 for (const w of LIST) {
   const b = BASE[w.cat];
   const sg = w.cat === 'sg', pel = w.pellets || b.pellets || 1;
-  const gun = {
+  const gun = w.melee ? null : {
     mag: w.mag, reload: w.reload ?? b.reload, dmg: Math.round(w.dmg / pel * 10) / 10, pellets: pel > 1 ? pel : 0,
     spd: b.spd, spread: b.spread * (w.spreadK || 1), range: sg ? w.rng + 3 : Math.max(22, w.rng * 2), adsK: b.adsK, moveSpread: b.moveSpread, r: b.r,
     scope: !!b.scope, heavy: b.heavy || w.dmg >= 50, kick: b.kick, rec: b.rec, heat: !!w.heat,
   };
   const h = Object.assign({}, w, {
-    hp: HP, cd: 1 / w.rof, range: sg ? w.rng + 1.5 : w.rng * 1.3, spd: w.move ?? b.move, type: 'ranged', weapon: CATS.find(c => c.id === w.cat).name,
-    model: w.model || b.model, gun, skills: [], loadout: [], aw: { kind: 'none', need: 999, desc: '' }, look: { hat: { ar: 'helmet', smg: 'cap', sg: 'beret', sr: 'hood', lmg: 'helmet', pistol: 'cap', sp: 'goggles' }[w.cat], weapon: 'gun' },
+    hp: HP, cd: 1 / w.rof, range: sg ? w.rng + 1.5 : w.rng * 1.3, spd: w.move ?? b.move, type: w.melee ? 'melee' : 'ranged', weapon: CATS.find(c => c.id === w.cat).name,
+    model: w.model || b.model, gun, skills: [], loadout: [], aw: { kind: 'none', need: 999, desc: '' }, look: { hat: { ar: 'helmet', smg: 'cap', sg: 'beret', sr: 'hood', lmg: 'helmet', pistol: 'cap', sp: 'goggles', melee: 'beret' }[w.cat], weapon: w.melee ? 'sword' : 'gun' },
     attack: w.fire || (f => fireGun(f, w.ric ? { onWall: ricochet } : w.pierce ? { pierce: true, wallPass: true, kind: 'pierce' } : w.burn ? { kind: 'bullet', onHit(s, e) { damage(e, s.dmg, f, { kind: 'fire' }); const d = e.dots.find(x => x.kind === 'fire' && x.by === f); if (d) d.t = 1.5; else addDot(e, { t: 1.5, dps: 14, by: f, kind: 'fire' }); } } : {})),
   });
   HEROES[w.id] = h; ROSTER.push(w.id);

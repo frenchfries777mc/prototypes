@@ -37,6 +37,7 @@ export function think(f, dt) {
     if (best) a.mem = { x: best.x, y: best.y, t: S.t };
   }
   const e = a.target && !a.target.dead && visibleTo(f, a.target) ? a.target : null;
+  pickWeapon(f, e, a);
   const melee = f.h.type === 'melee', range = f.h.range;
   const low = f.hp / f.mhp < .3 && a.flee;
   let goal = null, mx = 0, my = 0;
@@ -72,7 +73,7 @@ export function think(f, dt) {
     f.slope = ((e.z || 0) + (Math.random() < (L.hs ?? .14) ? .95 : .3 + Math.random() * .4) - (f.z || 0) - .98) / Math.max(1, d);      // 가끔 머리를 노린다
     const see = losClear(f.x, f.y, e.x, e.y);
     if (see && d < range + (melee ? .2 : .3)) inp.fire = true;
-    inp.ads = (f.h.gun.scope || f.h.cat === 'sp') && see && d > 4;
+    inp.ads = !!f.h.gun && (f.h.gun.scope || f.h.cat === 'sp') && see && d > 4;
     inp.sprint = !see && d > 6;      // 적이 안 보이면 달려서 접근
   } else {
     f.slope = 0; inp.ads = false; inp.sprint = true;      // 싸움이 없으면 달려서 이동
@@ -127,4 +128,16 @@ function pathDir(f, g) {
   }
   const dx = bc + .5 - f.x, dy = br + .5 - f.y, l = Math.hypot(dx, dy) || 1;
   return [dx / l, dy / l];
+}
+
+/* 무기 고르기: 붙으면 냉병기, 주무기 재장전 중이거나 가끔은 특수 무기, 특수 탄을 다 쓰면 주무기 */
+function pickWeapon(f, e, a) {
+  if (!f.kit || f.kit.length < 3 || S.t - f.swapT < .6) return;
+  const inp = f.input, d = e ? dist(f, e) : 99, spAmmo = f.ws === 1 ? f.ammo : f.ammoBy[f.kit[1]] ?? 1;
+  let want = 0;
+  if (e && d < 1.9) want = 2;
+  else if (f.ws === 1 && spAmmo > 0 && f.reloadT <= 0 && e) want = 1;
+  else if (e && spAmmo > 0 && (f.ws === 0 && f.reloadT > .4 || (a.spT ?? 0) < S.t && Math.random() < .01)) { want = 1; a.spT = S.t + rnd(8, 16); }
+  else if (f.ws === 2 && d < 3) want = 2;
+  if (want !== f.ws) inp.swap = want;
 }

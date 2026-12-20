@@ -78,8 +78,33 @@ function special(k) {
     const m = { '#8a5a2b': '#4a0c14', '#3e444f': '#2a0a10', '#626a79': '#7a1422', '#858ea0': '#c0283a', '#b4bccb': '#ff8a98', '#c9a04a': '#ff3048', '#e9e2cc': '#ff9aa8' };
     return special('crossbow').replace(/#[0-9a-f]{6}/gi, c => m[c.toLowerCase()] || c) + `<path d="M120 30 q-6 10 0 14 q6 -4 0 -14z" fill="#ff3048"/>`;
   }
+  if (k === 'pop') {      // 팝 런처: 썬더 GL 그림을 주황으로
+    const m = { '#4c5a3a': '#c0612a', '#7c8a5a': '#ffb070', '#ffd54a': '#fff0a0' };
+    return special('gl').replace(/#[0-9a-f]{6}/gi, c => m[c.toLowerCase()] || c);
+  }
   const o = [];
-  if (k === 'crossbow') {
+  const hilt = (x, y, len, col = '#2b2f36', wrap = '#5a3a22') => { o.push(R(x, y - 6, len, 12, col, 4)); for (let i = 0; i < len / 10 - 1; i++) o.push(R(x + 6 + i * 10, y - 6, 4, 12, wrap, 1)); };
+  if (k === 'knife') {
+    hilt(40, 56, 70); o.push(R(108, 44, 10, 24, D, 2));
+    o.push(P([[118, 48], [220, 50], [250, 56], [220, 62], [118, 64]], '#c9d0dc')); o.push(P([[118, 48], [220, 50], [250, 56], [118, 54]], '#eef2f8'));
+    o.push(R(130, 58, 70, 3, '#9aa3b5', 1));
+  } else if (k === 'machete') {
+    hilt(20, 60, 64, '#2b2f36', '#3a3f48'); o.push(R(82, 48, 8, 24, D, 2));
+    o.push(`<path d="M90 52 L230 40 Q262 40 258 58 L246 70 L90 68 Z" fill="#c9d0dc"/><path d="M90 52 L230 40 Q262 40 258 50 L90 58 Z" fill="#eef2f8"/>`);
+  } else if (k === 'axe') {
+    o.push(R(14, 52, 210, 12, '#8a3a2a', 5)); o.push(R(14, 52, 210, 3, '#b8604a', 1)); o.push(R(14, 50, 30, 16, '#2b2f36', 4));
+    o.push(`<path d="M196 50 L196 20 Q232 22 250 10 Q262 46 250 84 Q232 72 196 76 Z" fill="#c03030"/><path d="M240 14 Q256 46 244 80" fill="none" stroke="#eef2f8" stroke-width="6"/>`);
+    o.push(P([[196, 50], [176, 40], [176, 76], [196, 66]], '#2b2f36'));
+  } else if (k === 'baton') {
+    hilt(30, 56, 80); o.push(R(108, 50, 120, 12, '#2a3340', 5)); for (let i = 0; i < 4; i++) o.push(R(130 + i * 24, 48, 6, 16, '#3fe0c5', 2));
+    o.push(C(234, 56, 9, '#3fe0c5')); o.push(`<path d="M244 46 l10 -8 l-2 10 l10 -2 l-12 12" fill="none" stroke="#7ff0e0" stroke-width="3"/>`);
+  } else if (k === 'katana') {
+    hilt(8, 62, 70, '#1d1d24', '#b03030'); o.push(`<ellipse cx="82" cy="62" rx="6" ry="14" fill="#c9a04a"/>`);
+    o.push(`<path d="M88 58 Q190 52 268 34 Q200 66 88 68 Z" fill="#dfe6f0"/><path d="M88 58 Q190 52 268 34 Q200 58 88 62 Z" fill="#ffffff"/>`);
+  } else if (k === 'hammer') {
+    o.push(R(14, 52, 190, 12, '#3a3f48', 5)); o.push(R(14, 50, 40, 16, '#2b2f36', 4)); o.push(R(14, 52, 190, 3, '#626a79', 1));
+    o.push(R(196, 18, 64, 78, '#4a505c', 8)); o.push(R(200, 22, 56, 8, '#858ea0', 3)); o.push(R(192, 44, 72, 26, '#2b2f36', 4)); o.push(R(206, 50, 44, 14, '#ffd54a', 3));
+  } else if (k === 'crossbow') {
     o.push(P([[70, 50], [70, 66], [36, 76], [8, 78], [8, 54], [40, 52]], '#8a5a2b')); o.push(R(6, 52, 6, 28, D));
     o.push(R(70, 48, 150, 14, B, 3)); o.push(R(72, 48, 146, 2, L, 1));
     o.push(P([[86, 62], [100, 62], [94, 90], [80, 90]], D));

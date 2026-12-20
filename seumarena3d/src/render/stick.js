@@ -18,8 +18,9 @@ const GEO = {
   dome: (() => { const s = new THREE.Shape(); s.absarc(0, 0, .165, 0, Math.PI, false); s.lineTo(.165, 0); return new THREE.ShapeGeometry(s, 16); })(),
 };
 
-export function makeCharacter(hero, team) {
-  const look = hero.look, tc = TEAM_COLORS[team], mats = [];
+import { COSM } from '../cosmetics.js';
+export function makeCharacter(hero, team, hat = 'none') {
+  const look = Object.assign({}, hero.look, { hat: null }), tc = TEAM_COLORS[team], mats = [];
   const M = (c, o = {}) => { const m = new THREE.MeshBasicMaterial(Object.assign({ color: c, side: THREE.DoubleSide }, o)); m.userData.base = new THREE.Color(c); mats.push(m); return m; };
   const mesh = (geo, m, x = 0, y = 0, z = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = true; return o; };
   const skin = M(tc);
@@ -61,6 +62,10 @@ export function makeCharacter(hero, team) {
     head.add(mesh(new THREE.RingGeometry(.07, .1, 24), M('#26262c'), .03, .05, .005));
     const lens = M('#8fe4ff'); glow.push(lens); head.add(mesh(new THREE.CircleGeometry(.07, 24), lens, .03, .05, .004));
   }
+  // 치장품 모자: 무기와 상관없이 고른 것 (cosmetics.js 좌표: 머리 반지름 1)
+  { const c = COSM[hat];
+    if (c && c.ring) { const m = M(c.parts[0].c); glow.push(m); const o = mesh(new THREE.RingGeometry(.084, .118, 28), m, 0, .213, .006); o.scale.y = .26; head.add(o); }
+    else if (c) c.parts.forEach((s, i) => head.add(mesh(polyGeo(s.pts.map(([x, y]) => [x * .15, y * .15])), M(s.c), 0, 0, .004 + i * .0006))); }
   // 무기 (손 끝, 팔 방향 = -Y)
   const weapon = new THREE.Group(); hand.add(weapon); const tip = new THREE.Object3D();
   if (look.weapon === 'sword') {

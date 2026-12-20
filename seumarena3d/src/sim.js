@@ -108,7 +108,7 @@ export function spawnPoint(team, slot, per) {
 }
 
 export function makeFighter(team, slot, heroId, o = {}) {
-  const h = HEROES[heroId];
+  const h = HEROES[heroId], kit = o.kit || [heroId];
   const f = {
     id: id(), team, slot, hero: heroId, h, name: o.name || h.name, isPlayer: !!o.player, bot: !o.player,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, r: R_BODY, aim: team === 0 ? 0 : Math.PI, tx: 0, ty: 0,
@@ -116,11 +116,11 @@ export function makeFighter(team, slot, heroId, o = {}) {
     atkCd: 0, dashCd: 0, skCd: [0, 0], ultCd: ULT_CD * .5, sk: (o.loadout || h.loadout || h.skills.slice(0, 2).map(s => s.id)).map(k => h.skills.find(s => s.id === k)),
     dash: null, knock: null, stun: 0, root: 0, slowT: 0, slowK: 1, buffs: {}, dots: [], shield: 0, spawnT: 0,
     lastAtk: -9, lastHurt: -9, lastBy: null, swingT: -9, swingKind: '', castT: -9, flash: 0, chan: null,
-    aw: { g: 0, t: 0 }, st: {}, moving: 0, ammo: h.gun ? h.gun.mag : 0, reloadT: 0, ads: false, inBush: false, seenT: 0, ai: {}, input: blankInput(),
+    aw: { g: 0, t: 0 }, st: {}, moving: 0, kit, ws: 0, lastWs: 1, ammoBy: {}, swapT: -9, kc: {}, ammo: h.gun ? h.gun.mag : 0, reloadT: 0, ads: false, inBush: false, seenT: 0, ai: {}, input: blankInput(),
   };
   return f;
 }
-export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false, reload: false, ads: false, jump: false, sprint: false });
+export const blankInput = () => ({ mx: 0, my: 0, ax: 0, ay: 0, fire: false, firePress: false, dash: false, sk: [false, false], ult: false, reload: false, ads: false, jump: false, sprint: false, swap: -1 });
 
 export function startMatch(o) {
   const mode = MODES[o.mode || 'team'];
@@ -128,13 +128,15 @@ export function startMatch(o) {
   S.timeLeft = mode.time; S.overtime = false; S.over = false; S.winner = -1; S.round = 1; S.phase = 'intro'; S.phaseT = 2.2; S.ventT = rnd(6, 9);
   loadMap(o.map ?? 0);
   const used = new Set(o.player ? [o.player.hero] : []);
-  const pool = ROSTER.filter(k => !used.has(k));
+  const gunCat = k => !['sp', 'melee'].includes(HEROES[k].cat);
+  const pool = ROSTER.filter(k => !used.has(k) && gunCat(k));
   for (let team = 0; team < 2; team++) for (let i = 0; i < mode.per; i++) {
     const slot = mode.per === 1 ? 1 : i;
     const me = o.player && team === 0 && slot === (mode.per === 1 ? 1 : Math.floor(mode.per / 2));
     let hero;
-    if (me) hero = o.player.hero; else { if (!pool.length) pool.push(...ROSTER); hero = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; }
-    const f = makeFighter(team, slot, hero, me ? { player: true, name: o.player.name || '나', loadout: o.player.loadout } : { name: HEROES[hero].name });
+    if (me) hero = o.player.hero; else { if (!pool.length) pool.push(...ROSTER.filter(gunCat)); hero = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; }
+    const kit = me && o.player.kit ? o.player.kit : [hero, pick(ROSTER.filter(k => HEROES[k].cat === 'sp')), pick(ROSTER.filter(k => HEROES[k].cat === 'melee'))];
+    const f = makeFighter(team, slot, kit[0], me ? { player: true, name: o.player.name || '나', kit } : { name: HEROES[kit[0]].name, kit });
     if (o.botLevel != null) f.ai.lv = o.botLevel;
     S.fighters.push(f);
   }
@@ -190,7 +192,7 @@ export function awGain(f, n) {
 function kill(t, by, o) {
   t.hp = 0; t.dead = true; t.deaths++; t.streak = 0; t.respawnT = RESPAWN; t.dash = null; t.knock = null; t.chan = null; t.dots = []; t.buffs = {}; t.stun = 0; t.aw.t = 0; t.shield = 0;
   for (const z of S.zones) if (z.stuck === t) z.stuck = null;
-  if (by && by !== t) { by.kills++; by.streak++; by.ultCd = Math.max(0, by.ultCd - ULT_KILL); }
+  if (by && by !== t) { by.kc[by.h.cat] = (by.kc[by.h.cat] || 0) + 1; by.kills++; by.streak++; by.ultCd = Math.max(0, by.ultCd - ULT_KILL); }
   if (S.mode.id === 'team') S.score[1 - t.team]++;
   emit('kill', { f: t, by: by && by !== t ? by : null, x: t.x, y: t.y, hitAmt: o.hitAmt || 0, head: !!o.head, dir: o.dir });
   checkEnd();
@@ -297,6 +299,15 @@ function basicAtk(f) {
   f.atkCd = f.h.cd * (inf ? 1 - inf.v * .6 : 1); f.lastAtk = S.t;
   if (g && !inf) { f.ammo--; if (f.ammo <= 0) startReload(f); }
 }
+/* 무기 바꾸기 (일반·특수·냉병기). 탄은 무기마다 따로 기억 */
+export function swapTo(f, i, quiet) {
+  const id = f.kit[i]; if (!id || i === f.ws || f.dead && !quiet) return;
+  f.ammoBy[f.hero] = f.ammo;
+  f.lastWs = f.ws; f.ws = i; f.hero = id; f.h = HEROES[id];
+  f.ammo = f.ammoBy[id] ?? (f.h.gun ? f.h.gun.mag : 0); f.reloadT = 0; f.chan = null;
+  if (!quiet) { f.swapT = S.t; f.atkCd = Math.max(f.atkCd, .28); emit('swap', { f }); }
+}
+function resetKit(f) { f.ammoBy = {}; swapTo(f, 0, true); f.ammo = f.h.gun ? f.h.gun.mag : 0; }
 /* 재장전: 탄창이 비면 저절로, R 로 언제든 */
 export function startReload(f) {
   const g = f.h.gun; if (!g || f.dead || f.reloadT > 0 || f.ammo >= g.mag || B(f, 'rapid')) return;
@@ -391,6 +402,7 @@ function stepFighter(f, dt) {
   }
   // 입력 → 행동
   if (f.isPlayer || f.bot) {
+    if (inp.swap >= 0) { swapTo(f, inp.swap); inp.swap = -1; }
     if (inp.reload) startReload(f);
     if (inp.fire) basicAtk(f);
     inp.reload = false;
@@ -425,7 +437,7 @@ function frontSpawn(f) {
   return null;
 }
 function respawn(f) {
-  f.dead = false; f.hp = f.mhp; placeAtSpawn(f);
+  f.dead = false; f.hp = f.mhp; resetKit(f); placeAtSpawn(f);
   { const p = frontSpawn(f); if (p) { f.x = p.x; f.y = p.y; } } f.spawnT = SPAWN_SHIELD; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; emit('respawn', { f });
 }
 
@@ -469,6 +481,6 @@ function finish(w, delay = 0) {
 }
 function nextRound() {
   S.round++; S.shots = []; S.zones = []; S.strikes = [];
-  for (const f of S.fighters) { f.dead = false; f.hp = f.mhp; f.dots = []; f.buffs = {}; f.stun = 0; f.skCd = [0, 0]; f.dashCd = 0; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; placeAtSpawn(f); f.spawnT = 0; }
+  for (const f of S.fighters) { resetKit(f); f.dead = false; f.hp = f.mhp; f.dots = []; f.buffs = {}; f.stun = 0; f.skCd = [0, 0]; f.dashCd = 0; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; placeAtSpawn(f); f.spawnT = 0; }
   S.phase = 'intro'; S.phaseT = 1.6; emit('round', { n: S.round });
 }
