@@ -13,6 +13,7 @@ import { MAPS } from './maps.js';
 import { buildWorld, LOOK } from './render/world3d.js';
 import { makeCharacter, animate, setAlpha, tipWorld, TEAM_COLORS, setCamera, setTilt } from './render/stick.js';
 import { FX } from './render/fx.js';
+import { gunPixels, voxelGun, frontMat, isMelee, gunTexture } from './render/gunart.js';
 import { initAudio, sfx, toggleMute } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -330,91 +331,33 @@ function updateAim(p) {
 /* ---------- 1인칭 손과 무기 ---------- */
 const vm = new THREE.Group(); vm.scale.setScalar(.72); camera.add(vm); scene.add(camera);
 let vmHero = null; const vmParts = {}; const UPV = new THREE.Vector3(0, 1, 0);
+const VM_BALL = new THREE.SphereGeometry(1, 14, 10), VM_STICK = new THREE.CylinderGeometry(1, 1, 1, 10);
+let vmKey = '', vmTok = 0; const VM_YAW = .34;
 function buildViewModel(p) {
-  vm.clear(); vmHero = p.hero;
-  const B = new THREE.BoxGeometry(1, 1, 1); let nOrd = 0;
-  const SK3 = { gold: ['#5a3f0a', '#d4a520', '#f2cf5a'], neon: ['#141a2a', '#ff4fd8', '#7ff0ff'], camo: ['#2f3a22', '#5b6b3a', '#8a7a4a'], lava: ['#1c1210', '#ff5a1a', '#ffc23a'], frost: ['#3a5068', '#9fc4e0', '#e8f6ff'], candy: ['#7a2a5a', '#ff8ac8', '#8af0d0'] }[PG.skinOf(p.hero)];
-  const skC = c => !SK3 || !/^#/.test(c) ? c : ({ '#16181c': SK3[0], '#2a2e35': SK3[0], '#3d434d': SK3[1], '#5a626f': SK3[2] })[c.toLowerCase()] || (/^#(8a5a2b|a88a5c|5e6b3a|b06a2b|2f3a2f|4a4f5a)/i.test(c) ? SK3[1] : c);
-  const M = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: skC(c), emissive: skC(c), emissiveIntensity: .35, transparent: true, depthTest: false, depthWrite: false }, o));      // 빛을 받아 면마다 밝기가 달라 모양이 보임
-  const box = (parent, m, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0) => { const b = new THREE.Mesh(B, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.renderOrder = 1000; nOrd++; parent.add(b); return b; };      // 같은 순서값이면 먼 부품부터 그려짐
-  const tc = TEAM_COLORS[p.team], skin = M(tc);
+  vm.traverse(o => { if (o.geometry && o.geometry !== VM_BALL && o.geometry !== VM_STICK) o.geometry.dispose(); });
+  vm.clear(); vmHero = p.hero; const skinId = PG.skinOf(p.hero); vmKey = p.hero + '|' + (skinId || '');
+  const tc = TEAM_COLORS[p.team];
   const hand = new THREE.Group(); vm.add(hand); vmParts.hand = hand;
-  hand.position.set(.15, -.16, -.52); vmParts.home = hand.position.clone();
+  hand.position.set(.2, -.165, -.5); vmParts.home = hand.position.clone();
   const SC = .5, w = new THREE.Group(); hand.add(w); vmParts.w = w; w.scale.setScalar(SC);
-  const A = p.h.art || {}, mdl = p.h.model;
-  const dk = M('#2a2e35'), md = M(A.rc || (mdl === 'laser' ? '#d9dde6' : mdl === 'rpg' ? '#4c5a3a' : mdl === 'flame' ? '#5a2a2a' : mdl === 'coil' ? '#2f3a46' : '#3d434d')), lt = M('#5a626f'), blk = M('#16181c');
-  const wood = M(A.wood || '#8a5a2b'), stockM = M(A.wood || A.sc || '#2a2e35'), handM = M(A.wood && (A.hand === 'wood' || A.hand === 'pumpw') ? A.wood : A.hc || '#2a2e35');
-  let tipZ = -.5, mag = null, sightY = .07;
-  const magBox = (y, z) => A.mag === 'drum' ? box(w, dk, .05, .16, .16, 0, y - .04, z) : A.mag === 'box' ? box(w, dk, .07, .12, .14, 0, y, z) : A.mag === 'short' ? box(w, dk, .045, .08, .07, 0, y + .03, z) : box(w, dk, .05, .17, .08, 0, y, z, A.mag === 'curved' ? .25 : 0, 0, 0);
-  const optic = (z, y = .07) => {
-    if (A.opt === 'dot') { box(w, blk, .04, .04, .07, 0, y, z); box(w, M('#ff4d4d', { emissiveIntensity: 1.2 }), .012, .012, .005, 0, y + .005, z + .036); }
-    else if (A.opt === 'holo') { box(w, blk, .05, .05, .07, 0, y + .005, z); box(w, M('#3fe0c5', { opacity: .5, emissiveIntensity: 1 }), .036, .03, .004, 0, y + .01, z + .03); }
-    else if (A.opt === 'carry') box(w, blk, .03, .05, .26, 0, y, z);
-    else box(w, blk, .025, .045, .05, 0, y, z);
-  };
-  if (mdl === 'pistol') {
-    box(w, M(A.slc || '#3d434d'), .06, .07, A.rev ? .2 : .3, 0, 0, -.12); box(w, M(A.fc || '#2a2e35'), .055, .15, .07, 0, -.1, .02, -.25, 0, 0);
-    if (A.rev) box(w, lt, .07, .07, .08, 0, -.01, -.05); if (A.supp) box(w, blk, .05, .05, .2, 0, 0, -.36); if (A.ext) mag = box(w, dk, .045, .12, .05, 0, -.22, .05);
-    if (A.dot) optic(-.06, .055); tipZ = A.supp ? -.46 : -.28; sightY = .05;
-    if (A.special === 'akimbo') { const g2 = M('#c9a04a'); box(w, g2, .06, .07, .3, -.62, -.02, -.12); box(w, M('#2a2e35'), .055, .15, .07, -.62, -.12, .02, -.25, 0, 0); }
-  } else if (['knife', 'machete', 'katana', 'axe', 'hammer', 'baton'].includes(mdl)) {      // 냉병기: 손잡이를 쥐고 날이 앞(-z)으로
-    const steel = M('#dfe6f0', { emissiveIntensity: .6 }), grip = M(mdl === 'katana' ? '#1d1d24' : mdl === 'axe' ? '#8a3a2a' : '#2b2f36');
-    if (mdl === 'knife') { box(w, grip, .05, .06, .2, 0, 0, .02); box(w, dk, .03, .1, .03, 0, 0, -.09); box(w, steel, .018, .07, .38, 0, .01, -.29); tipZ = -.48; }
-    else if (mdl === 'machete') { box(w, grip, .05, .06, .2, 0, 0, .02); box(w, dk, .03, .1, .03, 0, 0, -.09); box(w, steel, .018, .12, .62, 0, .025, -.42); tipZ = -.72; }
-    else if (mdl === 'katana') { box(w, grip, .05, .05, .32, 0, 0, .06); box(w, M('#c9a04a'), .12, .12, .02, 0, 0, -.11); box(w, steel, .016, .055, 1.05, 0, .03, -.64, .05, 0, 0); box(w, M('#b03030'), .052, .02, .3, 0, -.02, .06); tipZ = -1.15; }
-    else if (mdl === 'axe') { box(w, grip, .05, .05, .9, 0, 0, -.25); box(w, M('#c03030'), .03, .32, .2, 0, .1, -.64); box(w, steel, .032, .34, .04, 0, .1, -.75); tipZ = -.8; }
-    else if (mdl === 'hammer') { box(w, M('#3a3f48'), .055, .055, .9, 0, 0, -.25); box(w, M('#4a505c'), .22, .24, .36, 0, .04, -.72); box(w, M('#ffd54a', { emissiveIntensity: .8 }), .23, .08, .18, 0, .04, -.72); tipZ = -.9; }
-    else { box(w, grip, .05, .06, .24, 0, 0, .02); box(w, M('#2a3340'), .05, .05, .55, 0, 0, -.38); const g2 = M('#3fe0c5', { emissiveIntensity: 1.5 }); for (let i = 0; i < 3; i++) box(w, g2, .06, .06, .02, 0, 0, -.2 - i * .14); box(w, g2, .07, .07, .07, 0, 0, -.68); tipZ = -.7; }
-    sightY = .05;
-  } else if (mdl === 'rpg') {
-    box(w, md, .13, .13, 1.1, 0, .02, -.2); box(w, M('#c9a04a'), .1, .1, .16, 0, .02, -.83); box(w, M('#8a8f6a'), .07, .07, .1, 0, .02, -.95);
-    box(w, blk, .03, .1, .05, 0, -.09, .02, -.3, 0, 0); box(w, blk, .03, .1, .05, 0, -.09, -.18, -.3, 0, 0); box(w, blk, .04, .05, .1, .07, .1, -.05); tipZ = -1; sightY = .12;
-  } else if (mdl === 'crossbow') {
-    box(w, wood, .07, .09, .5, 0, 0, -.05); box(w, lt, .5, .03, .04, 0, .01, -.4); box(w, M('#e9e2cc'), .44, .008, .008, 0, .01, -.3);
-    box(w, M('#c9a04a'), .015, .015, .4, 0, .05, -.35); box(w, blk, .03, .1, .05, 0, -.09, .04, -.3, 0, 0); optic(-.05); tipZ = -.6;
-  } else if (mdl === 'gl') {
-    box(w, md, .07, .09, .3, 0, 0, .05); box(w, dk, .16, .16, .16, 0, -.01, -.15); box(w, M('#4c5a3a'), .1, .1, .34, 0, .01, -.4);
-    box(w, blk, .03, .1, .05, 0, -.09, .06, -.3, 0, 0); box(w, stockM, .06, .1, .2, 0, -.03, .28); tipZ = -.6; sightY = .09;
-  } else if (mdl === 'flame') {
-    box(w, md, .08, .1, .36, 0, 0, -.05); box(w, dk, .04, .04, .3, 0, .01, -.38); box(w, blk, .07, .07, .06, 0, .01, -.56);
-    mag = box(w, M(A.tank || '#c0303a'), .1, .1, .26, 0, -.11, -.08); box(w, blk, .03, .1, .05, 0, -.09, .08, -.3, 0, 0); tipZ = -.6;
-  } else if (mdl === 'coil' || mdl === 'laser') {
-    box(w, md, .08, .1, .42, 0, 0, -.08); box(w, blk, .03, .03, .34, 0, .01, -.42);
-    const g = M(mdl === 'coil' ? '#3fe0c5' : '#b77cff', { emissiveIntensity: 1.4 });
-    if (mdl === 'coil') for (let i = 0; i < 4; i++) box(w, g, .1, .1, .02, 0, .01, -.32 - i * .06); else box(w, g, .02, .03, .3, .045, 0, -.1);
-    box(w, blk, .03, .1, .05, 0, -.09, .04, -.3, 0, 0); box(w, stockM, .06, .1, .2, 0, -.03, .22); optic(-.04); tipZ = -.62;
-  } else if (mdl === 'smg') {
-    box(w, md, .065, .09, .3, 0, 0, -.08); box(w, handM, .06, .07, .1, 0, -.005, -.27); box(w, blk, .03, .03, .12, 0, .01, -.36);
-    mag = magBox(-.15, -.1); box(w, blk, .03, .1, .05, 0, -.09, .04, -.3, 0, 0); if (A.stock !== 'wire') box(w, stockM, .05, .08, .16, 0, -.02, .16); else box(w, lt, .02, .02, .2, 0, .02, .16);
-    if (A.mz === 'supp') box(w, blk, .05, .05, .2, 0, .01, -.5); optic(-.02, .065); tipZ = A.mz === 'supp' ? -.6 : -.42; sightY = .065;
-  } else if (mdl === 'shotgun') {
-    box(w, md, .075, .1, .3, 0, 0, -.02); box(w, blk, .045, .045, .62, 0, .025, -.45); box(w, dk, .04, .04, .5, 0, A.twin ? .07 : -.025, -.4);
-    mag = A.mag === 'box' ? magBox(-.12, -.08) : box(w, handM, .075, .065, .16, 0, -.03, -.42); box(w, stockM, .065, .11, .24, 0, -.04, .22, .12, 0, 0); box(w, blk, .03, .1, .05, 0, -.09, .06, -.3, 0, 0);
-    if (A.opt === 'dot' || A.opt === 'holo') optic(-.05); tipZ = -.76; sightY = .06;
-  } else if (mdl === 'sniper') {
-    box(w, md, .065, .09, .36, 0, 0, -.05); box(w, handM, .06, .07, .2, 0, -.005, -.3); box(w, blk, .032, .032, .6, 0, .015, -.5); box(w, dk, .045, .045, .1, 0, .015, -.82);
-    box(w, blk, .05, .05, .26, 0, .09, -.06); box(w, lt, .056, .056, .03, 0, .09, -.2); box(w, lt, .056, .056, .03, 0, .09, .08);
-    mag = magBox(-.08, -.05); box(w, stockM, .07, .12, .26, 0, -.03, .24); box(w, lt, .015, .015, .07, .05, .03, .06, 0, 0, 1.1);
-    if (A.stripe) box(w, M(A.stripe, { emissiveIntensity: 1 }), .068, .01, .3, 0, -.03, -.05); tipZ = -.88; sightY = .09;
-  } else {      // 돌격소총·기관총
-    const lmg = mdl === 'lmg';
-    box(w, md, lmg ? .08 : .07, lmg ? .12 : .1, .42, 0, 0, -.1); box(w, handM, .065, lmg ? .09 : .075, .22, 0, -.005, -.4); box(w, blk, lmg ? .04 : .03, lmg ? .04 : .03, .22, 0, .01, -.6);
-    mag = magBox(-.12, -.12); if (A.stock !== 'none') box(w, stockM, .06, .1, .2, 0, -.03, .2); box(w, blk, .03, .11, .05, 0, -.09, .02, -.3, 0, 0);
-    if (A.mz === 'supp') box(w, blk, .05, .05, .22, 0, .01, -.78); if (A.mz === 'brake') box(w, dk, .05, .05, .06, 0, .01, -.72);
-    if (A.opt === 'scope') { box(w, blk, .05, .05, .22, 0, .09, -.08); box(w, lt, .056, .056, .03, 0, .09, -.2); } else optic(-.04);
-    if (A.handle) box(w, blk, .03, .06, .12, 0, .08, -.2); if (A.vgrip) box(w, blk, .03, .1, .04, 0, -.08, -.4);
-    if (A.stripe) box(w, M(A.stripe, { emissiveIntensity: 1 }), .072, .01, .3, 0, -.04, -.1);
-    tipZ = A.mz === 'supp' ? -.9 : -.72;
-  }
+  // 무기 그림(SVG)을 그대로 큐브로 쌓은 모델. 그림을 다 그리면(비동기) 붙는다
+  const A = p.h.art || {}, K = isMelee(p.h) ? .0036 : A.pistol ? .003 : .0042, G0 = new THREE.Vector3(0, -.11, .04);
+  vmParts.tipZ = -.36; vmParts.sightY = .035; vmParts.mag = null;
+  const tok = ++vmTok;
+  gunPixels(p.h, skinId).then(px => {
+    if (tok !== vmTok || !px || !px.data) return;
+    const v = voxelGun(px, p.h, K); v.mesh.position.copy(G0); w.add(v.mesh);
+    vmParts.arms[1].grip.copy(v.fore).add(G0).add(new THREE.Vector3(0, .02, 0));
+    vmParts.tipZ = (v.tipZ + G0.z) * SC; vmParts.sightY = (v.sightY + G0.y) * SC;
+  });
   // 스틱맨 팔: 화면 아래 바깥(어깨)에서 총 쥔 손까지 팀 색 막대로 이어짐
-  const armM = new THREE.MeshBasicMaterial({ color: tc, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-  const ball = new THREE.SphereGeometry(1, 14, 10), stick = new THREE.CylinderGeometry(1, 1, 1, 10);
-  vmParts.arms = [[new THREE.Vector3(0, -.11, .04), new THREE.Vector3(.34, -.62, -.05)], [new THREE.Vector3(0, -.05, -.33), new THREE.Vector3(-.16, -.66, -.12)]].map(([grip, sh]) => {
+  const armM = frontMat(new THREE.MeshBasicMaterial({ color: tc, fog: false, toneMapped: false }));
+  const ball = VM_BALL, stick = VM_STICK;
+  vmParts.arms = [[G0.clone(), new THREE.Vector3(.34, -.62, -.05)], [new THREE.Vector3(0, -.05, -.33), new THREE.Vector3(-.16, -.66, -.12)]].map(([grip, sh]) => {
     const a = new THREE.Mesh(stick, armM); a.renderOrder = 999; vm.add(a);
     const hb = new THREE.Mesh(ball, armM); hb.renderOrder = 999; hb.scale.setScalar(.028); vm.add(hb);
     return { a, hb, grip, sh };
   });
-  vmParts.mag = mag; vmParts.magY = mag ? mag.position.y : 0; vmParts.tipZ = tipZ * SC; vmParts.sightY = sightY * SC;
 }
 let vmRun = 0, vmAds = 0, vmRec = 0, vmPhase = 0, vmLastSwing = -9, camKick = 0, camRoll = 0, vmSide = 1, vmFrom = 1, vmLastT = -9, trailDir = 1;
 /* 카메라 앞에 그리는 휘두르기 잔상 (부채꼴 띠) */
@@ -437,7 +380,7 @@ function vmFire(p, k) {
   else if (k === 'gun') {
     const g = p.h.gun || NOGUN, big = g.rec >= 1.2, mdl = p.h.model;
     vmRec = g.rec; muzzleT = big ? .09 : .05; flashMat.color.set(p.hero === 'freeze' ? '#bfe8ff' : p.hero === 'blood' ? '#ff3048' : p.hero === 'gravity' ? '#9c7bff' : mdl === 'coil' ? '#7ff0e0' : mdl === 'laser' ? '#d6a8ff' : mdl === 'flame' ? '#ff8a2a' : '#ffd27a'); if (p.h.quiet) muzzleT = .02;
-    const H = vmParts.home; muzzle.position.set(H.x * (1 - vmAds), H.y + .02 + (-vmParts.sightY - .035 - H.y) * vmAds, H.z + vmParts.tipZ);
+    const H = vmParts.home; const yw = VM_YAW * (1 - vmAds); muzzle.position.set((H.x + vmParts.tipZ * Math.sin(yw)) * (1 - vmAds), H.y + .02 + (-vmParts.sightY - .014 - H.y) * vmAds, H.z + vmParts.tipZ * Math.cos(yw));
     camKick = (big ? .05 : .016) * (p.ads ? .7 : 1); camRoll += (Math.random() - .5) * .02 * g.rec; pitch = clamp(pitch + g.kick * (p.ads ? .6 : 1), -1.25, .9);
     if (big) { fx.addShake(.05 * g.rec); fovKick = Math.max(fovKick, 1.5 * g.rec); }
     xhPop = Math.min(14, xhPop + 1.5 + g.rec * 2);
@@ -447,7 +390,7 @@ function updateViewModel(p, dt) {
   vm.visible = mode === 'play' && p && !p.dead;
   trail.visible = muzzle.visible = vm.visible;
   if (!vm.visible) return;
-  if (vmHero !== p.hero) buildViewModel(p);
+  if (vmKey !== p.hero + '|' + (PG.skinOf(p.hero) || '')) buildViewModel(p);
   if (p.swingT !== vmLastSwing) { vmLastSwing = p.swingT; vmFire(p, p.swingKind); }
   const h = vmParts.hand, home = vmParts.home, w = vmParts.w, mv = Math.min(1, p.moving || 0);
   vmPhase += dt * 9 * mv;
@@ -457,7 +400,8 @@ function updateViewModel(p, dt) {
   // 총: 쏘면 뒤로 튀고(반동), 재장전하면 총을 기울이고 탄창을 뺐다 끼움, 조준하면 가운데로
   const g = p.h.gun || NOGUN, rt = p.reloadT > 0 ? 1 - p.reloadT / g.reload : -1;
   vmAds += ((p.ads && rt < 0 ? 1 : 0) - vmAds) * Math.min(1, dt * 14);
-  h.position.x += (0 - home.x) * vmAds; h.position.y += (-vmParts.sightY - .035 - home.y) * vmAds; h.position.z += .08 * vmAds;
+  h.position.x += (0 - home.x) * vmAds; h.position.y += (-vmParts.sightY - .014 - home.y) * vmAds; h.position.z += .08 * vmAds;
+  h.rotation.y = VM_YAW * (1 - vmAds); h.rotation.z = -.06 * (1 - vmAds);      // 옆모습(무기 그림)이 보이게 총을 살짝 비스듬히
   h.position.z += .1 * vmRec; h.position.y -= .012 * vmRec; h.rotation.x = .2 * vmRec; vmRec *= Math.exp(-dt * (g.scope ? 7 : 16));
   if (rt >= 0) {
     const k = Math.sin(Math.min(1, rt * 1.15) * Math.PI);
@@ -1137,5 +1081,5 @@ if ('ontouchstart' in window && matchMedia('(pointer: coarse)').matches) touchSe
 attract();
 $('loading').remove();
 requestAnimationFrame(frame);
-window.__S = S; window.__M = mouse; window.__W = () => world; window.__pitch = v => { pitch = v; }; window.__yaw = v => { yaw = v; };
+window.__S = S; window.__M = mouse; window.__W = () => world; window.__pitch = v => { pitch = v; }; window.__yaw = v => { yaw = v; }; window.__H = HEROES;
 window.__adv = sec => { for (let i = 0; i < sec * 60; i++) { for (const f of S.fighters) if (f.bot) think(f, SIM_DT); step(SIM_DT); onEvents(); } };      // 시험용: 판을 빨리 감기

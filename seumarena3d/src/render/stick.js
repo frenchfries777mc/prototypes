@@ -19,6 +19,7 @@ const GEO = {
 };
 
 import { COSM } from '../cosmetics.js';
+import { gunTexture, isMelee } from './gunart.js';
 export function makeCharacter(hero, team, hat = 'none') {
   const look = Object.assign({}, hero.look, { hat: null }), tc = TEAM_COLORS[team], mats = [];
   const M = (c, o = {}) => { const m = new THREE.MeshBasicMaterial(Object.assign({ color: c, side: THREE.DoubleSide }, o)); m.userData.base = new THREE.Color(c); mats.push(m); return m; };
@@ -68,7 +69,15 @@ export function makeCharacter(hero, team, hat = 'none') {
     else if (c) c.parts.forEach((s, i) => head.add(mesh(polyGeo(s.pts.map(([x, y]) => [x * .15, y * .15])), M(s.c), 0, 0, .004 + i * .0006))); }
   // 무기 (손 끝, 팔 방향 = -Y)
   const weapon = new THREE.Group(); hand.add(weapon); const tip = new THREE.Object3D();
-  if (look.weapon === 'sword') {
+  if (hero.art && (look.weapon === 'gun' || isMelee(hero))) {
+    // 무기 그림(SVG)을 그대로 붙인 판. 총구가 팔 방향(-Y), 손잡이가 손 자리
+    const T = gunTexture(hero), a = hero.art, s = isMelee(hero) ? .0017 : a.pistol ? .0012 : .00165;
+    const Wp = T.vb[2] * s, Hp = T.vb[3] * s, geo = new THREE.PlaneGeometry(Wp, Hp);
+    geo.translate(-(T.gx - .5) * Wp, -(.5 - T.gy) * Hp, 0);
+    const m = M('#ffffff', { map: T.tex, alphaTest: .5, transparent: true });
+    const o = mesh(geo, m, 0, 0, .004, -Math.PI / 2); o.castShadow = false; weapon.add(o);
+    tip.position.y = -(a.special ? 170 : a.pistol ? 110 : (a.rl ?? 70) + (a.hl ?? 60) + (a.bl ?? 40) - (a.gx ?? 10) + 10) * s;
+  } else if (look.weapon === 'sword') {
     weapon.add(mesh(new THREE.PlaneGeometry(.035, .1), M('#8a5a2b'), 0, -.02, .003, 0));
     weapon.add(mesh(new THREE.PlaneGeometry(.14, .035), M('#8a5a2b'), 0, -.07, .004));
     const blade = M('#e6ecf8'); glow.push(blade);
