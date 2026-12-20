@@ -970,7 +970,7 @@ if (window.FFAuth) { try { ACC.on = true; FFAuth.ready.then(accSync, () => { });
 /* ---------- 프로필 화면 ---------- */
 function buildProfile() {
   $('pfName').textContent = ACC.nick || '게스트';
-  $('pfAccT').textContent = ACC.uid ? 'Frenchfries777 계정으로 로그인했어요 · 기록이 계정에 저장돼요' : ACC.on ? '로그인하면 기록이 계정에 저장되고 닉네임이 붙어요' : '로그인은 게임이 사이트에 올라간 뒤에 할 수 있어요';
+  $('pfAccT').textContent = ACC.uid ? 'Frenchfries777 계정으로 로그인했어요 · 기록이 계정에 저장돼요' : ACC.on ? '로그인하면 기록이 계정에 저장되고 닉네임이 붙어요' : '로그인은 frenchfries777.com 에서 연 게임에서 할 수 있어요';
   $('pfAcc').hidden = !ACC.on; $('pfAcc').textContent = ACC.uid ? '내 계정' : '로그인';
   const P = PG.progress, L = PG.level(), tot = Object.values(P.kills).reduce((a, b) => a + b, 0);
   $('pfLvN').textContent = L.lv; $('pfBar').style.width = (L.cur / L.next * 100) + '%';
