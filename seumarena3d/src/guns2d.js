@@ -74,6 +74,10 @@ function pistol(g) {
 
 /* 특수 무기 */
 function special(k) {
+  if (k === 'blood') {      // 피의 석궁: 석궁 그림을 피 색으로
+    const m = { '#8a5a2b': '#4a0c14', '#3e444f': '#2a0a10', '#626a79': '#7a1422', '#858ea0': '#c0283a', '#b4bccb': '#ff8a98', '#c9a04a': '#ff3048', '#e9e2cc': '#ff9aa8' };
+    return special('crossbow').replace(/#[0-9a-f]{6}/gi, c => m[c.toLowerCase()] || c) + `<path d="M120 30 q-6 10 0 14 q6 -4 0 -14z" fill="#ff3048"/>`;
+  }
   const o = [];
   if (k === 'crossbow') {
     o.push(P([[70, 50], [70, 66], [36, 76], [8, 78], [8, 54], [40, 52]], '#8a5a2b')); o.push(R(6, 52, 6, 28, D));

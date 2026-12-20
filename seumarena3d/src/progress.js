@@ -3,10 +3,11 @@ import { HEROES, ROSTER } from './sim.js';
 import { CATS } from './heroes.js';
 
 const KEY = 'sa3d.prog';
-const blank = () => ({ xp: 0, kills: {}, snipe: 0, lmgMvp: 0, pistolWins: 0, best: {}, unlocked: [], seen: [], matches: 0, wins: 0, deaths: 0, heads: 0, dealt: 0 });
+const blank = () => ({ xp: 0, kills: {}, snipe: 0, lmgMvp: 0, pistolWins: 0, best: {}, unlocked: [], seen: [], matches: 0, wins: 0, deaths: 0, heads: 0, dealt: 0,
+  tickets: 10, shards: 0, pity: { leg: 0, skin: 0 }, skins: {}, skinOn: {}, pulls: 0 });
 let P = blank();
 try { P = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } };
+export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { } };
 
 export const need = lv => 300 + 40 * (lv - 1);      // lv → lv+1 에 필요한 경험치
 export function levelOf(xp) { let lv = 1; while (xp >= need(lv)) { xp -= need(lv); lv++; } return { lv, cur: xp, next: need(lv) }; }
@@ -25,6 +26,7 @@ const catName = id => CATS.find(c => c.id === id).name;
 export function conds(w) {
   const u = w.un, out = [];
   if (u.start) return out;
+  if (u.gacha) return [{ txt: '보급에서만 나와요', v: 0, n: 1, gacha: 1 }];
   if (u.lv) out.push({ txt: `레벨 ${u.lv}`, v: level().lv, n: u.lv });
   if (u.kills) out.push({ txt: `${catName(u.kills[0])} 처치 ${u.kills[1]}`, v: P.kills[u.kills[0]] || 0, n: u.kills[1] });
   if (u.ch) { const c = CH[u.ch]; out.push({ txt: c.txt, v: c.v(), n: c.n }); }
@@ -54,8 +56,15 @@ export function award(me, w, snipes, heads = 0) {
   if (cat === 'sr') P.snipe += snipes;
   if (cat === 'lmg' && mvp) P.lmgMvp++;
   if (cat === 'pistol' && won) P.pistolWins++;
-  const got = refresh(); save();
-  return { items, gained, before, after: level(), got };
+  const got = refresh(), after = level(), tk = 1 + 5 * Math.max(0, after.lv - before.lv);
+  P.tickets += tk; save();
+  return { items, gained, before, after, got, tickets: tk };
 }
 refresh(); save();
 export const progress = P;
+/* 스킨: 무기마다 가진 스킨 목록과 씌운 스킨 */
+export const skinOf = id => (P.skinOn[id] && (P.skins[id] || []).includes(P.skinOn[id])) ? P.skinOn[id] : null;
+export function setSkin(id, sk) { if (sk) P.skinOn[id] = sk; else delete P.skinOn[id]; save(); }
+export const hasSkin = (id, sk) => (P.skins[id] || []).includes(sk);
+export function giveSkin(id, sk) { (P.skins[id] ||= []).includes(sk) || P.skins[id].push(sk); }
+export function giveWeapon(id) { if (!P.unlocked.includes(id)) P.unlocked.push(id); }

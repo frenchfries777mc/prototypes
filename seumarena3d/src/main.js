@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from 'three';
 import { S, MODES, HEROES, ROSTER, startMatch, step, player, dist, clamp, rnd, B, losClear, wallAt } from './sim.js';
 import { CATS, TIERS } from './heroes.js';
-import { gunSvg, gunInner } from './guns2d.js';
+import { gunSvg as rawGunSvg, gunInner, skinSvg, SKINS } from './guns2d.js';
+import * as GA from './gacha.js';
 import * as PG from './progress.js';
 import { think, visibleTo, setBotLevel } from './ai.js';
 import { MAPS } from './maps.js';
@@ -13,6 +14,7 @@ import { FX } from './render/fx.js';
 import { initAudio, sfx, toggleMute } from './audio.js';
 
 const $ = id => document.getElementById(id);
+const gunSvg = (w, W, H, sk = PG.skinOf(w.id)) => sk ? skinSvg(rawGunSvg(w, W, H), sk) : rawGunSvg(w, W, H);
 const canvas = $('c');
 const params = new URLSearchParams(location.search);
 const auto = params.has('auto');      // 시험용: 내 캐릭터도 봇이 움직임
@@ -319,7 +321,9 @@ let vmHero = null; const vmParts = {}; const UPV = new THREE.Vector3(0, 1, 0);
 function buildViewModel(p) {
   vm.clear(); vmHero = p.hero;
   const B = new THREE.BoxGeometry(1, 1, 1); let nOrd = 0;
-  const M = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, emissive: c, emissiveIntensity: .35, transparent: true, depthTest: false, depthWrite: false }, o));      // 빛을 받아 면마다 밝기가 달라 모양이 보임
+  const SK3 = { gold: ['#5a3f0a', '#d4a520', '#f2cf5a'], neon: ['#141a2a', '#ff4fd8', '#7ff0ff'], camo: ['#2f3a22', '#5b6b3a', '#8a7a4a'], lava: ['#1c1210', '#ff5a1a', '#ffc23a'], frost: ['#3a5068', '#9fc4e0', '#e8f6ff'], candy: ['#7a2a5a', '#ff8ac8', '#8af0d0'] }[PG.skinOf(p.hero)];
+  const skC = c => !SK3 || !/^#/.test(c) ? c : ({ '#16181c': SK3[0], '#2a2e35': SK3[0], '#3d434d': SK3[1], '#5a626f': SK3[2] })[c.toLowerCase()] || (/^#(8a5a2b|a88a5c|5e6b3a|b06a2b|2f3a2f|4a4f5a)/i.test(c) ? SK3[1] : c);
+  const M = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: skC(c), emissive: skC(c), emissiveIntensity: .35, transparent: true, depthTest: false, depthWrite: false }, o));      // 빛을 받아 면마다 밝기가 달라 모양이 보임
   const box = (parent, m, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0) => { const b = new THREE.Mesh(B, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.renderOrder = 1000; nOrd++; parent.add(b); return b; };      // 같은 순서값이면 먼 부품부터 그려짐
   const tc = TEAM_COLORS[p.team], skin = M(tc);
   const hand = new THREE.Group(); vm.add(hand); vmParts.hand = hand;
@@ -340,6 +344,7 @@ function buildViewModel(p) {
     box(w, M(A.slc || '#3d434d'), .06, .07, A.rev ? .2 : .3, 0, 0, -.12); box(w, M(A.fc || '#2a2e35'), .055, .15, .07, 0, -.1, .02, -.25, 0, 0);
     if (A.rev) box(w, lt, .07, .07, .08, 0, -.01, -.05); if (A.supp) box(w, blk, .05, .05, .2, 0, 0, -.36); if (A.ext) mag = box(w, dk, .045, .12, .05, 0, -.22, .05);
     if (A.dot) optic(-.06, .055); tipZ = A.supp ? -.46 : -.28; sightY = .05;
+    if (A.special === 'akimbo') { const g2 = M('#c9a04a'); box(w, g2, .06, .07, .3, -.62, -.02, -.12); box(w, M('#2a2e35'), .055, .15, .07, -.62, -.12, .02, -.25, 0, 0); }
   } else if (mdl === 'rpg') {
     box(w, md, .13, .13, 1.1, 0, .02, -.2); box(w, M('#c9a04a'), .1, .1, .16, 0, .02, -.83); box(w, M('#8a8f6a'), .07, .07, .1, 0, .02, -.95);
     box(w, blk, .03, .1, .05, 0, -.09, .02, -.3, 0, 0); box(w, blk, .03, .1, .05, 0, -.09, -.18, -.3, 0, 0); box(w, blk, .04, .05, .1, .07, .1, -.05); tipZ = -1; sightY = .12;
@@ -351,7 +356,7 @@ function buildViewModel(p) {
     box(w, blk, .03, .1, .05, 0, -.09, .06, -.3, 0, 0); box(w, stockM, .06, .1, .2, 0, -.03, .28); tipZ = -.6; sightY = .09;
   } else if (mdl === 'flame') {
     box(w, md, .08, .1, .36, 0, 0, -.05); box(w, dk, .04, .04, .3, 0, .01, -.38); box(w, blk, .07, .07, .06, 0, .01, -.56);
-    mag = box(w, M('#c0303a'), .1, .1, .26, 0, -.11, -.08); box(w, blk, .03, .1, .05, 0, -.09, .08, -.3, 0, 0); tipZ = -.6;
+    mag = box(w, M(A.tank || '#c0303a'), .1, .1, .26, 0, -.11, -.08); box(w, blk, .03, .1, .05, 0, -.09, .08, -.3, 0, 0); tipZ = -.6;
   } else if (mdl === 'coil' || mdl === 'laser') {
     box(w, md, .08, .1, .42, 0, 0, -.08); box(w, blk, .03, .03, .34, 0, .01, -.42);
     const g = M(mdl === 'coil' ? '#3fe0c5' : '#b77cff', { emissiveIntensity: 1.4 });
@@ -410,7 +415,7 @@ function vmFire(p, k) {
   else if (k === 'throw') { camKick = -.01; camRoll = -.03; }
   else if (k === 'gun') {
     const g = p.h.gun, big = g.rec >= 1.2, mdl = p.h.model;
-    vmRec = g.rec; muzzleT = big ? .09 : .05; flashMat.color.set(mdl === 'coil' ? '#7ff0e0' : mdl === 'laser' ? '#d6a8ff' : mdl === 'flame' ? '#ff8a2a' : '#ffd27a'); if (p.h.quiet) muzzleT = .02;
+    vmRec = g.rec; muzzleT = big ? .09 : .05; flashMat.color.set(p.hero === 'freeze' ? '#bfe8ff' : p.hero === 'blood' ? '#ff3048' : p.hero === 'gravity' ? '#9c7bff' : mdl === 'coil' ? '#7ff0e0' : mdl === 'laser' ? '#d6a8ff' : mdl === 'flame' ? '#ff8a2a' : '#ffd27a'); if (p.h.quiet) muzzleT = .02;
     const H = vmParts.home; muzzle.position.set(H.x * (1 - vmAds), H.y + .02 + (-vmParts.sightY - .035 - H.y) * vmAds, H.z + vmParts.tipZ);
     camKick = (big ? .05 : .016) * (p.ads ? .7 : 1); camRoll += (Math.random() - .5) * .02 * g.rec; pitch = clamp(pitch + g.kick * (p.ads ? .6 : 1), -1.25, .9);
     if (big) { fx.addShake(.05 * g.rec); fovKick = Math.max(fovKick, 1.5 * g.rec); }
@@ -546,7 +551,7 @@ function feed(a, b, how) {
 const tmpV = new THREE.Vector3();
 function nearK(x, y) { const p = player(), c = p && !p.dead ? p : { x: camLook.x, y: camLook.z }; return clamp(1.15 - Math.hypot(x - c.x, y - c.y) / 14, 0, 1); }
 function shakeAt(x, y, k) { fx.addShake(k * nearK(x, y)); }
-const KIND_COLOR = { bullet: '#ffe2a0', pierce: '#9fe8ff', slash: '#ffffff', bolt: '#b48cff', orb: '#c9a8ff', arrow: '#ffe7b0', fire: '#ff7a1a', boom: '#ffb347', hook: '#c8ccd8', sticky: '#7cff6a', circle: '#b48cff', spin: '#ffffff', slam: '#ffe7b0', skysword: '#9fc8ff' };
+const KIND_COLOR = { ice: '#9fdcff', nail: '#e0e4ec', shock: '#3fe0c5', bloodarrow: '#ff3048', grav: '#b49cff', disc: '#ff8a2a', seek: '#ff9a4a', bullet: '#ffe2a0', pierce: '#9fe8ff', slash: '#ffffff', bolt: '#b48cff', orb: '#c9a8ff', arrow: '#ffe7b0', fire: '#ff7a1a', boom: '#ffb347', hook: '#c8ccd8', sticky: '#7cff6a', circle: '#b48cff', spin: '#ffffff', slam: '#ffe7b0', skysword: '#9fc8ff' };
 function onEvents() {
   const me = player();
   for (const e of S.ev) {
@@ -561,7 +566,7 @@ function onEvents() {
       }
       case 'gun': {
         const f = e.f, k = f === me ? 1 : nearK(f.x, f.y);
-        { const m = f.h.model; sfx(f.h.quiet ? 'quiet' : { rifle: 'rifle', smg: 'smg', shotgun: 'shotgun', sniper: 'sniper', lmg: 'lmg', pistol: 'pistol', crossbow: 'arrow', gl: 'gl', coil: 'zap', flame: 'flame', rpg: 'rocket', laser: 'laser' }[m] || 'rifle', k); }
+        { const m = f.h.model, own = { disc: 'disc', gravity: 'grav', seeker: 'seek', freeze: 'frost', nail: 'nail', shock: 'shock', blood: 'arrow' }[f.hero]; if (own) sfx(own, k); else sfx(f.h.quiet ? 'quiet' : { rifle: 'rifle', smg: 'smg', shotgun: 'shotgun', sniper: 'sniper', lmg: 'lmg', pistol: 'pistol', crossbow: 'arrow', gl: 'gl', coil: 'zap', flame: 'flame', rpg: 'rocket', laser: 'laser' }[m] || 'rifle', k); }
         if (f === me && fps() && !f.h.quiet) {      // 총구 섬광: 주변 벽·바닥이 잠깐 밝아짐
           const g = f.h.gun, cp = camera.position; fx.flash(cp.x + Math.cos(yaw) * .9, cp.y - .1, cp.z + Math.sin(yaw) * .9, MUZ_COL[f.h.model] || '#ffc860', 1.6 + (g.rec || 1) * .8, .05, 4.5);
           sfx('thump', .6 + Math.min(.6, (g.rec || 1) * .3));
@@ -602,6 +607,12 @@ function onEvents() {
       case 'heal': if (e.amt > 30 && Math.random() < .5) { fx.burst(e.f.x, .9, e.f.y, { n: 2, color: '#6dff9a', glow: true, speed: .5, up: 1.6, life: .7, size: .09, g: -1 }); } if (e.f === me && e.amt >= 50) num(e.f.x, 1.5, e.f.y, '+' + Math.round(e.amt), 'heal'); break;
       case 'swing': { fx.arc(e.f, e.range, e.half, e.f.aw.t > 0 ? '#ffe17a' : e.color); sfx('slash', nearK(e.f.x, e.f.y)); break; }
       case 'blast': blastFx(e); break;
+      case 'shockCone': { const f = e.f; fx.arc(f, e.range, e.half, '#3fe0c5'); const a = f.aim; for (let i = 0; i < 18; i++) { const b = a + rnd(-e.half, e.half), sp = rnd(5, 11); fx.spark(f.x + Math.cos(b) * .6, .7 + f.z, f.y + Math.sin(b) * .6, Math.cos(b) * sp, rnd(-.3, .6), Math.sin(b) * sp, Math.random() < .5 ? '#3fe0c5' : '#e8fffb', .35, .09); } if (f === me) { fovKick = Math.max(fovKick, 4); fx.addShake(.25); } break; }
+      case 'freeze': { const f = e.f; fx.burst(f.x, .7, f.y, { n: 22, color: '#bfe8ff', glow: true, speed: 3, up: 2.5, life: .6, size: .1 }); fx.ring(f.x, f.y, .9, '#9fdcff', .4); sfx('freeze', nearK(f.x, f.y)); if (e.f !== me) num(f.x, 1.6, f.y, '얼음!', 'ice'); else flashSub('얼어붙었어요!', 1); break; }
+      case 'pin': fx.burst(e.f.x, .1, e.f.y, { n: 6, color: '#e0e4ec', speed: 2, up: 1.5, life: .3, size: .05 }); break;
+      case 'bloodCost': { const f = e.f; if (f === me) { hurtFlash = Math.max(hurtFlash, .14); sfx('blood', 1); } else fx.burst(f.x, .9, f.y, { n: 5, color: '#ff2040', glow: true, speed: 1.2, up: 1, life: .4, size: .06 }); break; }
+      case 'bloodBack': { const f = e.f; fx.burst(f.x, .9, f.y, { n: 10, color: '#ff4060', glow: true, speed: .8, up: 1.8, life: .6, size: .08, g: -1 }); if (f === me) { num(f.x, 1.5, f.y, '+' + Math.round(e.amt), 'heal blood'); sfx('bloodback', 1); } break; }
+      case 'ricochet': fx.burst(e.x, .85, e.y, { n: 5, color: '#ffd54a', glow: true, speed: 3, up: 1, life: .15, size: .05, g: 0 }); sfx('ric', nearK(e.x, e.y) * .7); break;
       case 'zap': fx.zap(e.x1, e.y1, e.x2, e.y2); sfx('zap', nearK(e.x2, e.y2) * .7); break;
       case 'quake': {
         fx.ring(e.x, e.y, e.r * 1.3, '#ffffff', .4); fx.burst(e.x, .1, e.y, { n: e.big ? 30 : 16, color: S.map.th.f1, speed: e.big ? 6 : 4, up: 5, life: .9, size: .16 });
@@ -689,6 +700,11 @@ function blastFx(e) {
       shakeAt(x, y, .15 + r * .18); sfx(r > 1.3 ? 'bigboom' : 'boom', k);
       break;
     }
+    case 'grav': {
+      fx.burst(x, .7, y, { n: 30, color: '#9c7bff', glow: true, speed: 6, up: 3, life: .5, size: .12, g: 0 }); fx.burst(x, .7, y, { n: 14, color: '#ffffff', glow: true, speed: 3, up: 2, life: .3, size: .1, g: 0 });
+      fx.ring(x, y, r * 1.1, '#b49cff', .4); fx.ring(x, y, r * .6, '#ffffff', .25); fx.flash(x, 1, y, '#8a6bff', 9, .3, 6); shakeAt(x, y, .3); sfx('bigboom', k * .8); sfx('grav', k);
+      break;
+    }
     case 'skysword': {
       fx.burst(x, .2, y, { n: 40, color: '#cfe3ff', glow: true, speed: 7, up: 5, life: .6, size: .14, g: 3 });
       fx.burst(x, .1, y, { n: 26, color: S.map.th.f1, speed: 6, up: 7, life: 1.2, size: .18 });
@@ -724,6 +740,7 @@ function updateChars(dt, t) {
     if (!self) {
       if (f.dash && Math.random() < .9) fx.spark(f.x + rnd(-.15, .15), .3 + f.z + rnd(0, .6), f.y + rnd(-.15, .15), 0, .3, 0, f.dash.invuln ? '#ffffff' : TEAM_COLORS[f.team], .3, .12);
       if (f.aw.t > 0 && Math.random() < .5) fx.spark(f.x + rnd(-.35, .35), rnd(.1, 1), f.y + rnd(-.35, .35), 0, rnd(1, 2), 0, '#ffd34a', .6, .07);
+      if (f.iceT > S.t && Math.random() < .8) fx.spark(f.x + rnd(-.3, .3), rnd(.1, 1.2), f.y + rnd(-.3, .3), 0, .2, 0, Math.random() < .5 ? '#bfe8ff' : '#ffffff', .4, .1);
       if (f.dots.some(d => d.kind === 'fire') && Math.random() < .5) fx.spark(f.x + rnd(-.2, .2), rnd(.3, 1), f.y + rnd(-.2, .2), 0, 1.5, 0, '#ff7a1a', .4, .09);
     }
     // 이름표: 벽 뒤나 너무 멀면 숨김
@@ -810,7 +827,7 @@ function showResult() {
     const r = PG.award(me, w, snipes, heads), A = r.after, B0 = r.before;
     const up = A.lv > B0.lv;
     $('resXp').innerHTML = r.items.map(([t, v]) => `<div class="xpl"><span>${t}</span><b>+${v}</b></div>`).join('') +
-      `<div class="xpl"><span>모두</span><b>+${r.gained} 경험치</b></div>` + (up ? `<div class="up">레벨 업! ${B0.lv} → ${A.lv}</div>` : '') +
+      `<div class="xpl"><span>모두</span><b>+${r.gained} 경험치</b></div><div class="xpl tk"><span>보급권</span><b>+${r.tickets}장</b></div>` + (up ? `<div class="up">레벨 업! ${B0.lv} → ${A.lv}</div>` : '') +
       `<div class="lv"><span>LV ${A.lv}</span><div class="bar"><i id="resLvBar" style="width:${up ? 0 : B0.cur / B0.next * 100}%"></i></div><small>${A.cur.toLocaleString()} / ${A.next.toLocaleString()}</small></div>` +
       r.got.map(id => { const x = HEROES[id]; return `<div class="unl">${gunSvg(x, 150, 60)}<div><small>새 무기 해금!</small><b>${x.name}</b></div></div>`; }).join('');
     requestAnimationFrame(() => requestAnimationFrame(() => { const b = $('resLvBar'); if (b) b.style.width = (A.cur / A.next * 100) + '%'; }));
@@ -841,7 +858,7 @@ function heroSvg(w) {
 <g stroke="${tc}" stroke-width="22" stroke-linecap="round" fill="none"><line x1="200" y1="150" x2="200" y2="300"/><line x1="200" y1="300" x2="140" y2="430"/><line x1="200" y1="300" x2="262" y2="430"/>
 <line x1="200" y1="190" x2="${hx}" y2="${hy}"/></g>
 <circle cx="200" cy="96" r="52" fill="${tc}"/>${hat}
-<g transform="translate(${hx} ${hy}) rotate(-8) scale(${sc.toFixed(3)}) translate(${-gx} ${-gy})">${gunInner(w)}</g>
+<g transform="translate(${hx} ${hy}) rotate(-8) scale(${sc.toFixed(3)}) translate(${-gx} ${-gy})">${PG.skinOf(w.id) ? skinSvg(gunInner(w), PG.skinOf(w.id)) : gunInner(w)}</g>
 <line x1="200" y1="190" x2="${fx.toFixed(0)}" y2="${fy.toFixed(0)}" stroke="${tc}" stroke-width="22" stroke-linecap="round"/>`;
 }
 function mapThumb(m) {
@@ -859,6 +876,7 @@ function lobbyMenu() {
   $('lbLv').innerHTML = `LV <span>${PG.level().lv}</span>`; $('lbProfN').textContent = ACC.nick || '프로필';
   $('lbMap').textContent = mi >= 0 ? MAPS[mi].name : '무작위';
   $('lbWc').textContent = `${PG.openCount()} / ${ROSTER.length}`; $('wNew').hidden = !PG.anyNew();
+  $('lbTk').innerHTML = `보급권 <span>${PG.progress.tickets}</span>`;
 }
 function openScreen(id) { for (const x of ['mapScreen']) $(x).hidden = x !== id; $('lobby').classList.toggle('sub', !!id); if (id) sfx('click'); }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { openScreen(null); lobbyMenu(); };
@@ -888,7 +906,12 @@ function buildWeapons() {
   const w = HEROES[ws.sel], open = PG.isOpen(w.id);
   $('wsTier').innerHTML = tierOf(w); $('wsName').textContent = w.name; $('wsBlurb').textContent = w.blurb;
   $('wsArt').innerHTML = gunSvg(w, 360, 140); $('wsStats').innerHTML = statRows(w);
-  $('wsLock').innerHTML = open ? '' : PG.conds(w).map(c => `<div class="cnd${c.v >= c.n ? ' ok' : ''}"><div class="row"><span>${c.txt}</span><b>${Math.min(c.v, c.n).toLocaleString()} / ${c.n.toLocaleString()}</b></div><div class="bar"><i style="width:${Math.min(100, c.v / c.n * 100)}%"></i></div></div>`).join('');
+  { const can = open && GA.skinable().includes(w.id), cur = PG.skinOf(w.id);
+    $('wsSkins').hidden = !can;
+    if (can) { $('wsSkins').innerHTML = `<span class="lb">스킨</span><button class="sk0${cur ? '' : ' on'}" data-s="">기본</button>` + Object.keys(SKINS).map(k => { const has = PG.hasSkin(w.id, k); return `<button class="${cur === k ? 'on' : ''}${has ? '' : ' no'}" data-s="${k}" title="${SKINS[k].name}${has ? '' : ' · 보급에서 나와요'}" style="--c:${SKINS[k].map['#858ea0']};--c2:${SKINS[k].map['#626a79']}"></button>`; }).join('');
+      for (const b of $('wsSkins').querySelectorAll('button')) b.onclick = () => { const k = b.dataset.s; if (k && !PG.hasSkin(w.id, k)) { flashMsg('wsSkins', `${SKINS[k].name} 스킨은 보급에서 나와요`); return; } PG.setSkin(w.id, k || null); sfx('click'); buildWeapons(); }; } }
+  $('wsLock').innerHTML = open ? '' : w.un.gacha ? `<div class="cnd gacha"><div class="row"><span>보급에서만 나와요</span><b style="color:${TIERS['전설']}">전설</b></div><button id="wsToGacha">보급 가기 &rsaquo;</button></div>` : PG.conds(w).map(c => `<div class="cnd${c.v >= c.n ? ' ok' : ''}"><div class="row"><span>${c.txt}</span><b>${Math.min(c.v, c.n).toLocaleString()} / ${c.n.toLocaleString()}</b></div><div class="bar"><i style="width:${Math.min(100, c.v / c.n * 100)}%"></i></div></div>`).join('');
+  if ($('wsToGacha')) $('wsToGacha').onclick = () => { $('wpnScreen').hidden = true; openGacha('leg'); };
   $('wsPick').disabled = !open; $('wsPick').textContent = open ? (w.id === pick.hero ? '선택한 무기' : '이 무기로 선택') : '잠겨 있어요';
 }
 /* ---------- 계정: Frenchfries777 로그인 (사이트에서만. claude.ai 미리보기에서는 바깥 스크립트가 막혀 게스트) ---------- */
@@ -922,9 +945,67 @@ function buildProfile() {
     + card('처치', tot.toLocaleString(), `K/D ${(tot / Math.max(1, P.deaths)).toFixed(2)}`) + card('헤드샷 처치', P.heads.toLocaleString())
     + card('준 피해', P.dealt.toLocaleString()) + card('열린 무기', `${PG.openCount()} / ${ROSTER.length}`);
   $('pfCats').innerHTML = CATS.filter(c => c.id !== 'sp').concat(CATS.filter(c => c.id === 'sp')).map(c => `<div class="pfr"><span>${c.name}</span><b>${(P.kills[c.id] || 0).toLocaleString()}<small>처치</small></b><b>${P.best[c.id] || 0}<small>한 판 최다</small></b></div>`).join('');
-  const locked = ROSTER.map(id => HEROES[id]).filter(w => !PG.isOpen(w.id)).map(w => ({ w, c: PG.conds(w) }))
+  const locked = ROSTER.map(id => HEROES[id]).filter(w => !PG.isOpen(w.id) && !w.un.gacha).map(w => ({ w, c: PG.conds(w) }))
     .map(o => ({ ...o, k: o.c.reduce((a, c) => a + Math.min(1, c.v / c.n), 0) / Math.max(1, o.c.length) })).sort((a, b) => b.k - a.k || (a.w.un.lv || 0) - (b.w.un.lv || 0)).slice(0, 3);
   $('pfNextW').innerHTML = locked.length ? locked.map(({ w, c }) => `<div class="pfw"><div class="top">${gunSvg(w, 120, 52)}<div><div class="tr" style="color:${TIERS[w.tier]}">${w.tier} · ${CATS.find(x => x.id === w.cat).name}</div><b>${w.name}</b></div></div>${c.map(x => `<div class="cnd${x.v >= x.n ? ' ok' : ''}"><div class="row"><span>${x.txt}</span><b>${Math.min(x.v, x.n).toLocaleString()} / ${x.n.toLocaleString()}</b></div><div class="bar"><i style="width:${Math.min(100, x.v / x.n * 100)}%"></i></div></div>`).join('')}</div>`).join('') : '<div class="pfDone">모든 무기를 열었어요</div>';
+}
+/* ---------- 보급(뽑기) ---------- */
+const ga = { b: 'leg', n: 10, tm: 0 };
+const TC = t => TIERS[t] || '#9aa3b5';
+function flashMsg(id, text) { const el = $(id); let m = el.querySelector('.msg'); if (!m) { m = document.createElement('div'); m.className = 'msg'; el.appendChild(m); } m.textContent = text; clearTimeout(m.h); m.h = setTimeout(() => m.remove(), 1800); }
+function openGacha(b = 'leg') { ga.b = b; buildGacha(); $('gaScreen').hidden = false; sfx('click'); }
+function buildGacha() {
+  const P = PG.progress, F = GA.featured(), fw = HEROES[F.id], b = GA.BANNERS[ga.b], L = GA.legends();
+  $('gaTk').textContent = P.tickets; $('gaSh').textContent = P.shards;
+  const tabs = [['leg', '전설 무기 보급', `${fw.name} 확률 UP · ${F.left}일 남음`, '#c6b2ff'], ['skin', '스킨 보급', '황금 · 용암 · 네온 외', '#ffd54a'], ['std', '상시 보급', '모든 무기와 스킨', '#9aa3b5']];
+  const exOwned = PG.isOpen(F.id), exOk = P.shards >= GA.EXCHANGE && !exOwned;
+  $('gaTabs').innerHTML = tabs.map(([k, t, s, c]) => `<button class="gaTab${ga.b === k ? ' on' : ''}" data-b="${k}"><b>${t}</b><span style="color:${c}">${s}</span></button>`).join('')
+    + `<p class="gaNote">보급권은 경기를 하면 쌓여요<br>(경기 1판 1장 · 레벨이 오르면 5장)</p>`
+    + `<button id="gaEx"${exOk ? '' : ' disabled'}><span>조각 ${GA.EXCHANGE} → ${fw.name}</span><small>${exOwned ? '이미 가지고 있어요' : `조각 ${P.shards} / ${GA.EXCHANGE}`}</small></button>`;
+  for (const el of $('gaTabs').querySelectorAll('.gaTab')) el.onclick = () => { ga.b = el.dataset.b; sfx('click'); buildGacha(); };
+  $('gaEx').onclick = () => { const id = GA.exchange(); if (!id) return; sfx('legend'); showPulls([{ type: 'w', id, tier: '전설', isNew: true }], 0); };
+  const mini = (svg, name, c) => `<div class="gaMini"><i style="background:${c}"></i>${svg}<span>${name}</span></div>`;
+  let k, name, desc, art, minis, label;
+  if (ga.b === 'skin') {
+    k = `SKIN · ${Object.keys(SKINS).length}종`; name = '스킨 보급'; desc = '어느 무기에나 씌울 수 있는 스킨이 나와요. 영웅 스킨은 황금 · 용암'; art = skinSvg(rawGunSvg(HEROES.tiger, 560, 224), 'gold');
+    label = '나오는 스킨'; minis = ['lava', 'neon', 'frost'].map((s, i) => mini(skinSvg(rawGunSvg(HEROES[['k7', 'vulcan', 'hunter'][i]], 120, 50), s), SKINS[s].name, TC(GA.SKIN_TIER[s]))).join('');
+  } else if (ga.b === 'std') {
+    k = 'STANDARD'; name = '상시 보급'; desc = '모든 무기와 스킨이 나와요. 전설은 아홉 개 가운데 하나'; art = rawGunSvg(HEROES[L[(L.indexOf(F.id) + 3) % L.length]], 560, 224);
+    label = '나오는 것'; minis = [['blood', '전설'], ['railgun', '영웅'], ['phantom', '희귀']].map(([id, t]) => mini(rawGunSvg(HEROES[id], 120, 50), HEROES[id].name, TC(t))).join('');
+  } else {
+    k = `LEGENDARY · 확률 UP · ${F.left}일 남음`; name = fw.name; desc = fw.blurb; art = rawGunSvg(fw, 560, 224);
+    label = '함께 나오는 전설'; const i0 = L.indexOf(F.id); minis = [1, 2, 3].map(d => HEROES[L[(i0 + d) % L.length]]).map(w => mini(rawGunSvg(w, 120, 50), w.name, TC('전설'))).join('');
+  }
+  $('gaK').textContent = k; $('gaName').textContent = name; $('gaDesc').textContent = desc; $('gaSvg').innerHTML = art;
+  $('gaMinis').innerHTML = `<span class="lb">${label}</span>` + minis;
+  $('gaScreen').dataset.b = ga.b;
+  const pk = b.pity, pv = P.pity[pk] || 0, pm = GA.PITY[pk], top = b.rates[0][0];
+  $('gaPity').innerHTML = `<div class="row"><span>${ga.b === 'skin' ? '영웅 스킨' : '전설'} 확정까지</span><b style="color:${TC(top)}">${pv} / ${pm}</b></div><div class="bar"><i style="width:${pv / pm * 100}%;background:${TC(top)}"></i></div>`;
+  $('gaRates').innerHTML = `<span>확률</span><em>${b.rates.map(([t, p]) => `${t} <b style="color:${t === '고급' ? '#c9d0dc' : TC(t)}">${Math.round(p * 100)}%</b>`).join(' · ')}</em>`;
+  $('ga1').disabled = P.tickets < 1; $('ga10').disabled = P.tickets < 10;
+  $('gaMsg').textContent = P.tickets < 10 ? (P.tickets < 1 ? '보급권이 없어요. 경기를 하면 쌓여요' : `보급권 ${P.tickets}장 · 10회는 10장이 있어야 해요`) : '';
+}
+function doPull(n) {
+  const r = GA.pull(ga.b, n);
+  if (!r) { sfx('click'); buildGacha(); return; }
+  ga.n = n; showPulls(r, n);
+}
+function showPulls(r, n) {
+  const P = PG.progress, b = GA.BANNERS[ga.b];
+  const best = ['전설', '영웅', '희귀', '고급'].find(t => r.some(x => x.tier === t)), dup = r.filter(x => !x.isNew), sh = dup.reduce((a, x) => a + (x.shards || 0), 0);
+  $('grT').textContent = n ? `${n}회 보급 결과` : '조각 교환';
+  $('grSum').textContent = best === '전설' || best === '영웅' ? `${best} ${r.filter(x => x.tier === best).length}개!` : ''; $('grSum').style.color = TC(best);
+  $('grInfo').textContent = (dup.length ? `중복 ${dup.length}개 → 조각 +${sh} · ` : '') + `${ga.b === 'skin' ? '영웅 스킨' : '전설'} 확정까지 ${P.pity[b.pity] || 0} / ${GA.PITY[b.pity]}`;
+  $('grGrid').className = r.length > 1 ? '' : 'one';
+  $('grGrid').innerHTML = r.map((x, i) => {
+    const w = HEROES[x.id], svg = x.type === 's' ? skinSvg(rawGunSvg(w, 200, 80), x.skin) : rawGunSvg(w, 200, 80), hi = x.tier === '전설' || x.tier === '영웅';
+    const nm = x.type === 's' ? `${w.name} · ${SKINS[x.skin].name} 스킨` : w.name;
+    return `<div class="gc${hi ? ' hi' : ''}${x.tier === '전설' ? ' leg' : ''}" style="--c:${TC(x.tier)};--d:${(i * .16).toFixed(2)}s"><i class="bar"></i><span class="t">${x.tier}${x.type === 's' ? ' · 스킨' : ''}</span><div class="a">${svg}</div><b>${nm}</b><span class="tag${x.isNew ? ' new' : ''}">${x.isNew ? 'NEW' : '중복 · 조각 +' + x.shards}</span></div>`;
+  }).join('');
+  clearTimeout(ga.tm); let i = 0;
+  const tick = () => { if (i >= r.length) return; const x = r[i++]; sfx(x.tier === '전설' ? 'legend' : x.tier === '영웅' ? 'gacha2' : 'gacha'); ga.tm = setTimeout(tick, 160); }; tick();
+  $('grAgain').hidden = !n; $('grAgain').disabled = P.tickets < n; $('grAgain').innerHTML = `다시 ${n}회 <span>보급권 ${n}</span>`;
+  $('gaRes').hidden = false; buildGacha();
 }
 function openProfile() { buildProfile(); $('profScreen').hidden = false; sfx('click'); }
 function openWeapons() { ws.sel = pick.hero; ws.cat = 'all'; buildWeapons(); $('wpnScreen').hidden = false; sfx('click'); }
@@ -933,6 +1014,11 @@ function initOptions() {
   $('goMap').onclick = () => { buildMapList(); openScreen('mapScreen'); };
   $('goWpn').onclick = openWeapons;
   $('goProf').onclick = openProfile;
+  $('goGacha').onclick = () => openGacha(ga.b);
+  $('gaBack').onclick = () => { sfx('click'); $('gaScreen').hidden = true; lobbyMenu(); };
+  $('ga1').onclick = () => doPull(1); $('ga10').onclick = () => doPull(10);
+  $('grOk').onclick = () => { sfx('click'); $('gaRes').hidden = true; clearTimeout(ga.tm); buildGacha(); };
+  $('grAgain').onclick = () => { $('gaRes').hidden = true; doPull(ga.n); };
   $('pfAcc').onclick = () => { sfx('click'); accButton(); };
   $('pfBack').onclick = () => { sfx('click'); $('profScreen').hidden = true; lobbyMenu(); };
   $('wsBack').onclick = () => { sfx('click'); closeWeapons(); };

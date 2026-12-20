@@ -30,6 +30,18 @@ export function sfx(name, k = 1) {
   const now = ctx.currentTime; if (last[name] && now - last[name] < .03) return; last[name] = now;
   const v = Math.min(1, k);
   switch (name) {
+    case 'disc': noise(.25, .25 * v, { type: 'bandpass', f0: 2600, f1: 1200, q: 4 }); tone('sawtooth', 300, 520, .2, .06 * v); break;
+    case 'grav': tone('sine', 220, 80, .35, .22 * v); tone('triangle', 660, 180, .3, .08 * v); break;
+    case 'seek': noise(.16, .3 * v, { type: 'highpass', f0: 1800 }); tone('square', 700, 1100, .08, .05 * v); break;
+    case 'frost': noise(.12, .18 * v, { type: 'highpass', f0: 4000 }); break;
+    case 'freeze': noise(.3, .5 * v, { type: 'highpass', f0: 3000, f1: 6000 }); tone('triangle', 1800, 900, .25, .12 * v); tone('sine', 2600, 2400, .3, .06 * v, { delay: .05 }); break;
+    case 'nail': tone('square', 1200, 300, .05, .12 * v); noise(.05, .3 * v, { f0: 5000 }); break;
+    case 'blood': tone('sawtooth', 180, 70, .18, .18 * v); noise(.12, .2 * v, { type: 'bandpass', f0: 900, q: 2 }); break;
+    case 'bloodback': tone('sine', 300, 600, .15, .15 * v); tone('sine', 450, 900, .15, .1 * v, { delay: .06 }); break;
+    case 'ric': tone('sine', 2400, 1600, .12, .07 * v); break;
+    case 'gacha': tone('triangle', 500, 900, .12, .14 * v); break;
+    case 'gacha2': tone('triangle', 600, 1200, .15, .16 * v); tone('triangle', 900, 1800, .15, .12 * v, { delay: .08 }); break;
+    case 'legend': tone('sawtooth', 220, 880, .5, .12 * v); tone('triangle', 660, 1320, .6, .18 * v, { delay: .1 }); noise(.6, .25 * v, { type: 'highpass', f0: 3000 }); break;
     case 'slash': noise(.14, .5 * v, { type: 'bandpass', f0: 3000, f1: 900, q: 1.2 }); tone('triangle', 420, 160, .1, .12 * v); break;
     case 'bolt': tone('square', 900, 420, .09, .07 * v); tone('sine', 1400, 700, .08, .08 * v); break;
     case 'arrow': noise(.09, .25 * v, { type: 'highpass', f0: 2500 }); tone('triangle', 520, 300, .07, .1 * v); break;

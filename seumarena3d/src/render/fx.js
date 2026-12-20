@@ -79,6 +79,15 @@ function shotMesh(s) {
   switch (s.kind) {
     case 'bolt': add(stdMat('#e9dcff', { emissive: '#a070ff', emissiveIntensity: 3 }), .2, .2, .2).rotation.set(.7, .7, 0); break;
     case 'orb': add(stdMat('#ffffff', { emissive: '#b080ff', emissiveIntensity: 3.5 }), s.r * 1.5, s.r * 1.5, s.r * 1.5).rotation.set(.7, .7, 0); add(addMat('#9b6bff', .35), s.r * 2.4, s.r * 2.4, s.r * 2.4); break;
+    case 'bloodarrow': add(stdMat('#5a0c16', { emissive: '#ff1030', emissiveIntensity: 1.5 }), .6, .05, .05); add(stdMat('#ff3048', { emissive: '#ff1030', emissiveIntensity: 3 }), .16, .1, .1, .31); add(addMat('#ff2040', .6), .5, .09, .09, -.25); break;
+    case 'grav': add(stdMat('#120d24', { emissive: '#6d4bff', emissiveIntensity: 1.2 }), .34, .34, .34).rotation.set(.7, .7, 0); add(addMat('#9c7bff', .5), .55, .55, .55); break;
+    case 'disc': { const d = new THREE.Group(); g.add(d); g.userData.spin = d;
+      const m1 = stdMat('#ff8a2a', { metalness: .6, roughness: .3, emissive: '#ff6a00', emissiveIntensity: .8 });
+      for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(BOX, m1); b.scale.set(.62, .04, .16); b.rotation.y = i * Math.PI / 4; d.add(b); }
+      const c = new THREE.Mesh(BOX, stdMat('#ffd54a', { emissive: '#ffb000', emissiveIntensity: 1.5 })); c.scale.set(.2, .07, .2); d.add(c); break; }
+    case 'seek': add(stdMat('#26303c'), .32, .08, .08); add(stdMat('#ff4d4d', { emissive: '#ff2020', emissiveIntensity: 2 }), .08, .07, .07, .19); add(addMat('#ffb347', 1), .16, .06, .06, -.22); break;
+    case 'frost': add(addMat('#7fd0ff', .35), .22, .22, .22).rotation.set(.6, .6, 0); add(addMat('#e8f8ff', .45), .1, .1, .1); break;
+    case 'nail': add(stdMat('#c9ced8', { metalness: .8, roughness: .25 }), .34, .03, .03); add(stdMat('#c9ced8', { metalness: .8 }), .03, .08, .08, -.17); add(addMat('#fff2c0', .6), .5, .015, .015, -.3); break;
     case 'arrow': case 'hook': case 'firearrow': {
       const k = s.big ? 1.5 : 1, fire = s.kind === 'firearrow', hook = s.kind === 'hook';
       add(stdMat(fire ? '#ffb347' : '#8a5a2b', fire ? { emissive: '#ff6a00', emissiveIntensity: 2.5 } : {}), .55 * k, .05 * k, .05 * k);
@@ -199,6 +208,11 @@ export class FX {
       if (s.kind === 'flame') { const k = Math.min(2.2, .5 + s.trav * .35); v.g.scale.setScalar(k); v.g.rotation.x += dt * 8; if (Math.random() < .3) this.spark(s.x, y, s.y, rnd(-.3, .3), rnd(.5, 1.5), rnd(-.3, .3), Math.random() < .5 ? '#ff7a1a' : '#ffd24a', .3, .08); }
       if (s.kind === 'rocket') { this.puff(s.x - Math.cos(s.ang) * .4, y, s.y - Math.sin(s.ang) * .4, { n: 1, color: '#9a948a', life: .7, size: .18, up: .3 }); this.spark(s.x - Math.cos(s.ang) * .35, y, s.y - Math.sin(s.ang) * .35, 0, 0, 0, '#ffb347', .15, .1); }
       if (s.kind === 'hook') this.chain(v, s.owner, s.x, s.y);
+      if (s.kind === 'disc') { v.g.rotation.y = 0; v.g.userData.spin.rotation.y += dt * 22; if (Math.random() < .5) this.spark(s.x, y, s.y, rnd(-.6, .6), rnd(0, .5), rnd(-.6, .6), '#ffb347', .2, .05); }
+      if (s.kind === 'grav') { v.g.rotation.x += dt * 5; v.g.rotation.z += dt * 4; for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28; this.spark(s.x + Math.cos(a) * .5, y + rnd(-.3, .3), s.y + Math.sin(a) * .5, -Math.cos(a) * 1.5, 0, -Math.sin(a) * 1.5, '#b49cff', .3, .06, 0); } }
+      if (s.kind === 'seek') this.puff(s.x - Math.cos(s.ang) * .25, y, s.y - Math.sin(s.ang) * .25, { n: 1, color: '#b8b2aa', life: .45, size: .1, up: .2 });
+      if (s.kind === 'frost') { const k = Math.min(2, .5 + s.trav * .3); v.g.scale.setScalar(k); v.g.rotation.x += dt * 6; if (Math.random() < .3) this.spark(s.x, y, s.y, rnd(-.3, .3), rnd(-.2, .5), rnd(-.3, .3), Math.random() < .5 ? '#bfe8ff' : '#ffffff', .4, .06); }
+      if (s.kind === 'bloodarrow' && Math.random() < .7) this.spark(s.x, y, s.y, rnd(-.2, .2), rnd(-.4, 0), rnd(-.2, .2), '#ff2040', .35, .05);
     }
     for (const [id, v] of this.shotV) if (!live.has(id)) { this.scene.remove(v.g); if (v.line) this.scene.remove(v.line); this.shotV.delete(id); }
     // 갈고리로 끌려가는 동안 줄
@@ -254,6 +268,11 @@ export class FX {
       v.rune = flatDisc(z.r, addMat(col, .95, texMagic())); v.rune.position.y = .02; g.add(v.rune);
       v.rune2 = flatDisc(z.r * .6, addMat(z.fancy ? '#fff0a8' : '#d9c2ff', .8, texMagic())); v.rune2.position.y = .03; g.add(v.rune2);
       this.ring(z.x, z.y, z.r, col, .6);
+    } else if (z.kind === 'well') {
+      v.disc = flatDisc(z.r, addMat('#6d4bff', .5, texDisc())); g.add(v.disc);
+      v.rune = flatDisc(z.r, addMat('#b49cff', .9, texMagic())); v.rune.position.y = .02; g.add(v.rune);
+      v.core = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: '#120d24' })); v.core.scale.setScalar(.5); v.core.position.y = .8; g.add(v.core);
+      v.halo = new THREE.Mesh(BOX, addMat('#9c7bff', .55)); v.halo.scale.setScalar(.8); v.halo.position.y = .8; g.add(v.halo);
     } else if (z.kind === 'fire') {
       v.disc = flatDisc(1, addMat('#ff6a10', .75, texDisc())); g.add(v.disc);
     } else if (z.kind === 'sticky') {
@@ -267,6 +286,10 @@ export class FX {
     if (z.kind === 'circle') {
       v.rune.rotation.z += dt * .6; v.rune2.rotation.z -= dt * 1.2; v.rune.material.opacity = .95 * fade; v.disc.material.opacity = (.35 + Math.sin(t * 4) * .08) * fade; v.rune2.material.opacity = .8 * fade;
       if (Math.random() < dt * 30) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * z.r; this.spark(z.x + Math.cos(a) * r, .1, z.y + Math.sin(a) * r, 0, rnd(1, 2.4), 0, z.fancy ? '#ffe17a' : '#b48cff', .9, .07); }
+    } else if (z.kind === 'well') {
+      const k = 1 - z.t / z.T; v.rune.rotation.z += dt * (4 + k * 14); v.rune.scale.setScalar(1 - k * .55); v.disc.material.opacity = .35 + k * .4;
+      v.core.rotation.set(t * 3, t * 4, 0); v.halo.rotation.set(-t * 5, t * 2, t); v.halo.scale.setScalar(.8 + Math.sin(t * 30) * .1 + k * .5);
+      for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28, r = z.r * rnd(.6, 1); this.spark(z.x + Math.cos(a) * r, rnd(.2, 1.4), z.y + Math.sin(a) * r, -Math.cos(a) * r * 2.5, 0, -Math.sin(a) * r * 2.5, Math.random() < .5 ? '#9c7bff' : '#e8dfff', .35, .07, 0); }
     } else if (z.kind === 'fire') {
       v.disc.scale.setScalar(z.r); v.disc.material.opacity = (.6 + Math.sin(t * 25) * .12) * fade;
       for (let i = 0; i < z.r * z.r * 40 * dt; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * z.r; this.spark(z.x + Math.cos(a) * r, .05, z.y + Math.sin(a) * r, rnd(-.2, .2), rnd(1.2, 2.8), rnd(-.2, .2), Math.random() < .5 ? '#ff5a10' : '#ffc23a', rnd(.3, .6), rnd(.08, .16), -1); }

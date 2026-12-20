@@ -197,7 +197,7 @@ function kill(t, by, o) {
 }
 
 /* ---------- 투사체 ---------- */
-const HEADK = { bullet: 1.5, pierce: 1.5, arrow: 1.5, laser: 1.5 };      // 헤드샷 배율
+const HEADK = { bullet: 1.5, pierce: 1.5, arrow: 1.5, laser: 1.5, bloodarrow: 1.5 };      // 헤드샷 배율
 export function shoot(f, ang, o) {
   const s = Object.assign({
     id: id(), owner: f, team: f.team, x: f.x + Math.cos(ang) * .35, y: f.y + Math.sin(ang) * .35, ang,
