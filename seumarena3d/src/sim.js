@@ -101,16 +101,20 @@ export function flowFrom(tx, ty) {
 export function loadMap(i) {
   S.map = MAPS[i]; S.grid = S.map.grid.map(r => r.split('')); S.rows = S.grid.length; S.cols = S.grid[0].length;
 }
-export function spawnPoint(team, slot, per) {
-  const mid = S.rows / 2, off = per === 1 ? 0 : (slot - (per - 1) / 2) * 2.2;
+/* 길(레인): 맵 위·가운데·아래. 팀원이 세 길로 나뉘어 움직이고 되살아나서, 적이 여러 방향에서 온다 */
+export const LANES = [.2, .5, .8];
+export const laneY = l => S.rows * LANES[l];
+export function spawnPoint(team, slot, per, lane) {
   const x = team === 0 ? 2.2 : S.cols - 2.2;
-  return freeNear(x, mid + off);
+  if (per === 1) return freeNear(x, S.rows / 2);
+  const l = lane ?? slot % 3;
+  return freeNear(x, laneY(l) + ((slot / 3 | 0) - .5) * 2.2);
 }
 
 export function makeFighter(team, slot, heroId, o = {}) {
   const h = HEROES[heroId], kit = o.kit || [heroId];
   const f = {
-    id: id(), team, slot, hero: heroId, h, name: o.name || h.name, isPlayer: !!o.player, bot: !o.player,
+    id: id(), team, slot, lane: slot % 3, hero: heroId, h, name: o.name || h.name, isPlayer: !!o.player, bot: !o.player,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, r: R_BODY, aim: team === 0 ? 0 : Math.PI, tx: 0, ty: 0,
     hp: h.hp, mhp: h.hp, dead: false, respawnT: 0, kills: 0, deaths: 0, dealt: 0, streak: 0,
     atkCd: 0, dashCd: 0, skCd: [0, 0], ultCd: ULT_CD * .5, sk: (o.loadout || h.loadout || h.skills.slice(0, 2).map(s => s.id)).map(k => h.skills.find(s => s.id === k)),
@@ -144,7 +148,7 @@ export function startMatch(o) {
   emit('matchStart', {});
 }
 function placeAtSpawn(f) {
-  const p = spawnPoint(f.team, f.slot, S.mode.per);
+  const p = spawnPoint(f.team, f.slot, S.mode.per, f.lane);
   f.x = p.x; f.y = p.y; f.z = 0; f.vz = 0; f.vx = f.vy = 0; f.dash = null; f.knock = null; f.aim = f.team === 0 ? 0 : Math.PI;
 }
 export const player = () => S.fighters.find(f => f.isPlayer);
@@ -417,12 +421,12 @@ function separate() {      // 몸끼리 살짝 밀어내기
     if (d > 0 && d < m) { const p = (m - d) / 2, nx = dx / d, ny = dy / d; moveBody(a, -nx * p, -ny * p); moveBody(b, nx * p, ny * p); }
   }
 }
-/* 전선 부활: 적과 가장 가까운(하지만 지금 싸우고 있지 않은) 아군 뒤쪽에서 되살아난다. 마땅한 아군이 없으면 기지 */
+/* 전선 부활: 같은 길에서 적과 가장 가까운(하지만 지금 싸우고 있지 않은) 아군 뒤쪽에서 되살아난다. 마땅한 아군이 없으면 그 길의 기지 */
 function frontSpawn(f) {
   const foes = S.fighters.filter(e => e.team !== f.team && !e.dead);
   let best = null, bs = 1e9;
   for (const m of S.fighters) {
-    if (m === f || m.team !== f.team || m.dead || m.spawnT > 0) continue;
+    if (m === f || m.team !== f.team || m.lane !== f.lane || m.dead || m.spawnT > 0) continue;      // 같은 길의 아군 뒤에서만
     let dn = 1e9, near = false;
     for (const e of foes) { const d = Math.hypot(e.x - m.x, e.y - m.y); dn = Math.min(dn, d); if (d < 9) near = true; }
     if (near || dn > 60) continue;
@@ -437,6 +441,7 @@ function frontSpawn(f) {
   return null;
 }
 function respawn(f) {
+  if (S.mode.per > 2 && Math.random() < .3) f.lane = Math.floor(Math.random() * 3);      // 가끔 다른 길로
   f.dead = false; f.hp = f.mhp; resetKit(f); placeAtSpawn(f);
   { const p = frontSpawn(f); if (p) { f.x = p.x; f.y = p.y; } } f.spawnT = SPAWN_SHIELD; f.atkCd = 0; f.ammo = f.h.gun ? f.h.gun.mag : 0; f.reloadT = 0; emit('respawn', { f });
 }
