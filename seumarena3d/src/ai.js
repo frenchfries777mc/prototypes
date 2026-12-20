@@ -1,5 +1,5 @@
 // 봇: 원본 봇처럼 가까운 적을 노리고, 원거리는 거리를 재며 옆으로 움직이고, 근접은 파고들고, 체력이 낮으면 물러난다.
-import { S, dist, angTo, losClear, flowFrom, rnd, clamp, tileAt, blocksWalk, bushAt, B } from './sim.js';
+import { S, dist, angTo, losClear, flowFrom, rnd, clamp, tileAt, blocksWalk, bushAt, B, laneY } from './sim.js';
 
 const LV = [
   { aim: .26, lead: .45, react: .38, sk: .55, ult: .5, kdash: .5 },     // 쉬움
@@ -105,7 +105,16 @@ function roamSpot(f) {
   if (!a.roam || dist(f, a.roam) < 1 || S.t > a.roamT) {
     a.roamT = S.t + rnd(3, 6);
     // 대개 가장 가까운 적 쪽(대충 그 근처)으로 간다: 큰 맵에서도 싸움이 나게
-    let foe = null, fd = 1e9; for (const e of S.fighters) if (e.team !== f.team && !e.dead) { const d = dist(f, e); if (d < fd) { fd = d; foe = e; } }
+    // 자기 길(위·가운데·아래)에 있는 적만 쫓고, 없으면 그 길을 따라 적 기지 쪽으로 나아간다
+    const ly = laneY(f.lane ?? 1), band = S.rows * .2;
+    // 가끔(20%) 옆 길로 돌아 들어가서 적의 옆·뒤를 친다
+    if (S.mode.per > 2 && Math.random() < .2) {
+      const foes = S.fighters.filter(e => e.team !== f.team && !e.dead);
+      if (foes.length) { const e = foes[Math.floor(Math.random() * foes.length)], dir = f.team === 0 ? 1 : -1;
+        for (let k = 0; k < 20; k++) { const x = clamp(e.x + dir * rnd(3, 9), 2, S.cols - 2), y = clamp(e.y + (Math.random() < .5 ? -1 : 1) * rnd(6, 12), 2, S.rows - 2); if (!blocksWalk(Math.floor(x), Math.floor(y))) { a.roam = { x, y }; a.roamT = S.t + rnd(6, 9); return a.roam; } } }
+    }
+    let foe = null, fd = 1e9; for (const e of S.fighters) if (e.team !== f.team && !e.dead && (S.mode.per <= 2 || Math.abs(e.y - ly) < band)) { const d = dist(f, e); if (d < fd) { fd = d; foe = e; } }
+    if (!foe && S.mode.per > 2) { const dir = f.team === 0 ? 1 : -1; for (let k = 0; k < 20; k++) { const x = clamp(f.x + dir * rnd(8, 18), 2, S.cols - 2), y = clamp(ly + rnd(-5, 5), 2, S.rows - 2); if (!blocksWalk(Math.floor(x), Math.floor(y))) { a.roam = { x, y }; return a.roam; } } }
     if (foe && Math.random() < .8) { for (let k = 0; k < 20; k++) { const x = foe.x + rnd(-6, 6), y = foe.y + rnd(-6, 6); if (x > 1 && y > 1 && x < S.cols - 1 && y < S.rows - 1 && !blocksWalk(Math.floor(x), Math.floor(y))) { a.roam = { x, y }; return a.roam; } } }
     for (let k = 0; k < 20; k++) { const x = rnd(3, S.cols - 3), y = rnd(2, S.rows - 2); if (!blocksWalk(Math.floor(x), Math.floor(y))) { a.roam = { x, y }; break; } }
   }
