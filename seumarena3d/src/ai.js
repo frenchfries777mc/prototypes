@@ -3,7 +3,7 @@ import { S, dist, angTo, losClear, flowFrom, rnd, clamp, tileAt, blocksWalk, bus
 
 const LV = [
   { aim: .26, lead: .45, react: .38, sk: .55, ult: .5, kdash: .5 },     // 쉬움
-  { aim: .15, lead: .75, react: .24, sk: .9, ult: .8, kdash: .8 },      // 보통
+  { aim: .15, hs: .14, lead: .75, react: .24, sk: .9, ult: .8, kdash: .8 },      // 보통
   { aim: .08, lead: .9, react: .14, sk: 1.3, ult: 1.2, kdash: 1.2 },    // 어려움
 ];
 export let BOT_LEVEL = 1;
@@ -47,7 +47,7 @@ export function think(f, dt) {
     goal = healSpot(f);
   } else if (e) {
     const d = dist(f, e), see = losClear(f.x, f.y, e.x, e.y);
-    const want = melee ? .6 : range * (f.hero === 'sniper' ? .75 : f.hero === 'shotgun' ? .55 : .62);
+    const want = melee ? .6 : range * (f.h.cat === 'sr' ? .75 : f.h.cat === 'sg' ? .55 : f.h.id === 'inferno' ? .5 : .62);
     if (!see || d > want + 1.2) goal = e;
     else {
       if (a.strafeT <= 0) { a.strafeT = rnd(.5, 1.3); a.sdir = Math.random() < .5 ? -1 : 1; }
@@ -69,32 +69,14 @@ export function think(f, dt) {
     a.errK = clamp((a.errK ?? 1) * .98 + (Math.random() - .5) * .1, .5, 1.5);
     const px = e.x + (e.vx || 0) * t, py = e.y + (e.vy || 0) * t, aa = Math.atan2(py - f.y, px - f.x) + err, dd = Math.hypot(px - f.x, py - f.y);
     inp.ax = f.x + Math.cos(aa) * dd; inp.ay = f.y + Math.sin(aa) * dd;
+    f.slope = ((e.z || 0) + (Math.random() < (L.hs ?? .14) ? .95 : .3 + Math.random() * .4) - (f.z || 0) - .98) / Math.max(1, d);      // 가끔 머리를 노린다
     const see = losClear(f.x, f.y, e.x, e.y);
     if (see && d < range + (melee ? .2 : .3)) inp.fire = true;
-    inp.ads = f.hero === 'sniper' && see;
-    // 스킬
-    for (let i = 0; i < 2; i++) {
-      const s = f.sk[i]; if (!s || f.skCd[i] > 0) continue;
-      const r = s.ai.range, k = s.ai.kind;
-      let want = d <= r && see;
-      if (k === 'peel') want = d < r;
-      if (k === 'close') want = d < r + .2;
-      if (k === 'self') want = f.hp / f.mhp < .55;
-      if (k === 'escape') want = d < r || low;
-      if (k === 'engage') want = see && d <= r && (melee ? d > 1.2 : (d < 2.2 || low));
-      if (want && Math.random() < L.sk * dt * 2) inp.sk[i] = true;
-    }
-    if (f.ultCd <= 0 && d <= f.h.ult.ai.range && see && Math.random() < L.ult * dt * 2) inp.ult = true;
-    // 피하기 대쉬
-    if (f.dashCd <= 0) {
-      if (e.h.type === 'melee' && !melee && d < 2 && Math.random() < L.kdash * dt * 3) { const aw = angTo(e, f); inp.mx = Math.cos(aw); inp.my = Math.sin(aw); inp.dash = true; }
-      else if (melee && d > 2 && d < 4.5 && see && Math.random() < L.kdash * dt) { inp.mx = Math.cos(angTo(f, e)); inp.my = Math.sin(angTo(f, e)); inp.dash = true; }
-      else if (low && d < 4 && Math.random() < dt * 2) inp.dash = true;
-    }
+    inp.ads = (f.h.gun.scope || f.h.cat === 'sp') && see && d > 4;
+    inp.sprint = !see && d > 6;      // 적이 안 보이면 달려서 접근
   } else {
-    inp.ads = false;
+    f.slope = 0; inp.ads = false; inp.sprint = true;      // 싸움이 없으면 달려서 이동
     if (f.h.gun && f.ammo < f.h.gun.mag * .6) inp.reload = true;      // 싸움이 없을 때 미리 재장전
-    if (f.sk.some(s => s.ai.kind === 'self') && f.hp / f.mhp < .7) f.sk.forEach((s, i) => { if (s.ai.kind === 'self' && f.skCd[i] <= 0) inp.sk[i] = true; });
     if (Math.hypot(mx, my) > .1) { inp.ax = f.x + mx * 3; inp.ay = f.y + my * 3; }
   }
 }
@@ -121,6 +103,9 @@ function roamSpot(f) {
   const a = f.ai;
   if (!a.roam || dist(f, a.roam) < 1 || S.t > a.roamT) {
     a.roamT = S.t + rnd(3, 6);
+    // 대개 가장 가까운 적 쪽(대충 그 근처)으로 간다: 큰 맵에서도 싸움이 나게
+    let foe = null, fd = 1e9; for (const e of S.fighters) if (e.team !== f.team && !e.dead) { const d = dist(f, e); if (d < fd) { fd = d; foe = e; } }
+    if (foe && Math.random() < .8) { for (let k = 0; k < 20; k++) { const x = foe.x + rnd(-6, 6), y = foe.y + rnd(-6, 6); if (x > 1 && y > 1 && x < S.cols - 1 && y < S.rows - 1 && !blocksWalk(Math.floor(x), Math.floor(y))) { a.roam = { x, y }; return a.roam; } } }
     for (let k = 0; k < 20; k++) { const x = rnd(3, S.cols - 3), y = rnd(2, S.rows - 2); if (!blocksWalk(Math.floor(x), Math.floor(y))) { a.roam = { x, y }; break; } }
   }
   return a.roam || { x: S.cols / 2, y: S.rows / 2 };

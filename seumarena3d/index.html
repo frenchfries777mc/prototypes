@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>SeumClash</title>
-<meta name="claude:search" content="큐브로 만든 1인칭 3D 총 게임 프로토타입. 돌격병·침투병·돌파병·저격수 중 하나를 골라 소총·기관단총·산탄총·저격총으로 봇과 5대5 팀 아웃이나 1대1 듀얼을 큰 맵에서 하는 총 게임이에요. 탄창과 재장전, 조준, 스킬과 궁극기가 있어요. 평면 스틱맨 캐릭터와 어두운 바탕에 민트색 버튼을 쓴 팀 대전 액션 게임이에요.">
+<meta name="claude:search" content="큐브로 만든 1인칭 3D 총 게임 프로토타입. 돌격소총·기관단총·산탄총·저격총·기관총·권총·특수 무기 39종 가운데 하나를 골라 봇과 5대5로 큰 맵에서 싸우는 총 게임이에요. 경기를 하면 경험치가 쌓여 레벨이 오르고 무기가 하나씩 열리고, 경기로 모은 보급권으로 전설 무기와 스킨을 뽑을 수 있어요. 평면 스틱맨 캐릭터와 어두운 바탕에 민트색 버튼을 쓴 팀 대전 액션 게임이에요.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=IBM+Plex+Sans+KR:wght@500;600;700&family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=IBM+Plex+Sans+KR:wght@500;600;700&family=Black+Han+Sans&family=Bebas+Neue&display=swap">
 <script type="importmap">{"imports":{"three":"./vendor/three.bundle.min.js"}}</script>
 <link rel="stylesheet" href="style.css">
+<!-- Frenchfries777 계정 로그인·닉네임, 기록(sa3d.prog)을 계정에 저장. 사이트 밖(claude.ai 미리보기)에서는 불러지지 않고 게스트로 돌아가요 -->
+<script src="https://frenchfries777.com/games/ff-auth.js?v=20261215b"></script>
+<script src="https://frenchfries777.com/games/ff-save.js?v=1"></script>
+<script>try{FFSave.init({game:"seumclash",match:["sa3d.prog"],merge:{"sa3d.prog":"json"}});}catch(e){}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -23,7 +27,7 @@
   <canvas id="mini" width="200" height="200"></canvas>
   <div id="top">
     <b id="s0" class="sc blue">0</b>
-    <div id="clock"><div id="time">2:30</div><div id="modeName">팀 아웃</div></div>
+    <div id="clock"><div id="time">2:30</div></div>
     <b id="s1" class="sc red">0</b>
   </div>
   <div id="feed"></div>
@@ -34,7 +38,6 @@
     <div id="meInfo">
       <div id="meName">돌격병</div>
       <div class="hpbar big"><i id="meHp"></i><span id="meHpT">150</span></div>
-      <div id="awBar" title="각성 게이지"><i id="awFill"></i><span id="awT">각성</span></div>
     </div>
   </div>
   <div id="ammo"><b id="ammoN">30</b><small id="ammoM">/ 30</small><span id="ammoR"></span></div>
@@ -43,10 +46,7 @@
     <div id="stickL" class="stick"><i></i></div>
   </div>
   <div id="bar">
-    <button class="slot" id="slotDash" tabindex="-1"><span class="nm">대쉬</span><span class="key">Shift</span><span class="cd"></span></button>
-    <button class="slot" id="slot0" tabindex="-1"><span class="nm"></span><span class="key">F</span><span class="cd"></span></button>
-    <button class="slot" id="slot1" tabindex="-1"><span class="nm"></span><span class="key">E</span><span class="cd"></span></button>
-    <button class="slot ult" id="slotUlt" tabindex="-1"><span class="nm"></span><span class="key">R</span><span class="cd"></span></button>
+    <button class="slot" id="slotDash" tabindex="-1"><span class="nm">달리기</span><span class="key">Shift</span></button>
     <button class="slot" id="slotReload" tabindex="-1"><span class="nm">재장전</span><span class="cd"></span></button>
     <button class="slot" id="slotJump" tabindex="-1"><span class="nm">점프</span></button>
     <button class="slot fire" id="slotFire" tabindex="-1" aria-label="공격"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" /><path d="M20 3v9M20 28v9M3 20h9M28 20h9" /></svg></button>
@@ -62,38 +62,77 @@
   <symbol id="mi-swords" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l11 11M20 4L9 15M13 17l4 4M11 17l-4 4M16 14l3 3M8 14l-3 3"/></g></symbol>
 </svg>
 <div id="lobby">
-  <div class="brand"><h1>Seum<span>Clash</span></h1></div>
-  <div id="lobbyChar"><img id="heroImg" alt=""><div id="lobbyCharName"></div></div>
+  <div id="lbBg"><i></i><i></i></div>
+  <div id="lbInfo"><div class="k" id="lbTier"></div><div id="lbName"></div><div id="lbSub"></div></div>
+  <div id="lbLogo">Seum<b>clash</b></div>
+  <div id="lobbyChar"><svg id="heroSvg" viewBox="0 0 520 460" role="img" aria-label="고른 무기를 든 스틱맨"></svg></div>
   <div id="menuScreen">
-    <button class="mfb" id="modeChip"><span class="mIco"><svg><use href="#mi-swords"/></svg></span><span class="mTxt"><b id="modeChipName"></b><small id="modeChipMeta"></small></span><span class="mArr">&rsaquo;</span></button>
-    <button class="mfb go" id="play"><svg class="mi"><use href="#mi-play"/></svg><span>게임 시작</span></button>
-    <button class="mfb" id="goMap"><svg class="mi"><use href="#mi-map"/></svg><span>맵 선택</span></button>
-    <button class="mfb" id="goChar"><svg class="mi"><use href="#mi-man"/></svg><span>캐릭터</span></button>
-    <div id="lobbyPick"></div>
+    <button class="lbRow prof" id="goProf"><svg class="mi" style="color:#fff" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="lbProfN">프로필</span><b id="lbLv"></b><em>&rsaquo;</em></button>
+    <button class="lbRow" id="goMap"><svg class="mi" style="color:var(--gold)"><use href="#mi-map"/></svg><span>맵</span><b id="lbMap" class="gold">무작위</b><em>&rsaquo;</em></button>
+    <button class="lbRow wpn" id="goWpn"><svg class="mi" style="color:var(--teal)" viewBox="0 0 24 24"><path d="M3 10h13l2-2h3v4h-3l-1 1H9l-1 5H5l1-5H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>무기 선택</span><i class="newb" id="wNew" hidden>NEW</i><b id="lbWc"></b><em>&rsaquo;</em></button>
+    <button class="lbRow gacha" id="goGacha"><svg class="mi" style="color:#ff8a5a" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18M12 9v12M7.5 9C5 9 5 4.5 8 5c2 .3 4 4 4 4s2-3.7 4-4c3-.5 3 4 .5 4"/></g></svg><span>보급</span><b id="lbTk"></b><em>&rsaquo;</em></button>
+    <button class="lbGo" id="play"><svg class="mi"><use href="#mi-play"/></svg>경기 시작</button>
+    <div class="lbFoot">8 대 8 · 먼저 60킬 · 3분</div>
   </div>
 
-  <div class="screen" id="charScreen" hidden><div class="card">
-    <h2>캐릭터</h2>
-    <div id="heroList"></div>
-    <div class="cbody">
-      <div id="heroDetail"></div>
-      <div id="skHead">스킬 2개 고르기 <small id="skHint"></small></div>
-      <div id="skillList"></div>
-      <div id="heroMore" class="trio"></div>
-    </div>
-    <div class="btns"><button class="ok" data-close>확인</button></div>
-  </div></div>
   <div class="screen" id="mapScreen" hidden><div class="card">
     <h2>맵 선택</h2>
     <div id="mapList"></div>
     <div class="btns"><button class="ok" data-close>확인</button></div>
   </div></div>
-  <div class="screen" id="modeScreen" hidden><div class="card">
-    <h2>모드</h2>
-    <div id="modeList"></div>
-    <div class="seg"><span>화질</span><div id="qSeg"></div></div>
-    <div class="btns"><button class="ok" data-close>확인</button></div>
-  </div></div>
+</div>
+
+<!-- 무기 선택 -->
+<div id="wpnScreen" hidden>
+  <div id="wsCats"><div class="k">ARMORY</div></div>
+  <div id="wsMid"><div id="wsCount"></div><div id="wsGrid"></div></div>
+  <div id="wsSide">
+    <div id="wsTier"></div><div id="wsName"></div><div id="wsBlurb"></div>
+    <div id="wsArt"></div>
+    <div id="wsSkins"></div>
+    <div id="wsStats"></div>
+    <div id="wsLock"></div>
+    <button id="wsPick">이 무기로 선택</button>
+    <button id="wsBack">&larr; 로비로 돌아가기</button>
+  </div>
+</div>
+
+<!-- 보급(뽑기) -->
+<div id="gaScreen" hidden>
+  <div id="gaTop"><button id="gaBack">&larr; 로비</button><h2>보급</h2>
+    <div id="gaChips"><div class="chip"><i style="background:var(--teal)"></i><span>보급권</span><b id="gaTk">0</b></div><div class="chip"><i style="background:#b77cff"></i><span>조각</span><b id="gaSh">0</b></div></div></div>
+  <div id="gaTabs"></div>
+  <div id="gaMid"><div class="k" id="gaK"></div><h1 id="gaName"></h1><div id="gaDesc"></div>
+    <div id="gaArt"><i class="glow"></i><i class="ring"></i><div id="gaSvg"></div></div>
+    <div id="gaMinis"></div></div>
+  <div id="gaSide">
+    <div class="gaBox" id="gaPity"></div>
+    <div class="gaBox" id="gaRates"></div>
+    <div id="gaMsg"></div>
+    <div class="gaBtns"><button id="ga1"><b>1회</b><span>보급권 1</span></button><button id="ga10" class="red"><b>10회</b><span>보급권 10 · 희귀 이상 1개 확정</span></button></div>
+  </div>
+</div>
+<div id="gaRes" hidden>
+  <div class="hd"><h2 id="grT">10회 보급 결과</h2><span id="grSum"></span><span id="grInfo"></span></div>
+  <div id="grGrid"></div>
+  <div class="ft"><button id="grOk">확인</button><button id="grAgain" class="red"></button></div>
+</div>
+
+<!-- 프로필 -->
+<div id="profScreen" hidden>
+  <div id="pfMain">
+    <div class="k">PROFILE</div>
+    <div id="pfAccRow"><div><b id="pfName">게스트</b><small id="pfAccT"></small></div><button id="pfAcc" hidden>로그인</button><a id="pfSite" href="https://frenchfries777.com/games/prototypes/seumclash/" target="_blank" rel="noopener">사이트에서 열기</a></div>
+    <div id="pfHead"><div id="pfLv"><small>LV</small><b id="pfLvN">1</b></div><div id="pfXp"><div class="row"><span>다음 레벨까지</span><b id="pfNext"></b></div><div class="bar"><i id="pfBar"></i></div><small id="pfTot"></small></div></div>
+    <div id="pfStats"></div>
+    <div class="k sm">무기 종류별 기록</div>
+    <div id="pfCats"></div>
+  </div>
+  <div id="pfSide">
+    <div class="k">다음 해금</div>
+    <div id="pfNextW"></div>
+    <button id="pfBack">&larr; 로비로 돌아가기</button>
+  </div>
 </div>
 
 <!-- 결과 -->
@@ -101,8 +140,8 @@
   <div class="panel">
     <h1 id="resT">승리!</h1>
     <div id="resS"></div>
+    <div id="resXp"></div>
     <div class="scroll"><table id="resTable"></table></div>
-    <div class="btns"><button id="again">다시 하기</button><button id="toLobby" class="ghost">로비로</button></div>
   </div>
 </div>
 <div id="loading">불러오는 중…</div>
