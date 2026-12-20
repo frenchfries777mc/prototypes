@@ -954,7 +954,6 @@ function buildWeapons() {
 const ACC = { nick: '', uid: null, on: false };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const myName = () => ACC.nick || '나';
-const SITE = 'https://frenchfries777.com/games/prototypes/seumclash/';
 function accSync() {
   const A = window.FFAuth; let u = null; try { u = A && A.user && A.user(); } catch (e) { }
   ACC.on = !!A; ACC.uid = u ? u.id : null;
@@ -971,8 +970,8 @@ if (window.FFAuth) { try { ACC.on = true; FFAuth.ready.then(accSync, () => { });
 /* ---------- 프로필 화면 ---------- */
 function buildProfile() {
   $('pfName').textContent = ACC.nick || '게스트';
-  $('pfAccT').textContent = ACC.uid ? 'Frenchfries777 계정으로 로그인했어요 · 기록이 계정에 저장돼요' : ACC.on ? '로그인하면 기록이 계정에 저장되고 닉네임이 붙어요' : '로그인은 frenchfries777.com 게임 페이지에서 할 수 있어요';
-  $('pfAcc').hidden = !ACC.on; $('pfAcc').textContent = ACC.uid ? '내 계정' : '로그인'; $('pfSite').hidden = ACC.on;
+  $('pfAccT').textContent = ACC.uid ? 'Frenchfries777 계정으로 로그인했어요 · 기록이 계정에 저장돼요' : ACC.on ? '로그인하면 기록이 계정에 저장되고 닉네임이 붙어요' : '로그인은 frenchfries777.com 에서 연 게임에서 할 수 있어요';
+  $('pfAcc').hidden = !ACC.on; $('pfAcc').textContent = ACC.uid ? '내 계정' : '로그인';
   const P = PG.progress, L = PG.level(), tot = Object.values(P.kills).reduce((a, b) => a + b, 0);
   $('pfLvN').textContent = L.lv; $('pfBar').style.width = (L.cur / L.next * 100) + '%';
   $('pfNext').textContent = `${(L.next - L.cur).toLocaleString()} 경험치`; $('pfTot').textContent = `${L.cur.toLocaleString()} / ${L.next.toLocaleString()} · 누적 ${P.xp.toLocaleString()}`;

@@ -1,6 +1,6 @@
 name: Prototypes site build and deploy
 
-# main 에 반영되면 시험(Ironline 시뮬레이션) 후 사이트(site/) + Ironline 웹 + FF Script + 로드스타 + 잔향의 탑 + 삼원의 등불 + 박스타운 + Althist + Tidefall 을 한 묶음으로 GitHub Pages 에 올린다.
+# main 에 반영되면 시험(Ironline 시뮬레이션) 후 사이트(site/) + Ironline 웹 + FF Script + 로드스타 + 잔향의 탑 + 삼원의 등불 + 박스타운 + Althist + Tidefall + SeumClash 를 한 묶음으로 GitHub Pages 에 올린다.
 # 수동 실행(workflow_dispatch)도 가능. 처음 한 번 Settings → Pages → Source 를 "GitHub Actions" 로 바꿔야 한다.
 on:
   push:
@@ -15,6 +15,7 @@ on:
       - "boxtown/**"
       - "althistory/althist.html"
       - "tidefall/**"
+      - "seumarena3d/**"
       - "site/**"
       - ".github/workflows/ironline-pages.yml"
   workflow_dispatch:
@@ -71,6 +72,11 @@ jobs:
           cp althistory/althist.html _site/althistory/index.html
           mkdir -p _site/tidefall
           cp -r tidefall/index.html tidefall/src tidefall/vendor _site/tidefall/
+          # SeumClash (폴더 seumarena3d) → /prototypes/seumclash/. 스크립트 주소에 커밋 번호를 붙여 예전 파일이 남지 않게
+          mkdir -p _site/seumclash
+          cp -r seumarena3d/index.html seumarena3d/style.css seumarena3d/src seumarena3d/vendor seumarena3d/assets _site/seumclash/
+          find _site/seumclash/src -name '*.js' -exec sed -i -E "s#(from '\.{1,2}/[A-Za-z0-9_/]+\.js)'#\1?v=$V'#g" {} +
+          sed -i -E "s#src/main\.js#src/main.js?v=$V#; s#style\.css#style.css?v=$V#" _site/seumclash/index.html
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
