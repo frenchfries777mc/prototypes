@@ -40,12 +40,14 @@
       <div class="hpbar big"><i id="meHp"></i><span id="meHpT">150</span></div>
     </div>
   </div>
+  <div id="kit"></div>
   <div id="ammo"><b id="ammoN">30</b><small id="ammoM">/ 30</small><span id="ammoR"></span></div>
   <div id="scope"><i></i></div>
   <div id="touch">
     <div id="stickL" class="stick"><i></i></div>
   </div>
   <div id="bar">
+    <button class="slot" id="slotSwap" tabindex="-1"><span class="sv"></span><span class="nm">무기</span></button>
     <button class="slot" id="slotDash" tabindex="-1"><span class="nm">달리기</span><span class="key">Shift</span></button>
     <button class="slot" id="slotReload" tabindex="-1"><span class="nm">재장전</span><span class="cd"></span></button>
     <button class="slot" id="slotJump" tabindex="-1"><span class="nm">점프</span></button>
@@ -63,13 +65,14 @@
 </svg>
 <div id="lobby">
   <div id="lbBg"><i></i><i></i></div>
-  <div id="lbInfo"><div class="k" id="lbTier"></div><div id="lbName"></div><div id="lbSub"></div></div>
+  <div id="lbInfo"><div class="k" id="lbTier"></div><div id="lbName"></div><div id="lbSub"></div><div id="lbKit"></div></div>
   <div id="lbLogo">Seum<b>clash</b></div>
   <div id="lobbyChar"><svg id="heroSvg" viewBox="0 0 520 460" role="img" aria-label="고른 무기를 든 스틱맨"></svg></div>
   <div id="menuScreen">
     <button class="lbRow prof" id="goProf"><svg class="mi" style="color:#fff" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="lbProfN">프로필</span><b id="lbLv"></b><em>&rsaquo;</em></button>
     <button class="lbRow" id="goMap"><svg class="mi" style="color:var(--gold)"><use href="#mi-map"/></svg><span>맵</span><b id="lbMap" class="gold">무작위</b><em>&rsaquo;</em></button>
     <button class="lbRow wpn" id="goWpn"><svg class="mi" style="color:var(--teal)" viewBox="0 0 24 24"><path d="M3 10h13l2-2h3v4h-3l-1 1H9l-1 5H5l1-5H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>무기 선택</span><i class="newb" id="wNew" hidden>NEW</i><b id="lbWc"></b><em>&rsaquo;</em></button>
+    <button class="lbRow cos" id="goCos"><svg class="mi" style="color:#ffd54a" viewBox="0 0 24 24"><path d="M3 18h18l-2-10-4 4-3-7-3 7-4-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>치장</span><b id="lbCos"></b><em>&rsaquo;</em></button>
     <button class="lbRow gacha" id="goGacha"><svg class="mi" style="color:#ff8a5a" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18M12 9v12M7.5 9C5 9 5 4.5 8 5c2 .3 4 4 4 4s2-3.7 4-4c3-.5 3 4 .5 4"/></g></svg><span>보급</span><b id="lbTk"></b><em>&rsaquo;</em></button>
     <button class="lbGo" id="play"><svg class="mi"><use href="#mi-play"/></svg>경기 시작</button>
     <div class="lbFoot">8 대 8 · 먼저 60킬 · 3분</div>
@@ -84,6 +87,7 @@
 
 <!-- 무기 선택 -->
 <div id="wpnScreen" hidden>
+  <div id="wsSlots"></div>
   <div id="wsCats"><div class="k">ARMORY</div></div>
   <div id="wsMid"><div id="wsCount"></div><div id="wsGrid"></div></div>
   <div id="wsSide">
@@ -116,6 +120,14 @@
   <div class="hd"><h2 id="grT">10회 보급 결과</h2><span id="grSum"></span><span id="grInfo"></span></div>
   <div id="grGrid"></div>
   <div class="ft"><button id="grOk">확인</button><button id="grAgain" class="red"></button></div>
+</div>
+
+<!-- 치장품 -->
+<div id="cosScreen" hidden>
+  <div id="csLeft"><div class="k">COSMETIC</div><div id="csTier"></div><div id="csName"></div><svg id="csHero" viewBox="0 0 520 460" aria-hidden="true"></svg></div>
+  <div id="csRight"><div class="k">스틱맨 모자 · 무기를 바꿔도 그대로예요</div><div id="csGrid"></div>
+    <div class="btns2"><button id="csGa">보급에서 얻기 &rsaquo;</button><button id="csWear">이걸로 쓰기</button></div>
+    <button id="csBack">&larr; 로비로 돌아가기</button></div>
 </div>
 
 <!-- 프로필 -->

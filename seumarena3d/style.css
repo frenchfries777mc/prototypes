@@ -327,7 +327,7 @@ body.touch #slotDash.on { background: var(--gold); box-shadow: 0 4px 0 #b8951f, 
 
 /* ===== 무기 로비: 로고·레벨·무기 든 스틱맨, 무기 선택 화면, 결과 경험치 ===== */
 #lbLogo { position: absolute; right: calc(3vw + var(--sr)); top: calc(2vh + var(--st)); font: 400 clamp(64px, 9.5vw, 122px)/1 'Bebas Neue', var(--font); color: #fff; letter-spacing: .01em; pointer-events: none; white-space: nowrap; }
-#lbLogo b { font-weight: 400; color: #e80000; margin-left: .12em; }
+#lbLogo b { font-weight: 400; color: #ff5c5c; margin-left: .12em; }
 #lbLevel { position: absolute; right: calc(3.4vw + var(--sr)); top: calc(2vh + var(--st) + clamp(70px, 10vw, 128px)); width: min(380px, 32vw); display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 8px; font: 700 15px var(--font); color: var(--dim); }
 #lbLevel b { font: 700 26px var(--font); color: var(--gold); }
 #lbLevel .bar { height: 8px; border-radius: 4px; background: #262b36; overflow: hidden; } #lbLevel .bar i { display: block; height: 100%; background: var(--gold); transition: width .3s; }
@@ -535,4 +535,53 @@ body.touch #slotDash.on { background: var(--gold); box-shadow: 0 4px 0 #b8951f, 
   #gaRes { padding: calc(8px + var(--st)) calc(14px + var(--sr)) calc(8px + var(--sb)) calc(14px + var(--sl)); gap: 8px; } #gaRes h2 { font-size: 24px; } #grInfo { font-size: 11px; } #grSum { font-size: 13px; }
   #grGrid { gap: 7px; } .gc { height: calc((100vh - 130px) / 2); padding: 8px 6px; } .gc b { font-size: 11px; } .gc .t { font-size: 10px; } .gc .tag { font-size: 9px; margin-top: 3px; padding: 2px 5px; }
   #gaRes .ft button { height: 44px; width: 140px; font-size: 17px; } #gaRes .ft button.red { width: 200px; font-size: 18px; }
+}
+
+/* ---------- 무기 3칸 ---------- */
+#kit { position: absolute; right: calc(24px + var(--sr)); bottom: calc(286px + var(--sb)); display: flex; gap: 6px; }
+#kit .ks { position: relative; width: 84px; height: 40px; border-radius: 10px; background: rgba(12,14,19,.72); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; opacity: .55; transition: opacity .15s, border-color .15s, transform .15s; }
+#kit .ks.on { opacity: 1; border: 2px solid var(--teal); transform: translateY(-3px); }
+#kit .ks i { position: absolute; left: 5px; top: 2px; font: 700 11px var(--font); font-style: normal; color: var(--dim); }
+#kit .ks svg { width: 74px; height: 30px; }
+body.touch #kit { right: auto; left: calc(66px + var(--sl)); bottom: auto; top: calc(112px + var(--st)); } body.touch #kit .ks { width: 62px; height: 30px; } body.touch #kit .ks svg { width: 54px; height: 22px; }
+#ammo.melee small, #ammo.melee span { display: none; } #ammo.melee b { min-width: 0; } #ammo.melee b::after { content: "근접"; font: 700 18px var(--kr); }
+#slotSwap { display: none; }
+body.touch #slotSwap { display: flex; flex-direction: column; gap: 0; width: 66px; height: 66px; right: 30px; bottom: 196px; background: #2a3040; color: var(--ink); box-shadow: 0 4px 0 #161a23, 0 6px 16px rgba(0,0,0,.35); }
+body.touch #slotSwap .nm { font-size: 11px; } body.touch #slotSwap .sv svg { width: 46px; height: 20px; display: block; }
+#lbKit { margin-top: 14px; display: flex; gap: 10px; }
+#lbKit div { border: 1px solid #262b36; background: rgba(20,23,31,.8); border-radius: 10px; padding: 6px 12px; transform: skewX(-8deg); }
+#lbKit small { display: block; font: 600 11px var(--kr); color: var(--dim); } #lbKit b { font: 600 14px var(--kr); color: #fff; }
+#wpnScreen { grid-template-rows: auto minmax(0, 1fr); }
+#wsSlots { grid-column: 1 / -1; display: flex; gap: 10px; }
+#wsSlots button { flex: 1; max-width: 300px; height: 58px; border-radius: 12px; background: var(--panel); border: 1px solid #262b36; color: var(--ink); transform: skewX(-8deg); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 0 18px; gap: 2px; }
+#wsSlots button small { font: 600 12px var(--kr); color: var(--dim); } #wsSlots button b { font: 600 16px var(--kr); }
+#wsSlots button.on { border: 2px solid var(--teal); background: #10241f; } #wsSlots button.on small { color: var(--teal); }
+@media (max-height: 520px), (max-width: 900px) {
+  #wsSlots { gap: 6px; } #wsSlots button { height: 40px; padding: 0 10px; } #wsSlots button small { font-size: 10px; } #wsSlots button b { font-size: 12px; }
+  #lbKit { margin-top: 6px; gap: 6px; } #lbKit div { padding: 3px 8px; } #lbKit b { font-size: 11px; } #lbKit small { font-size: 9px; }
+}
+
+/* ---------- 치장품 ---------- */
+.lbRow.cos b { color: var(--gold); font: 600 14px var(--kr); }
+#cosScreen { position: fixed; inset: 0; z-index: 20; background: radial-gradient(ellipse 50% 70% at 28% 50%, #2a2412 0%, #0c0e13 70%); display: grid; grid-template-columns: minmax(0, 1fr) min(560px, 46vw); gap: 24px; padding: calc(30px + var(--st)) calc(40px + var(--sr)) calc(30px + var(--sb)) calc(40px + var(--sl)); box-sizing: border-box; color: var(--ink); font-family: var(--kr); }
+#cosScreen[hidden] { display: none; }
+#cosScreen .k { font: 700 14px var(--font); letter-spacing: 3px; color: var(--gold); }
+#csLeft { display: flex; flex-direction: column; min-height: 0; } #csTier { margin-top: 10px; font: 700 13px var(--font); letter-spacing: 2px; color: var(--dim); } #csName { font: 400 48px var(--title); }
+#csHero { flex: 1; min-height: 0; width: 100%; }
+#csRight { display: flex; flex-direction: column; gap: 12px; min-height: 0; } #csRight .k { color: var(--dim); letter-spacing: 1px; font: 600 13px var(--kr); }
+#csGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; overflow-y: auto; min-height: 0; padding: 3px; }
+.cc { position: relative; border-radius: 12px; border: 1px solid #262b36; background: var(--panel); color: var(--ink); padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; overflow: hidden; }
+.cc > i { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--c); }
+.cc b { font: 600 13px var(--kr); } .cc small { font: 600 11px var(--kr); color: var(--c); }
+.cc.lock svg { opacity: .3; filter: grayscale(1); } .cc.lock small { color: #6b7385; }
+.cc.on { border: 2px solid var(--gold); } .cc.wear small { color: var(--teal); }
+#cosScreen .btns2 { display: flex; gap: 10px; margin-top: auto; }
+#csWear { flex: 1.4; min-height: 64px; border: none; border-radius: 14px; background: var(--teal); color: #08251f; font: 400 24px var(--title); transform: skewX(-8deg); box-shadow: 0 6px 0 #1f9c86; }
+#csWear:disabled { background: #2a2f3a; color: #8a92a3; box-shadow: 0 6px 0 #1b1f27; }
+#csGa { flex: 1; border-radius: 14px; border: 1px solid #ff6a3a; background: #2a1a14; color: #ffb090; font: 600 15px var(--kr); transform: skewX(-8deg); } #csGa[hidden] { display: none; }
+#csBack { background: none; border: none; color: var(--teal); font: 600 15px var(--kr); padding: 6px; }
+@media (max-height: 520px), (max-width: 900px) {
+  #cosScreen { gap: 12px; padding: calc(10px + var(--st)) calc(14px + var(--sr)) calc(10px + var(--sb)) calc(14px + var(--sl)); grid-template-columns: minmax(0, 1fr) min(470px, 58vw); }
+  #csName { font-size: 28px; } #csGrid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; } .cc svg { width: 40px; height: 40px; } .cc b { font-size: 11px; } .cc small { font-size: 9px; }
+  #csWear { min-height: 42px; font-size: 18px; } #csGa { font-size: 12px; } #csBack { font-size: 13px; padding: 2px; } #csRight { gap: 6px; }
 }

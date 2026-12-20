@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } from 'three';
 import { S, MODES, HEROES, ROSTER, startMatch, step, player, dist, clamp, rnd, B, losClear, wallAt } from './sim.js';
-import { CATS, TIERS } from './heroes.js';
+const NOGUN = { rec: .5, reload: 1, spread: 0, scope: false, mag: 0, kick: 0 };      // 냉병기용 빈 총 정보
+import { CATS, TIERS, SLOTS, slotOf } from './heroes.js';
 import { gunSvg as rawGunSvg, gunInner, skinSvg, SKINS } from './guns2d.js';
 import * as GA from './gacha.js';
+import { COS, COSM, hatSvg, cosIcon } from './cosmetics.js';
 import * as PG from './progress.js';
 import { think, visibleTo, setBotLevel } from './ai.js';
 import { MAPS } from './maps.js';
@@ -55,6 +57,10 @@ let slowmo = 0, fovKick = 0, camPos = new THREE.Vector3(12, 14, 20), camLook = n
 const LS = k => { try { return localStorage.getItem('sa3d.' + k); } catch (e) { return null; } }, SS = (k, v) => { try { localStorage.setItem('sa3d.' + k, v); } catch (e) { } };
 const pick = { hero: LS('hero') && HEROES[LS('hero')] && PG.isOpen(LS('hero')) ? LS('hero') : 'k7', mode: LS('mode') || 'team', map: (+LS('map') >= 0 && +LS('map') < MAPS.length) ? LS('map') : '-1', bot: 1, lo: {} };
 try { pick.lo = JSON.parse(LS('lo') || '{}'); } catch (e) { }
+/* 장착: [일반, 특수, 냉병기] */
+pick.kit = (() => { let k = []; try { k = JSON.parse(LS('kit') || '[]'); } catch (e) { } if (!k[0] && LS('hero')) k[0] = LS('hero'); return k; })();
+function fixKit() { SLOTS.forEach((sl, i) => { const id = pick.kit[i]; if (!id || !HEROES[id] || !PG.isOpen(id) || slotOf(HEROES[id]) !== i) pick.kit[i] = sl.def; }); pick.hero = pick.kit[0]; }
+fixKit();
 let motes = null;
 
 function setupScene() {
@@ -83,12 +89,14 @@ function setupScene() {
   setupMinimap();
 }
 function addChar(f) {
-  const ch = makeCharacter(f.h, f.team); chars.set(f.id, ch); scene.add(ch.root);
+  if (f.cos === undefined) f.cos = f.isPlayer ? PG.cosOn() : (Math.random() < .3 ? 'none' : COS[1 + Math.floor(Math.random() * (COS.length - 1))].id);
+  const ch = makeCharacter(f.h, f.team, f.cos); chars.set(f.id, ch); scene.add(ch.root);
   ch.label = makeLabel(f); return ch;
 }
 function rebuildChar(f) {       // 듀얼에서 같은 자리 다른 캐릭터 (지금은 쓰지 않지만 영웅이 바뀌면)
-  const old = chars.get(f.id); if (old) { scene.remove(old.root); old.label.el.remove(); }
-  addChar(f);
+  const old = chars.get(f.id); if (old) scene.remove(old.root);
+  const ch = makeCharacter(f.h, f.team, f.cos); chars.set(f.id, ch); scene.add(ch.root);
+  if (old) { ch.label = old.label; ch.phase = old.phase; ch.face = old.face; } else ch.label = makeLabel(f);
 }
 
 /* ---------- 머리 위 이름표 ---------- */
@@ -160,7 +168,11 @@ addEventListener('keydown', e => {
   if (!p || e.repeat || paused) return;
   if (e.code === 'Space') { p.input.jump = true; e.preventDefault(); }
   if (e.code === 'KeyR') p.input.reload = true;
+  const dg = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
+  if (dg !== undefined) p.input.swap = dg;
+  if (e.code === 'KeyQ') p.input.swap = p.lastWs;
 });
+addEventListener('wheel', e => { if (mode !== 'play') return; const p = player(); if (!p || p.dead || Math.abs(e.deltaY) < 4) return; p.input.swap = (p.ws + (e.deltaY > 0 ? 1 : 2)) % 3; }, { passive: true });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; mouse.ads = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -190,7 +202,7 @@ function look(dx, dy, k) { k *= camera.fov / 74; yaw += dx * k; pitch = clamp(pi
 /* 버튼: 마우스든 손가락이든 누르는 순간 발동 */
 let touchFire = false, wantFire = false, runToggle = false;
 const press = el => { el.classList.add('press'); clearTimeout(el._pt); el._pt = setTimeout(() => el.classList.remove('press'), 130); };
-const ACT = { slotDash: () => { runToggle = !runToggle; $('slotDash').classList.toggle('on', runToggle); }, slotReload: p => p.input.reload = true, slotJump: p => p.input.jump = true };
+const ACT = { slotSwap: p => { p.input.swap = (p.ws + 1) % 3; }, slotDash: () => { runToggle = !runToggle; $('slotDash').classList.toggle('on', runToggle); }, slotReload: p => p.input.reload = true, slotJump: p => p.input.jump = true };
 for (const id in ACT) $(id).addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation(); initAudio(); press($(id));
   const p = player(); if (p && mode === 'play' && !paused) ACT[id](p);
@@ -271,7 +283,7 @@ function autoFire(p) {
 /* 보는 방향 → 판 계산의 조준점. 아래를 볼수록 가까운 땅을 짚는다 (던지기·내려찍기·화살비 거리) */
 /* 위아래 각도 → 거리: 고개를 들수록 멀리, 숙일수록 가까이 (폭발광은 사거리 안에서 전부 쓰게) */
 function aimDistance(p = player(), pt = pitch) {
-  const max = p && p.h.id === 'grenade' ? p.h.range : 10, k = clamp((pt + .8) / (.8 + .3), 0, 1);
+  const max = p && p.h.lob ? p.h.rng : 10, k = clamp((pt + .8) / (.8 + .3), 0, 1);
   return .9 + (max - .9) * k * k * .35 + (max - .9) * k * .65;
 }
 function readPlayer(p) {
@@ -297,11 +309,11 @@ const ARC_N = 22, arcPts = new THREE.InstancedMesh(new THREE.BoxGeometry(.05, .0
 arcPts.frustumCulled = false; scene.add(arcPts); const arcM = new THREE.Matrix4();
 function updateAim(p) {
   aimDot.visible = false; arcPts.visible = false;
-  if (mode !== 'play' || !p || p.dead || p.h.id !== 'grenade') return;
+  if (mode !== 'play' || !p || p.dead || !p.h.lob) return;
   // 폭발광: 보는 방향·각도대로 떨어질 자리 원 + 날아갈 포물선
-  const d = clamp(aimDistance(p), .8, p.h.range), a = yaw, tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
+  const d = clamp(aimDistance(p), 2, p.h.rng), a = yaw, tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
   const ready = p.atkCd <= 0;
-  aimDot.visible = true; aimDot.position.set(tx, .05, ty); aimDot.scale.setScalar(p.aw.t > 0 ? 1.1 : 1.25);
+  aimDot.visible = true; aimDot.position.set(tx, .05, ty); aimDot.scale.setScalar(p.h.id === 'pop' ? 1.4 : 1.6);
   aimDot.material.color.set(ready ? '#ffe36a' : '#ffffff'); aimDot.material.opacity = ready ? .85 : .35;
   // 손(오른쪽 아래)에서 출발하는 점선 포물선: 가까운 점은 작게, 너무 가까운 점은 생략
   arcPts.visible = true; const h = 1.3 + d * .2, rx = -Math.sin(a) * .28, ry = Math.cos(a) * .28;
@@ -345,6 +357,15 @@ function buildViewModel(p) {
     if (A.rev) box(w, lt, .07, .07, .08, 0, -.01, -.05); if (A.supp) box(w, blk, .05, .05, .2, 0, 0, -.36); if (A.ext) mag = box(w, dk, .045, .12, .05, 0, -.22, .05);
     if (A.dot) optic(-.06, .055); tipZ = A.supp ? -.46 : -.28; sightY = .05;
     if (A.special === 'akimbo') { const g2 = M('#c9a04a'); box(w, g2, .06, .07, .3, -.62, -.02, -.12); box(w, M('#2a2e35'), .055, .15, .07, -.62, -.12, .02, -.25, 0, 0); }
+  } else if (['knife', 'machete', 'katana', 'axe', 'hammer', 'baton'].includes(mdl)) {      // 냉병기: 손잡이를 쥐고 날이 앞(-z)으로
+    const steel = M('#dfe6f0', { emissiveIntensity: .6 }), grip = M(mdl === 'katana' ? '#1d1d24' : mdl === 'axe' ? '#8a3a2a' : '#2b2f36');
+    if (mdl === 'knife') { box(w, grip, .05, .06, .2, 0, 0, .02); box(w, dk, .03, .1, .03, 0, 0, -.09); box(w, steel, .018, .07, .38, 0, .01, -.29); tipZ = -.48; }
+    else if (mdl === 'machete') { box(w, grip, .05, .06, .2, 0, 0, .02); box(w, dk, .03, .1, .03, 0, 0, -.09); box(w, steel, .018, .12, .62, 0, .025, -.42); tipZ = -.72; }
+    else if (mdl === 'katana') { box(w, grip, .05, .05, .32, 0, 0, .06); box(w, M('#c9a04a'), .12, .12, .02, 0, 0, -.11); box(w, steel, .016, .055, 1.05, 0, .03, -.64, .05, 0, 0); box(w, M('#b03030'), .052, .02, .3, 0, -.02, .06); tipZ = -1.15; }
+    else if (mdl === 'axe') { box(w, grip, .05, .05, .9, 0, 0, -.25); box(w, M('#c03030'), .03, .32, .2, 0, .1, -.64); box(w, steel, .032, .34, .04, 0, .1, -.75); tipZ = -.8; }
+    else if (mdl === 'hammer') { box(w, M('#3a3f48'), .055, .055, .9, 0, 0, -.25); box(w, M('#4a505c'), .22, .24, .36, 0, .04, -.72); box(w, M('#ffd54a', { emissiveIntensity: .8 }), .23, .08, .18, 0, .04, -.72); tipZ = -.9; }
+    else { box(w, grip, .05, .06, .24, 0, 0, .02); box(w, M('#2a3340'), .05, .05, .55, 0, 0, -.38); const g2 = M('#3fe0c5', { emissiveIntensity: 1.5 }); for (let i = 0; i < 3; i++) box(w, g2, .06, .06, .02, 0, 0, -.2 - i * .14); box(w, g2, .07, .07, .07, 0, 0, -.68); tipZ = -.7; }
+    sightY = .05;
   } else if (mdl === 'rpg') {
     box(w, md, .13, .13, 1.1, 0, .02, -.2); box(w, M('#c9a04a'), .1, .1, .16, 0, .02, -.83); box(w, M('#8a8f6a'), .07, .07, .1, 0, .02, -.95);
     box(w, blk, .03, .1, .05, 0, -.09, .02, -.3, 0, 0); box(w, blk, .03, .1, .05, 0, -.09, -.18, -.3, 0, 0); box(w, blk, .04, .05, .1, .07, .1, -.05); tipZ = -1; sightY = .12;
@@ -414,7 +435,7 @@ function vmFire(p, k) {
   else if (k === 'draw') { muzzleT = .06; flashMat.color.set('#fff2c0'); muzzle.position.set(-.06, -.12, -.8); camKick = .03; }
   else if (k === 'throw') { camKick = -.01; camRoll = -.03; }
   else if (k === 'gun') {
-    const g = p.h.gun, big = g.rec >= 1.2, mdl = p.h.model;
+    const g = p.h.gun || NOGUN, big = g.rec >= 1.2, mdl = p.h.model;
     vmRec = g.rec; muzzleT = big ? .09 : .05; flashMat.color.set(p.hero === 'freeze' ? '#bfe8ff' : p.hero === 'blood' ? '#ff3048' : p.hero === 'gravity' ? '#9c7bff' : mdl === 'coil' ? '#7ff0e0' : mdl === 'laser' ? '#d6a8ff' : mdl === 'flame' ? '#ff8a2a' : '#ffd27a'); if (p.h.quiet) muzzleT = .02;
     const H = vmParts.home; muzzle.position.set(H.x * (1 - vmAds), H.y + .02 + (-vmParts.sightY - .035 - H.y) * vmAds, H.z + vmParts.tipZ);
     camKick = (big ? .05 : .016) * (p.ads ? .7 : 1); camRoll += (Math.random() - .5) * .02 * g.rec; pitch = clamp(pitch + g.kick * (p.ads ? .6 : 1), -1.25, .9);
@@ -434,17 +455,19 @@ function updateViewModel(p, dt) {
   h.rotation.set(0, 0, 0); h.scale.setScalar(1);
   const ts = S.t - p.swingT, k = p.swingKind, ease = t => 1 - (1 - t) ** 3, back = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
   // 총: 쏘면 뒤로 튀고(반동), 재장전하면 총을 기울이고 탄창을 뺐다 끼움, 조준하면 가운데로
-  const g = p.h.gun, rt = p.reloadT > 0 ? 1 - p.reloadT / g.reload : -1;
+  const g = p.h.gun || NOGUN, rt = p.reloadT > 0 ? 1 - p.reloadT / g.reload : -1;
   vmAds += ((p.ads && rt < 0 ? 1 : 0) - vmAds) * Math.min(1, dt * 14);
   h.position.x += (0 - home.x) * vmAds; h.position.y += (-vmParts.sightY - .035 - home.y) * vmAds; h.position.z += .08 * vmAds;
-  h.position.z += .1 * vmRec; h.position.y -= .012 * vmRec; h.rotation.x = .2 * vmRec; vmRec *= Math.exp(-dt * (p.h.gun.scope ? 7 : 16));
+  h.position.z += .1 * vmRec; h.position.y -= .012 * vmRec; h.rotation.x = .2 * vmRec; vmRec *= Math.exp(-dt * (g.scope ? 7 : 16));
   if (rt >= 0) {
     const k = Math.sin(Math.min(1, rt * 1.15) * Math.PI);
     h.rotation.x -= .45 * k; h.rotation.z = .5 * k; h.position.y -= .06 * k;
     if (vmParts.mag) { const out = rt < .5 ? clamp(rt / .25, 0, 1) : clamp((.8 - rt) / .25, 0, 1); vmParts.mag.position.y = vmParts.magY - .3 * out; vmParts.mag.visible = !(rt > .35 && rt < .55); }
   } else if (vmParts.mag) { vmParts.mag.position.y = vmParts.magY; vmParts.mag.visible = true; }
   if (k === 'throw' && ts >= 0 && ts < .45) { const q = Math.sin(ts / .45 * Math.PI); h.position.y -= .25 * q; h.rotation.x -= .6 * q; }
-  vm.visible = vm.visible && !(p.h.gun.scope && vmAds > .8);
+  vm.visible = vm.visible && !(g.scope && vmAds > .8);
+  if (k === 'slash' && ts >= 0 && ts < .3) { const q = ts / .3, sw = Math.sin(q * Math.PI); h.rotation.y += vmFrom * (1.1 - 2.2 * ease(q)); h.rotation.x -= .7 * sw; h.rotation.z += .4 * sw * vmFrom; h.position.x -= .1 * sw * vmFrom; h.position.z -= .12 * sw; }
+  { const ds = S.t - p.swapT; if (ds >= 0 && ds < .3) { const q = 1 - ease(ds / .3); h.position.y -= .32 * q; h.rotation.x -= .8 * q; } }
   if (p.dash) h.position.y -= .07;
   vmRun += ((p.sprint ? 1 : 0) - vmRun) * Math.min(1, dt * 10);      // 달리면 총을 내리고 비스듬히
   if (vmRun > .01) { h.position.y -= .09 * vmRun; h.position.x -= .04 * vmRun; h.rotation.y += .6 * vmRun; h.rotation.x -= .25 * vmRun; h.position.y += Math.sin(vmPhase * 1.3) * .015 * vmRun; }
@@ -503,10 +526,16 @@ function setupHud() {
   $('hud').hidden = false; $('lobby').hidden = true; $('result').hidden = true;
 
   if (!p) return;
-  $('meName').textContent = p.h.name; $('portrait').innerHTML = gunSvg(p.h, 64, 30);
+  $('meName').textContent = p.h.name; $('portrait').innerHTML = gunSvg(p.h, 64, 30); kitHud(p);
   for (const k in slotState) delete slotState[k];
 }
 const slotState = {};
+/* 무기 칸 표시 (1 일반 · 2 특수 · 3 냉병기) */
+function kitHud(p) {
+  $('kit').innerHTML = p.kit.map((id, i) => `<div class="ks${i === p.ws ? ' on' : ''}"><i>${i + 1}</i>${gunSvg(HEROES[id], 74, 30)}</div>`).join('');
+  $('meName').textContent = p.h.name; $('portrait').innerHTML = gunSvg(p.h, 64, 30);
+  $('slotSwap').querySelector('.sv').innerHTML = gunSvg(HEROES[p.kit[(p.ws + 1) % 3]], 52, 22);
+}
 function setCd(id, left, total) {
   const el = $(id); const p = clamp(left / total, 0, 1) * 100;
   el.querySelector('.cd').style.setProperty('--p', p + '%'); el.querySelector('.cd').textContent = left > 0 ? (left >= 1 ? Math.ceil(left) : left.toFixed(1)) : '';
@@ -524,8 +553,8 @@ function updateHud() {
   lastScore = S.score.slice();
   if (!p) return;
   $('meHp').style.width = (p.hp / p.mhp * 100) + '%'; $('meHpT').textContent = Math.ceil(p.hp);
-  { const g = p.h.gun, inf = B(p, 'rapid'), el = $('ammo');
-    $('ammoN').textContent = inf ? '∞' : p.ammo; $('ammoM').textContent = '/ ' + g.mag;
+  { const g = p.h.gun || NOGUN, inf = B(p, 'rapid') || !p.h.gun, el = $('ammo'); el.classList.toggle('melee', !p.h.gun);
+    $('ammoN').textContent = !p.h.gun ? '' : inf ? '∞' : p.ammo; $('ammoM').textContent = p.h.gun ? '/ ' + g.mag : '';
     $('ammoR').textContent = p.reloadT > 0 ? (g.heat ? '과열 · 식는 중' : '재장전 중') : (!touchUI && p.ammo <= g.mag * .25 && !inf ? 'R 재장전' : '');
     el.classList.toggle('low', !inf && p.ammo <= g.mag * .25); el.classList.toggle('rel', p.reloadT > 0);
     setCd('slotReload', p.reloadT, g.reload); }
@@ -568,7 +597,7 @@ function onEvents() {
         const f = e.f, k = f === me ? 1 : nearK(f.x, f.y);
         { const m = f.h.model, own = { disc: 'disc', gravity: 'grav', seeker: 'seek', freeze: 'frost', nail: 'nail', shock: 'shock', blood: 'arrow' }[f.hero]; if (own) sfx(own, k); else sfx(f.h.quiet ? 'quiet' : { rifle: 'rifle', smg: 'smg', shotgun: 'shotgun', sniper: 'sniper', lmg: 'lmg', pistol: 'pistol', crossbow: 'arrow', gl: 'gl', coil: 'zap', flame: 'flame', rpg: 'rocket', laser: 'laser' }[m] || 'rifle', k); }
         if (f === me && fps() && !f.h.quiet) {      // 총구 섬광: 주변 벽·바닥이 잠깐 밝아짐
-          const g = f.h.gun, cp = camera.position; fx.flash(cp.x + Math.cos(yaw) * .9, cp.y - .1, cp.z + Math.sin(yaw) * .9, MUZ_COL[f.h.model] || '#ffc860', 1.6 + (g.rec || 1) * .8, .05, 4.5);
+          const g = f.h.gun || NOGUN, cp = camera.position; fx.flash(cp.x + Math.cos(yaw) * .9, cp.y - .1, cp.z + Math.sin(yaw) * .9, MUZ_COL[f.h.model] || '#ffc860', 1.6 + (g.rec || 1) * .8, .05, 4.5);
           sfx('thump', .6 + Math.min(.6, (g.rec || 1) * .3));
         }
         if (!(f === me && fps()) && !f.h.quiet) { const ch = chars.get(f.id); if (ch) { const q = tipWorld(ch, tmpV); fx.flash(q.x, q.y, q.z, MUZ_COL[f.h.model] || '#ffc860', 2.2, .06, 3.5); fx.burst(q.x, q.y, q.z, { n: 2, color: '#ffd27a', glow: true, speed: 1.5, up: .3, life: .08, size: .06, g: 0 }); } }
@@ -605,7 +634,8 @@ function onEvents() {
       }
       case 'proc': num(e.f.x, 1.7, e.f.y, '기사도!', 'crit'); sfx('crit', nearK(e.f.x, e.f.y)); break;
       case 'heal': if (e.amt > 30 && Math.random() < .5) { fx.burst(e.f.x, .9, e.f.y, { n: 2, color: '#6dff9a', glow: true, speed: .5, up: 1.6, life: .7, size: .09, g: -1 }); } if (e.f === me && e.amt >= 50) num(e.f.x, 1.5, e.f.y, '+' + Math.round(e.amt), 'heal'); break;
-      case 'swing': { fx.arc(e.f, e.range, e.half, e.f.aw.t > 0 ? '#ffe17a' : e.color); sfx('slash', nearK(e.f.x, e.f.y)); break; }
+      case 'swing': { const f = e.f; if (!(f === me && fps())) fx.arc(f, e.range, e.half, e.color); sfx('slash', nearK(f.x, f.y)); if (f === me && e.n) fx.addShake(.08); break; }
+      case 'swap': if (e.f === me) { kitHud(me); sfx('reloaded', .7); } break;
       case 'blast': blastFx(e); break;
       case 'shockCone': { const f = e.f; fx.arc(f, e.range, e.half, '#3fe0c5'); const a = f.aim; for (let i = 0; i < 18; i++) { const b = a + rnd(-e.half, e.half), sp = rnd(5, 11); fx.spark(f.x + Math.cos(b) * .6, .7 + f.z, f.y + Math.sin(b) * .6, Math.cos(b) * sp, rnd(-.3, .6), Math.sin(b) * sp, Math.random() < .5 ? '#3fe0c5' : '#e8fffb', .35, .09); } if (f === me) { fovKick = Math.max(fovKick, 4); fx.addShake(.25); } break; }
       case 'freeze': { const f = e.f; fx.burst(f.x, .7, f.y, { n: 22, color: '#bfe8ff', glow: true, speed: 3, up: 2.5, life: .6, size: .1 }); fx.ring(f.x, f.y, .9, '#9fdcff', .4); sfx('freeze', nearK(f.x, f.y)); if (e.f !== me) num(f.x, 1.6, f.y, '얼음!', 'ice'); else flashSub('얼어붙었어요!', 1); break; }
@@ -705,6 +735,7 @@ function blastFx(e) {
       fx.ring(x, y, r * 1.1, '#b49cff', .4); fx.ring(x, y, r * .6, '#ffffff', .25); fx.flash(x, 1, y, '#8a6bff', 9, .3, 6); shakeAt(x, y, .3); sfx('bigboom', k * .8); sfx('grav', k);
       break;
     }
+    case 'slamfx': fx.ring(x, y, r, '#ffd54a', .3); fx.burst(x, .15, y, { n: 16, color: S.map.th.f2, speed: 4, up: 4, life: .7, size: .12 }); shakeAt(x, y, .25); sfx('boom', k * .6); break;
     case 'skysword': {
       fx.burst(x, .2, y, { n: 40, color: '#cfe3ff', glow: true, speed: 7, up: 5, life: .6, size: .14, g: 3 });
       fx.burst(x, .1, y, { n: 26, color: S.map.th.f1, speed: 6, up: 7, life: 1.2, size: .18 });
@@ -766,7 +797,7 @@ function updateCamera(dt, t) {
     camera.position.copy(camPos);
     fwd.set(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
     camLook.copy(camPos).add(fwd);
-    if (me.ads && me.reloadT <= 0) fov = me.h.gun.scope ? 22 : 54;
+    if (me.ads && me.reloadT <= 0 && me.h.gun) fov = me.h.gun.scope ? 22 : 54;
     if (me.dash) fov += 8;
     if (me.sprint) fov += 7;
     if (B(me, 'haste')) fov += 5;
@@ -782,7 +813,7 @@ function updateCamera(dt, t) {
   if (sh > 0) { camera.position.x += (Math.random() - .5) * sh; camera.position.y += (Math.random() - .5) * sh * .6; camera.position.z += (Math.random() - .5) * sh; }
   camera.lookAt(camLook);
   if (fps()) { camera.rotateX(camKick); camera.rotateZ(camRoll); }
-  document.body.classList.toggle('scoped', mode === 'play' && !!me && !me.dead && me.h.gun.scope && me.ads && me.reloadT <= 0 && fps());
+  document.body.classList.toggle('scoped', mode === 'play' && !!me && !me.dead && !!me.h.gun?.scope && me.ads && me.reloadT <= 0 && fps());
   fovKick = Math.max(0, fovKick - dt * 12);
   const target = fov - fovKick; camera.fov += (target - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix();
   // 그림자는 내 주변만 (큰 맵에서도 선명하게)
@@ -819,7 +850,7 @@ function showResult() {
   const h = $('resT'); h.textContent = w < 0 ? '무승부' : won ? '승리!' : '패배'; h.className = w < 0 ? '' : won ? 'win' : 'lose';
   $('resS').textContent = `${S.map.name} · ${S.score[0]} : ${S.score[1]}`;
   const rows = S.fighters.slice().sort((a, b) => a.team - b.team || b.kills - a.kills);
-  $('resTable').innerHTML = '<tr><th>무기</th><th>처치</th><th>쓰러짐</th><th>준 피해</th></tr>' + rows.map(f => `<tr class="${f.team ? 'r' : 'b'}${f.isPlayer ? ' me' : ''}"><td>${f.isPlayer ? esc(myName()) + ' · ' : ''}${f.h.name}</td><td>${f.kills}</td><td>${f.deaths}</td><td>${f.dealt.toLocaleString()}</td></tr>`).join('');
+  $('resTable').innerHTML = '<tr><th>무기</th><th>처치</th><th>쓰러짐</th><th>준 피해</th></tr>' + rows.map(f => `<tr class="${f.team ? 'r' : 'b'}${f.isPlayer ? ' me' : ''}"><td>${f.isPlayer ? esc(myName()) + ' · ' : ''}${HEROES[f.kit[0]].name}</td><td>${f.kills}</td><td>${f.deaths}</td><td>${f.dealt.toLocaleString()}</td></tr>`).join('');
   sfx(won ? 'win' : 'lose');
   // 경험치·해금
   if (me) {
@@ -842,7 +873,7 @@ function toLobby() { $('result').hidden = true; $('hud').hidden = true; $('lobby
 const HAT = { ar: 'helmet', smg: 'cap', sg: 'beret', sr: 'hood', lmg: 'helmet', pistol: 'cap', sp: 'goggles' };
 const tierOf = w => `<span style="color:${TIERS[w.tier]}">${w.tier}</span> · ${CATS.find(c => c.id === w.cat).name}`;
 /* 고른 무기를 든 스틱맨 (SVG). 총 그림의 손잡이가 손에 오게 맞춘다 */
-function heroSvg(w) {
+function heroSvg(w, hatId = PG.cosOn()) {
   const a = w.art, tc = '#5aa9ff';
   let gx, gy, W;
   if (a.special) { gx = 92; gy = 76; W = 276; } else if (a.pistol) { gx = 104; gy = 84; W = 160; }
@@ -853,7 +884,7 @@ function heroSvg(w) {
     cap: '<path d="M150 82a50 46 0 0 1 100 0z" fill="#2b2f38"/><rect x="200" y="76" width="74" height="12" rx="6" fill="#2b2f38"/>',
     beret: '<path d="M148 76c10 -30 90 -34 110 -6c-30 -6 -80 -2 -110 6z" fill="#8a1f2a"/>',
     hood: '<path d="M142 104a58 62 0 0 1 116 0v-6a58 66 0 0 0 -116 0z" fill="#4c5a3a"/><path d="M146 100c0 -48 108 -48 108 0" fill="none" stroke="#3a4630" stroke-width="10"/>',
-    goggles: '<circle cx="222" cy="86" r="17" fill="#26262c"/><circle cx="222" cy="86" r="11" fill="#8fe4ff"/><rect x="150" y="80" width="60" height="9" rx="4" fill="#26262c"/>' }[HAT[w.cat]] || '';
+    goggles: '<circle cx="222" cy="86" r="17" fill="#26262c"/><circle cx="222" cy="86" r="11" fill="#8fe4ff"/><rect x="150" y="80" width="60" height="9" rx="4" fill="#26262c"/>' }[''] || hatSvg(hatId);
   return `<ellipse cx="200" cy="440" rx="150" ry="14" fill="#3fe0c5" opacity=".2"/>
 <g stroke="${tc}" stroke-width="22" stroke-linecap="round" fill="none"><line x1="200" y1="150" x2="200" y2="300"/><line x1="200" y1="300" x2="140" y2="430"/><line x1="200" y1="300" x2="262" y2="430"/>
 <line x1="200" y1="190" x2="${hx}" y2="${hy}"/></g>
@@ -869,13 +900,15 @@ function mapThumb(m) {
 }
 const thumbs = {};
 function lobbyMenu() {
-  if (!PG.isOpen(pick.hero)) pick.hero = 'k7';
+  fixKit();
   const mi = +pick.map, w = HEROES[pick.hero];
   $('lbTier').innerHTML = tierOf(w); $('lbName').textContent = w.name; $('lbSub').textContent = w.blurb;
   $('heroSvg').innerHTML = heroSvg(w);
   $('lbLv').innerHTML = `LV <span>${PG.level().lv}</span>`; $('lbProfN').textContent = ACC.nick || '프로필';
   $('lbMap').textContent = mi >= 0 ? MAPS[mi].name : '무작위';
-  $('lbWc').textContent = `${PG.openCount()} / ${ROSTER.length}`; $('wNew').hidden = !PG.anyNew();
+  $('lbWc').textContent = `${PG.openCount()} / ${ROSTER.length}`;
+  $('lbKit').innerHTML = pick.kit.slice(1).map((id, i) => `<div><small>${SLOTS[i + 1].name}</small><b>${HEROES[id].name}</b></div>`).join(''); $('wNew').hidden = !PG.anyNew();
+  $('lbCos').textContent = COSM[PG.cosOn()].name;
   $('lbTk').innerHTML = `보급권 <span>${PG.progress.tickets}</span>`;
 }
 function openScreen(id) { for (const x of ['mapScreen']) $(x).hidden = x !== id; $('lobby').classList.toggle('sub', !!id); if (id) sfx('click'); }
@@ -887,15 +920,18 @@ function buildMapList() {
   for (const el of $('mapList').children) el.onclick = () => { pick.map = el.dataset.i; SS('map', pick.map); sfx('click'); buildMapList(); };
 }
 /* ---------- 무기 선택 화면 ---------- */
-const ws = { cat: 'all', sel: null };
+const ws = { cat: 'all', sel: null, slot: 0 };
 const LOCK = '<svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
 function statRows(w) {
-  const g = w.gun, st = (l, v, t) => `<div class="lbSt"><span>${l}</span><div class="bar"><i style="width:${Math.round(clamp(v, .06, 1) * 100)}%"></i></div><b>${t}</b></div>`;
+  const g = w.gun || NOGUN, st = (l, v, t) => `<div class="lbSt"><span>${l}</span><div class="bar"><i style="width:${Math.round(clamp(v, .06, 1) * 100)}%"></i></div><b>${t}</b></div>`;
+  if (!w.gun) return st('피해', w.dmg / 150, w.dmg) + st('공격 속도', w.rof / 3, w.rof + '/s') + st('거리', w.rng / 2.5, w.rng + '칸') + st('이동', (w.spd - .6) / .6, Math.round(w.spd * 100) + '%');
   return st('피해', w.dmg / 140, w.dmg) + st('연사', w.rof / 16, w.rof + '/s') + st('사거리', w.rng / 20, w.rng) + st('탄창', w.mag / 100, w.mag) + st('재장전', 1 - g.reload / 4, g.reload + '초') + st('이동', (w.spd - .6) / .6, Math.round(w.spd * 100) + '%');
 }
 function buildWeapons() {
-  const list = ROSTER.map(id => HEROES[id]);
-  const cats = [{ id: 'all', name: '전체' }].concat(CATS);
+  const SL = SLOTS[ws.slot], list = ROSTER.map(id => HEROES[id]).filter(w => SL.cats.includes(w.cat));
+  $('wsSlots').innerHTML = SLOTS.map((x, i) => `<button class="${i === ws.slot ? 'on' : ''}" data-i="${i}"><small>${i + 1} · ${x.name}</small><b>${HEROES[pick.kit[i]].name}</b></button>`).join('');
+  for (const el of $('wsSlots').children) el.onclick = () => { ws.slot = +el.dataset.i; ws.cat = 'all'; ws.sel = pick.kit[ws.slot]; sfx('click'); buildWeapons(); };
+  const cats = SL.cats.length > 1 ? [{ id: 'all', name: '전체' }].concat(CATS.filter(c => SL.cats.includes(c.id))) : CATS.filter(c => SL.cats.includes(c.id)).map(c => ({ id: 'all', name: c.name }));
   const rail = $('wsCats'); rail.innerHTML = '<div class="k">ARMORY</div>' + cats.map(c => `<button class="wsCat${ws.cat === c.id ? ' on' : ''}" data-c="${c.id}"><span>${c.name}</span><span>${c.id === 'all' ? list.length : list.filter(w => w.cat === c.id).length}</span></button>`).join('');
   for (const el of rail.querySelectorAll('.wsCat')) el.onclick = () => { ws.cat = el.dataset.c; sfx('click'); buildWeapons(); };
   const shown = list.filter(w => ws.cat === 'all' || w.cat === ws.cat);
@@ -912,7 +948,7 @@ function buildWeapons() {
       for (const b of $('wsSkins').querySelectorAll('button')) b.onclick = () => { const k = b.dataset.s; if (k && !PG.hasSkin(w.id, k)) { flashMsg('wsSkins', `${SKINS[k].name} 스킨은 보급에서 나와요`); return; } PG.setSkin(w.id, k || null); sfx('click'); buildWeapons(); }; } }
   $('wsLock').innerHTML = open ? '' : w.un.gacha ? `<div class="cnd gacha"><div class="row"><span>보급에서만 나와요</span><b style="color:${TIERS['전설']}">전설</b></div><button id="wsToGacha">보급 가기 &rsaquo;</button></div>` : PG.conds(w).map(c => `<div class="cnd${c.v >= c.n ? ' ok' : ''}"><div class="row"><span>${c.txt}</span><b>${Math.min(c.v, c.n).toLocaleString()} / ${c.n.toLocaleString()}</b></div><div class="bar"><i style="width:${Math.min(100, c.v / c.n * 100)}%"></i></div></div>`).join('');
   if ($('wsToGacha')) $('wsToGacha').onclick = () => { $('wpnScreen').hidden = true; openGacha('leg'); };
-  $('wsPick').disabled = !open; $('wsPick').textContent = open ? (w.id === pick.hero ? '선택한 무기' : '이 무기로 선택') : '잠겨 있어요';
+  $('wsPick').disabled = !open; $('wsPick').textContent = open ? (w.id === pick.kit[ws.slot] ? '장착한 무기' : `${SLOTS[ws.slot].name}로 장착`) : '잠겨 있어요';
 }
 /* ---------- 계정: Frenchfries777 로그인 (사이트에서만. claude.ai 미리보기에서는 바깥 스크립트가 막혀 게스트) ---------- */
 const ACC = { nick: '', uid: null, on: false };
@@ -957,7 +993,7 @@ function openGacha(b = 'leg') { ga.b = b; buildGacha(); $('gaScreen').hidden = f
 function buildGacha() {
   const P = PG.progress, F = GA.featured(), fw = HEROES[F.id], b = GA.BANNERS[ga.b], L = GA.legends();
   $('gaTk').textContent = P.tickets; $('gaSh').textContent = P.shards;
-  const tabs = [['leg', '전설 무기 보급', `${fw.name} 확률 UP · ${F.left}일 남음`, '#c6b2ff'], ['skin', '스킨 보급', '황금 · 용암 · 네온 외', '#ffd54a'], ['std', '상시 보급', '모든 무기와 스킨', '#9aa3b5']];
+  const tabs = [['leg', '전설 무기 보급', `${fw.name} 확률 UP · ${F.left}일 남음`, '#c6b2ff'], ['skin', '스킨 · 치장 보급', '스킨 6종 · 스틱맨 모자 11종', '#ffd54a'], ['std', '상시 보급', '모든 무기와 스킨', '#9aa3b5']];
   const exOwned = PG.isOpen(F.id), exOk = P.shards >= GA.EXCHANGE && !exOwned;
   $('gaTabs').innerHTML = tabs.map(([k, t, s, c]) => `<button class="gaTab${ga.b === k ? ' on' : ''}" data-b="${k}"><b>${t}</b><span style="color:${c}">${s}</span></button>`).join('')
     + `<p class="gaNote">보급권은 경기를 하면 쌓여요<br>(경기 1판 1장 · 레벨이 오르면 5장)</p>`
@@ -967,8 +1003,8 @@ function buildGacha() {
   const mini = (svg, name, c) => `<div class="gaMini"><i style="background:${c}"></i>${svg}<span>${name}</span></div>`;
   let k, name, desc, art, minis, label;
   if (ga.b === 'skin') {
-    k = `SKIN · ${Object.keys(SKINS).length}종`; name = '스킨 보급'; desc = '어느 무기에나 씌울 수 있는 스킨이 나와요. 영웅 스킨은 황금 · 용암'; art = skinSvg(rawGunSvg(HEROES.tiger, 560, 224), 'gold');
-    label = '나오는 스킨'; minis = ['lava', 'neon', 'frost'].map((s, i) => mini(skinSvg(rawGunSvg(HEROES[['k7', 'vulcan', 'hunter'][i]], 120, 50), s), SKINS[s].name, TC(GA.SKIN_TIER[s]))).join('');
+    k = `SKIN · COSMETIC`; name = '스킨 · 치장 보급'; desc = '무기 스킨과 스틱맨 모자가 나와요. 영웅은 황금 · 용암 스킨과 왕관 · 천사 링 · 악마 뿔 · 고깔 · 마법사 모자'; art = skinSvg(rawGunSvg(HEROES.tiger, 560, 224), 'gold');
+    label = '나오는 것'; minis = ['lava', 'neon'].map((s, i) => mini(skinSvg(rawGunSvg(HEROES[['k7', 'vulcan'][i]], 120, 50), s), SKINS[s].name + ' 스킨', TC(GA.SKIN_TIER[s]))).join('') + ['crown', 'halo'].map(c => mini(cosIcon(c, 50), COSM[c].name, TC(COSM[c].tier))).join('');
   } else if (ga.b === 'std') {
     k = 'STANDARD'; name = '상시 보급'; desc = '모든 무기와 스킨이 나와요. 전설은 아홉 개 가운데 하나'; art = rawGunSvg(HEROES[L[(L.indexOf(F.id) + 3) % L.length]], 560, 224);
     label = '나오는 것'; minis = [['blood', '전설'], ['railgun', '영웅'], ['phantom', '희귀']].map(([id, t]) => mini(rawGunSvg(HEROES[id], 120, 50), HEROES[id].name, TC(t))).join('');
@@ -998,23 +1034,39 @@ function showPulls(r, n) {
   $('grInfo').textContent = (dup.length ? `중복 ${dup.length}개 → 조각 +${sh} · ` : '') + `${ga.b === 'skin' ? '영웅 스킨' : '전설'} 확정까지 ${P.pity[b.pity] || 0} / ${GA.PITY[b.pity]}`;
   $('grGrid').className = r.length > 1 ? '' : 'one';
   $('grGrid').innerHTML = r.map((x, i) => {
-    const w = HEROES[x.id], svg = x.type === 's' ? skinSvg(rawGunSvg(w, 200, 80), x.skin) : rawGunSvg(w, 200, 80), hi = x.tier === '전설' || x.tier === '영웅';
-    const nm = x.type === 's' ? `${w.name} · ${SKINS[x.skin].name} 스킨` : w.name;
-    return `<div class="gc${hi ? ' hi' : ''}${x.tier === '전설' ? ' leg' : ''}" style="--c:${TC(x.tier)};--d:${(i * .16).toFixed(2)}s"><i class="bar"></i><span class="t">${x.tier}${x.type === 's' ? ' · 스킨' : ''}</span><div class="a">${svg}</div><b>${nm}</b><span class="tag${x.isNew ? ' new' : ''}">${x.isNew ? 'NEW' : '중복 · 조각 +' + x.shards}</span></div>`;
+    const w = HEROES[x.id], svg = x.type === 'c' ? cosIcon(x.id, 92) : x.type === 's' ? skinSvg(rawGunSvg(w, 200, 80), x.skin) : rawGunSvg(w, 200, 80), hi = x.tier === '전설' || x.tier === '영웅';
+    const nm = x.type === 'c' ? `${COSM[x.id].name}` : x.type === 's' ? `${w.name} · ${SKINS[x.skin].name} 스킨` : w.name;
+    return `<div class="gc${hi ? ' hi' : ''}${x.tier === '전설' ? ' leg' : ''}" style="--c:${TC(x.tier)};--d:${(i * .16).toFixed(2)}s"><i class="bar"></i><span class="t">${x.tier}${x.type === 's' ? ' · 스킨' : x.type === 'c' ? ' · 치장' : ''}</span><div class="a">${svg}</div><b>${nm}</b><span class="tag${x.isNew ? ' new' : ''}">${x.isNew ? 'NEW' : '중복 · 조각 +' + x.shards}</span></div>`;
   }).join('');
   clearTimeout(ga.tm); let i = 0;
   const tick = () => { if (i >= r.length) return; const x = r[i++]; sfx(x.tier === '전설' ? 'legend' : x.tier === '영웅' ? 'gacha2' : 'gacha'); ga.tm = setTimeout(tick, 160); }; tick();
   $('grAgain').hidden = !n; $('grAgain').disabled = P.tickets < n; $('grAgain').innerHTML = `다시 ${n}회 <span>보급권 ${n}</span>`;
   $('gaRes').hidden = false; buildGacha();
 }
+/* ---------- 치장품 ---------- */
+let cosSel = null;
+function buildCos() {
+  const on = PG.cosOn(); cosSel ??= on; const c = COSM[cosSel], has = PG.hasCos(cosSel);
+  $('csHero').innerHTML = heroSvg(HEROES[pick.kit[0]], cosSel);
+  $('csName').textContent = c.name; $('csTier').innerHTML = `<span style="color:${TC(c.tier)}">${c.tier}</span> · 모자`;
+  $('csGrid').innerHTML = COS.map(x => { const h = PG.hasCos(x.id); return `<button class="cc${x.id === cosSel ? ' on' : ''}${h ? '' : ' lock'}${x.id === on ? ' wear' : ''}" data-id="${x.id}" style="--c:${TC(x.tier)}"><i></i>${cosIcon(x.id, 64)}<b>${x.name}</b><small>${x.id === on ? '쓰는 중' : h ? x.tier : '보급에서 나와요'}</small></button>`; }).join('');
+  for (const el of $('csGrid').children) el.onclick = () => { cosSel = el.dataset.id; sfx('click'); buildCos(); };
+  $('csWear').disabled = !has || cosSel === on; $('csWear').textContent = !has ? '아직 없어요' : cosSel === on ? '쓰고 있어요' : '이걸로 쓰기';
+  $('csGa').hidden = has;
+}
+function openCos() { cosSel = null; buildCos(); $('cosScreen').hidden = false; sfx('click'); }
 function openProfile() { buildProfile(); $('profScreen').hidden = false; sfx('click'); }
-function openWeapons() { ws.sel = pick.hero; ws.cat = 'all'; buildWeapons(); $('wpnScreen').hidden = false; sfx('click'); }
+function openWeapons() { ws.slot = ws.slot || 0; ws.sel = pick.kit[ws.slot]; ws.cat = 'all'; buildWeapons(); $('wpnScreen').hidden = false; sfx('click'); }
 function closeWeapons() { $('wpnScreen').hidden = true; lobbyMenu(); }
 function initOptions() {
   $('goMap').onclick = () => { buildMapList(); openScreen('mapScreen'); };
   $('goWpn').onclick = openWeapons;
   $('goProf').onclick = openProfile;
   $('goGacha').onclick = () => openGacha(ga.b);
+  $('goCos').onclick = openCos;
+  $('csBack').onclick = () => { sfx('click'); $('cosScreen').hidden = true; lobbyMenu(); };
+  $('csWear').onclick = () => { PG.setCos(cosSel); const me = player(); sfx('click'); buildCos(); };
+  $('csGa').onclick = () => { $('cosScreen').hidden = true; openGacha('skin'); };
   $('gaBack').onclick = () => { sfx('click'); $('gaScreen').hidden = true; lobbyMenu(); };
   $('ga1').onclick = () => doPull(1); $('ga10').onclick = () => doPull(10);
   $('grOk').onclick = () => { sfx('click'); $('gaRes').hidden = true; clearTimeout(ga.tm); buildGacha(); };
@@ -1022,12 +1074,12 @@ function initOptions() {
   $('pfAcc').onclick = () => { sfx('click'); accButton(); };
   $('pfBack').onclick = () => { sfx('click'); $('profScreen').hidden = true; lobbyMenu(); };
   $('wsBack').onclick = () => { sfx('click'); closeWeapons(); };
-  $('wsPick').onclick = () => { if (!PG.isOpen(ws.sel)) return; pick.hero = ws.sel; SS('hero', pick.hero); PG.markSeen(ws.sel); sfx('click'); closeWeapons(); };
+  $('wsPick').onclick = () => { if (!PG.isOpen(ws.sel)) return; pick.kit[ws.slot] = ws.sel; SS('kit', JSON.stringify(pick.kit)); SS('hero', pick.kit[0]); fixKit(); PG.markSeen(ws.sel); sfx('click'); buildWeapons(); };
   lobbyMenu();
   $('play').onclick = () => {
     initAudio(); sfx('click');
     const mi = +pick.map;
-    begin({ mode: 'team', map: mi >= 0 ? mi : Math.floor(Math.random() * MAPS.length), bot: pick.bot, player: { hero: pick.hero, name: myName() } });
+    begin({ mode: 'team', map: mi >= 0 ? mi : Math.floor(Math.random() * MAPS.length), bot: pick.bot, player: { hero: pick.kit[0], kit: pick.kit.slice(), name: myName() } });
   };
 }
 
