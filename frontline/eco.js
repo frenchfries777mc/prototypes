@@ -7,10 +7,16 @@ const unitTitle=u=>{const K=KD(u);return K.n+(K.cls==='nav'?' 함대':K.cls==='a
 // 전투 보정 ─ 주둔(방어시설)·산악·참호·총기
 const fortB=u=>u.gar&&u.gar.fort?1.1:1;
 const mtnB=u=>{const K=KD(u);return K.mtn&&cellTF[cellAt(u.x,u.y)]<.6?K.mtn:1};
-function kAtk(u){const K=KD(u);return (K.cls==='art'&&u.nat===PID&&ECO&&ECO.tech.firepower?1.2:1)*K.atk*(u.gm||1)*fortB(u)*mtnB(u)*(K.cls==='mech'&&shortOf(u.nat,'oil')?.7:1)*((K.cls==='air')&&shortOf(u.nat,'rubber')?.85:1)}
-function kDef(u){const K=KD(u);return (K.cls==='inf'&&u.nat===PID&&ECO&&ECO.tech.deepdef?.8:1)/(K.def*fortB(u)*mtnB(u)*(u.trench?1.25:1))} // 받는 피해 배수
+// 특수병종의 능력
+const homeIsle=u=>{const lo=LON(u.x),la=LAT(u.y);return lo>-8.6&&lo<2&&la>49.8&&la<59.5&&own[cellAt(u.x,u.y)]===u.nat};
+const landed=u=>!u.sea&&u.landT!==undefined&&tDays-u.landT<7;
+function spA(u){const id=KD(u).id;return id==='ss'?(u.str<=30?1.45:1):id==='homeguard'?(homeIsle(u)?2:1):id==='commando'?(u.sea?1.15:1)*(landed(u)?1.25:1):1}
+function spD(u){const id=KD(u).id;return id==='ss'?(u.str<=30?1.45:1):id==='homeguard'?(homeIsle(u)?2:1):id==='commando'?(landed(u)?1.25:1):1}
+const civilFoe=n=>NAT[n-1].c==='REB'||!!(GOV&&GOV.reb===n);
+function kAtk(u){const K=KD(u);return spA(u)*(K.cls==='art'&&u.nat===PID&&ECO&&ECO.tech.firepower?1.2:1)*K.atk*(u.gm||1)*fortB(u)*mtnB(u)*(K.cls==='mech'&&shortOf(u.nat,'oil')?.7:1)*((K.cls==='air')&&shortOf(u.nat,'rubber')?.85:1)}
+function kDef(u){const K=KD(u);return (K.cls==='inf'&&u.nat===PID&&ECO&&ECO.tech.deepdef?.8:1)/(K.def*spD(u)*fortB(u)*mtnB(u)*(u.trench?1.25:1))} // 받는 피해 배수
 function kMob(u){const K=KD(u);return (K.cls==='mech'&&u.nat===PID&&ECO&&ECO.tech.blitz?1.2:1)*K.mob*(K.mtn&&cellTF[cellAt(u.x,u.y)]<.6?1.5:1)*((K.cls==='mech')&&shortOf(u.nat,'oil')?.4:1)*(K.cls==='mech'&&shortOf(u.nat,'rubber')?.75:1)}
-const kVs=(a,b)=>(KD(a).vsMech&&KD(b).cls==='mech'?KD(a).vsMech:1)*(a.gmod&&GMOF[a.gmod]&&GMOF[a.gmod].vs[KD(b).cls]||1); // 총기 모델의 상대별 추가 데미지
+const kVs=(a,b)=>(KD(a).id==='ss'&&civilFoe(b.nat)?1.25:1)*(KD(a).vsMech&&KD(b).cls==='mech'?KD(a).vsMech:1)*(a.gmod&&GMOF[a.gmod]&&GMOF[a.gmod].vs[KD(b).cls]||1); // 총기 모델의 상대별 추가 데미지
 // 무장: 총 모델이 없는 부대(봇 부대, 시작 부대)에 그 나라가 실제로 쓰던 모델을 준다. 자국 모델이 없으면 주로 들여오던 나라의 것
 const GSRC={POL:'FRA',FIN:'SOV',HUN:'GER',ROM:'FRA',BUL:'GER',SLO:'GER',YUG:'FRA',GRE:'FRA',TUR:'GER',SPA:'GER',POR:'UKG',CHI:'GER',MAN:'JAP',SIA:'JAP',MON:'SOV',TIB:'UKG',NEP:'UKG',BHU:'UKG',CAN:'UKG',AUS:'UKG',NZL:'UKG',SAF:'UKG',IRE:'UKG',EGY:'UKG',IRQ:'UKG',ICE:'UKG',OMA:'UKG',
  NET:'GER',BEL:'FRA',LUX:'FRA',DEN:'GER',NOR:'GER',SWE:'GER',SWI:'GER',EST:'UKG',LAT:'UKG',LIT:'FRA',IRN:'GER',AFG:'UKG',SAU:'UKG',YEM:'ITA',ARG:'GER',BRA:'GER',CHL:'GER',BOL:'GER',PAR:'GER',URU:'GER',PER:'GER',COL:'GER',VEN:'GER',ECU:'GER',MEX:'GER',CUB:'USA',PAN:'USA',GUA:'USA',HON:'USA',ELS:'USA',NIC:'USA',COS:'USA',DOM:'USA',HAI:'USA',LIB:'USA',REB:'GER'};
@@ -140,7 +146,9 @@ function ecoInit(){
   ECO=ecoNew();pops=[];
   for(const u of units){u.gar=null;u.trench=false}
   ecoTick(0);ecoBar()}
-const hasKind=k=>START_KINDS.includes(k)||(KIND[k].tech&&ECO.tech[KIND[k].tech]);
+const myC=()=>NAT[PID-1]?NAT[PID-1].c:'';
+const hasKind=k=>{const K=KIND[k];if(K.nat&&K.nat!==myC())return false;if(K.foc)return !!(GOV&&GOV.foc&&GOV.foc.done[K.foc]);return START_KINDS.includes(k)||!!(K.tech&&ECO.tech[K.tech])};
+const focName=K=>{const T=typeof FOCUS!=='undefined'&&FOCUS[K.nat],N=T&&T.tree.find(x=>x.id===K.foc);return N?N.n:''};
 const eraNow=()=>{let e=0;for(let i=0;i<ERAS.length;i++)if(tDays>=ERAS[i][1])e=i;return e};
 const speedF=()=>ECO.tech.logistics?.75:1;
 
@@ -220,14 +228,14 @@ function pickGun(cls,n){const P=ECO.pref[cls],L=GUNC[cls].g.slice().sort((a,b)=>
 function canPay(cost){for(const k in cost)if((ECO.res[k]||0)<cost[k])return k;return ''}
 function pay(cost){for(const k in cost)ECO.res[k]-=cost[k]}
 const recF=()=>Math.max(.2,1+((GOV&&GOV.stF&&GOV.stF.rec)||0)/100); // 중점으로 줄어든 모집 시간
-function recruitWhy(c,kd){const K=KIND[kd];if(!hasKind(kd))return '연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';return ''}
+function recruitWhy(c,kd){const K=KIND[kd];if(!hasKind(kd))return K.foc?'중점 필요: '+focName(K):'연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';return ''}
 const lacking=K=>{const L=Object.keys(K.cost).filter(k=>(ECO.res[k]||0)<K.cost[k]);if(K.gun&&!pickGun(K.gun[0],K.gun[1]))L.push('gun');return L};
 function recruit(c,kd,pick,mod){if(mod===undefined)mod=recMod;const w=recruitWhy(c,kd);if(w){toast(w,1);return}const K=KIND[kd],wait=Object.assign({},K.cost);if(K.gun)wait.gun=K.gun.slice();
   c.q.push({kd,pick:pick||null,mod:(pick&&GMOF[mod]&&GMOF[mod].g===pick?mod:'')||'',gm:1,left:K.t*speedF()*recF(),t:K.t*speedF()*recF(),wait});planTick(0);ecoKey=''}
 function buildWhy(c,t){const F=FAC[t];if(c.build)return '이미 건설 중';if(c.fac.length>=SLOTS[c.lvl])return '시설 칸이 없음 (도시 레벨 '+c.lvl+')';if(F.coast&&!c.coast)return '바다에 닿은 도시만';
   if(c.fac.some(f=>f.t===t))return '이미 있음';const m=canPay(F.cost);return m?RNAME[m]+' 부족':''}
 function build(c,t){const w=buildWhy(c,t);if(w){toast(w,1);return}pay(FAC[t].cost);c.build={t,left:FAC[t].t*speedF(),t0:FAC[t].t*speedF()};ecoKey=''}
-function techWhy(id){const T=TECH[id];if(ECO.tech[id])return '완료';if(ECO.cur)return ECO.cur.id===id?'연구 중':'다른 연구 진행 중';if(T.era>eraNow())return ERAS[T.era][0]+'부터';
+function techWhy(id){const T=TECH[id];if(T.nat&&T.nat!==myC())return '다른 나라의 연구';if(ECO.tech[id])return '완료';if(ECO.cur)return ECO.cur.id===id?'연구 중':'다른 연구 진행 중';if(T.era>eraNow())return ERAS[T.era][0]+'부터';
   if(T.ex)for(const k in TECH)if(k!==id&&TECH[k].ex===T.ex&&(ECO.tech[k]||ECO.cur&&ECO.cur.id===k))return '다른 교리를 골랐음: '+TECH[k].n;
   {const L=(T.req||[]).filter(r=>!ECO.tech[r]);if(L.length)return '선행: '+L.map(r=>TECH[r].n).join(' · ')}if(ECO.rp<T.rp)return '연구 포인트 부족';return ''}
 function research(id){const w=techWhy(id);if(w){toast(w,1);return}ECO.rp-=TECH[id].rp;ECO.cur={id,left:TECH[id].t,t:TECH[id].t};ecoKey=''}
@@ -258,7 +266,7 @@ function lineH(f){const ef='<small>효율 '+Math.round((f.eff||0)*100)+'%</small
 function cityAt(sx,sy){const s=view.s;let hit=null,bd=15;const nw=performance.now();for(const c of cities)if(c.lb&&nw-c.lb[4]<1500&&sx>=c.lb[0]-3&&sx<=c.lb[0]+c.lb[2]+3&&sy>=c.lb[1]-3&&sy<=c.lb[1]+c.lb[3]+8)return c; // 이름표를 눌러도 그 도시
   for(const c of cities){if(s<(c.lvl>=5?0:c.lvl>=4?.55:c.lvl>=3?1.1:1.6))continue;const d=Math.hypot(c.x*s+view.x-sx,c.y*s+view.y-sy);if(d<bd){bd=d;hit=c}}return hit}
 function cityCard(el){const c=selCity,mine=c.nat===PID,R=ECO.res;
-  const key='C'+c.id+c.nat+Math.round(c.hp)+c.fac.map(f=>f.t+(f.line||'')+(f.job?f.job.g+Math.round(f.job.left*4):f.idle)).join()+(c.build?Math.ceil(c.build.left):'')+c.q.map(q=>q.kd+Math.ceil(q.left)+(q.wait?Object.keys(q.wait).join(''):'')).join()+recTab+recSel+recGun+(recSel?Math.floor(tDays*2):'')+Object.keys(ECO.tech).length+(c.nat===PID?Object.keys(FAC).map(t=>buildWhy(c,t)).join()+Object.values(KIND).filter(K=>K.cls===recTab).map(K=>recruitWhy(c,K.id)+lacking(K).join('')).join():'');
+  const key='C'+c.id+c.nat+Math.round(c.hp)+c.fac.map(f=>f.t+(f.line||'')+(f.job?f.job.g+Math.round(f.job.left*4):f.idle)).join()+(c.build?Math.ceil(c.build.left):'')+c.q.map(q=>q.kd+Math.ceil(q.left)+(q.wait?Object.keys(q.wait).join(''):'')).join()+recTab+recSel+recGun+(recSel?Math.floor(tDays*2):'')+Object.keys(ECO.tech).length+(c.nat===PID?Object.keys(FAC).map(t=>buildWhy(c,t)).join()+Object.values(KIND).filter(K=>K.cls===recTab&&(!K.nat||K.nat===myC())).map(K=>recruitWhy(c,K.id)+lacking(K).join('')).join():'');
   if(key===cardKey2)return;cardKey2=key;el.className='panel on';const r=rel(PID,c.nat);
   let h='<div class="head"><div><h2>'+c.name+'</h2><div class="sub">'+(c.nat?natName(c.nat):'주인 없음')+' · 레벨 '+c.lvl+(c.coast?' · 해안':'')+' · '+(mine?'내 도시':r>0?'동맹':r<0?'적':'중립')+'</div></div><button class="x" data-a="close" aria-label="닫기">×</button></div>';
   if(c.sp)h+='<span class="tag">특산: '+Object.keys(c.sp).map(k=>RNAME[k]+' +'+c.sp[k]+'/일').join(' · ')+'</span>';
@@ -280,7 +288,7 @@ function cityCard(el){const c=selCity,mine=c.nat===PID,R=ECO.res;
         '<div class="gob"><button data-e="go" class="pri">'+(lack?'주문하고 기다리기':'편성 시작')+'</button><button data-e="cancel">취소</button></div></div>'}
     else
     h+='<div class="tabs">'+Object.keys(CLSN).map(k=>'<button data-e="tab:'+k+'" aria-pressed="'+(recTab===k)+'">'+CLSN[k]+'</button>').join('')+'</div><div class="blds rec">'+
-      Object.values(KIND).filter(K=>K.cls===recTab).map(K=>{const w=recruitWhy(c,K.id);return '<button data-e="rec:'+K.id+'"'+(w?' class="no"':'')+' title="'+K.d+'"><b>'+K.n+' <i>공'+K.atk+' 방'+K.def+' 기'+K.mob+'</i></b><small>'+(w?'<em>'+w+'</em> · ':'')+K.t+'일</small><span class="cs">'+Object.keys(K.cost).map(k=>'<span class="'+((ECO.res[k]||0)<K.cost[k]?'lk':'')+'">'+ic(k,K.cost[k])+'</span>').join('')+(K.gun?'<span class="'+(pickGun(K.gun[0],K.gun[1])?'':'lk')+'" title="'+GUNC[K.gun[0]].n+'">'+ic(GUNC[K.gun[0]].g[0][0],K.gun[1])+'</span>':'')+'</span></button>'}).join('')+'</div>'}
+      Object.values(KIND).filter(K=>K.cls===recTab&&(!K.nat||K.nat===myC())).map(K=>{const w=recruitWhy(c,K.id);return '<button data-e="rec:'+K.id+'"'+(w?' class="no"':'')+' title="'+K.d+'"><b>'+K.n+' <i>공'+K.atk+' 방'+K.def+' 기'+K.mob+'</i></b><small>'+(w?'<em>'+w+'</em> · ':'')+K.t+'일</small><span class="cs">'+Object.keys(K.cost).map(k=>'<span class="'+((ECO.res[k]||0)<K.cost[k]?'lk':'')+'">'+ic(k,K.cost[k])+'</span>').join('')+(K.gun?'<span class="'+(pickGun(K.gun[0],K.gun[1])?'':'lk')+'" title="'+GUNC[K.gun[0]].n+'">'+ic(GUNC[K.gun[0]].g[0][0],K.gun[1])+'</span>':'')+'</span></button>'}).join('')+'</div>'}
   else h+='<p style="display:block">'+(r<0?'이 도시를 점령하면 시설과 산출을 넘겨받습니다.':'내 도시에서만 건설하고 모집할 수 있습니다.')+'</p>';
   const st=el.scrollTop;el.innerHTML=h;el.scrollTop=st}
 let ecoLastT=0;
@@ -301,7 +309,7 @@ function ecoRender(){if(MP.as)return;const el=$('eco');if(!el)return;if(typeof h
      '<div class="cap gcap">총기 모델</div>'+Object.keys(GUNC).map(c=>'<div class="gc"><i>'+GUNC[c].n+'</i><div class="gml"><span class="hd"><b>모델</b><small>나라 · 종류</small><i>데미지</i><i>연사</i><i>화력</i><u>추가 데미지</u><i>보유</i></span>'+GUNC[c].g.map(g=>{const av=modList(g[0]).map(m=>m[0]),VN={inf:'보병',mech:'기계',nav:'함대',air:'항공기',cav:'기병'},lock=g[2]&&!ECO.tech[g[2]];return (GMODEL[g[0]]||[]).map(m=>{const ok=av.includes(m[0])&&!lock,on=ECO.pmod&&ECO.pmod[c]===m[0];return '<span class="'+(ok?'':'no')+(on?' on':'')+'"'+(ok?' data-e="pmod:'+c+':'+m[0]+'"':'')+'><b>'+m[1]+'</b><small>'+(NID[m[2]]?natName(NID[m[2]]):m[2])+' · '+RNAME[g[0]]+'</small><i>'+m[3].toFixed(2)+'</i><i>×'+m[4]+'</i><i>×'+(GMOF[m[0]].m*g[1]).toFixed(2)+'</i><u>'+(Object.keys(m[5]).map(k=>VN[k]+' +'+Math.round((m[5][k]-1)*100)+'%').join(' · ')||'—')+'</u><i>'+Math.floor(R[g[0]]||0)+'</i></span>'}).join('')}).join('')+'</div></div>').join('')}
   else{key+=ECO.rp+Object.keys(ECO.tech).join()+(ECO.cur?ECO.cur.id+Math.ceil(ECO.cur.left):'')+eraNow();if(key===ecoKey)return;
     h='<div class="head"><div><h2>연구</h2><div class="sub">연구 포인트 '+Math.floor(ECO.rp)+' · 연구소 '+cities.reduce((t,c)=>t+(c.nat===PID?c.fac.filter(f=>f.t==='lab').length:0),0)+'곳(5일마다 +1씩) · 지금 시대: '+ERAS[eraNow()][0]+(ECO.cur?' · 진행: '+TECH[ECO.cur.id].n+' '+Math.ceil(ECO.cur.left)+'일 남음':'')+'</div></div><button class="x" data-e="close">×</button></div><div class="tree">'+
-     BRANCH.map(([b,n])=>'<div class="br"><div class="cap">'+n+'</div>'+Object.values(TECH).filter(T=>T.b===b).map(T=>{const w=techWhy(T.id),done=ECO.tech[T.id],cur=ECO.cur&&ECO.cur.id===T.id;
+     BRANCH.map(([b,n])=>'<div class="br"><div class="cap">'+n+'</div>'+Object.values(TECH).filter(T=>T.b===b&&(!T.nat||T.nat===myC())).map(T=>{const w=techWhy(T.id),done=ECO.tech[T.id],cur=ECO.cur&&ECO.cur.id===T.id;
        return '<button data-e="tech:'+T.id+'" title="'+T.n+' — '+T.d+(w&&!done&&!cur?' ('+w+')':'')+'" class="'+(done?'done':cur?'cur':w?'no':'')+'"><b>'+((T.req||[]).length?'└ ':'')+T.n+'</b><small>'+T.d+'</small><small>'+(done?'완료':cur?'연구 중 · '+Math.ceil(ECO.cur.left)+'일':'포인트 '+T.rp+' · '+T.t+'일 · '+ERAS[T.era][0]+(w?' · <em>'+w+'</em>':''))+'</small></button>'}).join('')+'</div>').join('')+'</div>'}
   ecoKey=key;el.className='panel on '+ecoPanel;setHTML(el,h)}
 function setHTML(el,h){const m=[];if(el.scrollTop)m.push(['',el.scrollTop]);el.querySelectorAll('*').forEach(x=>{if(x.scrollTop>0&&typeof x.className==='string'&&x.className.trim())m.push(['.'+x.className.trim().split(/\s+/).join('.'),x.scrollTop])});el.innerHTML=h;for(const [q,t] of m){const x=q?el.querySelector(q):el;if(x)x.scrollTop=t}}

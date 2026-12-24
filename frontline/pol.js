@@ -204,7 +204,7 @@ function ideoTick(dd){const G=GOV,C=G.idc;if(!C)return;C.left-=dd;if(C.left>0)re
 function focTick(dd){ideoTick(dd);const T=focOf();if(!T)return;const S=focS();if(S.cur){S.cur.left-=dd;if(S.cur.left<=0){const N=T.tree.find(x=>x.id===S.cur.id);if(N)focDone(N);else S.cur=null}}}
 function focFx(F){const T=focOf();if(!T)return;const S=focS();for(const k in F)F[k]+=S.perm[k]||0}
 const focTxt=fx=>Object.keys(fx||{}).filter(k=>STN[k]).map(k=>STN[k]+' '+(fx[k]>0?'+':'−')+Math.abs(fx[k])+'%').join(' · ');
-function focNow(w){const o=[];if(!w)return '';if(w.money)o.push('자금 '+(w.money>0?'+':'')+w.money);if(w.rp)o.push('연구 포인트 +'+w.rp);if(w.sup)o.push('지지율 '+(w.sup>0?'+':'')+w.sup);if(w.stab)o.push('안정도 '+(w.stab>0?'+':'')+w.stab);for(const k in w.res||{})o.push(RNAME[k]+' +'+w.res[k]);if(w.tech&&TECH[w.tech])o.push(TECH[w.tech].n+' 완료');for(const c in w.rel||{})if(NID[c])o.push(natName(NID[c])+' 관계 '+(w.rel[c]>0?'+':'')+w.rel[c]);if(w.fac)o.push(w.fac[0]+'에 '+(FAC[w.fac[1]]?FAC[w.fac[1]].n:w.fac[1]));if(w.unit)o.push(w.unit[1]);return o.join(' · ')}
+function focNow(w){const o=[];if(!w)return '';if(w.money)o.push('자금 '+(w.money>0?'+':'')+w.money);if(w.rp)o.push('연구 포인트 +'+w.rp);if(w.sup)o.push('지지율 '+(w.sup>0?'+':'')+w.sup);if(w.stab)o.push('안정도 '+(w.stab>0?'+':'')+w.stab);for(const k in w.res||{})o.push(RNAME[k]+' +'+w.res[k]);if(w.tech&&TECH[w.tech])o.push(TECH[w.tech].n+' 완료');for(const c in w.rel||{})if(NID[c])o.push(natName(NID[c])+' 관계 '+(w.rel[c]>0?'+':'')+w.rel[c]);if(w.fac)o.push(w.fac[0]+'에 '+(FAC[w.fac[1]]?FAC[w.fac[1]].n:w.fac[1]));if(w.unit)o.push(w.unit[1]);if(w.un&&KIND[w.un])o.push(KIND[w.un].n+' 모집 해금');return o.join(' · ')}
 // 중점 창: 따로 뜨는 창. 위에서 아래로 갈라지는 나무. 칸은 모두 같은 크기(아이콘 위, 이름 아래)이고 끌어서 옮겨 보고 바퀴로 키운다
 let focSel='',focKey='',focV=null;const FNW=124,FIC=46,FNH=74,FGY=44;
 const FICO={def:'<path d="M12 3l9 9-9 9-9-9z"/>'};
@@ -239,7 +239,7 @@ focDef('GER',[
  ['a','재군비 선언','',50,{pow:3},{sup:3,rel:{FRA:-10,UKG:-5},ev:'rearm'},'','war'],
  ['b','4개년 계획','a',70,{prod:8},{},'','jobs'],['t1','세계 제일의 기술력','b',70,{prod:10,eff:50},{},'','doc'],
  ['i1','아우토반 건설','b',60,{},{money:150,stab:3},'','jobs'],['i2','헤르만 괴링 제철소','i1',70,{prod:4},{fac:['에센','factory'],res:{iron:40}},'','jobs'],['i3','합성 연료 공장','i1',70,{},{tech:'synth',res:{oil:40}},'','oil'],
- ['m1','국방군 확대','b',60,{},{unit:['inf','신편 제1군단']},'','war'],['m9','히틀러 유겐트','m1',60,{rec:-10},{},'','lib'],['m2','기갑 부대 창설','m1',70,{atk:3},{unit:['arm','신편 제1기갑군단'],tech:'engine'},'','aggr'],['m3','공군 창설','m1',70,{},{unit:['air','신편 비행단'],fac:['베를린','airfield']},'','win'],['m4','기동전 연구','m2,m3',80,{atk:4},{tech:'radio',rp:4},'','stale'],
+ ['m1','국방군 확대','b',60,{},{unit:['inf','신편 제1군단']},'','war'],['hj','히틀러 유겐트','m1',60,{rec:-10},{},'','lib'],['ss1','무장친위대','m1',70,{},{un:'ss'},'','aggr'],['m2','기갑 부대 창설','m1',70,{atk:3},{unit:['arm','신편 제1기갑군단'],tech:'engine'},'','aggr'],['m3','공군 창설','m1',70,{},{unit:['air','신편 비행단'],fac:['베를린','airfield']},'','win'],['m4','기동전 연구','m2,m3',80,{atk:4},{tech:'radio',rp:4},'','stale'],
  ['d1','라인란트 재무장','a',40,{def:3},{sup:5,rel:{FRA:-15}},'','conq'],['d2','베를린-로마 추축','d1',50,{},{rel:{ITA:30}},'','lib'],
  ['d3','방공 협정','d2',50,{},{rel:{JAP:25,ITA:10,SOV:-20}},'d4','aid'],['d4','독소 접근','d2',50,{},{rel:{SOV:30,JAP:-10},res:{oil:30,wheat:40}},'d3','aid']]);
 focDef('ITA',[
@@ -304,7 +304,7 @@ focDef('_',[
 function focAdd(code,rows){const T=FOCUS[code];for(const r of rows)T.tree.push({id:r[0],n:r[1],req:r[2]?r[2].split(','):[],t:r[3]||70,fx:r[4]||{},now:r[5]||{},ex:r[6]?r[6].split(','):[],ic:r[7]||'def'})}
 focAdd('GER',[
  ['i4','제국 노동 봉사단','i1',50,{},{stab:3,money:80},'','jobs'],['i5','국민차 공장','i2',60,{prod:3},{fac:['베를린','factory']},'','jobs'],['i6','합성 고무','i3',70,{},{res:{rubber:50},rp:2},'','oil'],['i7','루르 광산 증산','i2',60,{},{res:{coal:80,iron:40}},'','jobs'],
- ['m5','참모 본부 재건','m1',60,{pow:2},{rp:3},'','stab'],['m6','돌격포 개발','m2',60,{atk:2},{tech:'fieldart'},'','aggr'],['m7','급강하 폭격대','m3',60,{},{tech:'divebomb',unit:['air','신편 급강하 폭격단']},'','win'],['m8','산악 부대','m5',60,{def:2},{tech:'mountain'},'','frost'],['m9','서부 방벽','m5',70,{def:5},{fac:['에센','fort']},'','stale'],
+ ['m5','참모 본부 재건','m1',60,{pow:2},{rp:3},'','stab'],['m6','돌격포 개발','m2',60,{atk:2},{tech:'fieldart'},'','aggr'],['m7','급강하 폭격대','m3',60,{},{tech:'divebomb',unit:['air','신편 급강하 폭격단']},'','win'],['lw','루프트바페','m7',70,{},{un:'luft'},'','win'],['m8','산악 부대','m5',60,{def:2},{tech:'mountain'},'','frost'],['m9','서부 방벽','m5',70,{def:5},{fac:['에센','fort']},'','stale'],
  ['n1','해군 재건','a',60,{},{fac:['함부르크','port']},'','aid'],['n2','유보트 함대','n1',70,{},{tech:'subwar'},'n3','oil'],['n3','Z 계획','n1',80,{},{tech:'capital'},'n2','aid'],
  ['s1','국민계몽선전부','a',50,{supd:5,prod:5},{},'','lib'],['s4','하나의 총통','s1',60,{supd:5,atk:2.5,def:2.5},{},'','doc'],['s5','총력전 연설','s1',60,{supu:5,prod:10},{},'','war'],['s2','베를린 올림픽','s1',40,{},{sup:4,rel:{UKG:5,USA:5,FRA:5}},'','win'],['s3','기쁨을 통한 힘','s1',50,{sup:4},{stab:3},'','lib'],
  ['d5','해군 협정','d1',50,{},{rel:{UKG:20}},'','aid'],['d6','남동 유럽 통상','d2',60,{},{rel:{ROM:20,HUN:20,BUL:15},res:{oil:40,wheat:30}},'','money'],['d7','삼국 동맹','d3',70,{pow:3},{rel:{JAP:20,ITA:20,USA:-15}},'','war']]);
@@ -321,7 +321,7 @@ focAdd('JAP',[
  ['d3','삼국 동맹','d1',60,{pow:3},{rel:{GER:20,ITA:20,USA:-20}},'','war'],['d4','일소 중립 조약','d1',50,{},{rel:{SOV:30}},'','lib'],['d5','남진론','d2',60,{atk:3},{rel:{NET:-20,UKG:-10}},'d6','aggr'],['d6','북진론','d2',60,{atk:3},{rel:{SOV:-25}},'d5','aggr']]);
 focAdd('UKG',[
  ['i4','석탄 증산','i1',50,{},{res:{coal:80}},'','jobs'],['i5','조선소 재가동','i1',60,{prod:3},{fac:['포츠머스','port']},'','aid'],['i6','식량 자급 운동','i2',50,{},{res:{wheat:60}},'','food'],['i7','과학 자문 위원회','i3',60,{},{rp:6},'','win'],['i8','암호 해독 학교','i7',60,{def:2,atk:2},{},'','betray'],
- ['m5','방공 사령부','m2',60,{def:3},{tech:'aadoc'},'','stale'],['m6','전투기 증산','m2',60,{},{unit:['air','신편 전투기 군단 2']},'','win'],['m7','호위 함대','m1',60,{def:2},{rp:2},'','aid'],['m8','기갑 사단','m4',70,{atk:3},{unit:['arm','신편 기갑군단'],tech:'engine'},'','aggr'],['m9','국토 방위대','m4',50,{def:3},{unit:['inf','국토 방위군']},'','war'],['m10','지중해 함대','m1',60,{},{rel:{EGY:15,GRE:10}},'','aid'],
+ ['m5','방공 사령부','m2',60,{def:3},{tech:'aadoc'},'','stale'],['m6','전투기 증산','m2',60,{},{unit:['air','신편 전투기 군단 2']},'','win'],['m7','호위 함대','m1',60,{def:2},{rp:2},'','aid'],['m8','기갑 사단','m4',70,{atk:3},{unit:['arm','신편 기갑군단'],tech:'engine'},'','aggr'],['m9','국토방위대','m4',50,{def:3},{un:'homeguard'},'','war'],['m10','지중해 함대','m1',60,{},{rel:{EGY:15,GRE:10}},'','aid'],
  ['s1','거국 내각','a',50,{sup:4},{stab:5},'','stab'],['s2','제국 회의','s1',50,{},{rel:{CAN:15,AUS:15,NZL:15,SAF:15}},'','lib'],['s3','인도 통치법','s2',60,{},{stab:3,money:120},'','money'],
  ['d5','터키와의 우호','d2',50,{},{rel:{TUR:25}},'','lib'],['d6','이탈리아 견제','d2',50,{},{rel:{ITA:-15,GRE:15,YUG:10}},'','war'],['d7','뮌헨의 평화','d1',50,{sup:5,pow:-2},{rel:{GER:15,CZE:-25}},'','betray']]);
 focAdd('FRA',[
@@ -332,7 +332,7 @@ focAdd('FRA',[
  ['d4','벨기에와의 방위 협력','d3',50,{def:2},{rel:{BEL:25}},'','lib'],['d5','폴란드 보장','d3',50,{},{rel:{POL:25,GER:-15}},'','conq'],['d6','스페인 불개입','d1',50,{sup:2},{rel:{SPA:-10,UKG:10}},'','stab']]);
 focAdd('SOV',[
  ['i5','마그니토고르스크','i1',60,{prod:3},{res:{iron:60}},'','jobs'],['i6','시베리아 철도 복선화','i1',60,{},{tech:'logistics'},'','aid'],['i7','트랙터 공장','i2',60,{},{fac:['스탈린그라드','factory']},'','jobs'],['i8','전력화 계획','a',60,{prod:4},{},'','win'],['i9','제3차 5개년 계획','i3',80,{prod:6},{fac:['모스크바','arms']},'','jobs'],
- ['m5','포병은 전쟁의 신','m1',60,{atk:3},{tech:'fieldart'},'','aggr'],['m6','공수 부대','m1',60,{atk:2},{rp:2},'','win'],['m7','붉은 공군','m1',70,{},{unit:['air','신편 항공군'],fac:['모스크바','airfield']},'','win'],['m8','신형 전차 설계','m4',70,{atk:3},{rp:4},'','aggr'],['m9','스탈린 선','m1',70,{def:5},{fac:['민스크','fort']},'','stale'],['m10','극동군 증강','m1',60,{},{unit:['inf','신편 극동군']},'','war'],
+ ['m5','포병은 전쟁의 신','m1',60,{atk:3},{tech:'fieldart'},'','aggr'],['m6','공수 부대','m1',60,{atk:2},{rp:2},'','win'],['m7','붉은 공군','m1',70,{},{unit:['air','신편 항공군'],fac:['모스크바','airfield']},'','win'],['m8','신형 전차 설계','m4',70,{atk:3},{rp:4},'','aggr'],['t34','T-34','m8',70,{},{un:'t34'},'','aggr'],['m9','스탈린 선','m1',70,{def:5},{fac:['민스크','fort']},'','stale'],['m10','극동군 증강','m1',60,{},{unit:['inf','신편 극동군']},'','war'],
  ['n1','대양 함대 계획','a',70,{},{fac:['레닌그라드','port'],tech:'subwar'},'','aid'],
  ['s1','스탈린 헌법','a',50,{sup:5},{stab:4},'','lib'],['s2','내무 인민 위원부','s1',50,{sup:3},{stab:6},'','betray'],
  ['d4','몽골 상호 원조','d1',40,{},{rel:{MON:30,JAP:-10}},'','lib'],['d5','중국 지원','d1',50,{},{rel:{CHI:30,JAP:-15}},'','aid'],['d6','발트 요구','d2',60,{},{rel:{EST:-25,LAT:-25,LIT:-25}},'','aggr'],['d7','핀란드 요구','d2',60,{atk:2},{rel:{FIN:-30}},'','aggr']]);
