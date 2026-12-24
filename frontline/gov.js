@@ -207,7 +207,7 @@ const STD={ // 이름, 아이콘, 유리한가, 효과(sup 민심, prod 생산�
  short:['물자 부족','sup',0,{pow:-5,def:-5,sup:-5}],win:['승전','win',1,{sup:10,prod:5}],milit:['군국주의','war',0,{sup:-3,prod:-10}],
  aggr:['침략자','aggr',0,{sup:-7,pow:-3,dip:-20}],jobs:['일자리 부족','jobs',0,{sup:-3,prod:-10}],split:['내부 분열','stab',0,{atk:-10,def:-5}],
  lib:['해방','lib',1,{sup:15,prod:5,dip:-2.5}],conq:['정복자','conq',1,{sup:10,prod:5,dip:-10}],stale:['교착','stale',0,{sup:-3,prod:-3,atk:-3}],betray:['배신','betray',0,{sup:-5,dip:-30,atk:-2.5}]};
-const STN={sup:'민심',prod:'생산력',pow:'전투력',atk:'공격력',def:'방어력',dip:'외교',eff:'생산 효율 증가 속도'},STF0={sup:0,prod:0,pow:0,atk:0,def:0,eff:0};
+const STN={sup:'민심',prod:'생산력',pow:'전투력',atk:'공격력',def:'방어력',dip:'외교',eff:'생산 효율 증가 속도',supd:'민심 하락 완화',supu:'민심 증가율'},STF0={sup:0,prod:0,pow:0,atk:0,def:0,eff:0,supd:0,supu:0};
 function stS(){const G=GOV;return G.st||(G.st={t:{},brk:{},fr:null,foe:{}})}
 function stOn(k,days){const G=GOV,S=stS(),was=S.t[k]>tDays;S.t[k]=tDays+days;const d=STD[k][3].dip*(S.jf||1);if(d&&!was)for(const n in G.dip)G.dip[n].rel=clamp(G.dip[n].rel+d,-100,100);if(!was)log(STD[k][0],!STD[k][2],1);govV++}
 function stWar(t){const S=stS(),D=GOV.dip[t];S.jf=D&&D.cb>tDays?.5:1;if(!warN[t])stOn('aggr',180);if((D&&(D.nap||D.pact))||(S.brk[t]!==undefined&&tDays-S.brk[t]<=120))stOn('betray',365);S.jf=1} // 선전포고 직전에 부른다
@@ -329,6 +329,7 @@ function govTick(d){const G=GOV;if(!G||!ECO)return;G.day+=d;if(G.day<1)return;co
   add('평상으로 돌아가려는 흐름',(55-G.sup)*.012);
   const LF=lawTick(dd,C,war);spyTick(dd);
   if(G.ideo==='fas'){let neg=0;for(const c of C)if(c[1]<0&&c[0]!=='평상으로 돌아가려는 흐름')neg+=c[1];if(neg<0)C.push(['선전과 통제',-neg*.5])} // 파시즘: 민심을 깎는 까닭들이 절반만 먹힌다
+  {const F=G.stF||{};if(F.supd||F.supu){let neg=0,pos=0;for(const c of C)if(c[0]!=='평상으로 돌아가려는 흐름'){if(c[1]<0)neg+=c[1];else pos+=c[1]}if(F.supd&&neg<0)C.push(['선전: 하락 완화',-neg*F.supd/100]);if(F.supu&&pos>0)C.push(['선전: 상승 가속',pos*F.supu/100])}} // 중점으로 얻은 민심 하락 완화·상승 가속
   let s=0;for(const c of C)s+=c[1];G.sup+=s*dd;
   {let dn=0;for(const u of units)if(u.dead&&u.nat0===undefined&&u.wasMine)dn++;const lost=dn-G.dead;if(lost>0){const v=lost*(G.ideo==='fas'?1:2);G.sup-=v;C.push(['부대 상실 '+lost+'개(한 번에)',-v])}G.dead=dn;for(const u of units)if(!u.dead&&u.nat===PID)u.wasMine=1}
   G.sup=clamp(G.sup,0,100);G.causes=C;
