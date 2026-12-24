@@ -209,7 +209,7 @@ function terrSign(n,kind,ids,sure){if(!PV||!PROV||!GOV||!GOV.dip[n])return;if(!P
 function terrGo(t){const T=TERR;if(!T)return;
   if(t==='clear'){T.mask.fill(0);T.sel.clear();T.key='';T.used=0;T.last='';terrBar()}
   else if(t==='cancel')terrClose();
-  else if(t==='ok'){terrSign(T.n,T.kind,[...T.sel],T.sure);terrClose();govV++;ecoKey='';cardKey2='';renderCard()}}
+  else if(t==='ok'){terrClose();terrSign(T.n,T.kind,[...T.sel],T.sure);govV++;ecoKey='';cardKey2='';renderCard()}}
 addEventListener('DOMContentLoaded',()=>{});
 {const el=document.createElement('div');el.id='terr';document.body.appendChild(el);el.addEventListener('click',e=>{const b=e.target.closest('button');if(b)terrGo(b.dataset.t)})}
 

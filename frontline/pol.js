@@ -187,11 +187,11 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
   govV++;ecoKey='';cardKey2='';if(typeof ecoRender==='function')ecoRender()});
 
 /* ── 중점: 나라마다 다른 나무. 한 번에 하나를 골라 기한이 차면 완료되고 효과를 받는다. 나라마다 늘 걸려 있는 패시브도 여기 둔다 ──
-   FOCUS[나라 코드]={passive:{n:이름,fx:{sup,prod,pow,atk,def}}, tree:[{id,n:이름,t:일수,req:[선행 id],
+   FOCUS[나라 코드]={passive:{n:이름,fx:{sup,prod,pow,atk,def}}, leader:초상 파일, tree:[{id,n:이름,ic:아이콘,t:일수,req:[선행 id(첫째가 나무에서의 부모)],ex:[함께 고를 수 없는 id],
      fx:{sup,prod,pow,atk,def(영구 %)}, now:{money,rp,sup,stab,res:{재화:양},tech:연구 id,rel:{나라 코드:변화},fac:[도시,시설],unit:[병과,이름]}}]} */
 const FOCUS={};
 const focOf=()=>FOCUS[NAT[PID-1].c]||null,focS=()=>GOV.foc||(GOV.foc={done:{},cur:null,perm:{}});
-function focWhy(id){const T=focOf(),S=focS(),N=T&&T.tree.find(x=>x.id===id);if(!N)return '없음';if(S.done[id])return '완료';if(S.cur)return S.cur.id===id?'진행 중':'다른 중점 진행 중';const m=(N.req||[]).filter(r=>!S.done[r]);return m.length?'선행: '+m.map(r=>T.tree.find(x=>x.id===r).n).join(' · '):''}
+function focWhy(id){const T=focOf(),S=focS(),N=T&&T.tree.find(x=>x.id===id);if(!N)return '없음';if(S.done[id])return '완료';for(const x of N.ex||[])if(S.done[x]||(S.cur&&S.cur.id===x))return '다른 길을 골랐음';for(const M of T.tree)if((M.ex||[]).includes(id)&&(S.done[M.id]||(S.cur&&S.cur.id===M.id)))return '다른 길을 골랐음';if(S.cur)return S.cur.id===id?'진행 중':'다른 중점 진행 중';const m=(N.req||[]).filter(r=>!S.done[r]);return m.length?'선행: '+m.map(r=>T.tree.find(x=>x.id===r).n).join(' · '):''}
 function focPick(id){if(focWhy(id))return;const N=focOf().tree.find(x=>x.id===id);focS().cur={id,left:N.t||70};govV++;ecoKey=''}
 function focDone(N){const S=focS(),G=GOV,w=N.now||{};S.done[N.id]=1;S.cur=null;for(const k in N.fx||{})S.perm[k]=(S.perm[k]||0)+N.fx[k];
   if(w.money)ECO.res.money+=w.money;if(w.rp)ECO.rp+=w.rp;if(w.sup)G.sup=clamp(G.sup+w.sup,0,100);if(w.stab)G.stab=clamp(G.stab+w.stab,0,100);for(const k in w.res||{})ECO.res[k]=(ECO.res[k]||0)+w.res[k];if(w.tech&&TECH[w.tech])ECO.tech[w.tech]=1;
@@ -203,8 +203,30 @@ function focTick(dd){const T=focOf();if(!T)return;const S=focS();if(S.cur){S.cur
 function focFx(F){const T=focOf();if(!T)return;const S=focS(),P=T.passive&&T.passive.fx||{};for(const k in F)F[k]+=(S.perm[k]||0)+(P[k]||0)}
 const focTxt=fx=>Object.keys(fx||{}).filter(k=>STN[k]).map(k=>STN[k]+' '+(fx[k]>0?'+':'−')+Math.abs(fx[k])+'%').join(' · ');
 function focNow(w){const o=[];if(!w)return '';if(w.money)o.push('자금 '+(w.money>0?'+':'')+w.money);if(w.rp)o.push('연구 포인트 +'+w.rp);if(w.sup)o.push('지지율 '+(w.sup>0?'+':'')+w.sup);if(w.stab)o.push('안정도 '+(w.stab>0?'+':'')+w.stab);for(const k in w.res||{})o.push(RNAME[k]+' +'+w.res[k]);if(w.tech&&TECH[w.tech])o.push(TECH[w.tech].n+' 완료');for(const c in w.rel||{})if(NID[c])o.push(natName(NID[c])+' 관계 '+(w.rel[c]>0?'+':'')+w.rel[c]);if(w.fac)o.push(w.fac[0]+'에 '+(FAC[w.fac[1]]?FAC[w.fac[1]].n:w.fac[1]));if(w.unit)o.push(w.unit[1]);return o.join(' · ')}
-function focRender(el){const T=focOf(),S=focS();if(!T){ecoPanel='';el.className='panel';return}const key='focus'+govV+(S.cur?S.cur.id+Math.ceil(S.cur.left):'')+Object.keys(S.done).join();if(key===ecoKey)return;ecoKey=key;
-  const dep={},dp=id=>{if(dep[id]!==undefined)return dep[id];const N=T.tree.find(x=>x.id===id);return dep[id]=N&&(N.req||[]).length?1+Math.max(...N.req.map(dp)):0};const rows=[];for(const N of T.tree){const d=dp(N.id);(rows[d]||(rows[d]=[])).push(N)}
-  el.className='panel on focus';setHTML(el,'<div class="head"><div><h2>중점</h2><div class="sub">'+(T.passive?T.passive.n+' · '+focTxt(T.passive.fx):'')+'</div></div><button class="x" data-e="close">×</button></div><div class="ftree">'+
-   rows.map(R=>'<div class="frow">'+R.map(N=>{const w=focWhy(N.id),done=S.done[N.id],cur=S.cur&&S.cur.id===N.id,fx=[focTxt(N.fx),focNow(N.now)].filter(Boolean).join(' · ');
-     return '<button data-e="foc:'+N.id+'" class="'+(done?'done':cur?'cur':w?'no':'')+'"><b>'+N.n+'</b><small>'+fx+'</small><small>'+(done?'완료':cur?Math.ceil(S.cur.left)+'일 남음':(N.t||70)+'일'+(w&&!/진행/.test(w)?' · <em>'+w+'</em>':''))+'</small>'+(cur?'<i style="width:'+((1-S.cur.left/(N.t||70))*100).toFixed(1)+'%"></i>':'')+'</button>'}).join('')+'</div>').join('')+'</div>')}
+// 중점 창: 따로 뜨는 창. 위에서 아래로 갈라지는 나무. 칸은 모두 같은 크기(아이콘 위, 이름 아래)이고 끌어서 옮겨 보고 바퀴로 키운다
+let focSel='',focKey='',focV=null;const FNW=124,FIC=46,FNH=74,FGY=44;
+const FICO={def:'<path d="M12 3l9 9-9 9-9-9z"/>'};
+function focLayout(T){const by={},kids={},dep={};for(const N of T.tree){by[N.id]=N;kids[N.id]=[]}for(const N of T.tree)if((N.req||[]).length)kids[N.req[0]].push(N.id);
+  const dp=id=>dep[id]!==undefined?dep[id]:(dep[id]=(by[id].req||[]).length?1+Math.max(...by[id].req.map(dp)):0);let nx=0,md=0;const X={};
+  const place=id=>{md=Math.max(md,dp(id));if(!kids[id].length){X[id]=nx++;return}for(const c of kids[id])place(c);X[id]=(X[kids[id][0]]+X[kids[id][kids[id].length-1]])/2};for(const N of T.tree)if(!(N.req||[]).length)place(N.id);
+  const P={};for(const N of T.tree)P[N.id]=[X[N.id]*FNW,dep[N.id]*(FNH+FGY)];return {P,W:Math.max(1,nx)*FNW,H:(md+1)*(FNH+FGY)-FGY}}
+function focApply(){const w=document.getElementById('focw'),t=w&&w.querySelector('.ft');if(t&&focV)t.style.transform='translate('+focV.x+'px,'+focV.y+'px) scale('+focV.s+')'}
+function focOpen(){if(!focOf())return;let w=document.getElementById('focw');if(!w){w=document.createElement('div');w.id='focw';document.body.appendChild(w);let dr=null,mv=0;
+    w.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b||mv>5)return;const [a,x]=b.dataset.f.split(':');if(a==='x'){w.classList.remove('on');return}if(a==='sel')focSel=x;else if(a==='go')focPick(x);focKey='';focDraw()});
+    w.addEventListener('pointerdown',e=>{if(!e.target.closest('.fa'))return;dr=[e.clientX,e.clientY,focV.x,focV.y];mv=0});
+    addEventListener('pointermove',e=>{if(!dr)return;mv=Math.max(mv,Math.hypot(e.clientX-dr[0],e.clientY-dr[1]));focV.x=dr[2]+e.clientX-dr[0];focV.y=dr[3]+e.clientY-dr[1];focApply()});addEventListener('pointerup',()=>{dr=null});
+    w.addEventListener('wheel',e=>{const a=w.querySelector('.fa');if(!a||!e.target.closest('.fa'))return;e.preventDefault();const r=a.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,s0=focV.s,s1=clamp(s0*(e.deltaY<0?1.12:1/1.12),.35,1.6);focV.x=mx-(mx-focV.x)*s1/s0;focV.y=my-(my-focV.y)*s1/s0;focV.s=s1;focApply()},{passive:false})}
+  w.classList.add('on');focV=null;focKey='';focDraw()}
+function focDraw(){const w=document.getElementById('focw');if(!w||!w.classList.contains('on'))return;const T=focOf();if(!T){w.classList.remove('on');return}const S=focS();
+  const key=NAT[PID-1].c+focSel+(S.cur?S.cur.id+Math.ceil(S.cur.left):'')+Object.keys(S.done).join();if(key===focKey)return;focKey=key;
+  const L=focLayout(T),ln=[],cx=id=>L.P[id][0]+FNW/2;
+  for(const N of T.tree)for(const r of N.req||[]){const y1=L.P[r][1]+FNH,y2=L.P[N.id][1],m=y2-FGY/2;ln.push('<path class="'+(S.done[r]?'on':'')+'" d="M'+cx(r)+' '+y1+'V'+m+'H'+cx(N.id)+'V'+y2+'"/>')}
+  for(const N of T.tree)for(const x of N.ex||[])if(L.P[x]&&N.id<x){const y=L.P[N.id][1]+FIC/2,a=Math.min(cx(N.id),cx(x))+FIC/2+4,b=Math.max(cx(N.id),cx(x))-FIC/2-4,m=(a+b)/2;ln.push('<path class="ex" d="M'+a+' '+y+'H'+b+'"/><path class="exm" d="M'+(m-5)+' '+(y-5)+'l10 10M'+(m+5)+' '+(y-5)+'l-10 10"/>')}
+  const sel=T.tree.find(x=>x.id===focSel)||(S.cur&&T.tree.find(x=>x.id===S.cur.id))||null,sw=sel?focWhy(sel.id):'';
+  w.innerHTML='<div class="fh"><canvas width="96" height="64"></canvas><div><h2>'+natName(PID)+'</h2>'+(T.passive?'<p><b>'+T.passive.n+'</b>'+focTxt(T.passive.fx)+'</p>':'')+'</div>'+(T.leader?'<img src="'+T.leader+'" alt="">':'')+'<button data-f="x">×</button></div>'+
+   '<div class="fa"><div class="ft" style="width:'+L.W+'px;height:'+L.H+'px"><svg width="'+L.W+'" height="'+L.H+'">'+ln.join('')+'</svg>'+
+   T.tree.map(N=>{const q=L.P[N.id],done=S.done[N.id],cur=S.cur&&S.cur.id===N.id,why=focWhy(N.id);return '<button data-f="sel:'+N.id+'" title="'+N.n+'" class="'+(done?'done':cur?'cur':why?'no':'')+(sel&&sel.id===N.id?' sel':'')+'" style="left:'+q[0]+'px;top:'+q[1]+'px"><span><svg viewBox="0 0 24 24">'+((typeof MODI!=='undefined'&&MODI[N.ic])||FICO[N.ic]||FICO.def)+'</svg>'+(cur?'<i style="height:'+((1-S.cur.left/(N.t||70))*100).toFixed(1)+'%"></i>':'')+'</span><b>'+N.n+'</b></button>'}).join('')+'</div></div>'+
+   '<div class="fd">'+(sel?'<div><b>'+sel.n+'</b><p>'+([focTxt(sel.fx),focNow(sel.now)].filter(Boolean).join(' · ')||'')+'</p></div><div class="fg">'+(S.done[sel.id]?'<span>완료</span>':S.cur&&S.cur.id===sel.id?'<span>'+Math.ceil(S.cur.left)+'일 남음</span>':sw?'<span>'+sw+'</span>':'<button data-f="go:'+sel.id+'">시작 · '+(sel.t||70)+'일</button>')+'</div>':'')+'</div>';
+  {const c=w.querySelector('canvas').getContext('2d');c.translate(48,32);try{drawFlag(c,NAT[PID-1].c,31)}catch(e){}}
+  if(!focV){const a=w.querySelector('.fa').getBoundingClientRect(),s=clamp(Math.min(a.width/(L.W+60),a.height/(L.H+60)),.55,1);focV={s,x:(a.width-L.W*s)/2,y:L.H*s+60<a.height?(a.height-L.H*s)/2:30}}focApply()}
+setInterval(focDraw,700);addEventListener('keydown',e=>{if(e.key==='Escape'){const w=document.getElementById('focw');if(w)w.classList.remove('on')}});
