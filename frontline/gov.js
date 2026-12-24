@@ -407,7 +407,7 @@ function govAct(kind,n,val){const D=GOV.dip[n];if(!D)return;const G=GOV,nm=natNa
   else if(kind==='repar'){govPeace(n);govSync();D.rel=-60;ECO.res.money+=150;say('배상금 150을 내고 강화했습니다. 지금 차지한 땅은 그대로 인정합니다.',true)}
   else if(kind==='surrender'){for(let k=0;k<NC;k++)if(own[k]===n){own[k]=PID;ctl[k]=Math.max(ctl[k],.6)}defeat(n);govSync();G.sup=Math.min(100,G.sup+6);D.msg={t:'항복 문서에 서명했습니다. 남은 영토가 모두 넘어왔습니다. 지지율 +6',ok:true,d:Math.floor(tDays)}}
   govV++;ecoKey='';cardKey2=''}
-function govClick(a,x,y){if(a==='dsel'){govSel=+x;govV++;ecoKey=''}else if(x==='ev')govEv(+y);else if(x==='law'){const q=y.split('.');govLaw(q[0],q[1])}else if(x==='pty'){const q=y.split('.');govPty(q[0],q[1])}else if(a==='trd'){if(x==='ag')govAct('trade',+y);else if(x==='sel'){trN=trN===+y?0:+y;trPa=0;govV++;ecoKey=''}else if(x==='go'||x==='lt'){if(trN)govTrade(trN,trGk,trGa,trPk,trPa||trAsk(trN,trGk,trGa,trPk),x==='lt'?1:0);trPa=0}else if(x==='cut')govTradeCut(+y);else govMarket(x,y)}else govAct(x,+y,MP.on&&polSecret&&MP.hum[+y]?'secret':undefined);if(typeof ecoRender==='function')ecoRender();if(typeof renderCard==='function')renderCard()}
+function govClick(a,x,y){if(a==='dsel'){govSel=+x;govV++;ecoKey=''}else if(x==='ev')govEv(+y);else if(x==='law'){const q=y.split('.');govLaw(q[0],q[1])}else if(x==='pty'){const q=y.split('.');govPty(q[0],q[1])}else if(a==='trd'){if(x==='open'){trN=+y;trPa=0;ecoPanel='trade';govV++;ecoKey=''}else if(x==='ag')govAct('trade',+y);else if(x==='sel'){trN=trN===+y?0:+y;trPa=0;govV++;ecoKey=''}else if(x==='go'||x==='lt'){if(trN)govTrade(trN,trGk,trGa,trPk,trPa||trAsk(trN,trGk,trGa,trPk),x==='lt'?1:0);trPa=0}else if(x==='cut')govTradeCut(+y);else govMarket(x,y)}else govAct(x,+y,MP.on&&polSecret&&MP.hum[+y]?'secret':undefined);if(typeof ecoRender==='function')ecoRender();if(typeof renderCard==='function')renderCard()}
 /* ───── 화면 ───── */
 const gPct=v=>Math.round(v*100)+'%',gF=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1);
 // 큰 숫자와 가로 막대. 붕괴선은 막대 위 붉은 구간으로
@@ -428,7 +428,7 @@ function govDipRow(n){const D=GOV.dip[n],N=NAT[n-1],r=rel(PID,n),st=r>0?'동맹�
      '<div class="ops"><button class="op" data-e="dip:offer:'+n+'"><b>영토를 긋고 휴전한다</b><span>승점 '+(typeof terrPts==='function'&&PRE?terrPts(PID,[n],terrSide(n)):0)+'</span></button>'+(MP.on&&MP.hum[n]?'<button class="op" data-e="dip:peace:'+n+'"><b>강화를 제의한다</b><span></span></button><button class="op" data-e="dip:vassal:'+n+'"><b>속국이 되라고 요구한다</b><span></span></button><button class="op" data-e="dip:vself:'+n+'"><b>속국이 되겠다고 제의한다</b><span></span></button>':govOp('vassal',n,'속국으로 삼는다','땅은 그대로 두고 우리 편에 세웁니다'))+'</div>'})():
     '<div class="cap gcap">조약</div><div class="dt">'+govSeal('trade',n,'무역','관계 10')+(r>0?'':govSeal('gua',n,'보장','관계 20')+govSeal('nap',n,'불가침','관계 30')+govSeal('acc',n,'통행','관계 45'))+govSeal('ally',n,D.pact?'참전':'동맹','관계 70')+'</div>'+
     '<div class="de"><label class="gs sm"><span class="gl"><b>외교 노력 (관계를 서서히 올림, 자금 소모)</b><em>'+['없음','조금','보통','전력'][D.eff]+'</em></span><input type="range" min="0" max="3" step="1" value="'+D.eff+'" data-g="eff:'+n+'"></label>'+
-    '</div>'+
+    '</div>'+(D.trade&&!(MP.on&&MP.hum[n])?'<div class="ops"><button class="op" data-e="trd:open:'+n+'"><b>거래한다</b><span>무역 창</span><em></em></button></div>':'')+
     vasHTML(n)+giveHTML(n)+plHTML(n)+
     '<div class="cap gcap">전문 보내기</div><div class="ops">'+govOp('gift',n,'원조를 보낸다','자금 30 → 관계 +12')+
      (r>0?govOp('unally',n,'동맹을 파기한다','관계 −20, 지지율 −2. 이 나라는 우리 전쟁에서 빠집니다'):

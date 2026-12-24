@@ -481,6 +481,7 @@ const L0=-180, L1=180, A0=-58, A1=84, KX=0.72, PX=63.13;
 const TW=Math.round((L1-L0)*KX*PX), TH=Math.round((A1-A0)*PX);
 const X=lon=>(lon-L0)*KX*PX, Y=lat=>(A1-lat)*PX;
 const LON=x=>x/(KX*PX)+L0, LAT=y=>A1-y/PX;
+const SYRN=[[35.9,36.95],[36.7,36.95],[36.75,36.82],[37.1,36.66],[38.5,36.72],[40,36.85],[41,37.1],[42.5,37.3]],syrN=lo=>{for(let i=1;i<SYRN.length;i++)if(lo<=SYRN[i][0]){const a=SYRN[i-1],b=SYRN[i];return a[1]+(b[1]-a[1])*(lo-a[0])/(b[0]-a[0])}return 37.3}; // 터키–시리아 국경의 위도(경도별)
 const DEG=PX;
 const LOWMEM=!!((navigator.deviceMemory&&navigator.deviceMemory<4)||Math.min(screen.width,screen.height)<700);
 const GL0=-180, GL1=180, GA0=-58, GA1=84;             // 작전 구역: 전 세계
@@ -592,7 +593,7 @@ const CITY={ // 이름: [경도, 위도, 등급(0=세계 주요 도시, 1=주요
  '산토도밍고':[-69.93,18.47,2,0],'산후안':[-66.1,18.47,2,0],'상파울루':[-46.63,-23.55,0,0],'살바도르':[-38.5,-12.97,1,0],'헤시피':[-34.88,-8.05,1,0],'벨렝':[-48.5,-1.45,2,0],'마나우스':[-60.02,-3.12,2,0],'포르투알레그리':[-51.23,-30.03,2,0],'벨루오리존치':[-43.94,-19.92,2,0],
  '코르도바':[-64.18,-31.42,1,0],'로사리오':[-60.65,-32.95,2,0],'멘도사':[-68.84,-32.89,2,0],'몬테비데오':[-56.16,-34.9,1,0],'아순시온':[-57.58,-25.26,1,0],'라파스':[-68.15,-16.5,1,0],'키토':[-78.47,-0.18,1,0],'과야킬':[-79.9,-2.19,2,0],'메데인':[-75.57,6.25,2,0],
  '마라카이보':[-71.64,10.65,2,0],'발파라이소':[-71.62,-33.05,2,0],'쿠스코':[-71.97,-13.53,2,0],'알렉산드리아':[29.92,31.2,1,0],'튀니스':[10.18,36.8,1,0],'오랑':[-0.63,35.7,2,0],'마라케시':[-7.99,31.63,2,0],'벵가지':[20.07,32.12,2,0],'하르툼':[32.53,15.5,1,0],
- '아크라':[-0.19,5.6,2,0],'아비장':[-4.03,5.35,2,0],'프리타운':[-13.23,8.48,2,0],'몬로비아':[-10.8,6.3,2,0],'바마코':[-8.0,12.65,2,0],'카노':[8.52,12.0,2,0],'두알라':[9.7,4.05,2,0],'브라자빌':[15.28,-4.27,2,0],'루안다':[13.23,-8.84,1,0],
+ '아크라':[-0.19,5.6,2,0],'아비장':[-4.03,5.35,2,0],'프리타운':[-13.23,8.48,2,0],'몬로비아':[-10.8,6.3,2,0],'바마코':[-8.0,12.65,2,0],'카노':[8.52,12.0,2,0],'두알라':[9.7,4.05,2,0],'브라자빌':[15.12,-4.12,2,0],'루안다':[13.23,-8.84,1,0],
  '엘리자베트빌':[27.48,-11.66,2,0],'솔즈베리':[31.05,-17.83,2,0],'로렌수마르케스':[32.57,-25.97,2,0],'더반':[31.02,-29.86,1,0],'다르에스살람':[39.28,-6.8,2,0],'몸바사':[39.67,-4.05,2,0],'모가디슈':[45.34,2.05,2,0],'아스마라':[38.93,15.33,2,0],'타나나리브':[47.52,-18.91,2,0],
  '빈트후크':[17.08,-22.56,2,0],'캄팔라':[32.58,0.32,2,0],'예루살렘':[35.22,31.78,1,0],'다마스쿠스':[36.3,33.51,1,0],'베이루트':[35.5,33.89,2,0],'알레포':[37.16,36.2,2,0],'바스라':[47.78,30.5,2,0],'모술':[43.13,36.34,2,0],'타브리즈':[46.29,38.08,2,0],
  '이스파한':[51.67,32.65,2,0],'메카':[39.83,21.42,1,0],'아덴':[45.03,12.8,2,0],'무스카트':[58.4,23.6,2,0],'사나':[44.2,15.35,2,0],'카불':[69.17,34.53,1,0],'이즈미르':[27.14,38.42,2,0],'라호르':[74.34,31.55,1,0],'마드라스':[80.27,13.08,1,0],
@@ -710,7 +711,8 @@ async function buildTerrain(land,natImg,nat39Img){
   mc.width=mc.height=1;landMask=mask;
   {const nc=document.createElement('canvas');nc.width=TXW;nc.height=TXH;const x=nc.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=false;x.drawImage(natImg,0,0,TXW,TXH);
     let d=x.getImageData(0,0,TXW,TXH).data;natId=new Uint8Array(N);for(let i=0;i<N;i++)natId[i]=d[i*4]<=NAT.length?d[i*4]:0;
-    cellNat39=new Uint8Array(NC);if(nat39Img){x.clearRect(0,0,TXW,TXH);x.drawImage(nat39Img,0,0,TXW,TXH);d=x.getImageData(0,0,TXW,TXH).data;for(let k=0;k<NC;k++){const cx=Math.min(TXW-1,Math.floor((GX0+(k%GW+.5)*CW)/UT)),cy=Math.min(TXH-1,Math.floor((GY0+(((k/GW)|0)+.5)*CH)/UT)),v=d[(cy*TXW+cx)*4];cellNat39[k]=v<=NAT.length?v:0}}nc.width=nc.height=1}
+    {const F=NID.FRA,T=NID.TUR;if(F&&T)for(let y=Math.floor(Y(39.6)/UT);y<=Math.ceil(Y(36.5)/UT);y++)for(let x=Math.floor(X(35.9)/UT);x<=Math.ceil(X(42.5)/UT);x++){const i=y*TXW+x;if(natId[i]===F&&LAT(y*UT)>syrN(LON(x*UT)))natId[i]=T}} // 바탕 지도가 터키 남동부(안테프·우르파·마르딘)를 프랑스령 시리아로 그려 놓은 것을 바로잡는다
+    cellNat39=new Uint8Array(NC);if(nat39Img){x.clearRect(0,0,TXW,TXH);x.drawImage(nat39Img,0,0,TXW,TXH);d=x.getImageData(0,0,TXW,TXH).data;for(let k=0;k<NC;k++){const cx=Math.min(TXW-1,Math.floor((GX0+(k%GW+.5)*CW)/UT)),cy=Math.min(TXH-1,Math.floor((GY0+(((k/GW)|0)+.5)*CH)/UT)),v=d[(cy*TXW+cx)*4];cellNat39[k]=v<=NAT.length?v:0;if(cellNat39[k]===NID.FRA&&NID.TUR){const lo=LON(cx*UT),la=LAT(cy*UT);if(lo>35.9&&lo<42.5&&la<39.6&&la>syrN(lo))cellNat39[k]=NID.TUR}}}nc.width=nc.height=1}
   // 2) 해안 거리 근사: 좁은 흐림(해안선) · 중간(연안) · 넓은 흐림(먼바다) → 텍스처 채널에 바로 담는다
   const w1=new Float32Array(N),w2=new Float32Array(N),texA=new Uint8Array(N*4),texB=new Uint8Array(N*4);
   const blur=(R,passes,ch)=>{for(let i=0;i<N;i++)w1[i]=mask[i]/255;
