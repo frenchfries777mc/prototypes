@@ -1,7 +1,7 @@
 /* 전선 — 경제·도시·시설·모집·연구 (index.html의 전역 값을 부를 때 쓴다) */
 let cityLock=new Uint8Array(1), roadPath=null, cities=[], ECO=null, selCity=null, ecoPanel='', ecoKey='', trenches=[], ecoAcc=0, recTab='inf';
 const KD=u=>KIND[u.kd]||KIND.rifle;
-for(const k in KIND){const K=KIND[k];if(K.rng===undefined)K.rng=1;if(K.cls==='inf')K.rng*=.3125;else if(K.cls==='cav')K.rng*=.25;else if(K.cls==='mech')K.rng*=.3125} // 보병·기계·기병은 교전 거리가 절반
+for(const k in KIND){const K=KIND[k];if(K.rng===undefined)K.rng=1;if(K.cls==='inf')K.rng*=.3125;else if(K.cls==='cav')K.rng*=.25;else if(K.cls==='mech')K.rng*=.3125;else if(K.cls==='art')K.rng*=.6} // 보병·기계·기병은 교전 거리가 절반
 const defKind=(type,nat)=>type==='arm'?(['GER','SOV','FRA','UKG','USA'].includes(nat)?'mtank':'ltank'):type==='air'?(nat==='GER'?'dive':'fighter'):type==='nav'?(['UKG','USA','JAP','FRA','ITA'].includes(nat)?'bb':'ca'):'rifle';
 const unitTitle=u=>{const K=KD(u);return K.n+(K.cls==='nav'?' 함대':K.cls==='air'?' 비행단':' 군단')};
 // 전투 보정 ─ 주둔(방어시설)·산악·참호·총기
@@ -113,7 +113,7 @@ function ecoNew(){
         steel:14,armor:8,turbine:2,engine:4,cannon:8,shell:6,boots:10,mboots:0,spade:4,blade:6,rifle:10,semi:0,carbine:6,lsemi:0,smg:3,lmg:3,ar:0,hmg:4,hmg2:0,atr:0,atr2:0,horse:8},
        rp:3,tech:{},cur:null,pref:{},inc:{},use:{},short:{},n:{},aiT:15,def:{},need:{},urgent:{},made:{}};
   {const M=NRES[code]||NRES._,R=ECO.res;for(const k of ['oil','coal','iron','copper','alu','wheat','meat']){const m=M[k]===undefined?1:M[k];R[k]=Math.round(R[k]*clamp(.4+.6*m,.4,1.8))}if(['UKG','FRA','NET','USA'].includes(code))R.rubber*=2} // 나라마다 비축이 다르다: 독일·영국·이탈리아는 석유가 적다
-  for(const t of START_TECH[code]||[])ECO.tech[t]=1;
+  {const g=t=>{if(ECO.tech[t])return;ECO.tech[t]=1;for(const r of TECH[t].req||[])g(r)};for(const t of START_TECH[code]||[])g(t)} // 처음부터 가진 연구는 그 선행 연구도 함께 가진다
   return ECO}
 function ecoInit(){
   cities=[];trenches=[];selCity=null;ecoPanel='';ecoAcc=0;
@@ -224,7 +224,7 @@ const lacking=K=>{const L=Object.keys(K.cost).filter(k=>(ECO.res[k]||0)<K.cost[k
 function recruit(c,kd,pick,mod){if(mod===undefined)mod=recMod;const w=recruitWhy(c,kd);if(w){toast(w,1);return}const K=KIND[kd],wait=Object.assign({},K.cost);if(K.gun)wait.gun=K.gun.slice();
   c.q.push({kd,pick:pick||null,mod:(pick&&GMOF[mod]&&GMOF[mod].g===pick?mod:'')||'',gm:1,left:K.t*speedF(),t:K.t*speedF(),wait});planTick(0);ecoKey=''}
 function buildWhy(c,t){const F=FAC[t];if(c.build)return '이미 건설 중';if(c.fac.length>=SLOTS[c.lvl])return '시설 칸이 없음 (도시 레벨 '+c.lvl+')';if(F.coast&&!c.coast)return '바다에 닿은 도시만';
-  if(t!=='factory'&&t!=='arms'&&t!=='market'&&c.fac.some(f=>f.t===t))return '이미 있음';const m=canPay(F.cost);return m?RNAME[m]+' 부족':''}
+  if(c.fac.some(f=>f.t===t))return '이미 있음';const m=canPay(F.cost);return m?RNAME[m]+' 부족':''}
 function build(c,t){const w=buildWhy(c,t);if(w){toast(w,1);return}pay(FAC[t].cost);c.build={t,left:FAC[t].t*speedF(),t0:FAC[t].t*speedF()};ecoKey=''}
 function techWhy(id){const T=TECH[id];if(ECO.tech[id])return '완료';if(ECO.cur)return ECO.cur.id===id?'연구 중':'다른 연구 진행 중';if(T.era>eraNow())return ERAS[T.era][0]+'부터';
   if(T.ex)for(const k in TECH)if(k!==id&&TECH[k].ex===T.ex&&(ECO.tech[k]||ECO.cur&&ECO.cur.id===k))return '다른 교리를 골랐음: '+TECH[k].n;
@@ -235,10 +235,19 @@ const portNear=(u,k)=>{const x=GX0+(k%GW+.5)*CW,y=GY0+(((k/GW)|0)+.5)*CH;for(con
 /* ───── 화면 ───── */
 const num=v=>v>=1000?(v/1000).toFixed(1)+'천':v>=100?Math.round(v):v>=10?v.toFixed(0):v.toFixed(1);
 function ecoBar(){if(MP.as)return;const el=$('res');if(!el||!ECO)return;const R=ECO.res;
-  if(!el.firstChild)el.innerHTML='<div id="resv"></div><button data-e="open:res"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 14.5v-6l4 2.5V8.5l4 2.5V3.5h3l1 11z"/></svg>생산</button><button data-e="open:tech"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M6 1.5h4M6.8 1.5v4.2L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9.2 5.7V1.5M5 10h6"/></svg>연구</button><button data-e="open:gov"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 6L8 2l6.5 4zM3 6.5v6M6.3 6.5v6M9.7 6.5v6M13 6.5v6M1.5 14.5h13"/></svg>내정</button><button data-e="open:dip"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="8" r="6.3"/><path d="M1.7 8h12.6M8 1.7c2.4 2 2.4 10.600 0 12.600M8 1.7c-2.400 2-2.400 10.600 0 12.600"/></svg>외교</button><button data-e="open:trade"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 5.5h11l-3-3M14.5 10.5h-11l3 3"/></svg>무역</button>';
+  if(!el.firstChild)el.innerHTML='<div id="resw"><div id="resv"></div><div id="mods" hidden></div></div><button data-e="focw" id="focB" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="8" r="6.3"/><circle cx="8" cy="8" r="2.4"/><path d="M8 .8v2.4M8 12.8v2.4M.8 8h2.4M12.8 8h2.4"/></svg>중점</button><button data-e="open:res"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 14.5v-6l4 2.5V8.5l4 2.5V3.5h3l1 11z"/></svg>생산</button><button data-e="open:tech"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M6 1.5h4M6.8 1.5v4.2L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9.2 5.7V1.5M5 10h6"/></svg>연구</button><button data-e="open:gov"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 6L8 2l6.5 4zM3 6.5v6M6.3 6.5v6M9.7 6.5v6M13 6.5v6M1.5 14.5h13"/></svg>내정</button><button data-e="open:dip"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="8" r="6.3"/><path d="M1.7 8h12.6M8 1.7c2.4 2 2.4 10.600 0 12.600M8 1.7c-2.400 2-2.400 10.600 0 12.600"/></svg>외교</button><button data-e="open:trade"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 5.5h11l-3-3M14.5 10.5h-11l3 3"/></svg>무역</button>';
   $('resv').innerHTML=RES.map(([k,n])=>{const net=(ECO.inc[k]||0)-(ECO.use[k]||0);return '<span class="'+(ECO.short[k]?'lo':'')+'" title="'+n+' · 하루 '+(net>=0?'+':'')+net.toFixed(1)+'"><svg class="ic" viewBox="0 0 24 24" aria-label="'+n+'">'+ICO[k]+'</svg>'+num(Math.max(0,R[k]||0))+'</span>'}).join('')+
    '<span class="rp" title="연구 포인트"><svg class="ic" viewBox="0 0 24 24" aria-label="연구 포인트">'+ICO.rp+'</svg>'+Math.floor(ECO.rp)+(ECO.cur?' · '+TECH[ECO.cur.id].n+' '+Math.ceil(ECO.cur.left)+'일':'')+'</span>';
+  {const fb=$('focB');if(fb)fb.hidden=!(typeof focOf==='function'&&focOf())}
+  {const m=$('mods'),h=modsHTML();if(m._h!==h){m._h=h;m.innerHTML=h;m.hidden=!h}} // 내용이 바뀔 때만 다시 그린다(올려 둔 설명이 깜빡이지 않게)
   if(ecoPanel)ecoRender()}
+// 나라에 걸린 상태: 불리한 것은 검은 칸, 유리한 것은 상아색 칸
+const MODI={war:'<path d="M5 19 17 7M7 5l12 12M5 19l2.5-.5L7 16M19 19l-2.5-.5.5-2.5"/>',sup:'<path d="M4 8h16v11H4zM4 8l3-3h10l3 3M10 12h4"/><path d="M5 21 19 3" stroke-width="1.8"/>',money:'<circle cx="12" cy="12" r="7.5"/><path d="M12 8v8M9.5 10.2c0-1 1-1.6 2.5-1.6s2.5.6 2.5 1.6-1 1.4-2.5 1.8-2.5.8-2.5 1.8 1 1.6 2.5 1.6 2.5-.6 2.5-1.6"/>',
+ frost:'<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2"/>',stab:'<path d="M4 20h16M6 20V10M10 20V10M14 20V10M18 20V10M3 10l9-6 9 6z"/>',aid:'<path d="M4 9h11v9H4zM15 12h3l2 3v3h-5M7.5 20.2a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM17 20.2a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2z"/>',
+ doc:'<path d="M4 17l5-5 4 3 7-8M15 7h5v5"/>',aggr:'<path d="M3 12h13M12 7l5 5-5 5M20 4v16"/>',jobs:'<path d="M3 20V10l5 3v-3l5 3V5h4l1 15zM3 20h18"/>',lib:'<path d="M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M12 5v3M12 16v3"/>',conq:'<path d="M6 21V4M6 5h11l-2.5 3.5L17 12H6"/>',
+ stale:'<path d="M3 12h7M7 9l3 3-3 3M21 12h-7M17 9l-3 3 3 3M12 5v14"/>',betray:'<path d="M12 3l2.5 9h-5zM8.5 12h7M12 12v6M10.5 21h3"/>',win:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',oil:'<path d="M12 3.5c3 4 5.5 6.6 5.5 10a5.5 5.5 0 0 1-11 0c0-3.4 2.5-6 5.5-10z"/>',food:'<path d="M12 21V8M12 8c-3-1-4-3-4-5 3 0 4 2 4 5zM12 8c3-1 4-3 4-5-3 0-4 2-4 5zM12 13c-3-1-4-3-4-5M12 13c3-1 4-3 4-5M12 18c-3-1-4-3-4-5M12 18c3-1 4-3 4-5"/>'};
+function modsList(){return typeof stList==='function'?stList():[]}
+function modsHTML(){const L=modsList();return L.map(m=>'<button class="mod '+m[1]+'"><svg viewBox="0 0 24 24">'+MODI[m[0]]+'</svg><i></i>'+(m[4]!==undefined?'<em>'+m[4]+'</em>':'')+'<span class="tip"><b>'+m[2]+'</b><span>'+m[3]+'</span>'+(m[5]?'<small>'+m[5]+'</small>':'')+'</span></button>').join('')}
 // 공장 한 곳의 가공 줄: 재료 → 진행 → 제품
 const costIc=(cost,gun)=>Object.keys(cost).map(k=>ic(k,cost[k])).join('')+(gun?ic(GUNC[gun[0]].g[0][0],gun[1]):'');
 function lineH(f){const ef='<small>효율 '+Math.round((f.eff||0)*100)+'%</small>';
@@ -292,7 +301,7 @@ function ecoRender(){if(MP.as)return;const el=$('eco');if(!el)return;{const nw=p
   else{key+=ECO.rp+Object.keys(ECO.tech).join()+(ECO.cur?ECO.cur.id+Math.ceil(ECO.cur.left):'')+eraNow();if(key===ecoKey)return;
     h='<div class="head"><div><h2>연구</h2><div class="sub">연구 포인트 '+Math.floor(ECO.rp)+' · 연구소 '+cities.reduce((t,c)=>t+(c.nat===PID?c.fac.filter(f=>f.t==='lab').length:0),0)+'곳(5일마다 +1씩) · 지금 시대: '+ERAS[eraNow()][0]+(ECO.cur?' · 진행: '+TECH[ECO.cur.id].n+' '+Math.ceil(ECO.cur.left)+'일 남음':'')+'</div></div><button class="x" data-e="close">×</button></div><div class="tree">'+
      BRANCH.map(([b,n])=>'<div class="br"><div class="cap">'+n+'</div>'+Object.values(TECH).filter(T=>T.b===b).map(T=>{const w=techWhy(T.id),done=ECO.tech[T.id],cur=ECO.cur&&ECO.cur.id===T.id;
-       return '<button data-e="tech:'+T.id+'" class="'+(done?'done':cur?'cur':w?'no':'')+'"><b>'+((T.req||[]).length?'└ ':'')+T.n+'</b><small>'+T.d+'</small><small>'+(done?'완료':cur?'연구 중 · '+Math.ceil(ECO.cur.left)+'일':'포인트 '+T.rp+' · '+T.t+'일 · '+ERAS[T.era][0]+(w?' · <em>'+w+'</em>':''))+'</small></button>'}).join('')+'</div>').join('')+'</div>'}
+       return '<button data-e="tech:'+T.id+'" title="'+T.n+' — '+T.d+(w&&!done&&!cur?' ('+w+')':'')+'" class="'+(done?'done':cur?'cur':w?'no':'')+'"><b>'+((T.req||[]).length?'└ ':'')+T.n+'</b><small>'+T.d+'</small><small>'+(done?'완료':cur?'연구 중 · '+Math.ceil(ECO.cur.left)+'일':'포인트 '+T.rp+' · '+T.t+'일 · '+ERAS[T.era][0]+(w?' · <em>'+w+'</em>':''))+'</small></button>'}).join('')+'</div>').join('')+'</div>'}
   ecoKey=key;el.className='panel on '+ecoPanel;setHTML(el,h)}
 function setHTML(el,h){const m=[];if(el.scrollTop)m.push(['',el.scrollTop]);el.querySelectorAll('*').forEach(x=>{if(x.scrollTop>0&&typeof x.className==='string'&&x.className.trim())m.push(['.'+x.className.trim().split(/\s+/).join('.'),x.scrollTop])});el.innerHTML=h;for(const [q,t] of m){const x=q?el.querySelector(q):el;if(x)x.scrollTop=t}}
 function ecoPref(x,y){ECO.pref[x]=ECO.pref[x]===y?null:y}
@@ -302,6 +311,7 @@ function ecoClick(b){const e=b.dataset.e;if(!e)return false;const [a,x,y]=e.spli
   if(a==='open'){ecoPanel=ecoPanel===x?'':x;ecoKey='';ecoRender()}
   else if(a==='close'){ecoPanel='';ecoRender()}
   else if(a==='tech'){research(x);ecoRender()}
+  else if(a==='focw'){focOpen()}
   else if(a==='line'){lineSel=lineSel===+x?-1:+x;ecoKey='';ecoRender()}
   else if(a==='set'){const F=myFacs()[+x];if(F)setLine(F[1],y==='none'?null:y);lineSel=-1;ecoKey='';ecoRender()}
   else if(a==='pref'){ecoPref(x,y);ecoKey='';ecoRender()}

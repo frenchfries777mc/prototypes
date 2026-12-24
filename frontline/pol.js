@@ -91,7 +91,9 @@ function ethInit(){const n=PV.P.length,cnt=new Int32Array(n),sx=new Float64Array
     ETHP.push({n:cnt[p],o,r:o?(ethRule(NAT[o-1].c,lo,la)||[[ethCul(o),1]]):null})}}
 const ethR=p=>(WD&&WD.ethM&&WD.ethM[p])||ETHP[p].r||[];
 function ethShift(p,my,d){const R=ethR(p).map(x=>[x[0],x[1]]);let o=0;for(const x of R)if(x[0]!==my)o+=x[1];if(o<=0)return;d=Math.min(d,o);for(const x of R)if(x[0]!==my)x[1]-=d*x[1]/o;const m=R.find(x=>x[0]===my);if(m)m[1]+=d;else R.push([my,d]);(WD.ethM||(WD.ethM={}))[p]=R}
-function ethHome(c,not){let dead=0;for(let n=1;n<RN;n++){if(n===not||NAT[n-1].c==='REB'||ethCul(n)!==c)continue;if(natCnt[n])return n;if(!dead)dead=n}return dead}
+function ethHome(c,not,p){let dead=0,best=0,bd=9*DEG;const P=p>=0&&PV?PV.P[p]:null,px=P?(P.x0+P.x1)/2:0,py=P?(P.y0+P.y1)/2:0;for(let n=1;n<RN;n++){if(n===not||NAT[n-1].c==='REB'||ethCul(n)!==c)continue;
+    if(P){if(!natCnt[n])continue;for(const ct of cities)if(ct.nat===n){const d=Math.hypot(ct.x-px,ct.y-py);if(d<bd){bd=d;best=n}}continue} // 주가 넘어갈 나라는 가까이 있는 같은 민족의 나라만 (먼 나라로는 붙지 않는다)
+    if(natCnt[n])return n;if(!dead)dead=n}return P?best:dead}
 const ETHPOL={none:'방치',assim:'동화',auto:'자치',repress:'탄압',move:'이주'};
 function ethPol(c,p){if(!ETHPOL[p]||!GOV)return;const E=GOV.eth||(GOV.eth={pol:{},un:{},t:0,sum:{},fc:{},res:{}});const old=E.pol[c]||'none';if(old===p)return;
   if(old==='repress'){const b=Math.min(40,E.res[c]||0);for(const k in E.fc)if(E.fc[k]===c)E.un[k]=Math.min(99,(E.un[k]||0)+b);E.res[c]=0} // 눌러 둔 불만이 한꺼번에 터진다
@@ -109,7 +111,7 @@ function ethTick(dd){const G=GOV;if(!G||!WD)return;if(!PV||!PROV){provLoad();ret
   for(const c in sum){const pl=E.pol[c];if(pl!=='repress'&&pl!=='move')continue;const h=ethHome(c,PID);if(h&&G.dip[h])G.dip[h].rel=clamp(G.dip[h].rel-(pl==='move'?.12:.06)*t,-100,100)}
   if(rise.length)ethRise(rise[0][0],rise[0][1])}
 // 봉기: 그 민족의 나라가 있으면 그 나라로 넘어가고(망한 나라면 되살아나 나와 싸운다), 없으면 독립 정부를 세운다
-function ethRise(p,fc){const G=GOV,E=G.eth,home=ethHome(fc,PID),reb=G.reb;let to=0,war=false;
+function ethRise(p,fc){const G=GOV,E=G.eth,home=ethHome(fc,PID,p),reb=G.reb;let to=0,war=false;
   if(home){to=home;war=!natCnt[home]}else if(reb&&!natCnt[reb]&&!G.fallen){to=reb;war=true;NAT[reb-1].n=fc.replace(/ 여러 민족$|인$/,'')+' 독립 정부'}
   delete E.un[p];if(!to||rel(PID,to)>0){G.stab=Math.max(0,G.stab-5);G.sup=Math.max(0,G.sup-3);E.un[p]=60;for(let k=0;k<NC;k++)if(PROV[k]===p&&own[k]===PID)ctl[k]=Math.min(ctl[k],.3);dirtyAll();log(PV.n[p]+'에서 '+fc+' 봉기 — 진압 중',1,1);return}
   if(war&&!natCnt[to]){for(let a=1;a<RN;a++)REL[a*RN+to]=REL[to*RN+a]=0;if(WD.out)delete WD.out[to]}
@@ -179,6 +181,200 @@ function plTick(){const L=WD&&WD.pl;if(!L||!L.length)return;for(let i=L.length-1
     if(rel(x.b,x.z)<0&&rel(x.a,x.z)===0&&!natOut[x.z]){L.splice(i,1);const go=()=>{log('약속 이행 — '+natName(x.b)+'을(를) 도와 '+natName(x.z)+'와(과) 전쟁에 들어갑니다',1,1);declareWar(x.z)};if(x.a===PID)go();else if(MP.ctx[x.a])mpAs(x.a,go)}}}
 function plHTML(n){if(!WD||rel(PID,n)<0)return '';const L=WD.pl||[],mine=L.filter(x=>x.a===PID&&x.b===n),theirs=L.filter(x=>x.a===n&&x.b===PID),zs=[];for(let z=1;z<RN;z++)if(z!==PID&&z!==n&&natCnt[z]&&NAT[z-1].c!=='REB'&&rel(PID,z)<=0&&!mine.some(x=>x.z===z))zs.push(z);
   return '<div class="cap gcap">약속</div>'+theirs.map(x=>'<div class="gv"><span>'+NAT[n-1].n+': '+NAT[x.z-1].n+'와(과) 싸우게 되면 참전</span></div>').join('')+mine.map(x=>'<div class="gv"><span>'+NAT[x.z-1].n+'와(과) 싸우게 되면 참전</span><button data-plx="'+n+':'+x.z+'">거둔다</button></div>').join('')+
-   '<div class="gv"><select id="plZ">'+zs.sort((a,b)=>(NAT[a-1].r||0)-(NAT[b-1].r||0)).map(z=>'<option value="'+z+'">'+NAT[z-1].n+'</option>').join('')+'</select><button data-pl="'+n+'">싸우게 되면 참전을 약속한다</button></div>'}
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pl],[data-plx]');if(!t)return;if(t.dataset.pl)mpPledge(+t.dataset.pl,+(document.getElementById('plZ')||{}).value);else{const [n,z]=t.dataset.plx.split(':');mpPledge(+n,+z,true)}
+   (plOpen!==n?'<div class="gv"><span></span><button data-plo="'+n+'">추가</button></div>':'<div class="gv"><select id="plZ">'+zs.sort((a,b)=>(NAT[a-1].r||0)-(NAT[b-1].r||0)).map(z=>'<option value="'+z+'">'+NAT[z-1].n+'</option>').join('')+'</select><button data-pl="'+n+'">싸우게 되면 참전을 약속한다</button></div>')}
+let plOpen=0;
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pl],[data-plx],[data-plo]');if(!t)return;if(t.dataset.plo)plOpen=+t.dataset.plo;else if(t.dataset.pl){plOpen=0;mpPledge(+t.dataset.pl,+(document.getElementById('plZ')||{}).value)}else{const [n,z]=t.dataset.plx.split(':');mpPledge(+n,+z,true)}
   govV++;ecoKey='';cardKey2='';if(typeof ecoRender==='function')ecoRender()});
+
+/* ── 중점: 나라마다 다른 나무. 한 번에 하나를 골라 기한이 차면 완료되고 효과를 받는다. ──
+   FOCUS[나라 코드]={leader:초상 파일, tree:[{id,n:이름,ic:아이콘,t:일수,req:[선행 id(첫째가 나무에서의 부모)],ex:[함께 고를 수 없는 id],
+     fx:{sup,prod,pow,atk,def(영구 %)}, now:{money,rp,sup,stab,res:{재화:양},tech:연구 id,rel:{나라 코드:변화},fac:[도시,시설],unit:[병과,이름]}}]} */
+const FOCUS={};
+const focOf=()=>FOCUS[NAT[PID-1].c]||FOCUS._||null,focS=()=>GOV.foc||(GOV.foc={done:{},cur:null,perm:{}});
+function focWhy(id){const T=focOf(),S=focS(),N=T&&T.tree.find(x=>x.id===id);if(!N)return '없음';if(S.done[id])return '완료';for(const x of N.ex||[])if(S.done[x]||(S.cur&&S.cur.id===x))return '다른 길을 골랐음';for(const M of T.tree)if((M.ex||[]).includes(id)&&(S.done[M.id]||(S.cur&&S.cur.id===M.id)))return '다른 길을 골랐음';if(S.cur)return S.cur.id===id?'진행 중':'다른 중점 진행 중';const m=(N.req||[]).filter(r=>!S.done[r]);return m.length?'선행: '+m.map(r=>T.tree.find(x=>x.id===r).n).join(' · '):''}
+function focPick(id){if(focWhy(id))return;const N=focOf().tree.find(x=>x.id===id);focS().cur={id,left:N.t||70};govV++;ecoKey=''}
+function focDone(N){const S=focS(),G=GOV,w=N.now||{};S.done[N.id]=1;S.cur=null;for(const k in N.fx||{})S.perm[k]=(S.perm[k]||0)+N.fx[k];
+  if(w.money)ECO.res.money+=w.money;if(w.rp)ECO.rp+=w.rp;if(w.sup)G.sup=clamp(G.sup+w.sup,0,100);if(w.stab)G.stab=clamp(G.stab+w.stab,0,100);for(const k in w.res||{})ECO.res[k]=(ECO.res[k]||0)+w.res[k];if(w.tech&&TECH[w.tech])ECO.tech[w.tech]=1;
+  for(const c in w.rel||{}){const D=G.dip[NID[c]];if(D)D.rel=clamp(D.rel+w.rel[c],-100,100)}
+  if(w.fac){const c=cities.find(x=>x.name===w.fac[0]&&x.nat===PID)||cities.find(x=>x.nat===PID);if(c)c.fac.push({t:w.fac[1]})}
+  if(w.unit){const c=cities.find(x=>x.nat===PID);if(c){const u=addUnit([NAT[PID-1].c,w.unit[0],w.unit[1],LON(c.x),LAT(c.y),null]);u.side=1;buildList()}}
+  log('중점 완료 — '+N.n,0,1);govV++;ecoKey=''}
+function ideoWhy(id){const G=GOV;if(!IDEO[id]||id===G.ideo)return '지금의 이념';if(G.idc)return '전환 중';if((G.pc||0)<30)return '정치력 30 필요';return ''}
+function ideoPick(id){const G=GOV,w=ideoWhy(id);if(w){toast(w,1);return}G.pc-=30;G.idc={to:id,left:70};govV++;ecoKey=''}
+function ideoTick(dd){const G=GOV,C=G.idc;if(!C)return;C.left-=dd;if(C.left>0)return;G.idc=null;G.ideo=C.to;G.rul=IDEO[C.to].p;G.elect=C.to==='dem'?730:0;G.pb[G.rul]=(G.pb[G.rul]||0)+25;G.stab=clamp(G.stab-8,0,100);log('정부의 이념이 바뀌었습니다 — '+IDEO[C.to].n,0,2);govV++;ecoKey=''}
+function focTick(dd){ideoTick(dd);const T=focOf();if(!T)return;const S=focS();if(S.cur){S.cur.left-=dd;if(S.cur.left<=0){const N=T.tree.find(x=>x.id===S.cur.id);if(N)focDone(N);else S.cur=null}}}
+function focFx(F){const T=focOf();if(!T)return;const S=focS();for(const k in F)F[k]+=S.perm[k]||0}
+const focTxt=fx=>Object.keys(fx||{}).filter(k=>STN[k]).map(k=>STN[k]+' '+(fx[k]>0?'+':'−')+Math.abs(fx[k])+'%').join(' · ');
+function focNow(w){const o=[];if(!w)return '';if(w.money)o.push('자금 '+(w.money>0?'+':'')+w.money);if(w.rp)o.push('연구 포인트 +'+w.rp);if(w.sup)o.push('지지율 '+(w.sup>0?'+':'')+w.sup);if(w.stab)o.push('안정도 '+(w.stab>0?'+':'')+w.stab);for(const k in w.res||{})o.push(RNAME[k]+' +'+w.res[k]);if(w.tech&&TECH[w.tech])o.push(TECH[w.tech].n+' 완료');for(const c in w.rel||{})if(NID[c])o.push(natName(NID[c])+' 관계 '+(w.rel[c]>0?'+':'')+w.rel[c]);if(w.fac)o.push(w.fac[0]+'에 '+(FAC[w.fac[1]]?FAC[w.fac[1]].n:w.fac[1]));if(w.unit)o.push(w.unit[1]);return o.join(' · ')}
+// 중점 창: 따로 뜨는 창. 위에서 아래로 갈라지는 나무. 칸은 모두 같은 크기(아이콘 위, 이름 아래)이고 끌어서 옮겨 보고 바퀴로 키운다
+let focSel='',focKey='',focV=null;const FNW=124,FIC=46,FNH=74,FGY=44;
+const FICO={def:'<path d="M12 3l9 9-9 9-9-9z"/>'};
+function focLayout(T){const by={},kids={},dep={};for(const N of T.tree){by[N.id]=N;kids[N.id]=[]}for(const N of T.tree)if((N.req||[]).length)kids[N.req[0]].push(N.id);
+  const dp=id=>dep[id]!==undefined?dep[id]:(dep[id]=(by[id].req||[]).length?1+Math.max(...by[id].req.map(dp)):0);let nx=0,md=0;const X={};
+  const place=id=>{md=Math.max(md,dp(id));if(!kids[id].length){X[id]=nx++;return}for(const c of kids[id])place(c);X[id]=(X[kids[id][0]]+X[kids[id][kids[id].length-1]])/2};for(const N of T.tree)if(!(N.req||[]).length)place(N.id);
+  const P={};for(const N of T.tree)P[N.id]=[X[N.id]*FNW,dep[N.id]*(FNH+FGY)];return {P,W:Math.max(1,nx)*FNW,H:(md+1)*(FNH+FGY)-FGY}}
+function focApply(){const w=document.getElementById('focw'),t=w&&w.querySelector('.ft');if(t&&focV)t.style.transform='translate('+focV.x+'px,'+focV.y+'px) scale('+focV.s+')'}
+function focOpen(){if(!focOf())return;let w=document.getElementById('focw');if(!w){w=document.createElement('div');w.id='focw';document.body.appendChild(w);let dr=null,mv=0;
+    w.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b||mv>5)return;const [a,x]=b.dataset.f.split(':');if(a==='x'){w.classList.remove('on');return}if(a==='sel')focSel=x;else if(a==='go')focPick(x);else if(a==='ideo')ideoPick(x);focKey='';focDraw()});
+    w.addEventListener('pointerdown',e=>{if(!e.target.closest('.fa'))return;dr=[e.clientX,e.clientY,focV.x,focV.y];mv=0});
+    addEventListener('pointermove',e=>{if(!dr)return;mv=Math.max(mv,Math.hypot(e.clientX-dr[0],e.clientY-dr[1]));focV.x=dr[2]+e.clientX-dr[0];focV.y=dr[3]+e.clientY-dr[1];focApply()});addEventListener('pointerup',()=>{dr=null});
+    w.addEventListener('wheel',e=>{const a=w.querySelector('.fa');if(!a||!e.target.closest('.fa'))return;e.preventDefault();const r=a.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,s0=focV.s,s1=clamp(s0*(e.deltaY<0?1.12:1/1.12),.35,1.6);focV.x=mx-(mx-focV.x)*s1/s0;focV.y=my-(my-focV.y)*s1/s0;focV.s=s1;focApply()},{passive:false})}
+  w.classList.add('on');focV=null;focKey='';focDraw()}
+function focDraw(){const w=document.getElementById('focw');if(!w||!w.classList.contains('on'))return;const T=focOf();if(!T){w.classList.remove('on');return}const S=focS();
+  const key=NAT[PID-1].c+focSel+(S.cur?S.cur.id+Math.ceil(S.cur.left):'')+Object.keys(S.done).join()+GOV.ideo+(GOV.idc?GOV.idc.to+Math.ceil(GOV.idc.left):'')+(GOV.pc>=30);if(key===focKey)return;focKey=key;
+  const L=focLayout(T),ln=[],cx=id=>L.P[id][0]+FNW/2;
+  for(const N of T.tree)for(const r of N.req||[]){const y1=L.P[r][1]+FNH,y2=L.P[N.id][1],m=y2-FGY/2;ln.push('<path class="'+(S.done[r]?'on':'')+'" d="M'+cx(r)+' '+y1+'V'+m+'H'+cx(N.id)+'V'+y2+'"/>')}
+  for(const N of T.tree)for(const x of N.ex||[])if(L.P[x]&&N.id<x){const y=L.P[N.id][1]+FIC/2,a=Math.min(cx(N.id),cx(x))+FIC/2+4,b=Math.max(cx(N.id),cx(x))-FIC/2-4,m=(a+b)/2;ln.push('<path class="ex" d="M'+a+' '+y+'H'+b+'"/><path class="exm" d="M'+(m-5)+' '+(y-5)+'l10 10M'+(m+5)+' '+(y-5)+'l-10 10"/>')}
+  const sel=T.tree.find(x=>x.id===focSel)||(S.cur&&T.tree.find(x=>x.id===S.cur.id))||null,sw=sel?focWhy(sel.id):'';
+  w.innerHTML='<div class="fh"><canvas width="96" height="64"></canvas><div><h2>'+natName(PID)+'</h2></div>'+'<div class="fi"><small>이념</small><b>'+IDEO[GOV.ideo].n+'</b>'+(GOV.idc?'<span>'+IDEO[GOV.idc.to].n+' · '+Math.ceil(GOV.idc.left)+'일 남음</span>':'<span>'+Object.keys(IDEO).filter(k=>k!==GOV.ideo).map(k=>'<button data-f="ideo:'+k+'" title="정치력 30 · 70일"'+(ideoWhy(k)?' class="no"':'')+'>'+IDEO[k].n+'</button>').join('')+'</span>')+'</div>'+(T.leader?'<img src="'+T.leader+'" alt="">':'')+'<button data-f="x" class="fx">×</button></div>'+
+   '<div class="fa"><div class="ft" style="width:'+L.W+'px;height:'+L.H+'px"><svg width="'+L.W+'" height="'+L.H+'">'+ln.join('')+'</svg>'+
+   T.tree.map(N=>{const q=L.P[N.id],done=S.done[N.id],cur=S.cur&&S.cur.id===N.id,why=focWhy(N.id);return '<button data-f="sel:'+N.id+'" title="'+N.n+'" class="'+(done?'done':cur?'cur':why?'no':'')+(sel&&sel.id===N.id?' sel':'')+'" style="left:'+q[0]+'px;top:'+q[1]+'px"><span><svg viewBox="0 0 24 24">'+((typeof MODI!=='undefined'&&MODI[N.ic])||FICO[N.ic]||FICO.def)+'</svg>'+(cur?'<i style="height:'+((1-S.cur.left/(N.t||70))*100).toFixed(1)+'%"></i>':'')+'</span><b>'+N.n+'</b></button>'}).join('')+'</div></div>'+
+   '<div class="fd">'+(sel?'<div><b>'+sel.n+'</b><p>'+([focTxt(sel.fx),focNow(sel.now)].filter(Boolean).join(' · ')||'')+'</p></div><div class="fg">'+(S.done[sel.id]?'<span>완료</span>':S.cur&&S.cur.id===sel.id?'<span>'+Math.ceil(S.cur.left)+'일 남음</span>':sw?'<span>'+sw+'</span>':'<button data-f="go:'+sel.id+'">시작 · '+(sel.t||70)+'일</button>')+'</div>':'')+'</div>';
+  {const c=w.querySelector('canvas').getContext('2d');c.translate(48,32);try{drawFlag(c,NAT[PID-1].c,31)}catch(e){}}
+  if(!focV){const a=w.querySelector('.fa').getBoundingClientRect(),s=clamp(Math.min(a.width/(L.W+60),a.height/(L.H+60)),.55,1);focV={s,x:(a.width-L.W*s)/2,y:L.H*s+60<a.height?(a.height-L.H*s)/2:30}}focApply()}
+setInterval(focDraw,700);addEventListener('keydown',e=>{if(e.key==='Escape'){const w=document.getElementById('focw');if(w)w.classList.remove('on')}});
+
+/* ── 나라별 중점 나무. 한 줄: [id, 이름, 선행('a,b'), 일수, 계속 걸리는 효과, 완료할 때 받는 것, 같이 못 고르는 id, 아이콘] ── */
+function focDef(code,rows){FOCUS[code]={tree:rows.map(r=>({id:r[0],n:r[1],req:r[2]?r[2].split(','):[],t:r[3]||70,fx:r[4]||{},now:r[5]||{},ex:r[6]?r[6].split(','):[],ic:r[7]||'def'}))}}
+focDef('GER',[
+ ['a','재군비 선언','',50,{pow:3},{sup:3,rel:{FRA:-10,UKG:-5}},'','war'],
+ ['b','4개년 계획','a',70,{prod:8},{},'','jobs'],
+ ['i1','아우토반 건설','b',60,{},{money:150,stab:3},'','jobs'],['i2','헤르만 괴링 제철소','i1',70,{prod:4},{fac:['에센','factory'],res:{iron:40}},'','jobs'],['i3','합성 연료 공장','i1',70,{},{tech:'synth',res:{oil:40}},'','oil'],
+ ['m1','국방군 확대','b',60,{},{unit:['inf','신편 제1군단']},'','war'],['m2','기갑 부대 창설','m1',70,{atk:3},{unit:['arm','신편 제1기갑군단'],tech:'engine'},'','aggr'],['m3','공군 창설','m1',70,{},{unit:['air','신편 비행단'],fac:['베를린','airfield']},'','win'],['m4','기동전 연구','m2,m3',80,{atk:4},{tech:'radio',rp:4},'','stale'],
+ ['d1','라인란트 재무장','a',40,{def:3},{sup:5,rel:{FRA:-15}},'','conq'],['d2','베를린-로마 추축','d1',50,{},{rel:{ITA:30}},'','lib'],
+ ['d3','방공 협정','d2',50,{},{rel:{JAP:25,ITA:10,SOV:-20}},'d4','aid'],['d4','독소 접근','d2',50,{},{rel:{SOV:30,JAP:-10},res:{oil:30,wheat:40}},'d3','aid']]);
+focDef('ITA',[
+ ['a','제국의 길','',50,{sup:3},{rel:{UKG:-5,FRA:-5}},'','conq'],
+ ['i1','자급자족 경제','a',70,{prod:5},{res:{wheat:40}},'','jobs'],['i2','폰티네 습지 개간','i1',60,{},{res:{wheat:60},stab:3},'','food'],['i3','북부 공업 지대','i1',70,{prod:4},{fac:['밀라노','factory']},'','jobs'],
+ ['m1','육군 개편','a',60,{pow:3},{unit:['inf','신편 제1군단']},'','war'],['m2','산악 사단','m1',60,{def:3},{tech:'mountain'},'','frost'],['m3','쾌속 사단','m1',70,{atk:3},{unit:['arm','신편 쾌속군단']},'','aggr'],
+ ['n1','우리의 바다','a',70,{},{fac:['타란토','port'],tech:'capital'},'','aid'],['n2','잠수함 함대','n1',60,{},{tech:'subwar'},'','oil'],
+ ['d1','스트레사 전선','a',50,{},{rel:{UKG:20,FRA:20,GER:-15}},'d2','lib'],['d2','로마-베를린 추축','a',50,{},{rel:{GER:30,UKG:-10,FRA:-10}},'d1','lib'],['d3','강철 조약','d2',60,{pow:3},{rel:{GER:20}},'','war']]);
+focDef('JAP',[
+ ['a','국가 총동원','',60,{prod:5},{sup:-2},'','jobs'],
+ ['i1','만주 산업 개발','a',70,{prod:5},{res:{coal:50,iron:40}},'','jobs'],['i2','재벌과의 협력','i1',60,{},{money:200,fac:['오사카','factory']},'','money'],['i3','남방 자원 조사','i1',60,{},{res:{oil:40,rubber:30}},'','oil'],
+ ['m1','육군 확장','a',60,{},{unit:['inf','신편 제1군']},'m2','war'],['m2','해군 확장','a',60,{},{fac:['요코스카','port'],tech:'carrier'},'m1','aid'],
+ ['m3','대륙 진출','m1',70,{atk:4},{rel:{CHI:-20,SOV:-10}},'','aggr'],['m4','함대 결전 사상','m2',70,{pow:3},{tech:'capital'},'','win'],['m5','항공대 육성','a',70,{},{unit:['air','신편 항공대'],tech:'divebomb'},'','win'],
+ ['d1','방공 협정 가입','a',50,{},{rel:{GER:25,SOV:-15}},'','lib'],['d2','대동아 공영권','d1',70,{sup:5},{rel:{UKG:-15,USA:-15,SIA:20}},'','conq']]);
+focDef('UKG',[
+ ['a','제국 방위 검토','',50,{},{rp:3,stab:3},'','stab'],
+ ['i1','그림자 공장 계획','a',70,{prod:6},{fac:['버밍엄','factory']},'','jobs'],['i2','제국 특혜 관세','i1',60,{},{money:200,rel:{CAN:10,AUS:10}},'','money'],['i3','레이더 개발','i1',70,{def:3},{tech:'radio',rp:4},'','stale'],
+ ['m1','본국 함대 증강','a',70,{},{fac:['포츠머스','port'],tech:'carrier'},'','aid'],['m2','공군 재무장','a',70,{def:3},{unit:['air','신편 전투기 군단'],fac:['런던','airfield']},'','win'],['m3','폭격기 사령부','m2',70,{},{tech:'stratbomb'},'','win'],['m4','원정군 편성','a',60,{},{unit:['inf','신편 원정군']},'','war'],
+ ['d1','유화 정책','a',50,{sup:4},{rel:{GER:15,ITA:10}},'d2','lib'],['d2','재무장과 억지','a',50,{pow:3},{rel:{GER:-15,FRA:10}},'d1','war'],['d3','폴란드 독립 보장','d2',50,{},{rel:{POL:30,FRA:10,GER:-15}},'','conq'],['d4','미국과의 협력','d2',60,{},{rel:{USA:25},money:150},'','aid']]);
+focDef('FRA',[
+ ['a','국방 최고 회의','',50,{},{stab:3,rp:2},'','stab'],
+ ['i1','마티뇽 협정','a',60,{sup:6,prod:-3},{},'i2','lib'],['i2','재정 긴축','a',60,{prod:4,sup:-3},{money:200},'i1','money'],['i3','군수 산업 국유화','a',70,{prod:4},{fac:['리옹','arms']},'','jobs'],
+ ['m1','마지노선 연장','a',70,{def:5},{fac:['파리','fort']},'m2','stale'],['m2','기계화 군단','a',70,{atk:4},{unit:['arm','신편 기갑군단'],tech:'engine'},'m1','aggr'],['m3','공군 근대화','a',70,{},{unit:['air','신편 비행단']},'','win'],['m4','식민지 병력 동원','a',60,{},{unit:['inf','신편 식민지 군단']},'','war'],
+ ['d1','소협상국 강화','a',50,{},{rel:{CZE:20,ROM:15,YUG:15}},'','aid'],['d2','불소 상호 원조','d1',50,{},{rel:{SOV:25,GER:-15}},'','lib'],['d3','영불 협조','a',50,{},{rel:{UKG:25}},'','lib']]);
+focDef('SOV',[
+ ['a','제2차 5개년 계획','',70,{prod:8},{},'','jobs'],
+ ['i1','우랄 공업 지대','a',70,{prod:5},{fac:['스베르들롭스크','factory'],res:{iron:50}},'','jobs'],['i2','집단 농장 기계화','a',60,{},{tech:'agri',res:{wheat:60}},'','food'],['i3','스타하노프 운동','i1',60,{prod:4},{sup:2},'','win'],['i4','바쿠 유전 확장','i1',60,{},{res:{oil:60}},'','oil'],
+ ['m1','붉은 군대 확장','a',60,{},{unit:['inf','신편 제1군'],sup:-1},'','war'],['m2','종심 전투 이론','m1',70,{atk:4},{rp:3},'m3','aggr'],['m3','군부 숙청','m1',50,{pow:-5,sup:8},{stab:8},'m2','betray'],['m4','기계화 군단','m1',70,{},{unit:['arm','신편 기계화군단'],tech:'engine'},'','aggr'],
+ ['d1','집단 안보','a',50,{},{rel:{FRA:20,CZE:20,GER:-15}},'d2','lib'],['d2','독일과의 거래','a',50,{},{rel:{GER:30,UKG:-10,FRA:-10},money:150},'d1','aid'],['d3','스페인 공화국 지원','d1',50,{},{rel:{SPA:30}},'','aid']]);
+focDef('USA',[
+ ['a','뉴딜','',60,{sup:5},{stab:5},'','lib'],
+ ['i1','공공사업 진흥국','a',60,{prod:5},{money:150},'','jobs'],['i2','테네시강 개발','i1',70,{prod:4},{res:{alu:40}},'','jobs'],['i3','민주주의의 병기창','i2',80,{prod:8},{fac:['디트로이트','arms']},'','war'],
+ ['m1','양대양 해군법','a',70,{},{fac:['노퍽','port'],tech:'carrier'},'','aid'],['m2','육군 항공대 확장','a',70,{},{unit:['air','신편 항공군'],tech:'stratbomb'},'','win'],['m3','선발 징병제','a',60,{},{unit:['inf','신편 제1군'],sup:-2},'','war'],['m4','기갑군 창설','m3',70,{atk:3},{unit:['arm','신편 기갑군단'],tech:'engine'},'','aggr'],
+ ['d1','중립법','a',50,{sup:4,pow:-3},{},'d2','stab'],['d2','무기 대여법','a',60,{},{rel:{UKG:30,FRA:15,CHI:15,GER:-20,JAP:-15}},'d1','aid'],['d3','선린 외교','a',50,{},{rel:{MEX:20,BRA:20,ARG:15},money:100},'','lib']]);
+focDef('CHI',[
+ ['a','안내양외','',50,{stab:3},{stab:5},'a2','stab'],['a2','항일 통일 전선','',50,{sup:6},{rel:{SOV:20,JAP:-15}},'a','lib'],
+ ['i1','법폐 개혁','',60,{},{money:200,stab:3},'','money'],['i2','자원 위원회','i1',70,{prod:6},{fac:['충칭','factory'],res:{iron:40}},'','jobs'],['i3','내륙으로의 공장 이전','i2',70,{prod:4,def:3},{},'','jobs'],
+ ['m1','독일식 사단 편성','',70,{pow:5},{unit:['inf','신편 교도 군단']},'','war'],['m2','황푸 군관학교 확대','m1',60,{},{fac:['난징','academy'],rp:3},'','win'],['m3','지구전','m1',70,{def:6},{},'','stale'],['m4','유격전','m3',60,{def:3,sup:3},{},'','betray'],
+ ['d1','소련의 원조','a2',50,{},{rel:{SOV:25},unit:['air','소련 지원 항공대']},'','aid'],['d2','미국의 차관','i1',50,{},{rel:{USA:25},money:250},'','aid']]);
+focDef('POL',[
+ ['a','4월 헌법','',50,{stab:3},{stab:6},'','stab'],
+ ['i1','중앙 공업 지대','a',70,{prod:8},{fac:['루블린','arms']},'','jobs'],['i2','그디니아 항 확장','i1',60,{},{fac:['그디니아','port'],money:100},'','aid'],
+ ['m1','군 근대화 계획','a',70,{pow:4},{unit:['inf','신편 예비군']},'','war'],['m2','기병의 기계화','m1',70,{atk:3},{unit:['arm','신편 기갑여단']},'','aggr'],['m3','국경 요새화','m1',60,{def:5},{fac:['카토비체','fort']},'','stale'],
+ ['d1','두 적 사이의 균형','a',50,{},{rel:{GER:15,SOV:15}},'d2','lib'],['d2','서방과의 동맹','a',50,{},{rel:{FRA:25,UKG:20,GER:-15}},'d1','lib'],['d3','발트에서 흑해까지','a',60,{},{rel:{ROM:25,HUN:15,LIT:10}},'','conq']]);
+focDef('SPA',[
+ ['a','공화국 수호','',50,{sup:4},{stab:4},'','stab'],
+ ['i1','토지 개혁','a',60,{sup:5},{res:{wheat:40}},'','food'],['i2','카탈루냐 군수 산업','a',70,{prod:6},{fac:['바르셀로나','arms']},'','jobs'],
+ ['m1','인민군 편성','a',60,{pow:4},{unit:['inf','신편 인민군']},'','war'],['m2','국제 여단','m1',50,{},{unit:['inf','국제 여단']},'','aid'],['m3','마드리드 사수','m1',60,{def:6},{fac:['마드리드','fort']},'','stale'],
+ ['d1','소련의 지원','a',50,{},{rel:{SOV:30},unit:['arm','소련 지원 전차대']},'','aid'],['d2','프랑스 국경 개방','a',50,{},{rel:{FRA:25},money:150},'','lib']]);
+focDef('NSP',[
+ ['a','봉기','',40,{pow:4},{sup:4},'','war'],
+ ['m1','아프리카군 수송','a',40,{},{unit:['inf','아프리카군']},'','aid'],['m2','단일 지휘','a',50,{pow:4},{stab:6},'','stab'],['m3','북부 전역','m2',60,{atk:4},{},'','aggr'],
+ ['d1','콘도르 군단','a',50,{},{rel:{GER:30},unit:['air','콘도르 군단']},'','win'],['d2','이탈리아 의용군','a',50,{},{rel:{ITA:30},unit:['inf','이탈리아 의용군단']},'','aid'],
+ ['i1','점령지 재건','m2',60,{prod:5},{money:120},'','jobs']]);
+// 그 밖의 나라: 같은 뼈대의 작은 나무
+focDef('_',[
+ ['a','국가 계획','',50,{},{stab:4,rp:2},'','stab'],
+ ['i1','공업화','a',70,{prod:6},{},'','jobs'],['i2','농업 진흥','a',60,{},{res:{wheat:50}},'','food'],['i3','기간 시설','i1',70,{prod:4},{money:100},'','jobs'],
+ ['m1','군 근대화','a',70,{pow:4},{},'','war'],['m2','예비군 편성','m1',60,{},{unit:['inf','신편 예비군']},'','war'],['m3','국경 방어선','m1',60,{def:5},{},'','stale'],
+ ['d1','중립 선언','a',50,{sup:4,pow:-2},{},'d2','stab'],['d2','강대국과의 제휴','a',50,{pow:2},{money:100},'d1','lib']]);
+// 가지와 열매를 더한다
+function focAdd(code,rows){const T=FOCUS[code];for(const r of rows)T.tree.push({id:r[0],n:r[1],req:r[2]?r[2].split(','):[],t:r[3]||70,fx:r[4]||{},now:r[5]||{},ex:r[6]?r[6].split(','):[],ic:r[7]||'def'})}
+focAdd('GER',[
+ ['i4','제국 노동 봉사단','i1',50,{},{stab:3,money:80},'','jobs'],['i5','국민차 공장','i2',60,{prod:3},{fac:['베를린','factory']},'','jobs'],['i6','합성 고무','i3',70,{},{res:{rubber:50},rp:2},'','oil'],['i7','루르 광산 증산','i2',60,{},{res:{coal:80,iron:40}},'','jobs'],
+ ['m5','참모 본부 재건','m1',60,{pow:2},{rp:3},'','stab'],['m6','돌격포 개발','m2',60,{atk:2},{tech:'fieldart'},'','aggr'],['m7','급강하 폭격대','m3',60,{},{tech:'divebomb',unit:['air','신편 급강하 폭격단']},'','win'],['m8','산악 부대','m5',60,{def:2},{tech:'mountain'},'','frost'],['m9','서부 방벽','m5',70,{def:5},{fac:['에센','fort']},'','stale'],
+ ['n1','해군 재건','a',60,{},{fac:['함부르크','port']},'','aid'],['n2','유보트 함대','n1',70,{},{tech:'subwar'},'n3','oil'],['n3','Z 계획','n1',80,{},{tech:'capital'},'n2','aid'],
+ ['s1','국민 계몽 선전','a',50,{sup:5},{},'','lib'],['s2','베를린 올림픽','s1',40,{},{sup:4,rel:{UKG:5,USA:5,FRA:5}},'','win'],['s3','기쁨을 통한 힘','s1',50,{sup:4},{stab:3},'','lib'],
+ ['d5','해군 협정','d1',50,{},{rel:{UKG:20}},'','aid'],['d6','남동 유럽 통상','d2',60,{},{rel:{ROM:20,HUN:20,BUL:15},res:{oil:40,wheat:30}},'','money'],['d7','삼국 동맹','d3',70,{pow:3},{rel:{JAP:20,ITA:20,USA:-15}},'','war']]);
+focAdd('ITA',[
+ ['i4','국가 재건 공사','i3',60,{prod:3},{money:120},'','money'],['i5','시칠리아 개발','i2',60,{},{res:{wheat:40},stab:2},'','food'],['i6','알바니아 유전','i1',60,{},{res:{oil:40}},'','oil'],['i7','조합 국가','a',60,{prod:3,sup:3},{},'','stab'],
+ ['m4','검은 셔츠단','m1',50,{},{unit:['inf','검은 셔츠 군단'],sup:2},'','war'],['m5','식민지 군단','m1',60,{},{unit:['inf','식민지 군단']},'','conq'],['m6','포병 근대화','m2',60,{atk:2},{tech:'fieldart'},'','aggr'],['m7','공군의 독립','m1',70,{},{unit:['air','신편 비행단'],fac:['로마','airfield']},'','win'],['m8','뇌격기 부대','m7',60,{},{tech:'divebomb'},'','win'],
+ ['n3','고속 전함','n1',70,{pow:2},{rp:3},'','aid'],['n4','특수 잠수 부대','n2',60,{atk:2},{},'','betray'],['n5','리비아 요새화','n1',60,{def:3},{},'','stale'],
+ ['s1','로마 제국의 부활','a',50,{sup:5},{},'','conq'],['s2','라테라노 정신','s1',50,{},{stab:5},'','lib'],
+ ['d4','발칸으로','d2',60,{},{rel:{ALB:-20,GRE:-15,HUN:15,BUL:15}},'','aggr'],['d5','스페인 개입','d2',50,{},{rel:{NSP:30,SPA:-30}},'','aid'],['d6','로잔의 약속','d1',50,{},{rel:{FRA:15,YUG:10},money:100},'','money']]);
+focAdd('JAP',[
+ ['i4','국가 총동원법','i2',60,{prod:5},{sup:-2},'','jobs'],['i5','인조 석유','i3',70,{},{tech:'synth',res:{oil:30}},'','oil'],['i6','제철 통합','i1',60,{prod:3},{res:{iron:50}},'','jobs'],['i7','쌀 증산 계획','a',50,{},{res:{wheat:60}},'','food'],
+ ['m6','관동군 증강','m3',60,{},{unit:['inf','신편 관동 제1군']},'','war'],['m7','전차 연대','m3',60,{},{unit:['arm','신편 전차단'],tech:'engine'},'','aggr'],['m8','상륙전 연구','m1',60,{atk:2},{rp:3},'','aid'],['m9','산소 어뢰','m4',60,{atk:3},{},'','win'],['m10','기동 부대','m4,m5',80,{pow:3},{rp:4},'','win'],['m11','해군 항공대','m5',60,{},{unit:['air','신편 해군 항공대']},'','win'],
+ ['s1','국체 명징','a',50,{sup:5},{},'','lib'],['s2','대정익찬회','s1',60,{sup:3},{stab:6},'','stab'],
+ ['d3','삼국 동맹','d1',60,{pow:3},{rel:{GER:20,ITA:20,USA:-20}},'','war'],['d4','일소 중립 조약','d1',50,{},{rel:{SOV:30}},'','lib'],['d5','남진론','d2',60,{atk:3},{rel:{NET:-20,UKG:-10}},'d6','aggr'],['d6','북진론','d2',60,{atk:3},{rel:{SOV:-25}},'d5','aggr']]);
+focAdd('UKG',[
+ ['i4','석탄 증산','i1',50,{},{res:{coal:80}},'','jobs'],['i5','조선소 재가동','i1',60,{prod:3},{fac:['포츠머스','port']},'','aid'],['i6','식량 자급 운동','i2',50,{},{res:{wheat:60}},'','food'],['i7','과학 자문 위원회','i3',60,{},{rp:6},'','win'],['i8','암호 해독 학교','i7',60,{def:2,atk:2},{},'','betray'],
+ ['m5','방공 사령부','m2',60,{def:3},{tech:'aadoc'},'','stale'],['m6','전투기 증산','m2',60,{},{unit:['air','신편 전투기 군단 2']},'','win'],['m7','호위 함대','m1',60,{def:2},{rp:2},'','aid'],['m8','기갑 사단','m4',70,{atk:3},{unit:['arm','신편 기갑군단'],tech:'engine'},'','aggr'],['m9','국토 방위대','m4',50,{def:3},{unit:['inf','국토 방위군']},'','war'],['m10','지중해 함대','m1',60,{},{rel:{EGY:15,GRE:10}},'','aid'],
+ ['s1','거국 내각','a',50,{sup:4},{stab:5},'','stab'],['s2','제국 회의','s1',50,{},{rel:{CAN:15,AUS:15,NZL:15,SAF:15}},'','lib'],['s3','인도 통치법','s2',60,{},{stab:3,money:120},'','money'],
+ ['d5','터키와의 우호','d2',50,{},{rel:{TUR:25}},'','lib'],['d6','이탈리아 견제','d2',50,{},{rel:{ITA:-15,GRE:15,YUG:10}},'','war'],['d7','뮌헨의 평화','d1',50,{sup:5,pow:-2},{rel:{GER:15,CZE:-25}},'','betray']]);
+focAdd('FRA',[
+ ['i4','40시간 노동제','i1',50,{sup:3,prod:-2},{},'','lib'],['i5','프랑스 은행 개혁','i2',50,{},{money:180},'','money'],['i6','항공 산업 국유화','i3',60,{},{fac:['파리','factory'],rp:2},'','jobs'],['i7','북부 철강','i3',60,{prod:3},{res:{iron:50,coal:40}},'','jobs'],
+ ['m5','알프스 방어선','m1',60,{def:3},{tech:'mountain'},'','frost'],['m6','요새 포병','m1',60,{def:2},{tech:'fieldart'},'','stale'],['m7','기병의 기계화','m2',60,{atk:2},{unit:['arm','신편 경기계화 군단']},'','aggr'],['m8','전차 집중 운용','m2',70,{atk:3},{rp:3},'','aggr'],['m9','전투기 구매','m3',50,{},{rel:{USA:10},unit:['air','신편 전투 비행단']},'','win'],['m10','외인부대 확대','m4',50,{},{unit:['inf','외인 군단']},'','war'],
+ ['n1','해군 계획','a',60,{},{fac:['마르세유','port'],tech:'capital'},'','aid'],['n2','지중해 제해권','n1',60,{pow:2},{rel:{ITA:-10}},'','aid'],
+ ['s1','인민 전선','a',50,{sup:5},{stab:-3},'s2','lib'],['s2','국민 연합','a',50,{},{stab:6},'s1','stab'],
+ ['d4','벨기에와의 방위 협력','d3',50,{def:2},{rel:{BEL:25}},'','lib'],['d5','폴란드 보장','d3',50,{},{rel:{POL:25,GER:-15}},'','conq'],['d6','스페인 불개입','d1',50,{sup:2},{rel:{SPA:-10,UKG:10}},'','stab']]);
+focAdd('SOV',[
+ ['i5','마그니토고르스크','i1',60,{prod:3},{res:{iron:60}},'','jobs'],['i6','시베리아 철도 복선화','i1',60,{},{tech:'logistics'},'','aid'],['i7','트랙터 공장','i2',60,{},{fac:['스탈린그라드','factory']},'','jobs'],['i8','전력화 계획','a',60,{prod:4},{},'','win'],['i9','제3차 5개년 계획','i3',80,{prod:6},{fac:['모스크바','arms']},'','jobs'],
+ ['m5','포병은 전쟁의 신','m1',60,{atk:3},{tech:'fieldart'},'','aggr'],['m6','공수 부대','m1',60,{atk:2},{rp:2},'','win'],['m7','붉은 공군','m1',70,{},{unit:['air','신편 항공군'],fac:['모스크바','airfield']},'','win'],['m8','신형 전차 설계','m4',70,{atk:3},{rp:4},'','aggr'],['m9','스탈린 선','m1',70,{def:5},{fac:['민스크','fort']},'','stale'],['m10','극동군 증강','m1',60,{},{unit:['inf','신편 극동군']},'','war'],
+ ['n1','대양 함대 계획','a',70,{},{fac:['레닌그라드','port'],tech:'subwar'},'','aid'],
+ ['s1','스탈린 헌법','a',50,{sup:5},{stab:4},'','lib'],['s2','내무 인민 위원부','s1',50,{sup:3},{stab:6},'','betray'],
+ ['d4','몽골 상호 원조','d1',40,{},{rel:{MON:30,JAP:-10}},'','lib'],['d5','중국 지원','d1',50,{},{rel:{CHI:30,JAP:-15}},'','aid'],['d6','발트 요구','d2',60,{},{rel:{EST:-25,LAT:-25,LIT:-25}},'','aggr'],['d7','핀란드 요구','d2',60,{atk:2},{rel:{FIN:-30}},'','aggr']]);
+focAdd('USA',[
+ ['i4','농업 조정법','i1',50,{},{res:{wheat:80},sup:2},'','food'],['i5','사회 보장법','a',50,{sup:5},{},'','lib'],['i6','후버 댐','i2',60,{prod:3},{},'','jobs'],['i7','합성 고무 계획','i3',60,{},{res:{rubber:60}},'','oil'],['i8','리버티선','i3',60,{prod:3},{fac:['노퍽','port']},'','aid'],['i9','과학 연구 개발국','i2',70,{},{rp:8},'','win'],
+ ['m5','항공모함 기동 부대','m1',70,{pow:3},{rp:3},'','aid'],['m6','해병대 확장','m1',60,{atk:2},{unit:['inf','신편 해병 군단']},'','war'],['m7','전략 폭격 교리','m2',70,{atk:3},{rp:3},'','win'],['m8','전투기 증산','m2',60,{},{unit:['air','신편 전투 항공군']},'','win'],['m9','루이지애나 기동 훈련','m3',60,{pow:3},{},'','stale'],['m10','제2군 편성','m3',60,{},{unit:['inf','신편 제2군']},'','war'],
+ ['s1','노변 담화','a',40,{sup:4},{},'','lib'],['s2','네 가지 자유','s1',50,{sup:4},{rel:{UKG:10}},'','lib'],
+ ['d4','대일 금수','d2',50,{},{rel:{JAP:-30,CHI:15}},'','betray'],['d5','구축함-기지 교환','d2',50,{},{rel:{UKG:20},money:100},'','aid'],['d6','범미 회의','d3',50,{},{rel:{CHL:15,COL:15,PER:15}},'','lib'],['d7','필리핀 자치','d3',50,{},{stab:3,money:80},'','conq']]);
+focAdd('CHI',[
+ ['i4','철도 부설','i1',60,{prod:3},{money:80},'','jobs'],['i5','농촌 재건','i1',50,{},{res:{wheat:70},stab:3},'','food'],['i6','병공창 통합','i2',60,{},{fac:['충칭','arms']},'','jobs'],['i7','버마 로드','d2',70,{prod:3},{res:{oil:40,parts:30}},'','aid'],
+ ['m5','중앙군 정비','m1',60,{pow:3},{unit:['inf','신편 중앙군']},'','war'],['m6','지방 군벌 편입','m1',60,{},{unit:['inf','편입 군벌군'],stab:-3},'','conq'],['m7','공군 창설','m2',70,{},{unit:['air','신편 항공대'],fac:['난징','airfield']},'','win'],['m8','초토 작전','m3',60,{def:4,prod:-3},{},'','betray'],['m9','적후 근거지','m4',60,{def:3},{sup:3},'','lib'],['m10','대도대','m3',50,{atk:3},{},'','aggr'],
+ ['s1','신생활 운동','',50,{sup:4},{stab:4},'','lib'],['s2','삼민주의 청년단','s1',50,{sup:3},{rp:2},'','lib'],['s3','전시 수도','s1',60,{def:3},{stab:4},'','stale'],
+ ['d3','독일 군사 고문단','m1',50,{pow:2},{rel:{GER:20}},'d1','aid'],['d4','영국의 차관','d2',50,{},{rel:{UKG:20},money:150},'','money'],['d5','비호대','d2',60,{},{unit:['air','미국 의용 비행대'],rel:{USA:10}},'','win']]);
+focAdd('POL',[
+ ['i3','국영 항공 공장','i1',60,{},{fac:['바르샤바','factory'],rp:2},'','jobs'],['i4','철도 간선','i1',50,{prod:3},{},'','aid'],['i5','농지 개혁','a',50,{sup:4},{res:{wheat:50}},'','food'],['i6','슐레지엔 탄광','i1',50,{},{res:{coal:70}},'','jobs'],
+ ['m4','대전차 소총','m1',50,{def:3},{tech:'atweap'},'','stale'],['m5','공군 근대화','m1',60,{},{unit:['air','신편 폭격 여단']},'','win'],['m6','국민 방위대','m1',50,{},{unit:['inf','국민 방위군']},'','war'],['m7','장갑 열차','m3',50,{def:2},{},'','aid'],['m8','암호국','m1',60,{def:2,atk:2},{rp:3},'','betray'],
+ ['s1','국민 통합 진영','a',50,{},{stab:6},'','stab'],['s2','해양 식민 연맹','s1',50,{sup:3},{money:60},'','conq'],
+ ['d4','자올지에 요구','d1',50,{},{rel:{CZE:-25,GER:10}},'','aggr'],['d5','루마니아 동맹','d3',50,{},{rel:{ROM:20}},'','lib'],['d6','리투아니아 최후통첩','d3',50,{},{rel:{LIT:-20}},'','aggr']]);
+focAdd('SPA',[
+ ['i3','산업 집산화','i2',60,{prod:4,sup:-2},{},'','jobs'],['i4','금 준비 반출','a',40,{},{money:300,rel:{SOV:10}},'','money'],['i5','식량 배급','i1',50,{},{res:{wheat:40},stab:3},'','food'],
+ ['m4','정치 위원','m1',50,{pow:3},{stab:3},'','stab'],['m5','공화국 공군','m1',60,{},{unit:['air','공화국 비행단']},'','win'],['m6','에브로 방어선','m3',60,{def:4},{},'','stale'],['m7','유격대','m1',50,{atk:2},{},'','betray'],['m8','북부군','m1',60,{},{unit:['inf','북부군']},'','war'],
+ ['s1','자치 헌장','a',50,{sup:4},{stab:-2},'','lib'],['s2','무정부주의자와의 타협','s1',50,{sup:3},{stab:-3,unit:['inf','민병 종대']},'s3','lib'],['s3','중앙 집권','s1',50,{pow:3},{stab:5},'s2','stab'],
+ ['d3','멕시코의 지원','a',40,{},{rel:{MEX:25},res:{barrel:20}},'','aid'],['d4','불개입 위원회 항의','d2',50,{},{rel:{UKG:10,FRA:10}},'','lib']]);
+focAdd('NSP',[
+ ['m4','톨레도 구출','a',40,{},{sup:5},'','win'],['m5','외인부대','m1',40,{atk:3},{unit:['inf','외인부대']},'','war'],['m6','나바라 여단','m2',50,{},{unit:['inf','나바라 군단']},'','war'],['m7','마드리드 포위','m3',60,{atk:3},{},'','aggr'],['m8','해상 봉쇄','m2',50,{},{rel:{UKG:-5}},'','aid'],
+ ['i2','광산 수출','i1',50,{},{money:150,rel:{GER:10}},'','money'],['i3','밀 공출','i1',50,{},{res:{wheat:60}},'','food'],
+ ['s1','통합 팔랑헤','a',50,{sup:4},{stab:5},'','stab'],['s2','교회의 지지','s1',40,{sup:4},{},'','lib'],
+ ['d3','포르투갈의 협력','a',40,{},{rel:{POR:30}},'','lib'],['d4','독일 광산 협정','d1',50,{},{rel:{GER:15},res:{parts:30}},'','money']]);
+focAdd('_',[
+ ['i4','광산 개발','i1',60,{},{res:{iron:40,coal:40}},'','jobs'],['i5','철도 부설','i3',60,{prod:3},{},'','aid'],['i6','교육 확대','a',60,{},{rp:4},'','win'],['i7','국영 은행','i3',50,{},{money:150},'','money'],
+ ['m4','사관학교','m1',60,{pow:2},{rp:2},'','stab'],['m5','포병 정비','m1',60,{atk:2},{tech:'howitzer'},'','aggr'],['m6','산악 수비대','m3',50,{def:2},{},'','frost'],['m7','공군 창설','m1',70,{},{unit:['air','신편 비행대']},'','win'],
+ ['s1','국민 통합','a',50,{sup:4},{stab:3},'','lib'],['s2','토지 개혁','s1',50,{sup:3},{res:{wheat:40}},'','food'],
+ ['d3','이웃과의 화해','d1',50,{},{stab:3,money:60},'','lib'],['d4','무기 도입','d2',50,{pow:2},{res:{barrel:20}},'','aid']]);
+
+// 봇 나라도 중점을 밟는다: 고를 수 있는 것 가운데 하나를 골라 기한이 차면 효과를 받는다(전투 보정, 군단, 시설, 다른 나라와의 관계)
+function botFocus(t){const W=WD;if(!W.bf)W.bf={};for(let n=1;n<RN;n++){if(n===PID||MP.hum[n]||!GOV.cnt[n]||NAT[n-1].c==='REB')continue;const T=FOCUS[NAT[n-1].c]||FOCUS._;if(!T)continue;
+    const S=W.bf[n]||(W.bf[n]={done:{},cur:null,F:{sup:0,prod:0,pow:0,atk:0,def:0}});
+    if(S.cur){S.cur.left-=t;if(S.cur.left>0)continue;const N=T.tree.find(x=>x.id===S.cur.id);S.cur=null;if(!N)continue;S.done[N.id]=1;for(const k in N.fx||{})if(k in S.F)S.F[k]+=N.fx[k];const w=N.now||{};
+      for(const c in w.rel||{}){const m=NID[c];if(m&&m!==n){if(m===PID){const D=GOV.dip[n];if(D)D.rel=clamp(D.rel+w.rel[c],-100,100)}else W.rel[n*RN+m]=W.rel[m*RN+n]=clamp((W.rel[n*RN+m]||0)+w.rel[c],-100,100)}}
+      const ct=(w.fac&&cities.find(x=>x.name===w.fac[0]&&x.nat===n))||cities.find(x=>x.nat===n&&own[x.k]===n);
+      if(w.fac&&ct&&ct.fac.length<SLOTS[ct.lvl])ct.fac.push({t:w.fac[1]});
+      if(w.unit&&ct&&w.unit[0]!=='nav'){const u=addUnit([NAT[n-1].c,w.unit[0],natName(n)+' '+w.unit[1],LON(ct.x),LAT(ct.y),null]);u.x=u.bx=ct.x;u.y=u.by=ct.y;u.side=rel(PID,n)<0?-1:0}
+      continue}
+    const A=T.tree.filter(N=>!S.done[N.id]&&(N.req||[]).every(r=>S.done[r])&&!(N.ex||[]).some(x=>S.done[x])&&!T.tree.some(M=>(M.ex||[]).includes(N.id)&&S.done[M.id]));if(A.length){const N=A[Math.floor(Math.random()*A.length)];S.cur={id:N.id,left:N.t||70}}}}

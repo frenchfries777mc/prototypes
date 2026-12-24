@@ -27,10 +27,10 @@ function mpSys(t){const m={t:'chat',from:'',to:'',m:t};MP.chat.push(m);mpSend(m)
 /* ── 로그인: frenchfries777.com 공통 로그인(ff-auth.js)을 그대로 쓴다. 닉네임도 그 계정 것 ── */
 let MPAUTH=null;
 function mpAuthSync(){const F=window.FFAuth,sb=F&&F.client(),u=F&&F.user();if(!sb||!u){MPAUTH=null;mpLobAcct();return Promise.resolve(false)}
-  return sb.auth.getSession().then(r=>{const s=r&&r.data&&r.data.session;MPAUTH=s?{t:s.access_token,x:(s.expires_at||0)*1000,nick:String(F.nickname()||'').slice(0,12)}:null;if(MPAUTH&&!MP.on)MP.nick=MPAUTH.nick;mpLobAcct();
+  return sb.auth.getSession().then(r=>{const s=r&&r.data&&r.data.session;MPAUTH=s?{t:s.access_token,x:(s.expires_at||0)*1000,nick:String(F.nickname()||'').slice(0,12),full:String(F.nickname()||'')}:null;if(MPAUTH&&!MP.on)MP.nick=MPAUTH.nick;mpLobAcct();
     if(MPAUTH&&MP.pend){const M=MP.pend;MP.pend=null;mpResumeGo(M)}return !!MPAUTH},()=>{MPAUTH=null;mpLobAcct();return false})}
 (function(){const s=document.createElement('script');s.src='https://frenchfries777.com/games/ff-auth.js';s.onload=()=>{if(!window.FFAuth)return;FFAuth.onChange(()=>{mpAuthSync()});FFAuth.onNick(()=>{mpAuthSync()});FFAuth.ready.then(()=>mpAuthSync());setInterval(mpAuthSync,60000)};document.head.appendChild(s)})();
-function mpLobAcct(){const L=document.getElementById('lobby');if(!L)return;const a=L.querySelector('[data-l="acct"]'),p=L.querySelector('[data-l="mp"]');if(a){a.querySelector('b').textContent=MPAUTH?MPAUTH.nick:'로그인'}if(p)p.classList.toggle('off',!MPAUTH)}
+function mpLobAcct(){const L=document.getElementById('lobby');if(!L)return;const a=L.querySelector('[data-l="acct"]'),p=L.querySelector('[data-l="mp"]');if(a){a.querySelector('b').textContent=MPAUTH?(MPAUTH.full||MPAUTH.nick):'로그인'}if(p)p.classList.toggle('off',!MPAUTH)}
 function mpAcctUI(){const F=window.FFAuth;if(!F)return;if(F.user())F.openProfile();else F.openLogin()}
 function mpAuthFresh(){return mpAuthSync()}
 function mpMenu(){if(!MPAUTH)return;mpAuthFresh().then(ok=>{if(ok)mpRoomsUI()})}
@@ -219,7 +219,7 @@ function mpApplyCtx(S){if(!MP.ready||!S||!S.E||!S.G)return;const drag=typeof gov
   if(S.gen)S.gen.forEach((ui,i)=>{const gn=generals[i];if(!gn)return;const u=ui>=0?units[ui]:null;if(gn.unit!==u){if(gn.unit&&gn.unit.gen===gn)gn.unit.gen=null;gn.unit=u||null;if(u)u.gen=gn}});
   govV++;if(!drag){ecoKey='';cardKey2=''}propRender()}
 // 참가자가 보내는 '하라': 이름이 여기 있는 것만 받는다
-const MPDO={research:1,setLine:1,build:1,recruit:1,ecoPref:1,ecoPmod:1,govEv:1,govLaw:1,govPty:1,govMarket:1,govAct:1,govSet:1,govPTs:1,assign:1,declareWar:1,unitAuto:1,armSet:1,mpGive:1,mpLend:1,mpDeal:1,ethPol:1,mpCmd:1,terrSign:1,mpPledge:1,govTrade:1,govTradeCut:1};
+const MPDO={research:1,setLine:1,build:1,recruit:1,ecoPref:1,ecoPmod:1,govEv:1,govLaw:1,govPty:1,govMarket:1,govAct:1,govSet:1,govPTs:1,assign:1,declareWar:1,unitAuto:1,armSet:1,mpGive:1,mpLend:1,mpDeal:1,ethPol:1,mpCmd:1,terrSign:1,mpPledge:1,govTrade:1,govTradeCut:1,botSet:1,focPick:1,ideoPick:1};
 const mpCli=()=>MP.on&&!MP.host&&!MP.net;
 function mpEnc(a){if(a&&typeof a==='object'){if(units[a.id]===a)return {$u:a.id};if(cities[a.id]===a)return {$c:a.id};const gi=generals.indexOf(a);if(gi>=0)return {$g:gi};for(const c of cities){const i=c.fac.indexOf(a);if(i>=0)return {$f:[c.id,i]}}if(a instanceof Set)a=[...a];if(Array.isArray(a))return a.slice(0,800).map(x=>+x|0);return null}return a===undefined?null:a}
 function mpDec(a,nat){if(a===null)return null;const t=typeof a;if(t==='string')return a.slice(0,40);if(t==='number')return isFinite(a)?a:undefined;if(t==='boolean')return a;if(t!=='object')return undefined;
@@ -227,7 +227,7 @@ function mpDec(a,nat){if(a===null)return null;const t=typeof a;if(t==='string')r
   if('$u' in a){const u=units[a.$u|0];return u&&!u.dead&&u.nat===nat?u:undefined}if('$c' in a){const c=cities[a.$c|0];return c&&c.nat===nat?c:undefined}
   if('$g' in a){const gn=generals[a.$g|0];return gn&&(gn.nat===nat||gn.nat===NAT[nat-1].c)?gn:undefined}
   if('$f' in a&&Array.isArray(a.$f)){const c=cities[a.$f[0]|0];return c&&c.nat===nat&&c.fac[a.$f[1]|0]||undefined}return undefined}
-function unitAuto(ids,v){for(const id of ids){const u=units[id];if(u&&!u.dead&&u.nat===PID&&isG(u))u.auto=!!v}mpUF(ids)}
+function unitAuto(ids,v){for(const id of ids){const u=units[id];if(u&&!u.dead&&u.nat===PID&&(isG(u)||u.type==='nav'))u.auto=!!v}mpUF(ids)}
 function armSet(ids){const sv=group;group=ids.map(i=>units[i]).filter(u=>u&&!u.dead&&u.nat===PID);try{mergeGroup()}finally{group=sv}mpUF(ids)}
 let mpWrapped=false;
 function mpWrap(){if(mpWrapped)return;mpWrapped=true;for(const f in MPDO){const o=window[f];if(typeof o!=='function'){delete MPDO[f];continue}MPDO[f]=o;window[f]=function(...a){if(mpCli()){if(f==='govAct'&&!MP.hum[a[1]]&&GOV&&GOV.dip[a[1]]){const P=GOV.dip[a[1]].prop;if(a[0]==='offer'||(a[0]==='demand'&&!a[2])||(a[0]==='yes'&&P&&P.k==='peace'&&!P.h))return o.apply(this,a)} // 영토를 긋는 화면은 내 쪽에서 연다
@@ -278,13 +278,12 @@ function mpOver(){if(!MP.on)return false;if(MP.as)return true;if(MP.host){const 
 function mpSpectate(){if(MP.spec)return;MP.spec=true;document.body.classList.add('mpc','mpspec');fogT=-1;winOpen('패배','<p>나라가 항복했습니다. 남은 전쟁을 지켜볼 수 있습니다.</p><div class="mpr"><button data-mp="stay" class="go">지켜보기</button><button data-mp="quit">나가기</button></div>','mp')}
 document.getElementById('win').addEventListener('click',e=>{const b=e.target.closest('[data-mp]');if(!b)return;if(b.dataset.mp==='stay')winClose();else if(b.dataset.mp==='quit'){winClose();mpLeave()}});
 
-// 군단 빌려주기 칸: 부대 카드 아래에 붙는다
-setInterval(()=>{const el=document.getElementById('card');if(!el||pickMode)return;const L=(group.length>1?group:selected?[selected]:[]).filter(u=>!u.dead&&u.nat===PID);const old=el.querySelector('.lend');
-  const al=[];for(let n=1;n<RN;n++)if(n!==PID&&natCnt&&natCnt[n]&&rel(PID,n)>0)al.push(n);const bor=L.filter(u=>u.lend),out=units.filter(u=>!u.dead&&u.lend===PID&&u.nat!==PID);
-  const key=L.map(u=>u.id).join()+'|'+al.join()+'|'+bor.length+'|'+out.length;if(old&&old.dataset.k===key)return;if(old)old.remove();if(!L.length||(!al.length&&!bor.length&&!out.length))return;
-  const d=document.createElement('div');d.className='lend';d.dataset.k=key;d.innerHTML=(bor.length?'<button data-ln="back">돌려준다</button>':al.length?'<select>'+al.map(n=>'<option value="'+n+'">'+NAT[n-1].n+'</option>').join('')+'</select><button data-ln="go">빌려준다</button>':'')+(out.length?'<button data-ln="take">빌려준 군단 '+out.length+'개 되찾기</button>':'');el.appendChild(d)},500);
-document.getElementById('card').addEventListener('click',e=>{const b=e.target.closest('[data-ln]');if(!b)return;e.stopPropagation();const L=(group.length>1?group:selected?[selected]:[]).filter(u=>!u.dead&&u.nat===PID),k=b.dataset.ln;
-  if(k==='go')mpLend(L.filter(u=>!u.lend).map(u=>u.id),+b.parentNode.querySelector('select').value);else if(k==='back')mpLend(L.filter(u=>u.lend).map(u=>u.id),0);else mpLend(units.filter(u=>!u.dead&&u.lend===PID&&u.nat!==PID).map(u=>u.id),0);select(null)},true);
+// 군단 빌려주기: 외교 창의 동맹국 칸에서 한다
+function lendHTML(n){if(!natCnt[n]||rel(PID,n)<=0)return '';const mine=units.filter(u=>!u.dead&&u.nat===PID&&!u.lend&&isG(u)),out=units.filter(u=>!u.dead&&u.lend===PID&&u.nat===n),bor=units.filter(u=>!u.dead&&u.nat===PID&&u.lend===n);
+  return '<div class="cap gcap">군단 빌려주기</div>'+out.map(u=>'<div class="gv"><span>'+u.name+'</span><button data-lnx="'+u.id+'">되찾는다</button></div>').join('')+bor.map(u=>'<div class="gv"><span>'+u.name+' (빌림)</span><button data-lnx="'+u.id+'">돌려준다</button></div>').join('')+
+   (mine.length?'<div class="gv"><select id="lnU">'+mine.map(u=>'<option value="'+u.id+'">'+u.name+'</option>').join('')+'</select><button data-ln="'+n+'">빌려준다</button></div>':'')}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ln],[data-lnx]');if(!t)return;if(t.dataset.ln){const v=(document.getElementById('lnU')||{}).value;if(v===undefined||v==='')return;mpLend([+v],+t.dataset.ln)}else mpLend([+t.dataset.lnx],0);
+  govV++;ecoKey='';cardKey2='';if(typeof ecoRender==='function')ecoRender()});
 
 /* ── 나눠 맡기: 한 나라에 통치자 하나와 장군 여럿. 통치자가 군단을 장군에게 맡기고, 지지율이 30 아래로 떨어지면 장군이 쿠데타로 자리를 빼앗을 수 있다 ── */
 // 부대에 붙은 작은 표시(누가 지휘하는지, 묶음, 자동, 빌린 곳)는 바로 알린다
