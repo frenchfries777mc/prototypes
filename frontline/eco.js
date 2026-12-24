@@ -113,7 +113,7 @@ function ecoNew(){
         steel:14,armor:8,turbine:2,engine:4,cannon:8,shell:6,boots:10,mboots:0,spade:4,blade:6,rifle:10,semi:0,carbine:6,lsemi:0,smg:3,lmg:3,ar:0,hmg:4,hmg2:0,atr:0,atr2:0,horse:8},
        rp:3,tech:{},cur:null,pref:{},inc:{},use:{},short:{},n:{},aiT:15,def:{},need:{},urgent:{},made:{}};
   {const M=NRES[code]||NRES._,R=ECO.res;for(const k of ['oil','coal','iron','copper','alu','wheat','meat']){const m=M[k]===undefined?1:M[k];R[k]=Math.round(R[k]*clamp(.4+.6*m,.4,1.8))}if(['UKG','FRA','NET','USA'].includes(code))R.rubber*=2} // 나라마다 비축이 다르다: 독일·영국·이탈리아는 석유가 적다
-  for(const t of START_TECH[code]||[])ECO.tech[t]=1;
+  {const g=t=>{if(ECO.tech[t])return;ECO.tech[t]=1;for(const r of TECH[t].req||[])g(r)};for(const t of START_TECH[code]||[])g(t)} // 처음부터 가진 연구는 그 선행 연구도 함께 가진다
   return ECO}
 function ecoInit(){
   cities=[];trenches=[];selCity=null;ecoPanel='';ecoAcc=0;

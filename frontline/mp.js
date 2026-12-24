@@ -27,10 +27,10 @@ function mpSys(t){const m={t:'chat',from:'',to:'',m:t};MP.chat.push(m);mpSend(m)
 /* ── 로그인: frenchfries777.com 공통 로그인(ff-auth.js)을 그대로 쓴다. 닉네임도 그 계정 것 ── */
 let MPAUTH=null;
 function mpAuthSync(){const F=window.FFAuth,sb=F&&F.client(),u=F&&F.user();if(!sb||!u){MPAUTH=null;mpLobAcct();return Promise.resolve(false)}
-  return sb.auth.getSession().then(r=>{const s=r&&r.data&&r.data.session;MPAUTH=s?{t:s.access_token,x:(s.expires_at||0)*1000,nick:String(F.nickname()||'').slice(0,12)}:null;if(MPAUTH&&!MP.on)MP.nick=MPAUTH.nick;mpLobAcct();
+  return sb.auth.getSession().then(r=>{const s=r&&r.data&&r.data.session;MPAUTH=s?{t:s.access_token,x:(s.expires_at||0)*1000,nick:String(F.nickname()||'').slice(0,12),full:String(F.nickname()||'')}:null;if(MPAUTH&&!MP.on)MP.nick=MPAUTH.nick;mpLobAcct();
     if(MPAUTH&&MP.pend){const M=MP.pend;MP.pend=null;mpResumeGo(M)}return !!MPAUTH},()=>{MPAUTH=null;mpLobAcct();return false})}
 (function(){const s=document.createElement('script');s.src='https://frenchfries777.com/games/ff-auth.js';s.onload=()=>{if(!window.FFAuth)return;FFAuth.onChange(()=>{mpAuthSync()});FFAuth.onNick(()=>{mpAuthSync()});FFAuth.ready.then(()=>mpAuthSync());setInterval(mpAuthSync,60000)};document.head.appendChild(s)})();
-function mpLobAcct(){const L=document.getElementById('lobby');if(!L)return;const a=L.querySelector('[data-l="acct"]'),p=L.querySelector('[data-l="mp"]');if(a){a.querySelector('b').textContent=MPAUTH?MPAUTH.nick:'로그인'}if(p)p.classList.toggle('off',!MPAUTH)}
+function mpLobAcct(){const L=document.getElementById('lobby');if(!L)return;const a=L.querySelector('[data-l="acct"]'),p=L.querySelector('[data-l="mp"]');if(a){a.querySelector('b').textContent=MPAUTH?(MPAUTH.full||MPAUTH.nick):'로그인'}if(p)p.classList.toggle('off',!MPAUTH)}
 function mpAcctUI(){const F=window.FFAuth;if(!F)return;if(F.user())F.openProfile();else F.openLogin()}
 function mpAuthFresh(){return mpAuthSync()}
 function mpMenu(){if(!MPAUTH)return;mpAuthFresh().then(ok=>{if(ok)mpRoomsUI()})}

@@ -109,37 +109,42 @@ const SLOTS=[0,1,2,3,5,7];   // 도시 레벨(1~5)별 시설 칸 수
 
 // ───── 연구 ─────
 // era: 0 1차 대전기 · 1 전간기 · 2 대전 초기(1939~) · 3 대전 중기(1941~) · 4 대전 후기(1943~)
-const ERAS=[['1차 대전기',-9999],['전간기',-9999],['대전 초기',1704],['대전 중기',2192],['대전 후기',2922]];
+const ERAS=[['1차 대전기',-9999],['전간기',-9999],['대전 초기',-9999],['대전 중기',2192],['대전 후기',2922]];
 const BRANCH=[['inf','보병'],['art','포병'],['mech','기계'],['cav','기병'],['nav','함대'],['air','항공기'],['ind','산업']];
 const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금 병종, 설명
  fieldworks:{n:'야전 축성',b:'inf',rp:2,t:4,era:0,un:['engineer'],d:'공병 해금'},
  mountain:{n:'산악전 교리',b:'inf',rp:3,t:6,era:1,req:['fieldworks'],un:['mountain'],d:'산악병 해금'},
  assault:{n:'침투 전술',b:'inf',rp:4,t:8,era:1,un:['assault'],d:'돌격병 해금'},
  mgdoc:{n:'기관총 집중 운용',b:'inf',rp:3,t:6,era:1,req:['assault'],un:['mg'],d:'기관총병 해금'},
- atweap:{n:'대전차 화기',b:'inf',rp:4,t:8,era:2,req:['fieldworks'],un:['at'],d:'대전차병 · 대구경 대전차소총 해금'},
- semiauto:{n:'반자동 소총',b:'inf',rp:4,t:8,era:2,req:['massprod'],d:'반자동 소총 · 경량 반자동 소총 생산 해금'},
+ atweap:{n:'대전차 화기',b:'inf',rp:4,t:8,era:2,req:['fieldworks','machining'],un:['at'],d:'대전차병 · 대구경 대전차소총 해금'},
+ semiauto:{n:'반자동 소총',b:'inf',rp:4,t:8,era:2,req:['machining'],d:'반자동 소총 · 경량 반자동 소총 생산 해금'},
  assaultrifle:{n:'돌격소총',b:'inf',rp:8,t:14,era:4,req:['semiauto','mgdoc'],d:'돌격소총 생산 해금'},
  howitzer:{n:'곡사 화력',b:'art',rp:2,t:5,era:0,un:['howitzer'],d:'구포 해금'},
  fieldart:{n:'야전 포병 교리',b:'art',rp:5,t:10,era:1,req:['howitzer'],un:['field'],d:'야포 해금'},
- aadoc:{n:'방공 포병',b:'art',rp:5,t:10,era:2,req:['fieldart','massprod'],un:['aa'],d:'대공포 해금'},
- mtank:{n:'중형전차 설계',b:'mech',rp:6,t:12,era:2,req:['massprod'],un:['mtank'],d:'중형전차 해금'},
+ aadoc:{n:'방공 포병',b:'art',rp:5,t:10,era:2,req:['fieldart','optics'],un:['aa'],d:'대공포 해금'},
+ mtank:{n:'중형전차 설계',b:'mech',rp:6,t:12,era:2,req:['engine'],un:['mtank'],d:'중형전차 해금'},
  htank:{n:'중전차 설계',b:'mech',rp:10,t:20,era:3,req:['mtank','logistics'],un:['htank'],d:'중전차 해금'},
  shockcav:{n:'충격 기병',b:'cav',rp:2,t:4,era:0,un:['shock'],d:'돌격기병 해금'},
  dragoon:{n:'승마 보병',b:'cav',rp:3,t:6,era:0,req:['shockcav'],un:['dragoon'],d:'용기병 해금'},
  subwar:{n:'잠수함전',b:'nav',rp:4,t:8,era:1,un:['sub'],d:'잠수함 해금'},
  capital:{n:'주력함 건조',b:'nav',rp:6,t:12,era:1,un:['bb'],d:'전함 해금'},
- carrier:{n:'함대 항공',b:'nav',rp:10,t:20,era:2,req:['capital','divebomb'],un:['cv'],d:'항공모함 해금'},
- divebomb:{n:'급강하 폭격',b:'air',rp:5,t:10,era:2,req:['massprod'],un:['dive'],d:'급강하 폭격기 해금'},
+ carrier:{n:'함대 항공',b:'nav',rp:10,t:20,era:2,req:['capital','divebomb','radio'],un:['cv'],d:'항공모함 해금'},
+ divebomb:{n:'급강하 폭격',b:'air',rp:5,t:10,era:2,req:['engine'],un:['dive'],d:'급강하 폭격기 해금'},
  stratbomb:{n:'전략 폭격',b:'air',rp:8,t:16,era:3,req:['divebomb','synth'],un:['strat'],d:'전략폭격기 해금'},
  massprod:{n:'대량 생산',b:'ind',rp:4,t:8,era:1,d:'공장·군수공장 산출 +25% · 공랭식 중기관총 해금'},
+ machining:{n:'정밀 가공',b:'ind',rp:3,t:6,era:1,req:['massprod'],d:'대전차 화기 · 반자동 소총의 바탕'},
+ engine:{n:'고출력 엔진',b:'ind',rp:4,t:8,era:1,req:['massprod'],d:'중형전차 · 급강하 폭격의 바탕'},
+ optics:{n:'정밀 광학',b:'ind',rp:3,t:6,era:1,req:['massprod'],d:'방공 포병의 바탕'},
+ chem:{n:'화학 공업',b:'ind',rp:4,t:8,era:1,req:['massprod'],d:'합성 연료의 바탕'},
+ radio:{n:'무선 통신',b:'ind',rp:3,t:6,era:1,d:'교리 · 함대 항공의 바탕'},
  agri:{n:'농업 기계화',b:'ind',rp:3,t:6,era:1,d:'밀·육류 수입 +25%'},
- synth:{n:'합성 연료',b:'ind',rp:6,t:12,era:2,req:['massprod'],d:'석탄 4를 석유 1로 바꿔 석유 부족을 메운다'},
+ synth:{n:'합성 연료',b:'ind',rp:6,t:12,era:2,req:['chem'],d:'석탄 4를 석유 1로 바꿔 석유 부족을 메운다'},
  logistics:{n:'철도 수송 계획',b:'ind',rp:5,t:10,era:2,req:['massprod'],d:'시설 건설·부대 모집 기간 −25%'}};
 // 교리: 셋 가운데 하나만 고를 수 있다
 Object.assign(TECH,{
- blitz:{n:'기동전 교리',b:'mech',rp:5,t:10,era:2,req:['mtank'],ex:'doc',d:'기계화 부대 기동력 +20% · 교리는 하나만 고를 수 있음'},
- deepdef:{n:'종심 방어 교리',b:'inf',rp:5,t:10,era:2,req:['fieldworks','mgdoc'],ex:'doc',d:'보병이 받는 피해 −20% · 교리는 하나만 고를 수 있음'},
- firepower:{n:'화력 집중 교리',b:'art',rp:5,t:10,era:2,req:['fieldart'],ex:'doc',d:'포병 공격력 +20% · 교리는 하나만 고를 수 있음'}});
+ blitz:{n:'기동전 교리',b:'mech',rp:5,t:10,era:2,req:['mtank','radio'],ex:'doc',d:'기계화 부대 기동력 +20% · 교리는 하나만 고를 수 있음'},
+ deepdef:{n:'종심 방어 교리',b:'inf',rp:5,t:10,era:2,req:['fieldworks','mgdoc','radio'],ex:'doc',d:'보병이 받는 피해 −20% · 교리는 하나만 고를 수 있음'},
+ firepower:{n:'화력 집중 교리',b:'art',rp:5,t:10,era:2,req:['fieldart','radio'],ex:'doc',d:'포병 공격력 +20% · 교리는 하나만 고를 수 있음'}});
 for(const k in TECH)TECH[k].id=k;
 const START_KINDS=['militia','rifle','light','mortar','lightgun','lcav','acar','ltank','dd','ca','recon','fighter'];
 const START_TECH={GER:['mtank','divebomb','subwar','fieldworks','howitzer'],SOV:['mtank','fieldworks','howitzer','shockcav'],FRA:['mtank','capital','fieldworks','howitzer'],

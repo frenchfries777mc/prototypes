@@ -245,7 +245,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;heigh
 .ltg{position:absolute;left:80px;top:186px;font-size:15px;letter-spacing:.42em;color:var(--muted)}.ltg b{color:var(--ac);font-weight:500}
 .lmn{position:absolute;left:76px;top:268px;width:min(560px,calc(100vw - 110px))}#lobby button.lm{all:unset;box-sizing:border-box;display:grid;grid-template-columns:54px auto 1fr;align-items:baseline;gap:0 14px;width:100%;padding:17px 0 15px;border-top:1px solid var(--line);cursor:pointer}#lobby button.lm:last-child{border-bottom:1px solid var(--line)}
 .lm i{font-style:normal;font-family:var(--font-num);font-size:13px;color:var(--muted)}.lm b{font-family:"Gowun Batang",serif;font-size:31px;font-weight:700;letter-spacing:.16em;transition:letter-spacing .2s}.lm small{font-size:12.5px;color:var(--muted);text-align:right}
-#lobby button.lpf{all:unset;box-sizing:border-box;position:absolute;right:26px;top:24px;display:flex;align-items:center;gap:9px;cursor:pointer;padding:5px 13px 5px 6px;border:1px solid var(--line);background:rgba(0,0,0,.6);font-size:13px;color:var(--ac)}.lpf svg{width:24px;height:24px}.lpf b{font-weight:400;letter-spacing:.04em}#lobby button.lpf:hover{border-color:var(--ac)}
+#lobby button.lpf{all:unset;box-sizing:border-box;position:absolute;right:26px;top:24px;display:flex;align-items:center;gap:9px;cursor:pointer;padding:5px 13px 5px 6px;border:1px solid var(--line);background:rgba(0,0,0,.6);font-size:13px;color:var(--ac)}.lpf svg{width:24px;height:24px}.lpf b{font-weight:400;letter-spacing:.04em;white-space:nowrap}#lobby button.lpf:hover{border-color:var(--ac)}
 #lobby button.lm:not(.off):hover{border-top-color:var(--ac)}.lm:not(.off):hover b{letter-spacing:.26em}.lm:not(.off):hover small,.lm:not(.off):hover i{color:var(--ac)}#lobby button.lm.off{cursor:default}.lm.off b{color:#5b5953}
 .lcr{position:absolute;left:76px;top:660px;width:min(560px,calc(100vw - 110px));font-size:12px;line-height:1.7;color:#c9c5ba}.lcr{max-height:calc(100vh - 740px);min-height:130px;overflow:auto}.lcr p{margin:0;display:block}.lcr a{color:var(--ac)}
 .lft{position:absolute;left:76px;bottom:40px;font-size:11.5px;color:var(--muted);letter-spacing:.08em}.lft b{color:var(--ac);font-weight:500}
@@ -712,6 +712,7 @@ async function buildTerrain(land,natImg,nat39Img){
   {const nc=document.createElement('canvas');nc.width=TXW;nc.height=TXH;const x=nc.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=false;x.drawImage(natImg,0,0,TXW,TXH);
     let d=x.getImageData(0,0,TXW,TXH).data;natId=new Uint8Array(N);for(let i=0;i<N;i++)natId[i]=d[i*4]<=NAT.length?d[i*4]:0;
     {const F=NID.FRA,T=NID.TUR;if(F&&T)for(let y=Math.floor(Y(39.6)/UT);y<=Math.ceil(Y(36.5)/UT);y++)for(let x=Math.floor(X(35.9)/UT);x<=Math.ceil(X(42.5)/UT);x++){const i=y*TXW+x;if(natId[i]===F&&LAT(y*UT)>syrN(LON(x*UT)))natId[i]=T}} // 바탕 지도가 터키 남동부(안테프·우르파·마르딘)를 프랑스령 시리아로 그려 놓은 것을 바로잡는다
+    {const S=NID.SWE,D=NID.DEN;if(S&&D)for(let y=Math.floor(Y(56.15)/UT);y<=Math.ceil(Y(54.5)/UT);y++)for(let x=Math.floor(X(10.8)/UT);x<=Math.ceil(X(12.72)/UT);x++){const i=y*TXW+x;if(natId[i]===S&&LON(x*UT)<12.62+(LAT(y*UT)-55.6)*.25)natId[i]=D}} // 셸란섬(코펜하겐)이 스웨덴으로 칠해진 것을 덴마크로 바로잡는다
     cellNat39=new Uint8Array(NC);if(nat39Img){x.clearRect(0,0,TXW,TXH);x.drawImage(nat39Img,0,0,TXW,TXH);d=x.getImageData(0,0,TXW,TXH).data;for(let k=0;k<NC;k++){const cx=Math.min(TXW-1,Math.floor((GX0+(k%GW+.5)*CW)/UT)),cy=Math.min(TXH-1,Math.floor((GY0+(((k/GW)|0)+.5)*CH)/UT)),v=d[(cy*TXW+cx)*4];cellNat39[k]=v<=NAT.length?v:0;if(cellNat39[k]===NID.FRA&&NID.TUR){const lo=LON(cx*UT),la=LAT(cy*UT);if(lo>35.9&&lo<42.5&&la<39.6&&la>syrN(lo))cellNat39[k]=NID.TUR}}}nc.width=nc.height=1}
   // 2) 해안 거리 근사: 좁은 흐림(해안선) · 중간(연안) · 넓은 흐림(먼바다) → 텍스처 채널에 바로 담는다
   const w1=new Float32Array(N),w2=new Float32Array(N),texA=new Uint8Array(N*4),texB=new Uint8Array(N*4);
@@ -885,10 +886,11 @@ function autoForces(){ // 시나리오가 정하지 않은 나라는 본토 넓�
   NAT.forEach((nt,ix)=>{const n=ix+1,c0=near(nt.lon,nt.lat,n);if(c0<0)return;depAt(c0,nt.n);const fx=SCEN.fixed.includes(nt.c);if(fx&&!NFIX[nt.c])return;
     const ci=c0%GW,cj=(c0/GW)|0,rj=Math.round(14*DEG/CH),ri=Math.round(20*DEG*KX/CW),cand=[];let H=0;
     for(let j=Math.max(1,cj-rj);j<=Math.min(GH-2,cj+rj);j++)for(let i=Math.max(1,ci-ri);i<=Math.min(GW-2,ci+ri);i++){const k=j*GW+i;if(blocked[k]||cellNat[k]!==n)continue;H++;if((i+j*3)%4===0&&landComp[k]===landComp[c0])cand.push(k)}
-    const N0=clamp(Math.round(Math.sqrt(H)*CW/8.33/5.5),3,20),N=fx?NFIX[nt.c]+1:Math.round((NPOW[nt.c]||clamp(Math.round(N0*.45),2,5))*1.45),pick=[c0]; // 군단 수는 국력에 맞춘다: 강대국은 많고, 땅만 넓은 나라는 적다 // 나라 크기에 맞춘 군단 수: 작은 나라도 셋, 큰 나라는 스물까지
+    const N0=clamp(Math.round(Math.sqrt(H)*CW/8.33/5.5),3,20),N=fx?NFIX[nt.c]+1:Math.round((NPOW[nt.c]||clamp(Math.round(N0*.45),2,5))*1.45)+(NMIL[nt.c]||0),pick=[c0]; // 군단 수는 국력에 맞춘다: 강대국은 많고, 땅만 넓은 나라는 적다 // 나라 크기에 맞춘 군단 수: 작은 나라도 셋, 큰 나라는 스물까지
     while(pick.length<N&&cand.length){let bk=-1,bd=-1;for(const k of cand){let md=1e9;for(const p of pick){const d=Math.hypot(k%GW-p%GW,((k/GW)|0)-((p/GW)|0));if(d<md)md=d}if(md>bd){bd=md;bk=k}}if(bd<1.6)break;pick.push(bk)}
     if(fx){pick.slice(1).forEach((k,i)=>{const p=ll(k);addUnit([nt.c,i%6===2?'arm':'inf',(nt.c===SCEN.player?'':nt.n+' ')+'예비 제'+(i+1)+(i%6===2?'기갑군단':'군단'),p[0],p[1],null])});return} // 시나리오가 정한 나라도 후방에 예비 군단을 더 둔다
-    let ar=0;pick.forEach((k,i)=>{const arm=pick.length>=4&&i%5===1,p=ll(k);addUnit([nt.c,arm?'arm':'inf',arm?nt.n+' 제'+(++ar)+'기갑군단':nt.n+' 제'+(i+1-ar)+'군',p[0],p[1],null])});
+    let ar=0,ml=0;const nm=NMIL[nt.c]?Math.round(pick.length*.6):0;pick.forEach((k,i)=>{const arm=pick.length>=4&&i%5===1&&!(nm&&i>=10),mil=!arm&&nm&&i>0&&(i%5===2||i%5===3||i%5===4||i>=10)&&ml<nm,p=ll(k);
+      const o=addUnit([nt.c,arm?'arm':'inf',arm?nt.n+' 제'+(++ar)+'기갑군단':mil?nt.n+' 민병 제'+(++ml)+'군':nt.n+' 제'+(i+1-ar-ml)+'군',p[0],p[1],null]);if(mil)o.kd='militia'}); // 민병이 많은 나라: 군단의 여섯 할이 민병
     if(AIRN[nt.c]){const p=ll(c0);addUnit([nt.c,'air',nt.n+' 공군',p[0],p[1],null])}
     if(NAVB[nt.c]&&seaAt(X(NAVB[nt.c][0]),Y(NAVB[nt.c][1])))addUnit([nt.c,'nav',nt.n+' 함대',NAVB[nt.c][0],NAVB[nt.c][1],null])});
   for(const d of DEPS){const k=near(d[1],d[2],0);if(k<0)continue;const nt=NAT[cellNat[k]-1];let p=ll(k);{let bd=7;for(const cn in CITY){const c=CITY[cn],dd=Math.hypot((c[0]-d[1])*.8,c[1]-d[2]);if(dd<bd){const ck=cellAt(X(c[0]),Y(c[1]));if(cellNat[ck]===cellNat[k]&&!blocked[ck]){bd=dd;p=[c[0]+.15,c[1]-.12]}}}}const nm=d[0].replace(/ \(.+\)$/,'');depAt(k,nm);addUnit([nt.c,'inf',nm+' 주둔군',p[0],p[1],null])}
@@ -980,7 +982,8 @@ function computeSupply(){if(mode==='supply')dirtyAll();const need={};for(const u
     u.cut=!isFinite(d);u.sup=u.cut?0:clamp(1-d/SUP_RANGE,.2,1);u.cutN=u.cut?u.cutN+1:0;
     if(u.cutN===4&&!u.cutLogged){u.cutLogged=true;if(u.side)log(u.name+' 보급로 차단, 포위됨',u.side>0,u.side>0)}if(!u.cut&&u.cutLogged){u.cutLogged=false;if(u.side>0)log(u.name+' 보급로 회복')}}}
 
-function power(u){return climU(u).at*(u.gen?1+.25*(u.path.length?gS(u,'atk'):gS(u,'def')):.9)*(.6+.8*u.mor/100)*u.q*kAtk(u)*(u.str/100)*(.3+.7*u.org/100)*(.3+.7*u.stock)*(u.sea?.5:1)*u.size} // 합친 부대는 규모만큼 강하다. 수송선에 탄 동안은 전투력이 절반
+const aidB=n=>typeof WD!=='undefined'&&WD&&WD.aid&&WD.aid[n]>0?1.2:1; // 외국의 장비 지원을 받는 동안 전투력 +20%
+function power(u){return aidB(u.nat)*climU(u).at*(u.gen?1+.25*(u.path.length?gS(u,'atk'):gS(u,'def')):.9)*(.6+.8*u.mor/100)*u.q*kAtk(u)*(u.str/100)*(.3+.7*u.org/100)*(.3+.7*u.stock)*(u.sea?.5:1)*u.size} // 합친 부대는 규모만큼 강하다. 수송선에 탄 동안은 전투력이 절반
 
 /* 공군과 해군: 땅의 통제·보급·교전 계산에는 끼지 않고, 가까운 적을 깎는다.
    항공함대는 기지에서 작전 반경 안의 지점으로 출격해 머물며 지상군과 함대를 폭격하고(적 항공대와는 공중전), 연료가 떨어지면 기지로 돌아와 채운다.
@@ -1037,7 +1040,7 @@ function aiCounter(u,live){ // 수세인 AI 군단도 가만있지 않는다: �
   let best=null,bd=2.4*DEG;const pu=power(u);for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y);if(dd<bd&&power(e)<pu*1.5){bd=dd;best=e}}
   if(!best){bd=3.5*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}}
   if(best)aiGo(u,best.x+(Math.random()-.5)*20,best.y+(Math.random()-.5)*20,best)}
-const NFIX={GER:10,FRA:10,UKG:8,SOV:14,POL:5,SLO:1};
+const NFIX={GER:10,FRA:10,UKG:8,SOV:14,POL:5,SLO:1},NMIL={CHI:10}; // NMIL: 민병 군단을 더 두는 나라
 const NPOW={CZE:7,AUT:3,ETH:5,ALB:1,USA:16,JAP:18,ITA:14,CHI:16,MAN:4,SPA:6,TUR:7,ROM:7,HUN:5,YUG:6,BUL:4,SWE:5,FIN:4,GRE:4,NET:3,BEL:4,LUX:1,CAN:4,AUS:3,NZL:1,SAF:2,BRA:4,ARG:3,MEX:3,SWI:3,POR:2,DEN:2,NOR:2,IRE:1,IRN:2};
 const freed=(n,k)=>rel(n,cellNat[k])>0&&warN[cellNat[k]]?cellNat[k]:n; // 동맹국의 본래 땅을 되찾으면 그 나라에 돌려준다
 const stance={};
