@@ -665,7 +665,6 @@ const SCEN={name:'1935년 1월 1일 — 전간기',player:PLAYER,intro:'1935년 
  q:{GER:1,POL:.72,FRA:.85,UKG:.9,SOV:.7,SLO:.6,USA:.85,JAP:.9,ITA:.72,CHI:.5,MAN:.5,FIN:.85,SWE:.75,SWI:.75,TUR:.7,CAN:.8,AUS:.8,NZL:.8,SAF:.75,NET:.7,BEL:.7,HUN:.68,ROM:.62,YUG:.62,GRE:.66,SPA:.6,NSP:.8,CZE:.8,AUT:.68,ETH:.42,ALB:.4},                      // 부대 질
  events:[
   {d:12,text:"자르 주민투표 — 주민 열에 아홉이 독일 귀속을 택함",body:["국제연맹이 15년 동안 관리해 온 자르 지방에서 귀속을 묻는 주민투표가 치러졌다. 개표 결과 독일로 돌아가자는 표가 90퍼센트를 넘었다.", "프랑스와의 합병이나 연맹 관리 유지를 택한 표는 소수에 그쳤다. 자르의 탄광과 제철소는 3월 1일부로 독일의 손에 돌아간다.", "베를린은 이번 결과를 베르사유 체제에 대한 첫 승리로 선전하고 있다. 파리는 결과를 받아들이되 국경 수비를 다시 살피고 있다."]},
-  {d:74,text:"독일, 재군비 선언 — 징병제를 되살리고 군비 제한을 파기",body:["독일 정부가 베르사유 조약의 군비 제한 조항을 더는 따르지 않겠다고 선언했다. 일반 징병제가 다시 시행되고 평시 육군은 36개 사단으로 늘어난다.", "새 전차 부대와 포병 연대가 편성에 들어갔으며 공군의 존재도 공식화되었다.", "파리와 런던은 항의 각서를 보냈으나 그 이상의 조치는 나오지 않았다."],spawn:['GER',['ltank',2],['rifle',4],['lightgun',2]]},
   {d:275,text:"이탈리아가 에티오피아를 침공",body:["이탈리아군이 선전포고 없이 에리트레아와 소말릴란드 양쪽에서 국경을 넘어 에티오피아로 진격했다. 지난해 왈왈 오아시스에서 벌어진 충돌이 구실이 됐다.", "에티오피아의 하일레 셀라시에 황제는 총동원령을 내리고 국제연맹에 호소했다. 연맹은 이탈리아를 침략국으로 규정하고 경제 제재를 논의하고 있다.", "항공기와 전차를 앞세운 이탈리아군에 견줘 에티오피아군의 장비는 크게 뒤진다. 열강이 실제로 움직일지가 관건이다."],war:[['ITA','ETH']]},
   {d:563,text:"스페인 내전 발발 — 군부가 공화국 정부에 맞서 봉기",body:["스페인령 모로코에서 시작된 군부의 봉기가 본토로 번졌다. 봉기군은 갈리시아·카스티야·나바라와 남쪽의 세비야·카디스를 손에 넣었다.", "마드리드·바르셀로나·발렌시아와 북쪽 해안은 공화국 정부가 지켜 냈다. 나라는 두 쪽으로 갈라져 긴 전쟁을 앞두고 있다.", "독일과 이탈리아는 봉기군을, 소련은 공화국을 도울 뜻을 내비치고 있다. 영국과 프랑스는 불간섭을 내세운다."],split:['SPA','NSP','spain'],raise:['NSP',['inf','arm','air']]},
   {d:663,text:"베를린-로마 추축 — 독일과 이탈리아가 손을 잡음",body:["독일과 이탈리아가 외교 협력을 약속하는 의정서에 서명했다. 무솔리니는 유럽이 이제 베를린과 로마를 잇는 축을 중심으로 돌 것이라고 말했다.", "에티오피아 전쟁으로 영국·프랑스와 멀어진 이탈리아가 독일 쪽으로 기울었다. 스트레사에서 독일에 맞섰던 3국 공조는 완전히 깨졌다."]},
@@ -958,7 +957,9 @@ function natCede(from,toOf){let n=0;const got={};for(let k=0;k<NC;k++){if(own[k]
     u.nat=o;u.path=[]}
   for(const c of cities)if(own[c.k]!==c.nat&&c.nat===from){c.nat=own[c.k];if(typeof cityHpMax==='function'){c.hpMax=cityHpMax(c);c.hp=c.hpMax}}
   return n}
-function fireEvents(){while(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d){const e=SCEN.events[evI++];let txt=e.text,body=e.body,did=0,tried=0;
+// 중점을 마쳐야 일어나는 사건
+const FEV={rearm:{d:0,text:"독일, 재군비 선언 — 징병제를 되살리고 군비 제한을 파기",body:["독일 정부가 베르사유 조약의 군비 제한 조항을 더는 따르지 않겠다고 선언했다. 일반 징병제가 다시 시행되고 평시 육군은 36개 사단으로 늘어난다.", "새 전차 부대와 포병 연대가 편성에 들어갔으며 공군의 존재도 공식화되었다.", "파리와 런던은 항의 각서를 보냈으나 그 이상의 조치는 나오지 않았다."],spawn:['GER',['ltank',2],['rifle',4],['lightgun',2]]}};let evQ=[];function evFire(id){if(FEV[id])evQ.push(FEV[id])}
+function fireEvents(){while(evQ.length||(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d)){const e=evQ.length?evQ.shift():SCEN.events[evI++];let txt=e.text,body=e.body,did=0,tried=0;
   if(MP.on){const H=c=>{const n=NID[c];return !!(n&&MP.hum[n])};let hit=false;for(const k of ['annex','to39','war','ally','peace'])for(const p of e[k]||[])if(H(p[0])||H(p[1]))hit=true;for(const k of ['split','settle','when'])if(e[k]&&(H(e[k][0])||H(e[k][1])))hit=true;if(e.axis&&(H(e.axis)||H('GER')))hit=true;if(e.raise&&H(e.raise[0]))hit=true;for(const u of e.units||[])if(H(u[0]))hit=true;if(hit)continue} // 사람이 맡은 나라가 얽힌 사건은 일어나지 않는다
   if(e.when&&rel(NID[e.when[0]],NID[e.when[1]])>=0)continue;
   for(const [a,b] of e.annex||[]){tried++;const f=NID[a],t=NID[b];if(!f||!t||!natCnt[f]||!natCnt[t]||(rel(f,t)<0&&!e.force)||rel(f,t)>0)continue;

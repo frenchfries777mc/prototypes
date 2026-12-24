@@ -192,7 +192,7 @@ const FOCUS={};
 const focOf=()=>FOCUS[NAT[PID-1].c]||FOCUS._||null,focS=()=>GOV.foc||(GOV.foc={done:{},cur:null,perm:{}});
 function focWhy(id){const T=focOf(),S=focS(),N=T&&T.tree.find(x=>x.id===id);if(!N)return '없음';if(S.done[id])return '완료';for(const x of N.ex||[])if(S.done[x]||(S.cur&&S.cur.id===x))return '다른 길을 골랐음';for(const M of T.tree)if((M.ex||[]).includes(id)&&(S.done[M.id]||(S.cur&&S.cur.id===M.id)))return '다른 길을 골랐음';if(S.cur)return S.cur.id===id?'진행 중':'다른 중점 진행 중';const m=(N.req||[]).filter(r=>!S.done[r]);return m.length?'선행: '+m.map(r=>T.tree.find(x=>x.id===r).n).join(' · '):''}
 function focPick(id){if(focWhy(id))return;const N=focOf().tree.find(x=>x.id===id);focS().cur={id,left:N.t||70};govV++;ecoKey=''}
-function focDone(N){const S=focS(),G=GOV,w=N.now||{};S.done[N.id]=1;S.cur=null;for(const k in N.fx||{})S.perm[k]=(S.perm[k]||0)+N.fx[k];
+function focDone(N){const S=focS(),G=GOV,w=N.now||{};S.done[N.id]=1;S.cur=null;if(w.ev&&typeof evFire==='function')evFire(w.ev);for(const k in N.fx||{})S.perm[k]=(S.perm[k]||0)+N.fx[k];
   if(w.money)ECO.res.money+=w.money;if(w.rp)ECO.rp+=w.rp;if(w.sup)G.sup=clamp(G.sup+w.sup,0,100);if(w.stab)G.stab=clamp(G.stab+w.stab,0,100);for(const k in w.res||{})ECO.res[k]=(ECO.res[k]||0)+w.res[k];if(w.tech&&TECH[w.tech])ECO.tech[w.tech]=1;
   for(const c in w.rel||{}){const D=G.dip[NID[c]];if(D)D.rel=clamp(D.rel+w.rel[c],-100,100)}
   if(w.fac){const c=cities.find(x=>x.name===w.fac[0]&&x.nat===PID)||cities.find(x=>x.nat===PID);if(c)c.fac.push({t:w.fac[1]})}
@@ -236,8 +236,8 @@ setInterval(focDraw,700);addEventListener('keydown',e=>{if(e.key==='Escape'){con
 /* ── 나라별 중점 나무. 한 줄: [id, 이름, 선행('a,b'), 일수, 계속 걸리는 효과, 완료할 때 받는 것, 같이 못 고르는 id, 아이콘] ── */
 function focDef(code,rows){FOCUS[code]={tree:rows.map(r=>({id:r[0],n:r[1],req:r[2]?r[2].split(','):[],t:r[3]||70,fx:r[4]||{},now:r[5]||{},ex:r[6]?r[6].split(','):[],ic:r[7]||'def'}))}}
 focDef('GER',[
- ['a','재군비 선언','',50,{pow:3},{sup:3,rel:{FRA:-10,UKG:-5}},'','war'],
- ['b','4개년 계획','a',70,{prod:8},{},'','jobs'],
+ ['a','재군비 선언','',50,{pow:3},{sup:3,rel:{FRA:-10,UKG:-5},ev:'rearm'},'','war'],
+ ['b','4개년 계획','a',70,{prod:8},{},'','jobs'],['t1','세계 제일의 기술력','b',70,{prod:10,eff:50},{},'','doc'],
  ['i1','아우토반 건설','b',60,{},{money:150,stab:3},'','jobs'],['i2','헤르만 괴링 제철소','i1',70,{prod:4},{fac:['에센','factory'],res:{iron:40}},'','jobs'],['i3','합성 연료 공장','i1',70,{},{tech:'synth',res:{oil:40}},'','oil'],
  ['m1','국방군 확대','b',60,{},{unit:['inf','신편 제1군단']},'','war'],['m2','기갑 부대 창설','m1',70,{atk:3},{unit:['arm','신편 제1기갑군단'],tech:'engine'},'','aggr'],['m3','공군 창설','m1',70,{},{unit:['air','신편 비행단'],fac:['베를린','airfield']},'','win'],['m4','기동전 연구','m2,m3',80,{atk:4},{tech:'radio',rp:4},'','stale'],
  ['d1','라인란트 재무장','a',40,{def:3},{sup:5,rel:{FRA:-15}},'','conq'],['d2','베를린-로마 추축','d1',50,{},{rel:{ITA:30}},'','lib'],
@@ -372,6 +372,7 @@ function botFocus(t){const W=WD;if(!W.bf)W.bf={};for(let n=1;n<RN;n++){if(n===PI
     const S=W.bf[n]||(W.bf[n]={done:{},cur:null,F:{sup:0,prod:0,pow:0,atk:0,def:0}});
     if(S.cur){S.cur.left-=t;if(S.cur.left>0)continue;const N=T.tree.find(x=>x.id===S.cur.id);S.cur=null;if(!N)continue;S.done[N.id]=1;for(const k in N.fx||{})if(k in S.F)S.F[k]+=N.fx[k];const w=N.now||{};
       for(const c in w.rel||{}){const m=NID[c];if(m&&m!==n){if(m===PID){const D=GOV.dip[n];if(D)D.rel=clamp(D.rel+w.rel[c],-100,100)}else W.rel[n*RN+m]=W.rel[m*RN+n]=clamp((W.rel[n*RN+m]||0)+w.rel[c],-100,100)}}
+      if(w.ev&&typeof evFire==='function')evFire(w.ev);
       const ct=(w.fac&&cities.find(x=>x.name===w.fac[0]&&x.nat===n))||cities.find(x=>x.nat===n&&own[x.k]===n);
       if(w.fac&&ct&&ct.fac.length<SLOTS[ct.lvl])ct.fac.push({t:w.fac[1]});
       if(w.unit&&ct&&w.unit[0]!=='nav'){const u=addUnit([NAT[n-1].c,w.unit[0],natName(n)+' '+w.unit[1],LON(ct.x),LAT(ct.y),null]);u.x=u.bx=ct.x;u.y=u.by=ct.y;u.side=rel(PID,n)<0?-1:0}
