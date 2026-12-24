@@ -71,13 +71,14 @@ const SEE={inf:.9,art:.8,mech:1,cav:1.6,nav:1.8,air:2.4};
 const seeR=u=>(KD(u).id==='recon'?2.6:SEE[KD(u).cls]||.9)*DEG*(u.type==='air'&&u.atBase?.4:1);
 const hideF=u=>{if(!isG(u)||u.sea)return 1;const t=cellTF[cellAt(u.x,u.y)];return t<.6?.6:t<.8?.8:1}; // 산과 고원에 있으면 눈에 덜 띈다
 let fogT=-1;
-function fogTick(live){if(Math.floor(tDays*10)===fogT)return;fogT=Math.floor(tDays*10);casTick(live);
+function fogTick(live){if(Math.floor(tDays*5)===fogT)return;fogT=Math.floor(tDays*5);casTick(live);
   for(const u of live){u.vis=u.nat===PID||rel(PID,u.nat)>0||(!SET.fog&&rel(PID,u.nat)>=0)?2:0;u.hid=true}
   const hf=live.map(hideF);
-  for(let i=0;i<live.length;i++){const a=live[i];if(a.dead)continue;const r0=seeR(a);
-    for(let j=0;j<live.length;j++){const b=live[j];if(i===j||b.dead)continue;const r=rel(a.nat,b.nat);if(r>=0)continue;const ra=r0*hf[j],dx=b.x-a.x;if(dx>ra*1.7||dx<-ra*1.7)continue;const d=Math.hypot(dx,b.y-a.y);
+  const wl=[],wh=[];for(let i=0;i<live.length;i++)if(warN[live[i].nat]){wl.push(live[i]);wh.push(hf[i])} // 전쟁 중인 나라의 부대끼리만 서로 본다
+  for(let i=0;i<wl.length;i++){const a=wl[i];if(a.dead)continue;const r0=seeR(a),mineA=a.nat===PID||rel(PID,a.nat)>0;
+    for(let j=0;j<wl.length;j++){const b=wl[j];if(i===j||b.dead||a.nat===b.nat||REL[a.nat*RN+b.nat]>=0)continue;const ra=r0*wh[j],dx=b.x-a.x;if(dx>ra*1.7||dx<-ra*1.7)continue;const d=Math.hypot(dx,b.y-a.y);
       if(d<ra)b.hid=false;
-      if(a.nat===PID||rel(PID,a.nat)>0){if(d<ra)b.vis=2;else if(d<ra*1.7&&b.vis<1)b.vis=1}}}
+      if(mineA){if(d<ra)b.vis=2;else if(d<ra*1.7&&b.vis<1)b.vis=1}}}
   for(const u of live){if(u.vis>=2||rel(PID,u.nat)>=0)continue;
     for(const c of cities){if(c.nat!==PID&&rel(PID,c.nat)<=0)continue;const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<1.4*DEG){u.vis=2;break}if(d<2.2*DEG)u.vis=Math.max(u.vis,1)}
     if(u.vis<1&&isG(u)){const k=cellAt(u.x,u.y);if(own[k]&&(own[k]===PID||rel(PID,own[k])>0))u.vis=1}}

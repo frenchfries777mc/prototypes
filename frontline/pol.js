@@ -57,7 +57,7 @@ function giveHTML(n){if(!natCnt[n]||rel(PID,n)<0)return '';const R=ECO.res,ks=Ob
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-give],[data-deal],[data-sec],[data-eth]');if(!t)return;const v=id=>(document.getElementById(id)||{}).value;
   if(t.dataset.sec!==undefined){polSecret=!polSecret;t.setAttribute('aria-pressed',polSecret);return}
   if(t.dataset.give){mpGive(+t.dataset.give,v('gvK'),+v('gvA'))}else if(t.dataset.deal){mpDeal(+t.dataset.deal,v('gvK'),+v('gvA'),v('gvK2'),+v('gvA2'))}
-  else if(t.dataset.eth){const [c,p]=t.dataset.eth.split(':');ethPol(c,p)}
+  else if(t.dataset.eth)ethPol(t.dataset.eth)
   govV++;ecoKey='';cardKey2='';if(typeof ecoRender==='function')ecoRender()});
 document.addEventListener('keydown',e=>{if(e.target&&(e.target.id==='gvA'||e.target.id==='gvA2'))e.stopPropagation()},true);
 
@@ -94,21 +94,20 @@ function ethShift(p,my,d){const R=ethR(p).map(x=>[x[0],x[1]]);let o=0;for(const 
 function ethHome(c,not,p){let dead=0,best=0,bd=9*DEG;const P=p>=0&&PV?PV.P[p]:null,px=P?(P.x0+P.x1)/2:0,py=P?(P.y0+P.y1)/2:0;for(let n=1;n<RN;n++){if(n===not||NAT[n-1].c==='REB'||ethCul(n)!==c)continue;
     if(P){if(!natCnt[n])continue;for(const ct of cities)if(ct.nat===n){const d=Math.hypot(ct.x-px,ct.y-py);if(d<bd){bd=d;best=n}}continue} // 주가 넘어갈 나라는 가까이 있는 같은 민족의 나라만 (먼 나라로는 붙지 않는다)
     if(natCnt[n])return n;if(!dead)dead=n}return P?best:dead}
-const ETHPOL={none:'방치',assim:'동화',auto:'자치',repress:'탄압',move:'이주'};
-function ethPol(c,p){if(!ETHPOL[p]||!GOV)return;const E=GOV.eth||(GOV.eth={pol:{},un:{},t:0,sum:{},fc:{},res:{}});const old=E.pol[c]||'none';if(old===p)return;
-  if(old==='repress'){const b=Math.min(40,E.res[c]||0);for(const k in E.fc)if(E.fc[k]===c)E.un[k]=Math.min(99,(E.un[k]||0)+b);E.res[c]=0} // 눌러 둔 불만이 한꺼번에 터진다
-  E.pol[c]=p;govV++;ecoKey=''}
+// 민족 정책은 동화 하나뿐: 누르면 석 달 동안 돈을 써서 그 민족이 사는 주들의 안정도를 올린다
+const ETHD=90,ETHK=.12;
+function ethWhy(c){const E=GOV&&GOV.eth;if(!E)return 'x';return E.as&&E.as[c]>0?'동화 중':ECO.res.money<20?'자금 부족':''}
+function ethPol(c){if(!GOV)return;const E=GOV.eth||(GOV.eth={pol:{},un:{},t:0,sum:{},fc:{},res:{}});if(ethWhy(c))return;(E.as||(E.as={}))[c]=ETHD;govV++;ecoKey=''}
 function ethTick(dd){const G=GOV;if(!G||!WD)return;if(!PV||!PROV){provLoad();return}if(!ETHP)ethInit();const E=G.eth||(G.eth={pol:{},un:{},t:0,sum:{},fc:{},res:{}});E.t+=dd;if(E.t<5)return;const t=E.t;E.t=0;
   const mine=new Int32Array(PV.P.length);for(let k=0;k<NC;k++)if(own[k]===PID&&PROV[k]>=0)mine[PROV[k]]++;
-  const my=ethCul(PID),war=warN[PID]?1.5:1,st=1+Math.max(0,50-G.stab)/100,sum={},rise=[];let cost=0,supd=0;E.fc={};
+  const AS=E.as||(E.as={});if(ECO.res.money<=0)for(const c in AS)AS[c]=0;const my=ethCul(PID),war=warN[PID]?1.5:1,st=1+Math.max(0,50-G.stab)/100,sum={},rise=[];let cost=0,supd=0;E.fc={};
   for(let p=0;p<mine.length;p++){if(!ETHP[p].n||mine[p]*2<=ETHP[p].n){if(E.un[p]!==undefined)delete E.un[p];continue}
     const R=ethR(p);let ms=0,fc='',ff=0;for(const [c,f] of R){if(c===my)ms+=f;else if(f>ff){ff=f;fc=c}}if(ms>=.5||!fc){if(E.un[p]!==undefined)delete E.un[p];continue}
-    const pol=E.pol[fc]||'none',f=1-ms;let u=E.un[p]||0;E.fc[p]=fc;
-    if(pol==='none')u+=.25*f*war*st*t;else if(pol==='assim'){u+=.35*f*war*st*t;ethShift(p,my,.0008*t);cost+=.02*t}else if(pol==='auto'){u-=.3*t;cost+=.05*t}
-    else if(pol==='repress'){u-=.5*t;supd+=.004*t;E.res[fc]=Math.min(60,(E.res[fc]||0)+.004*t)}else if(pol==='move'){u+=.6*f*war*st*t;ethShift(p,my,.003*t);cost+=.06*t;supd+=.006*t}
+    const on=AS[fc]>0,f=1-ms;let u=E.un[p]||0;E.fc[p]=fc;
+    if(on){u-=.6*t;cost+=ETHK*t}else u+=.25*f*war*st*t;
     u=clamp(u,0,100);E.un[p]=u;const S=sum[fc]||(sum[fc]={n:0,u:0,mx:0});S.n++;S.u+=u;S.mx=Math.max(S.mx,u);if(u>=100)rise.push([p,fc])}
   ECO.res.money=Math.max(0,ECO.res.money-cost);G.sup=clamp(G.sup-supd,0,100);E.sum=sum;E.cost=cost/t;
-  for(const c in sum){const pl=E.pol[c];if(pl!=='repress'&&pl!=='move')continue;const h=ethHome(c,PID);if(h&&G.dip[h])G.dip[h].rel=clamp(G.dip[h].rel-(pl==='move'?.12:.06)*t,-100,100)}
+  for(const c in AS)if(AS[c]>0){AS[c]-=t;if(AS[c]<=0||!sum[c]){AS[c]=0;govV++}}
   if(rise.length)ethRise(rise[0][0],rise[0][1])}
 // 봉기: 그 민족의 나라가 있으면 그 나라로 넘어가고(망한 나라면 되살아나 나와 싸운다), 없으면 독립 정부를 세운다
 function ethRise(p,fc){const G=GOV,E=G.eth,home=ethHome(fc,PID,p),reb=G.reb;let to=0,war=false;
@@ -121,7 +120,7 @@ function ethRise(p,fc){const G=GOV,E=G.eth,home=ethHome(fc,PID,p),reb=G.reb;let 
   for(const c of cities)if(PROV[c.k]===p&&war){c.nat=to;spawnUnit(c,'rifle',1,to)}
   govCount();govSync();dirtyAll();if(typeof keyInit==='function')keyInit();G.sup=Math.max(0,G.sup-4);log(PV.n[p]+' 분리 — '+fc+'이(가) '+(to===reb?'독립을 선언':natName(to)+'에 붙음'),1,2)}
 function ethHTML(){const E=GOV&&GOV.eth;if(!E||!E.sum)return '';const ks=Object.keys(E.sum);if(!ks.length)return '';
-  return '<div class="cap gcap">민족</div><div class="eth">'+ks.sort((a,b)=>E.sum[b].n-E.sum[a].n).map(c=>{const S=E.sum[c],p=E.pol[c]||'none';return '<div class="er"><b><i style="background:'+ethCol(c)+'"></i>'+c+'</b><small>'+S.n+'개 주</small><span class="eb"><s style="width:'+(S.u/S.n).toFixed(0)+'%"></s><u style="left:'+S.mx.toFixed(0)+'%"></u></span><span class="ep">'+Object.keys(ETHPOL).map(k=>'<button data-eth="'+c+':'+k+'" aria-pressed="'+(p===k)+'">'+ETHPOL[k]+'</button>').join('')+'</span></div>'}).join('')+'</div>'}
+  return '<div class="cap gcap">민족</div><div class="eth">'+ks.sort((a,b)=>E.sum[b].n-E.sum[a].n).map(c=>{const S=E.sum[c],d=E.as&&E.as[c]>0?Math.ceil(E.as[c]):0,w=ethWhy(c);return '<div class="er"><b><i style="background:'+ethCol(c)+'"></i>'+c+'</b><small>'+S.n+'개 주</small><span class="eb"><s style="width:'+(100-S.u/S.n).toFixed(0)+'%"></s><u style="left:'+(100-S.mx).toFixed(0)+'%"></u></span><span class="ep">'+(d?'<em>동화 중 · '+d+'일</em>':'<button data-eth="'+c+'"'+(w?' class="no"':'')+'>동화</button>')+'</span></div>'}).join('')+'</div>'}
 // 지도 방식 '민족': 주마다 가장 많은 민족의 색으로 칠하고, 내 땅의 불만이 큰 주는 테두리를 친다
 function ethDraw(s){if(!PV||!PROV){provLoad();return}if(!ETHP)ethInit();const E=GOV&&GOV.eth,w=cv.width/DPR,h=cv.height/DPR,x0=-view.x/s,y0=-view.y/s,x1=x0+w/s,y1=y0+h/s;g.save();g.translate(view.x,view.y);g.scale(s,s);
   for(let p=0;p<PV.P.length;p++){const P=PV.P[p];if(P.x1<x0||P.x0>x1||P.y1<y0||P.y0>y1||!ETHP[p].n)continue;const R=ethR(p);if(!R.length)continue;let b=R[0];for(const x of R)if(x[1]>b[1])b=x;
@@ -220,7 +219,7 @@ function focOpen(){if(!focOf())return;let w=document.getElementById('focw');if(!
     addEventListener('pointermove',e=>{if(!dr)return;mv=Math.max(mv,Math.hypot(e.clientX-dr[0],e.clientY-dr[1]));focV.x=dr[2]+e.clientX-dr[0];focV.y=dr[3]+e.clientY-dr[1];focApply()});addEventListener('pointerup',()=>{dr=null});
     w.addEventListener('wheel',e=>{const a=w.querySelector('.fa');if(!a||!e.target.closest('.fa'))return;e.preventDefault();const r=a.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,s0=focV.s,s1=clamp(s0*(e.deltaY<0?1.12:1/1.12),.35,1.6);focV.x=mx-(mx-focV.x)*s1/s0;focV.y=my-(my-focV.y)*s1/s0;focV.s=s1;focApply()},{passive:false})}
   w.classList.add('on');focV=null;focKey='';focDraw()}
-function focDraw(){const w=document.getElementById('focw');if(!w||!w.classList.contains('on'))return;const T=focOf();if(!T){w.classList.remove('on');return}const S=focS();
+function focDraw(){const w=document.getElementById('focw');if(!w||!w.classList.contains('on'))return;if(typeof held==='function'&&held(w))return;const T=focOf();if(!T){w.classList.remove('on');return}const S=focS();
   const key=NAT[PID-1].c+focSel+(S.cur?S.cur.id+Math.ceil(S.cur.left):'')+Object.keys(S.done).join()+GOV.ideo+(GOV.idc?GOV.idc.to+Math.ceil(GOV.idc.left):'')+(GOV.pc>=30);if(key===focKey)return;focKey=key;
   const L=focLayout(T),ln=[],cx=id=>L.P[id][0]+FNW/2;
   for(const N of T.tree)for(const r of N.req||[]){const y1=L.P[r][1]+FNH,y2=L.P[N.id][1],m=y2-FGY/2;ln.push('<path class="'+(S.done[r]?'on':'')+'" d="M'+cx(r)+' '+y1+'V'+m+'H'+cx(N.id)+'V'+y2+'"/>')}

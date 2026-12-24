@@ -283,7 +283,7 @@ function cityCard(el){const c=selCity,mine=c.nat===PID,R=ECO.res;
   else h+='<p style="display:block">'+(r<0?'이 도시를 점령하면 시설과 산출을 넘겨받습니다.':'내 도시에서만 건설하고 모집할 수 있습니다.')+'</p>';
   const st=el.scrollTop;el.innerHTML=h;el.scrollTop=st}
 let ecoLastT=0;
-function ecoRender(){if(MP.as)return;const el=$('eco');if(!el)return;{const nw=performance.now();if(ecoKey&&ecoPanel&&el.matches(':hover')){if(nw-ecoLastT<2500)return;ecoLastT=nw}}if(typeof selOpen==='function'&&selOpen(el))return;if(!ecoPanel){el.className='panel';ecoKey='';return}if(ecoPanel==='gov'||ecoPanel==='dip'||ecoPanel==='trade'){govRender(el);return}const R=ECO.res;let h='',key=ecoPanel;
+function ecoRender(){if(MP.as)return;const el=$('eco');if(!el)return;if(typeof held==='function'&&held(el))return;{const nw=performance.now();if(ecoKey&&ecoPanel&&el.matches(':hover')){if(nw-ecoLastT<2500)return;ecoLastT=nw}}if(typeof selOpen==='function'&&selOpen(el))return;if(!ecoPanel){el.className='panel';ecoKey='';return}if(ecoPanel==='gov'||ecoPanel==='dip'||ecoPanel==='trade'){govRender(el);return}const R=ECO.res;let h='',key=ecoPanel;
   if(ecoPanel==='res'){key+=Math.floor(tDays*4)+JSON.stringify(ECO.pref)+lineSel;if(key===ecoKey)return;
     const F=myFacs(),busy=F.filter(x=>x[1].job).length,raw=RES.map(r=>r[0]).filter(k=>!MAKER[k]).concat(['horse']),nd=ECO.need||{},mk={};for(const [c,f] of F)if(f.line)mk[f.line]=(mk[f.line]||0)+1;
     const tile=k=>{const net=(ECO.inc[k]||0)-(ECO.use[k]||0),r=REC[k];
