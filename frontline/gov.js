@@ -319,13 +319,14 @@ function govTick(d){const G=GOV;if(!G||!ECO)return;G.day+=d;if(G.day<1)return;co
   add('세금',-(G.tax-.25)*14);add('징병 부담',-(G.con-.3)*5);add('전시 동원 부담',-(G.mob-.3)*(war?3:7));add('교육·연구 투자',(G.edu-.3)*1.5);add('복지 지출',(G.wel-.3)*6);add('치안 강화에 대한 반감',-(G.pol-.3)*2);
   if(ECO.short.wheat||ECO.short.meat)add('식량 부족',-1.1);if(ECO.short.money)add('국고 바닥',-.7);
   for(const k of G.stA||[])if(STD[k][3].sup)add(STD[k][0],STD[k][3].sup*.012);
-  if(typeof focOf==='function'&&focOf()){focTick(dd);const X={sup:0};focFx(X);if(X.sup)add('중점·패시브',X.sup*.012)} // 민심 ±N%: 지지율이 머무는 자리가 그만큼 옮겨 간다
+  if(typeof focOf==='function'&&focOf()){focTick(dd);const X={sup:0};focFx(X);if(X.sup)add('중점',X.sup*.012)} // 민심 ±N%: 지지율이 머무는 자리가 그만큼 옮겨 간다
   if(war){G.warDays+=dd;add('전쟁 피로',-Math.min(G.warDays,300)/300*.9)}else G.warDays=Math.max(0,G.warDays-dd*2);
   {const t=clamp((G.cnt[PID]-G.lastCells)/G.cells0*300/dd,-3,3);add(t>0?'영토 확장':'영토 상실',t);G.lastCells=G.cnt[PID]}
   add('평상으로 돌아가려는 흐름',(55-G.sup)*.012);
   const LF=lawTick(dd,C,war);spyTick(dd);
+  if(G.ideo==='fas'){let neg=0;for(const c of C)if(c[1]<0&&c[0]!=='평상으로 돌아가려는 흐름')neg+=c[1];if(neg<0)C.push(['선전과 통제',-neg*.5])} // 파시즘: 민심을 깎는 까닭들이 절반만 먹힌다
   let s=0;for(const c of C)s+=c[1];G.sup+=s*dd;
-  {let dn=0;for(const u of units)if(u.dead&&u.nat0===undefined&&u.wasMine)dn++;const lost=dn-G.dead;if(lost>0){G.sup-=lost*2;C.push(['부대 상실 '+lost+'개(한 번에)',-lost*2])}G.dead=dn;for(const u of units)if(!u.dead&&u.nat===PID)u.wasMine=1}
+  {let dn=0;for(const u of units)if(u.dead&&u.nat0===undefined&&u.wasMine)dn++;const lost=dn-G.dead;if(lost>0){const v=lost*(G.ideo==='fas'?1:2);G.sup-=v;C.push(['부대 상실 '+lost+'개(한 번에)',-v])}G.dead=dn;for(const u of units)if(!u.dead&&u.nat===PID)u.wasMine=1}
   G.sup=clamp(G.sup,0,100);G.causes=C;
   // 안정도: 치안과 지지율이 받친다. 생산 효율과 군의 사기에 영향
   G.stab=clamp(G.stab+((38+G.pol*75+(G.sup-50)*.5+LF.stab)-G.stab)*Math.min(1,.06*dd),0,100);
