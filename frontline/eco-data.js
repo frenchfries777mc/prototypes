@@ -43,7 +43,7 @@ const GUNOF={};for(const c in GUNC)for(const g of GUNC[c].g)GUNOF[g[0]]={c,m:g[1
 // rng: 교전 거리 배수(포병·함포), cost: 재료, gun: 총기 분류와 수, need: 모집에 필요한 시설, tech: 필요 연구, t: 모집 일수
 const CLSN={inf:'보병',art:'포병',mech:'기계',cav:'기병',nav:'함대',air:'항공기'};
 const KIND={
- militia:{cls:'inf',n:'민병',atk:.6,def:.6,mob:.8,cost:{pop:1},gun:['rifle',1],t:2,d:'낮은 공격력·방어력·기동력'},
+ militia:{cls:'inf',n:'민병',atk:.45,def:.45,mob:.8,cost:{pop:1},gun:['rifle',1],t:1,d:'매우 낮은 공격력·방어력, 낮은 기동력'},
  mountain:{cls:'inf',n:'산악병',atk:.85,def:.85,mob:1,mtn:1.6,cost:{pop:1,uniform:1,helmet:1,mboots:1},gun:['lrifle',1],need:'academy',tech:'mountain',t:5,d:'조금 낮은 능력, 산악에서 공격·방어·기동 크게 증가'},
  light:{cls:'inf',n:'경보병',atk:.85,def:.85,mob:1.4,cost:{pop:1,helmet:1,boots:1},gun:['lrifle',1],t:3,d:'조금 낮은 공격력·방어력, 높은 기동력'},
  rifle:{cls:'inf',n:'소총병',atk:1,def:1,mob:.95,cost:{pop:1,uniform:1,helmet:1},gun:['rifle',1],t:4,d:'중간 공격력·방어력, 조금 낮은 기동력'},
@@ -84,7 +84,7 @@ for(const k in KIND){const K=KIND[k];K.cost=Object.assign({money:Math.max(10,Mat
 //  공격력·방어력: 보병 = 기병 < 항공기 = 포병 < 함대 = 기계      기동력: 포병 < 보병 < 함대 < 기병 = 기계 < 항공기(항공기는 따로 난다)
 const BASE_AD={inf:1,cav:1,air:1.3,art:1.3,nav:1.6,mech:1.6}, BASE_M={art:.85,inf:1,nav:1.3,cav:1.7,mech:1.7,air:1};
 // 단계: 매우 낮음 .5 · 낮음 .65 · 조금 낮음 .85 · 중간 1 · 조금 높음 1.15 · 높음 1.3 · 더 높음 1.45 · 매우 높음 1.6    [공격, 방어, 기동]
-const LV={militia:[.65,.65,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
+const LV={militia:[.5,.5,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
  mortar:[.65,.65,.65],howitzer:[1.15,.85,1],lightgun:[1,.65,1],field:[1.3,1.3,1],aa:[1,1,1],
  acar:[1,1,1.6],ltank:[1.3,1.3,1.3],mtank:[1.45,1.45,1.15],htank:[1.6,1.6,1],
  lcav:[1,.5,1.6],shock:[1.3,.65,1.6],dragoon:[1.3,.85,1.3],
