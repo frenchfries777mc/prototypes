@@ -1079,7 +1079,7 @@ function step(dt){ // dt: 일
     if(!isG(u)){stepAux(u,dt,live);continue}
     u.sea=!cellLand[cellAt(u.x,u.y)];if(u.sea){u.rout=false;u.cut=false}
     {const es=Math.min(1,u.sup*(1+.4*gS(u,'sup')));u.stock=clamp(u.sup>0?u.stock+(es-u.stock)*1.6*dt:u.stock-.3*(1-.6*gS(u,'sup'))*dt,0,1)}
-    if(u.stock<=0){u.str-=11*dt;u.org-=25*dt}
+    if(u.stock<=0){if(u.str>25)u.str=Math.max(25,u.str-4*dt);u.org-=25*dt} // 보급이 끊기면 약해질 뿐, 굶어서 항복하지는 않는다. 없애려면 싸워서 무너뜨려야 한다
     if(!u.combat)u.org+=9*dt*(.2+.8*u.stock)*(1+.8*gS(u,'lead'));
     {const fl=gS(u,'lead');if(u.cut)u.mor-=10*(1-.4*fl)*dt;else if(u.stock<.25)u.mor-=5*(1-.4*fl)*dt;   // 사기: 포위·보급 부족에 떨어지고, 쉬면 통솔력에 따른 기준값으로 돌아간다
       if(!u.combat&&!u.cut){const d=morBase(u)-u.mor;u.mor+=d>0?Math.min(d,6*(1+fl)*dt):Math.max(d,-3*dt)}u.mor=clamp(u.mor,1,100)}
