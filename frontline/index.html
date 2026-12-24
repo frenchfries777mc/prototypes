@@ -934,9 +934,14 @@ function autoForces(){ // 시나리오가 정하지 않은 나라는 본토 넓�
 const NQ={GER:[85,90,90],JAP:[85,65,75],UKG:[80,85,75],FRA:[70,80,60],USA:[65,90,70],SOV:[55,65,40],ITA:[60,50,50],CHI:[35,30,35],POL:[65,50,65],FIN:[85,55,85],MAN:[35,35,30],ETH:[40,15,35],ALB:[35,25,30],SPA:[50,40,45],NSP:[70,55,70],CZE:[70,85,65]};
 function natQ(c){return {tr:70,eq:70,of:70}} // 같은 병종이면 어느 나라든 능력이 같다
 const qOf=u=>1.18*(.45+.55*u.tr/100)*(.55+.45*u.eq/100)*(.7+.3*Math.min(100,u.of+(u.gen?10:0))/100);
+// 군단 경험: 싸우는 동안 경험치가 쌓이고(장군의 통솔력만큼 더 빨리), 100이 차면 0으로 돌아가며 레벨이 오른다. 레벨 하나에 공격력·방어력 +5%
+const XPMAX=100,LVMAX=10,LV0={GER:[4,60],ITA:[0,10],SOV:[0,10],CHI:[0,10]},lvM=u=>1+.05*(u.lv||0);
+for(const c of ['FRA','UKG','USA','CAN','AUS','NZL','SAF','BEL','NET','LUX','IRE','DEN','NOR','SWE','SWI'])LV0[c]=[2,40];
+const natLv=c=>LV0[c]||[1,20];
+function xpGain(u,dt){u.xp=(u.xp||0)+3*dt*(1+gS(u,'lead'));if(u.xp>=XPMAX){if((u.lv||0)<LVMAX){u.xp=0;u.lv=(u.lv||0)+1;if(u.nat===PID)log(u.name+' 레벨 '+u.lv,0)}else u.xp=XPMAX}}
 function addUnit(u){const n=NID[u[0]],x=X(u[3]),y=Y(u[4]);
   const o={id:units.length,nat:n,side:0,type:u[1],name:u[2],gen:null,x,y,path:u[5]&&n!==PID?[{x:X(u[5][0]),y:Y(u[5][1])}]:[], /* 내 부대는 시작할 때 목표 없이 제자리에서 명령을 기다린다 */
-    hx:u[3]<21?1:-1,hy:0,bx:x,by:y,atBase:true,str:100,org:100,mor:60,sup:1,stock:1,cut:false,cutN:0,cutLogged:false,combat:false,rout:false,dead:false,q:1,...natQ(u[0]),sea:false,size:1,kd:defKind(u[1],u[0]),gm:1,gar:null,trench:false};units.push(o);return o}
+    hx:u[3]<21?1:-1,hy:0,bx:x,by:y,atBase:true,str:100,org:100,mor:60,sup:1,stock:1,cut:false,cutN:0,cutLogged:false,combat:false,rout:false,dead:false,q:1,...natQ(u[0]),sea:false,size:1,kd:defKind(u[1],u[0]),gm:1,gar:null,trench:false,lv:natLv(u[0])[0],xp:natLv(u[0])[1]};units.push(o);return o}
 function updateDepots(quiet){for(const d of depots){const k=cellAt(d.x,d.y),n=own[k];if(!n||ctl[k]<.25||n===d.nat)continue;
   if(!quiet&&d.nat&&rel(n,d.nat)<0){morShift(n,2);log(natName(n)+'군이 '+d.name+' 보급 거점을 장악',rel(PID,n)<0,rel(PID,n)!==0||rel(PID,d.nat)!==0)}d.nat=n}}
 /* 사건으로 땅이 넘어갈 때: 칸의 주인을 바꾸고, 그 위에 있던 부대는 남은 제 땅으로 물러나거나(나라가 남아 있을 때) 새 주인의 군대가 된다 */
@@ -1015,7 +1020,8 @@ function computeSupply(){if(mode==='supply')dirtyAll();const need={};for(const u
   for(const n in supD)if(!need[n])delete supD[n];for(const n in need)dijkstra(+n,supD[n]||(supD[n]=new Float32Array(NC)));
   for(const u of units){if(u.dead)continue;const D=supD[u.nat];if(!isG(u)||!D){u.cut=false;u.sup=1;u.cutN=0;continue}const uk=cellAt(u.x,u.y),d=D[uk];
     if(u.sea||(!isFinite(d)&&!hadSup[uk])){u.cut=false;u.sup=u.sea?.6:.5;u.cutN=0;continue} // 수송 중이거나, 처음부터 보급 거점과 떨어진 땅(섬·해외 영토)에서는 현지 조달
-    u.cut=!isFinite(d);u.sup=u.cut?0:clamp(1-d/SUP_RANGE,.2,1);u.cutN=u.cut?u.cutN+1:0;
+    u.cut=!isFinite(d);u.sup=u.cut?0:clamp(1-d/SUP_RANGE,.2,1);if(u.cut&&u.gar&&own[u.gar.k]===u.gar.nat){u.cut=false;u.sup=.6} // 도시에 주둔한 군단은 도시의 비축으로 버틴다
+    u.cutN=u.cut?u.cutN+1:0;
     if(u.cutN===4&&!u.cutLogged){u.cutLogged=true;if(u.side)log(u.name+' 보급로 차단, 포위됨',u.side>0,u.side>0)}if(!u.cut&&u.cutLogged){u.cutLogged=false;if(u.side>0)log(u.name+' 보급로 회복')}}}
 
 const aidB=n=>typeof WD!=='undefined'&&WD&&WD.aid&&WD.aid[n]>0?1.2:1; // 외국의 장비 지원을 받는 동안 전투력 +20%
@@ -1131,7 +1137,7 @@ function step(dt){ // dt: 일
     const pa=d>RC*KD(a).rng?0:power(a)*kVs(a,b)*(a.amb>tDays?1.3:1),pb=d>RC*KD(b).rng?0:power(b)*kVs(b,a)*(b.amb>tDays?1.3:1);battles.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,pa,pb}); // 사거리가 닿는 쪽만 때린다(포병은 멀리서 쏜다)
     const defA=(!a.path.length?.7:1)*(cellTF[cellAt(a.x,a.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(a.x,a.y)]), defB=(!b.path.length?.7:1)*(cellTF[cellAt(b.x,b.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(b.x,b.y)]); // 숲에 든 부대는 피해를 덜 받는다
     const armA=kDef(a),armB=kDef(b);
-    const hitA=(1+.6*gS(a,'atk'))*(1-.45*gS(b,'def')),hitB=(1+.6*gS(b,'atk'))*(1-.45*gS(a,'def')); // 공격력은 주는 피해, 방어력은 받는 피해
+    const hitA=(1+.6*gS(a,'atk'))*(1-.45*gS(b,'def'))*lvM(a)/lvM(b),hitB=(1+.6*gS(b,'atk'))*(1-.45*gS(a,'def'))*lvM(b)/lvM(a); // 공격력은 주는 피해, 방어력은 받는 피해
     const ldA=1-.3*gS(a,'lead'),ldB=1-.3*gS(b,'lead');                                              // 통솔력은 조직력·사기 손실을 줄인다
     b.str-=1/b.size*pa*6*defB*armB*hitA*dt;b.org-=pa*16*defB*armB*hitA*ldB*dt;a.str-=1/a.size*pb*6*defA*armA*hitB*dt;a.org-=pb*13*defA*armA*hitB*ldA*dt;
     b.mor-=pa*2*hitA*(1-.4*gS(b,'lead'))*dt;a.mor-=pb*2*hitB*(1-.4*gS(a,'lead'))*dt;
@@ -1149,13 +1155,13 @@ function step(dt){ // dt: 일
     u.sea=!cellLand[cellAt(u.x,u.y)];if(u.sea){u.rout=false;u.cut=false}
     {const es=Math.min(1,u.sup*(1+.4*gS(u,'sup')));u.stock=clamp(u.sup>0?u.stock+(es-u.stock)*1.6*dt:u.stock-.3*(1-.6*gS(u,'sup'))*dt,0,1)}
     if(u.stock<=0){if(u.str>25)u.str=Math.max(25,u.str-4*dt);u.org-=25*dt} // 보급이 끊기면 약해질 뿐, 굶어서 항복하지는 않는다. 없애려면 싸워서 무너뜨려야 한다
-    if(!u.combat)u.org+=9*dt*(.2+.8*u.stock)*(1+.8*gS(u,'lead'));
+    if(!u.combat)u.org+=9*dt*(.2+.8*u.stock)*(1+.8*gS(u,'lead'));else xpGain(u,dt);
     {const fl=gS(u,'lead');if(u.cut)u.mor-=10*(1-.4*fl)*dt;else if(u.stock<.25)u.mor-=5*(1-.4*fl)*dt;   // 사기: 포위·보급 부족에 떨어지고, 쉬면 통솔력에 따른 기준값으로 돌아간다
       if(!u.combat&&!u.cut){const d=morBase(u)-u.mor;u.mor+=d>0?Math.min(d,6*(1+fl)*dt):Math.max(d,-3*dt)}u.mor=clamp(u.mor,1,100)}
     u.org=clamp(u.org,0,100);u.str=clamp(u.str,0,100);
     {const cl=climU(u);if(cl.frost&&!u.gar&&!u.sea)u.str-=1.2*cl.frost*dt} // 혹한: 도시 밖에 있으면 동상으로 전력이 준다
     if(u.str<9){lost(u,u.cut?' 항복, 포로 발생':' 전투력 상실');continue}
-    if(u.org<14||u.mor<15)u.rout=true;else if(u.org>42&&u.mor>30)u.rout=false;
+    if(u.org<14||u.mor<15)u.rout=true;else if(u.org>42&&u.mor>30)u.rout=false;if(u.gar&&!u.path.length)u.rout=false; // 도시에 주둔한 군단은 명령 없이는 물러서지 않는다
     if(u.nat===PID){if(u.auto&&warN[PID]&&isG(u)&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){botUnit(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}}
     else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]==='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){aiOrder(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
     else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]!=='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&u.org>55&&Math.random()<dt*1.2){aiCounter(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
@@ -1891,7 +1897,7 @@ let heldEl=null;addEventListener('pointerdown',e=>{heldEl=e.target},true);addEve
 const held=el=>!!(heldEl&&el&&el.contains(heldEl)&&heldEl.closest('button,select,input,[data-f],[data-e],[data-g],[data-a]'));
 function renderCard(){if(MP.as)return;if(held($('card')))return;const u=selected,el=$('card');if(group.length>1){groupCard(el);return}if(!u){if(selCity)cityCard(el);else if(selNat)natCard(el);else{el.className='panel';cardKey2=''}return}
   const st=status(u);
-  const key=[u.id,Math.round(u.str),Math.round(u.org),Math.round(u.mor),Math.round(u.stock*100),st[0],u.path.length,addMode].join();
+  const key=[u.id,Math.round(u.str),Math.round(u.org),Math.round(u.mor),Math.round(u.stock*100),st[0],u.path.length,addMode,u.lv,Math.round(u.xp||0)].join();
   const bar=(v,c)=>'<span class="bar"><i style="width:'+v+'%;background:'+c+'"></i></span>';
   const gn=u.gen;
   const key2=[gn?gn.id:-1,picking,generals.map(x=>x.unit?x.unit.id:'-').join('')].join();if(key+key2===cardKey2)return;cardKey2=key+key2;
@@ -1900,6 +1906,7 @@ function renderCard(){if(MP.as)return;if(held($('card')))return;const u=selected
   let h='<div class="head"><div><h2>'+u.name+'</h2><div class="sub">'+natName(u.nat)+'군 · '+CLSN[KD(u).cls]+' · '+unitTitle(u)+(u.gmod&&GMOF[u.gmod]?' · '+GMOF[u.gmod].n:'')+(u.size>1?' · 규모 ×'+u.size:'')+'</div></div><button class="x" data-a="close" aria-label="선택 해제">×</button></div>'+
    '<div class="stat"><span>병력</span>'+bar(u.str,hpCol(u))+'<b>'+Math.round(u.str)+'</b></div>'+
    '<div class="stat"><span>조직력</span>'+bar(u.org,'var(--blue)')+'<b>'+Math.round(u.org)+'</b></div>'+
+   '<div class="stat"><span>레벨 '+(u.lv||0)+'</span>'+bar((u.xp||0)/XPMAX*100,'var(--ac)')+'<b>'+Math.round(u.xp||0)+'</b></div>'+
    '<div class="stat"><span>사기</span>'+bar(u.mor,u.mor>40?'#e6c35c':u.mor>20?'var(--warn)':'var(--bad)')+'<b>'+Math.round(u.mor)+'</b></div>'+
    '<div class="stat"><span>보급</span>'+bar(u.stock*100,u.stock>.5?'var(--ok)':u.stock>.2?'var(--warn)':'var(--bad)')+'<b>'+Math.round(u.stock*100)+'</b></div>'+
    '<span class="tag '+st[1]+'">'+st[0]+(u.sea?' · 전투력 −50%':'')+(u.path.length>1?' · 경유지 '+(u.path.length-1)+'곳':'')+'</span>'+

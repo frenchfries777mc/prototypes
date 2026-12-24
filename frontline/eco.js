@@ -210,7 +210,7 @@ function spawnUnit(c,kd,gm,nat){const K=KIND[kd],code=NAT[nat-1].c;ECO.n[kd+nat]
   if(K.type==='nav'){let best=null,bd=1e9;for(let dy=-7;dy<=7;dy++)for(let dx=-7;dx<=7;dx++){const m=c.k+dy*GW+dx;if(m>0&&m<NC&&!cellLand[m]){const d=dx*dx+dy*dy;if(d<bd){bd=d;best=m}}}if(best===null)return;x=GX0+(best%GW+.5)*CW;y=GY0+(((best/GW)|0)+.5)*CH}
   else if(K.type!=='air'&&!cellLand[cellAt(x,y)]){x=GX0+(c.k%GW+.5)*CW;y=GY0+(((c.k/GW)|0)+.5)*CH}
   const name=(nat===PID?'':natName(nat)+' ')+'제'+ECO.n[kd+nat]+' '+K.n+(K.cls==='nav'?' 전대':K.cls==='air'?' 비행단':' 군단');
-  const u=addUnit([code,K.type,name,LON(x),LAT(y),null]);u.x=u.bx=x;u.y=u.by=y;u.kd=kd;u.gm=gm||1;u.org=45;u.side=nat===PID?1:rel(PID,nat)<0?-1:0;u.gar=null;{const L=ECO.rcl||(ECO.rcl={}),A=(L[nat]||(L[nat]=[])).filter(d=>tDays-d<60);A.push(tDays);L[nat]=A;u.tr=Math.max(20,40+(c.fac&&c.fac.some(f=>f.t==='academy')?15:0)-5*(A.length-1));u.of=Math.max(15,u.of-10);u.q=qOf(u)} // 새로 뽑은 군단은 훈련이 모자라고, 짧은 기간에 많이 뽑을수록 더 떨어진다
+  const u=addUnit([code,K.type,name,LON(x),LAT(y),null]);u.x=u.bx=x;u.y=u.by=y;u.kd=kd;u.gm=gm||1;u.org=45;u.lv=kd==='militia'?0:Math.max(0,u.lv-1);u.xp=0;u.side=nat===PID?1:rel(PID,nat)<0?-1:0;u.gar=null;{const L=ECO.rcl||(ECO.rcl={}),A=(L[nat]||(L[nat]=[])).filter(d=>tDays-d<60);A.push(tDays);L[nat]=A;u.tr=Math.max(20,40+(c.fac&&c.fac.some(f=>f.t==='academy')?15:0)-5*(A.length-1));u.of=Math.max(15,u.of-10);u.q=qOf(u)} // 새로 뽑은 군단은 훈련이 모자라고, 짧은 기간에 많이 뽑을수록 더 떨어진다
   
   if(nat===PID){log(c.name+'에서 '+name+' 편성 완료',0,1);toast(name+' 편성 완료')}buildList();return u}
 
