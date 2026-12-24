@@ -1090,7 +1090,7 @@ function step(dt){ // dt: 일
     const here=relAt(u.nat,u.x,u.y);let dx=0,dy=0,retreat=false;const tg=u.path[0];
     const obey=u.nat===PID&&!!tg; // 내 부대는 사기가 무너져도 명령은 따른다(느리게)
     if(tg&&(!u.rout||obey)){const wp=tg.via&&tg.via.length?tg.via[0]:tg;dx=wp.x-u.x;dy=wp.y-u.y;const d=Math.hypot(dx,dy);if(d<(wp===tg?4:CW*.6)){if(wp===tg)u.path.shift();else tg.via.shift();dx=dy=0}else{dx/=d;dy/=d}} // via: 바다나 막힌 땅을 돌아가는 길
-    if(!u.sea&&(!tg||(u.rout&&!obey))&&(here<.15||u.rout)){ // 제 편 통제 지역 쪽으로 물러남
+    if(false){ // 군단은 밀려나지 않는다: 통제가 무너지거나 사기가 꺾여도 제자리를 지킨다
       const g=6,gx=relAt(u.nat,u.x+g,u.y)-relAt(u.nat,u.x-g,u.y),gy=relAt(u.nat,u.x,u.y+g)-relAt(u.nat,u.x,u.y-g),d=Math.hypot(gx,gy);
       if(d>.01){dx=gx/d;dy=gy/d;retreat=true}}
     const ox=u.x,oy=u.y;
@@ -1102,9 +1102,11 @@ function step(dt){ // dt: 일
       if(v>0)v=Math.max(v,v0*.3)*climU(u).mv} // 날씨·진흙철은 그 뒤에 곱한다. 교전으로 멈춘 게 아니면 너무 느려 멈춘 것처럼 보이지 않게
       const nx=u.x+dx*v*dt,ny=u.y+dy*v*dt;
       if(!retreat){u.hx=lerp(u.hx,dx,.1);u.hy=lerp(u.hy,dy,.1)}
-      const nk=cellAt(nx,ny);if(cellLand[nk]?canEnter(u,nk):(u.sea||!!(tg&&tg.via))){u.x=nx;u.y=ny}else if(tg)u.path.shift()} // 바다로는 길(via)을 받았을 때만 나간다
+      const nk=cellAt(nx,ny),ck=cellAt(u.x,u.y);if(cellLand[nk]?(canEnter(u,nk)||!cellLand[ck]||!canEnter(u,ck)):(u.sea||!!(tg&&tg.via)||!cellLand[ck])){u.x=nx;u.y=ny} // 서 있는 자리가 물가 좌표거나 못 들어가는 땅이면 일단 빠져나오게 둔다
+      else if(tg){if(!tg.rr&&!retreat){tg.rr=1;const r=amphRoute(u,u.x,u.y,tg.x,tg.y);if(r)tg.via=r;else u.path.shift()}else u.path.shift()}} // 곧은 길이 모서리에서 막히면 명령을 버리지 않고 돌아가는 길을 한 번 찾는다 // 바다로는 길(via)을 받았을 때만 나간다
     u.mvA=lerp(u.mvA||0,Math.hypot(u.x-ox,u.y-oy)/Math.max(dt,1e-6),.25); // 실제로 움직인 속도(걷는 모습은 이 값으로 정한다)
   }
+  for(const k of holdL)cityLock[k]=0;holdL.length=0;for(const u of gnd){if(u.dead||u.sea)continue;const k=cellAt(u.x,u.y),o=own[k];if(o&&(o===u.nat||rel(u.nat,o)>0)&&!cityLock[k]){cityLock[k]=1;holdL.push(k)}} // 군단이 서 있는 칸은 점령되지 않는다
   // 통제 갱신: 교전 중인 나라의 땅만 바뀐다. 부대가 닿는 줄과 통제가 덜 찬 줄만 훑는다(전 세계 격자라 전부 돌면 무겁다)
   for(let j=0;j<GH;j++)if(rowAct[j]){const b=j*GW;accF.fill(0,b,b+GW);accH.fill(0,b,b+GW);accB.fill(0,b,b+GW);rowAct[j]=0}
   const R=1.05*DEG;let uI0=GW,uI1=0;
@@ -1904,6 +1906,7 @@ function order(u,wx,wy,ctrl,quiet){if(MP.on&&MP.share&&!quiet&&!MP.rem&&!MP.net&
   if(tsea||u.sea||blockedLine(u,from.x,from.y,wx,wy)){const r=amphRoute(u,from.x,from.y,wx,wy);if(!r)return no(tsea||!cellLand[cellAt(u.x,u.y)]?'바다로 나가려면 가까운 해안 도시에 항구가 있어야 합니다':'그곳까지 갈 수 있는 길이 없습니다');p.via=r} // 바다를 건너거나 막힌 땅을 돌아가는 길
   if(chain)u.path.push(p);else u.path=[p];
   u.rout=false;return true}
+const holdL=[];
 function blockedLine(u,ax,ay,bx,by){const n=Math.ceil(Math.hypot(bx-ax,by-ay)/(CW*.5));for(let i=1;i<n;i++){const k=cellAt(lerp(ax,bx,i/n),lerp(ay,by,i/n));if(!cellLand[k]||!canEnter(u,k))return true}return false}
 let rD=null,rP=null;
 function amphRoute(u,sx,sy,tx,ty){ // 땅(드나들 수 있는 나라)과 바다를 함께 지나는 가장 싼 길. 바다는 조금 비싸고 배에 오를 때 값을 더 치러, 가능하면 육로를 고른다

@@ -224,7 +224,7 @@ const lacking=K=>{const L=Object.keys(K.cost).filter(k=>(ECO.res[k]||0)<K.cost[k
 function recruit(c,kd,pick,mod){if(mod===undefined)mod=recMod;const w=recruitWhy(c,kd);if(w){toast(w,1);return}const K=KIND[kd],wait=Object.assign({},K.cost);if(K.gun)wait.gun=K.gun.slice();
   c.q.push({kd,pick:pick||null,mod:(pick&&GMOF[mod]&&GMOF[mod].g===pick?mod:'')||'',gm:1,left:K.t*speedF(),t:K.t*speedF(),wait});planTick(0);ecoKey=''}
 function buildWhy(c,t){const F=FAC[t];if(c.build)return '이미 건설 중';if(c.fac.length>=SLOTS[c.lvl])return '시설 칸이 없음 (도시 레벨 '+c.lvl+')';if(F.coast&&!c.coast)return '바다에 닿은 도시만';
-  if(t!=='factory'&&t!=='arms'&&t!=='market'&&c.fac.some(f=>f.t===t))return '이미 있음';const m=canPay(F.cost);return m?RNAME[m]+' 부족':''}
+  if(c.fac.some(f=>f.t===t))return '이미 있음';const m=canPay(F.cost);return m?RNAME[m]+' 부족':''}
 function build(c,t){const w=buildWhy(c,t);if(w){toast(w,1);return}pay(FAC[t].cost);c.build={t,left:FAC[t].t*speedF(),t0:FAC[t].t*speedF()};ecoKey=''}
 function techWhy(id){const T=TECH[id];if(ECO.tech[id])return '완료';if(ECO.cur)return ECO.cur.id===id?'연구 중':'다른 연구 진행 중';if(T.era>eraNow())return ERAS[T.era][0]+'부터';
   if(T.ex)for(const k in TECH)if(k!==id&&TECH[k].ex===T.ex&&(ECO.tech[k]||ECO.cur&&ECO.cur.id===k))return '다른 교리를 골랐음: '+TECH[k].n;
