@@ -202,9 +202,37 @@ const GEV=[
  {t:'발명가의 제안',b:'한 기술자가 새 생산 공정을 들고 정부를 찾아왔습니다.',o:[['연구비를 댄다',{money:-50,rp:3,fac:{int:6}}],['돌려보낸다',{}]]},
  {t:'퇴역 군인의 행진',b:'지난 전쟁의 참전 군인들이 연금을 요구하며 수도로 모였습니다.',o:[['연금을 올린다',{money:-60,sup:2,fac:{mil:10}}],['해산을 명한다',{sup:-3,fac:{mil:-12}}]]},
  {t:'철도 사고',b:'낡은 선로에서 큰 사고가 나 여론이 들끓습니다.',o:[['선로를 고친다',{money:-70,sup:1,stab:1}],['책임자만 문책한다',{sup:-2}]]}];
+// 나라 상태: 조건이 풀리거나 기한이 지나면 사라진다. 외교 수치는 상태가 생길 때 한 번만 깎인다
+const STD={ // 이름, 아이콘, 유리한가, 효과(sup 민심, prod 생산력, pow 전투력, atk 공격력, def 방어력, dip 외교)
+ short:['물자 부족','sup',0,{pow:-5,def:-5,sup:-5}],win:['승전','win',1,{sup:10,prod:5}],milit:['군국주의','war',0,{sup:-3,prod:-10}],
+ aggr:['침략자','aggr',0,{sup:-7,pow:-3,dip:-20}],jobs:['일자리 부족','jobs',0,{sup:-3,prod:-10}],split:['내부 분열','stab',0,{atk:-10,def:-5}],
+ lib:['해방','lib',1,{sup:15,prod:5,dip:-2.5}],conq:['정복자','conq',1,{sup:10,prod:5,dip:-10}],stale:['교착','stale',0,{sup:-3,prod:-3,atk:-3}],betray:['배신','betray',0,{sup:-5,dip:-30,atk:-2.5}]};
+const STN={sup:'민심',prod:'생산력',pow:'전투력',atk:'공격력',def:'방어력',dip:'외교'},STF0={sup:0,prod:0,pow:0,atk:0,def:0};
+function stS(){const G=GOV;return G.st||(G.st={t:{},brk:{},fr:null,foe:{}})}
+function stOn(k,days){const G=GOV,S=stS(),was=S.t[k]>tDays;S.t[k]=tDays+days;const d=STD[k][3].dip;if(d&&!was)for(const n in G.dip)G.dip[n].rel=clamp(G.dip[n].rel+d,-100,100);if(!was)log(STD[k][0],!STD[k][2],1);govV++}
+function stWar(t){const S=stS(),D=GOV.dip[t];if(!warN[t])stOn('aggr',180);if((D&&(D.nap||D.pact))||(S.brk[t]!==undefined&&tDays-S.brk[t]<=120))stOn('betray',365)} // 선전포고 직전에 부른다
+function stTick(){const G=GOV,S=stS(),A=[],war=!!warN[PID];let my=0;for(const u of units)if(!u.dead&&u.nat===PID&&isG(u))my++;
+  let nc=0,fc=0;for(const c of cities)if(c.nat===PID){nc++;fc+=c.fac.length}nc=Math.max(1,nc);if(S.m0===undefined){S.m0=my/nc;S.f0=fc/nc}
+  if(Object.keys(ECO.short||{}).length)A.push('short');
+  if(war&&typeof PRE!=='undefined'&&PRE&&PRE.length===NC){let got=0,lost=0;for(let k=0;k<NC;k++){const o=own[k],p=PRE[k];if(o===p||!o||!p)continue;if(o===PID&&rel(PID,p)<0)got++;else if(p===PID&&rel(PID,o)<0)lost++}if(got>lost+Math.max(30,G.cnt[PID]*.05))A.push('win')}
+  if(my/nc>Math.max(S.m0*1.5,1))A.push('milit');
+  if(fc/nc<S.f0*.7)A.push('jobs');
+  if(G.sup<35)A.push('split');
+  if(!war)S.fr=null;else{if(!S.fr||Math.abs(G.cnt[PID]-S.fr.c)>Math.max(8,S.fr.c*.005))S.fr={d:tDays,c:G.cnt[PID]};if(tDays-S.fr.d>=60)A.push('stale')}
+  for(const n in S.foe)if(!G.cnt[n]){let mine=0,tot=0;for(let k=0;k<NC;k++)if(cellNat[k]===+n){tot++;if(own[k]===PID)mine++}
+    if(tot&&mine>=tot*.5){const c=ethCul(+n);let more=false;for(let m=1;m<RN;m++)if(m!==PID&&m!==+n&&G.cnt[m]>0&&NAT[m-1].c!=='REB'&&ethCul(m)===c)more=true;stOn(c===ethCul(PID)&&!more?'lib':'conq',365)}}
+  S.foe={};for(let n=1;n<RN;n++)if(n!==PID&&rel(PID,n)<0&&G.cnt[n]>0)S.foe[n]=1;
+  for(const k of ['aggr','lib','conq','betray'])if(S.t[k]>tDays)A.push(k);
+  const F=Object.assign({},STF0);for(const k of A){const e=STD[k][3];for(const x in F)if(e[x])F[x]+=e[x]}
+  if(A.join()!==(G.stA||[]).join())govV++;G.stA=A;G.stF=F}
+const stF=n=>{const G=gvOf(n);return G&&G.stF||STF0};
+const stPow=u=>{const F=stF(u.nat);return F===STF0?1:(1+F.pow/100)*(u.path.length?1+F.atk/100:1)},stDef=n=>{const F=stF(n);return F.def?1/(1+F.def/100):1};
+function stList(){const G=GOV,S=G&&G.st;if(!G||!G.stA)return [];return G.stA.map(k=>{const D=STD[k],left=S.t[k]>tDays?Math.ceil(S.t[k]-tDays):0;
+  return [D[1],D[2]?'u':'d',D[0],Object.keys(D[3]).map(x=>STN[x]+' '+(D[3][x]>0?'+':'−')+Math.abs(D[3][x])+'%').join(' · '),left||undefined,left?left+'일 남음':'']})}
 function lawFx(){const G=GOV,F={sup:0,stab:0,prod:1,pop:1,rp:0,money:1,mor:0,food:1,fac:{mil:0,biz:0,lab:0,farm:0,int:0}};
   for(const k in LAWS){const e=LAWS[k].o[G.law[k]||0][1];for(const x in e){if(x in F.fac)F.fac[x]+=e[x];else if(x==='prod'||x==='pop'||x==='money'||x==='food')F[x]*=e[x];else F[x]+=e[x]}}
   {const e=IDEO[G.ideo].fx;for(const x in e){if(x in F.fac)F.fac[x]+=e[x];else if(x==='prod'||x==='pop'||x==='money'||x==='food')F[x]*=e[x];else F[x]+=e[x]}}
+  if(G.stF&&G.stF.prod)F.prod*=1+G.stF.prod/100;
   F.fac.mil+=(G.milb-.3)*40;
   // 등 돌린 파벌이 발목을 잡는다
   if(G.fac.lab<25)F.prod*=.85;if(G.fac.biz<25)F.money*=.85;if(G.fac.farm<25)F.food*=.8;if(G.fac.int<25)F.rp-=.06;if(G.fac.mil<25)F.mor-=.5;return F}
@@ -286,10 +314,11 @@ function govNew(){
   govCount();GOV.cnt0=GOV.cnt.slice();GOV.cells0=Math.max(1,GOV.cnt[PID]);GOV.lastCells=GOV.cnt[PID];ECO.govF=1;GOV.law=Object.assign({con:1,eco:0,lab:1,press:1,edu:1,agr:0,trade:1},LAW0[NAT[PID-1].c]||{});GOV.fac={mil:50,biz:50,lab:50,farm:50,int:50};GOV.facB={};GOV.pc=30;GOV.ev=null;GOV.evNext=25+Math.random()*30;GOV.evLast=-1;GOV.milb=.3;ptyInit();govV++}
 function govCount(){const c=new Int32Array(RN);for(let k=0;k<NC;k++)c[own[k]]++;GOV.cnt=c}
 function govTick(d){const G=GOV;if(!G||!ECO)return;G.day+=d;if(G.day<1)return;const dd=G.day,R=ECO.res;G.day=0;
-  govCount();const war=!!warN[PID],C=[],add=(n,v)=>{if(Math.abs(v)>.004)C.push([n,v])};
+  govCount();stTick();const war=!!warN[PID],C=[],add=(n,v)=>{if(Math.abs(v)>.004)C.push([n,v])};
   // 지지율: 하루에 얼마씩 오르내리는지 까닭별로 모은다
   add('세금',-(G.tax-.25)*14);add('징병 부담',-(G.con-.3)*5);add('전시 동원 부담',-(G.mob-.3)*(war?3:7));add('교육·연구 투자',(G.edu-.3)*1.5);add('복지 지출',(G.wel-.3)*6);add('치안 강화에 대한 반감',-(G.pol-.3)*2);
   if(ECO.short.wheat||ECO.short.meat)add('식량 부족',-1.1);if(ECO.short.money)add('국고 바닥',-.7);
+  for(const k of G.stA||[])if(STD[k][3].sup)add(STD[k][0],STD[k][3].sup*.012); // 민심 ±N%: 지지율이 머무는 자리가 그만큼 옮겨 간다
   if(war){G.warDays+=dd;add('전쟁 피로',-Math.min(G.warDays,300)/300*.9)}else G.warDays=Math.max(0,G.warDays-dd*2);
   {const t=clamp((G.cnt[PID]-G.lastCells)/G.cells0*300/dd,-3,3);add(t>0?'영토 확장':'영토 상실',t);G.lastCells=G.cnt[PID]}
   add('평상으로 돌아가려는 흐름',(55-G.sup)*.012);
@@ -406,12 +435,12 @@ function govAct(kind,n,val){const D=GOV.dip[n];if(!D)return;const G=GOV,nm=natNa
   if(kind==='demand'&&!w&&!val){if(MP.as)return;terrOpen(n,'demand');return}
   if(w){if(/^거절/.test(w)){D.msg={t:'요구를 거절했습니다.',ok:false,d:Math.floor(tDays)};if(kind==='demand'){D.rel=clamp(D.rel-35,-100,100);G.sup=Math.max(0,G.sup-3);}}else toast(nm+': '+w,1);govV++;ecoKey='';cardKey2='';return}
   if(kind==='trade'){D.trade=!D.trade;log(nm+'과(와) 무역 협정 '+(D.trade?'체결':'종료'),0)}
-  else if(kind==='nap'){D.nap=!D.nap;if(!D.nap){D.rel-=15;repHit(20)}log(nm+'과(와) 불가침 조약 '+(D.nap?'체결':'파기'),!D.nap,1)}
+  else if(kind==='nap'){D.nap=!D.nap;if(!D.nap){D.rel-=15;repHit(20);stS().brk[n]=tDays}log(nm+'과(와) 불가침 조약 '+(D.nap?'체결':'파기'),!D.nap,1)}
   else if(kind==='gua'){D.gua=!D.gua;if(D.gua)D.rel=clamp(D.rel+10,-100,100);else D.rel-=20;log(nm+'의 독립 보장 '+(D.gua?'선언 — 이 나라가 침공당하면 참전합니다':'철회'),!D.gua,1)}
   else if(kind==='acc'){D.acc=!D.acc;log(nm+' 군사 통행권 '+(D.acc?'획득 — 우리 부대가 이 나라 땅을 지나갈 수 있습니다':'반납'),0,1)}
   else if(kind==='ally'){if(rel(PID,n)>0)return;setRel(PID,n,1);for(let m=1;m<RN;m++){if(m===PID||m===n)continue;const r=rel(PID,m);if(r<0)setRel(n,m,-1);else if(r>0)setRel(n,m,1)}
     govSync();D.rel=Math.max(D.rel,80);say('동맹을 받아들였습니다. 우리 전쟁에 함께 참전합니다.',true)}
-  else if(kind==='unally'){setRel(PID,n,0);for(let m=1;m<RN;m++)if(m!==PID&&m!==n&&rel(PID,m)<0)setRel(n,m,0);govSync();D.rel=-20;repHit(15);G.sup=Math.max(0,G.sup-2);say('동맹이 깨졌습니다. 관계가 −20으로 식었습니다.',false)}
+  else if(kind==='unally'){stS().brk[n]=tDays;setRel(PID,n,0);for(let m=1;m<RN;m++)if(m!==PID&&m!==n&&rel(PID,m)<0)setRel(n,m,0);govSync();D.rel=-20;repHit(15);G.sup=Math.max(0,G.sup-2);say('동맹이 깨졌습니다. 관계가 −20으로 식었습니다.',false)}
   else if(kind==='aideq'||kind==='aidvol'){const v=kind==='aidvol';if(!aidDo(PID,n,v?'vol':'eq')){govV++;return}ECO.res.money-=v?100:150;if(v)ECO.res.pop-=2;D.rel=clamp(D.rel+(v?10:8),-100,100);for(const m of aidFoes(n))if(G.dip[m])G.dip[m].rel=clamp(G.dip[m].rel-(v?10:6),-100,100);say(v?'의용군을 받아들였습니다.':'장비를 받았습니다.',true);wNews(jo(natName(PID),'이','가')+' '+nm+'에 '+(v?'의용군 파견':'장비 지원'),1)}
   else if(kind==='gift'){ECO.res.money-=30;D.rel=clamp(D.rel+12,-100,100);say('원조에 감사를 표했습니다. 관계 +12',true)}
   else if(kind==='denounce'){D.rel=clamp(D.rel-20,-100,100);let c=0;for(const k in G.dip){const m=+k;if(m!==n&&rel(n,m)<0&&rel(PID,m)>=0){G.dip[k].rel=clamp(G.dip[k].rel+6,-100,100);c++}}G.sup=Math.min(100,G.sup+2);say('규탄 성명에 항의했습니다. 관계 −20'+(c?', 이 나라의 적국 '+c+'곳과 관계 +6':'')+', 지지율 +2',false)}

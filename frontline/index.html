@@ -957,6 +957,7 @@ function fireEvents(){while(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d){c
   refreshRel();updateDepots(true);computeSupply();buildList();if(typeof govSync==='function')govSync();log(txt,1,2,body,e.img||['news/'+e.d+'.jpg',NEWSCRED[e.d]||''])}}
 function declareWar(t){ // 플레이어가 중립국에 선전포고: 내 동맹도 함께 교전하고, 그 나라는 내 적들과 한편이 된다
   if(t===PID||rel(PID,t)!==0||natOut[t])return;if(vasOf(PID)){toast('속국은 스스로 전쟁을 벌일 수 없습니다',1);return}const en=[],al=[PID];for(let m=1;m<RN;m++){if(m===PID||m===t)continue;const r=rel(PID,m);if(r<0)en.push(m);else if(r>0)al.push(m)}
+  if(GOV&&typeof stWar==='function')stWar(t);
   for(const m of al)setRel(m,t,-1);for(const m of en)setRel(m,t,1);
   if(GOV&&WD)for(let m=1;m<RN;m++){const D=GOV.dip[m];if(m===PID||m===t||!D||rel(PID,m)!==0)continue;const w=WD.rel[t*RN+m];if(!(w>=0))continue;D.rel=clamp(D.rel-(8+w*.12)*(D.rel<=20?2.5:1),-100,100)} // 그 나라와 사이가 나쁘지 않던 나라들도 등을 돌린다. 나와 관계가 20 이하였으면 훨씬 크게
   refreshRel();updateDepots(true);computeSupply();buildList();govOnWar(t);log(natName(PID)+'이(가) '+natName(t)+'에 선전포고'+(en.length?' — '+natName(t)+'은(는) 연합 측으로 참전':''),0,2)}
@@ -993,7 +994,7 @@ function computeSupply(){if(mode==='supply')dirtyAll();const need={};for(const u
     if(u.cutN===4&&!u.cutLogged){u.cutLogged=true;if(u.side)log(u.name+' 보급로 차단, 포위됨',u.side>0,u.side>0)}if(!u.cut&&u.cutLogged){u.cutLogged=false;if(u.side>0)log(u.name+' 보급로 회복')}}}
 
 const aidB=n=>typeof WD!=='undefined'&&WD&&WD.aid&&WD.aid[n]>0?1.2:1; // 외국의 장비 지원을 받는 동안 전투력 +20%
-function power(u){return aidB(u.nat)*climU(u).at*(u.gen?1+.25*(u.path.length?gS(u,'atk'):gS(u,'def')):.9)*(.6+.8*u.mor/100)*u.q*kAtk(u)*(u.str/100)*(.3+.7*u.org/100)*(.3+.7*u.stock)*(u.sea?.5:1)*u.size} // 합친 부대는 규모만큼 강하다. 수송선에 탄 동안은 전투력이 절반
+function power(u){return aidB(u.nat)*stPow(u)*climU(u).at*(u.gen?1+.25*(u.path.length?gS(u,'atk'):gS(u,'def')):.9)*(.6+.8*u.mor/100)*u.q*kAtk(u)*(u.str/100)*(.3+.7*u.org/100)*(.3+.7*u.stock)*(u.sea?.5:1)*u.size} // 합친 부대는 규모만큼 강하다. 수송선에 탄 동안은 전투력이 절반
 
 /* 공군과 해군: 땅의 통제·보급·교전 계산에는 끼지 않고, 가까운 적을 깎는다.
    항공함대는 기지에서 작전 반경 안의 지점으로 출격해 머물며 지상군과 함대를 폭격하고(적 항공대와는 공중전), 연료가 떨어지면 기지로 돌아와 채운다.
@@ -1011,7 +1012,7 @@ function lost(u,msg){u.dead=true;morShift(u.nat,-2);if(u.side||u.nat===PID)log(u
 function stepAux(u,dt,live){
   const air=u.type==='air',KU=KD(u),R=(air?.9:1.1*KU.rng)*DEG,hit=(1+.6*gS(u,'atk'))*(u.str/100)*u.q*KU.atk*(u.gm||1)*(u.nat===PID&&ECO&&ECO.short.oil?.6:1),AR=AIR_RANGE*KU.range;
   u.combat=false;u.cut=false;u.rout=false;u.org=clamp(u.org+6*dt,0,100);{const d=morBase(u)-u.mor;u.mor=clamp(u.mor+clamp(d,-3*dt,6*dt),1,100)}
-  for(const e of live){if(e.dead||rel(u.nat,e.nat)>=0)continue;const d=Math.hypot(e.x-u.x,e.y-u.y),df=(1-.45*gS(e,'def'))/KD(e).def;
+  for(const e of live){if(e.dead||rel(u.nat,e.nat)>=0)continue;const d=Math.hypot(e.x-u.x,e.y-u.y),df=(1-.45*gS(e,'def'))/KD(e).def*stDef(e.nat);
     if(e.type==='air'){if(air&&d<1.4*DEG&&!(u.atBase&&e.atBase)){e.str-=1/e.size*10*hit*(KU.vsAirA||1)*kVs(u,e)*df*dt;e.org-=10*hit*df*dt;u.combat=true}continue} // 총기 모델의 대공 추가 데미지
     if(d>R||(air&&u.atBase))continue;
     if(e.type==='nav'||e.sea){e.str-=1/e.size*(air?6:7)*hit*kVs(u,e)*df*dt;u.combat=true}
