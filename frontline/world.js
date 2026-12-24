@@ -136,22 +136,36 @@ function terrBar(){const T=TERR,el=$('terr');if(!T){el.innerHTML='';return}const
    (oth.length?'<div class="to">'+oth.map(o=>'<span><i style="background:rgb('+NAT[o[0]-1].col+')"></i>'+NAT[o[0]-1].n+' <b>'+o[1]+'</b></span>').join('')+'</div>':'')+
    '<div class="tv">'+(T.last||'')+'</div>'+
    '<div class="tb"><button data-t="clear">비우기</button><button data-t="cancel">취소</button><button data-t="ok" class="go">서명</button></div>'}
-function terrTap(sx,sy){const T=TERR,[wx,wy]=toWorld(sx,sy),k=cellAt(wx,wy);if(!terrOk(k))return;let p=-1;for(const id of T.pids){const q=PV.P[id];if(wx<q.x0||wx>q.x1||wy<q.y0||wy>q.y1)continue;if(q.rings.reduce((c,r)=>c^(pip(r,wx,wy)?1:0),0)){p=id;break}}if(p<0)p=PROV[k];if(p<0)return;const L=[];
+function terrTap(sx,sy){const T=TERR,[wx,wy]=toWorld(sx,sy),k=cellAt(wx,wy);if(!terrOk(k))return;let p=PROV[k];if(p<0)return;const L=[];
   for(let j=0;j<NC;j++)if(PROV[j]===p&&cellLand[j]&&terrOk(j))L.push(j);if(!L.length)return;
   if(T.sel.has(p)){T.sel.delete(p);for(const j of L)if(T.mask[j]){T.mask[j]=0;T.used--}T.last=''}
   else if(T.used+L.length>T.pts){T.last=provName(p)+' '+L.length;toast('승점이 모자랍니다 — '+provName(p)+': '+L.length+' 필요',1)}
   else{T.sel.add(p);for(const j of L){T.mask[j]=1;T.used++}T.last=provName(p)+' '+L.length}
   T.key='';terrBar()}
 let terrCv=null;
-function terrDraw(){const T=TERR,s=view.s,key=[view.x|0,view.y|0,s.toFixed(4),VW,VH,T.sel.size,T.used].join();
-  if(!terrCv)terrCv=document.createElement('canvas');
-  if(T.key!==key){T.key=key;terrCv.width=VW;terrCv.height=VH;const c=terrCv.getContext('2d');c.setTransform(s,0,0,s,view.x,view.y);
-    const vx0=-view.x/s,vy0=-view.y/s,vx1=vx0+VW/s,vy1=vy0+VH/s,vis=[];for(const id of T.pids){const q=PV.P[id];if(q.x1<vx0||q.x0>vx1||q.y1<vy0||q.y0>vy1)continue;vis.push(id)}
-    c.fillStyle='rgba(240,236,224,.5)';for(const id of vis)if(T.sel.has(id))c.fill(PV.P[id].path);
-    c.lineJoin='round';c.strokeStyle='rgba(24,26,28,.5)';c.lineWidth=1.1/s;for(const id of vis)c.stroke(PV.P[id].path); // 주 경계는 지도에 묻히는 가는 선 하나로
-    c.strokeStyle='rgba(240,236,224,.95)';c.lineWidth=1.6/s;for(const id of vis)if(T.sel.has(id))c.stroke(PV.P[id].path);
-    c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-in';c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(T.mcv,GX0*s+view.x,GY0*s+view.y,GW*CW*s,GH*CH*s);c.globalCompositeOperation='source-over'}
-  g.drawImage(terrCv,0,0)}
+// 주 경계는 지도 칸에서 다시 그린다: 나라 국경·해안과 어긋나지 않고, 고른 땅과 넘어가는 땅이 정확히 같다
+function gridPath(K,inner){ // K: 칸마다의 값. inner면 두 쪽 다 0 이상인 경계만(주와 주 사이), 아니면 값이 다른 모든 경계(바깥 테두리 포함)
+  const W=GW+1,adj=new Map(),add=(a,b)=>{let x=adj.get(a);if(!x)adj.set(a,x=[]);x.push(b);x=adj.get(b);if(!x)adj.set(b,x=[]);x.push(a)};
+  for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i,v=K[k];
+    if(i<GW-1){const r=K[k+1];if(v!==r&&(inner?v>=0&&r>=0:true))add(j*W+i+1,(j+1)*W+i+1)}
+    if(j<GH-1){const d=K[k+GW];if(v!==d&&(inner?v>=0&&d>=0:true))add((j+1)*W+i,(j+1)*W+i+1)}}
+  const path=new Path2D(),used=new Set(),ek=(a,b)=>a<b?a*4e6+b:b*4e6+a,px=v=>GX0+(v%W)*CW,py=v=>GY0+((v/W)|0)*CH;
+  const emit=(V,loop)=>{let P=[];if(loop){for(let i=0;i<V.length;i++){const a=V[i],b=V[(i+1)%V.length];P.push([(px(a)+px(b))/2,(py(a)+py(b))/2])}}
+    else{P.push([px(V[0]),py(V[0])]);for(let i=0;i+1<V.length;i++)P.push([(px(V[i])+px(V[i+1]))/2,(py(V[i])+py(V[i+1]))/2]);P.push([px(V[V.length-1]),py(V[V.length-1])])}
+    for(let t=0;t<2;t++){const Q=[];const n=P.length;if(!loop)Q.push(P[0]);for(let i=0;i<(loop?n:n-1);i++){const a=P[i],b=P[(i+1)%n];Q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}if(!loop)Q.push(P[n-1]);P=Q}
+    path.moveTo(P[0][0],P[0][1]);for(let i=1;i<P.length;i++)path.lineTo(P[i][0],P[i][1]);if(loop)path.closePath()};
+  const walk=(a,b,stop)=>{const V=[a,b];used.add(ek(a,b));let p=a,c=b;for(;;){if(stop&&adj.get(c).length!==2)break;let n=-1;for(const x of adj.get(c))if(x!==p&&!used.has(ek(c,x))){n=x;break}if(n<0){for(const x of adj.get(c))if(!used.has(ek(c,x))){n=x;break}}if(n<0)break;used.add(ek(c,n));if(n===V[0]){return [V,true]}V.push(n);p=c;c=n}return [V,false]};
+  if(inner)for(const [v,L] of adj)if(L.length!==2)for(const b of L)if(!used.has(ek(v,b))){const [V]=walk(v,b,true);emit(V,false)}
+  for(const [v,L] of adj)for(const b of L)if(!used.has(ek(v,b))){const [V,lp]=walk(v,b,false);emit(V,lp)}
+  return path}
+function terrDraw(){const T=TERR,s=view.s;
+  if(!T.lp){const K=new Int32Array(NC);for(let k=0;k<NC;k++)K[k]=terrOk(k)?(PROV[k]>=0?PROV[k]:1e6):-1;T.lp=gridPath(K,true)}
+  if(T.sk!==T.used+'.'+T.sel.size){T.sk=T.used+'.'+T.sel.size;T.sp2=T.used?gridPath(T.mask,false):null}
+  g.save();g.translate(view.x,view.y);g.scale(s,s);g.lineJoin='round';g.lineCap='round';
+  if(T.sp2){g.fillStyle='rgba(240,236,224,.5)';g.fill(T.sp2,'evenodd')}
+  g.strokeStyle='rgba(24,26,28,.55)';g.lineWidth=1.2/s;g.stroke(T.lp);
+  if(T.sp2){g.strokeStyle='rgba(240,236,224,.95)';g.lineWidth=1.6/s;g.stroke(T.sp2)}
+  g.restore()}
 function terrClose(){const sp=TERR?TERR.sp:1;TERR=null;document.body.classList.remove('terr');terrBar();if(!MP.on)setSpeed(sp||1)}
 // 봇도 제 승점만큼 주 단위로 가져간다: 제가 점령한 주부터, 다음은 제 땅에 맞닿은 주
 function provTake(a,n,pts,taken){if(!PROV||pts<=0)return 0;const M=new Map();
