@@ -430,7 +430,7 @@ body.mp #speed [data-s="8"],body.mp #speed [data-s="16"],body.mpc #save,body.mp.
 .vg{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:12px;margin:0 0 8px}.vg i,.eb{display:block;position:relative;height:5px;background:#2a2925}.vg s,.eb s{position:absolute;left:0;top:0;bottom:0;background:var(--ac)}.vg em{font-style:normal;color:#8f8b80}
 .gv{display:flex;gap:6px;align-items:center;margin:0 0 6px;font-size:12.5px}
 .botc{display:grid;grid-template-columns:1fr 1fr;gap:14px 26px;margin:0 0 10px}.botc label{display:grid;grid-template-columns:auto 170px;gap:6px 12px;align-items:center;justify-content:start;font-size:12.5px}.botc b{font-weight:600}.botc select{background:#000;color:var(--ac);border:1px solid #6b685f;padding:6px 8px;font:inherit}.botc span{grid-column:1/-1;color:var(--muted);font-size:11.5px;line-height:1.5}.gv select,.gv input{background:#000;color:var(--ac);border:1px solid #6b685f;padding:6px 8px;font:inherit;min-width:0}.gv input{width:74px}.gv button,.ep button,.lend button{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid #6b685f;padding:5px 10px;font-size:12px}.gv button:hover,.ep button:hover,.lend button:hover,.gv button[aria-pressed=true],.ep button[aria-pressed=true]{background:var(--ac);color:#000;border-color:var(--ac)}
-.eth{display:grid;gap:8px;margin-bottom:12px}.er{display:grid;grid-template-columns:150px 54px 1fr auto;gap:10px;align-items:center;font-size:12.5px}.er b{display:flex;gap:7px;align-items:center;font-weight:600}.er b i{width:10px;height:10px}.er small{color:#8f8b80}.eb u{position:absolute;top:-3px;bottom:-3px;width:1px;background:#fff}.ep{display:flex}.ep button+button{margin-left:-1px}
+.eth{display:grid;gap:8px;margin-bottom:12px}.er{display:grid;grid-template-columns:150px 54px 1fr auto;gap:10px;align-items:center;font-size:12.5px}.er b{display:flex;gap:7px;align-items:center;font-weight:600}.er b i{width:10px;height:10px}.er small{color:#8f8b80}.eb u{position:absolute;top:-3px;bottom:-3px;width:1px;background:#fff}.ep em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap}.ep{min-width:96px;text-align:right}.ep button.no{opacity:.4}.ep{display:flex}.ep button+button{margin-left:-1px}
 #eco .ep button[aria-pressed=true],#eco .gv button[aria-pressed=true],#eco .ep button:hover{background:var(--ac);color:#000;border-color:var(--ac)}
 .lend{display:flex;gap:6px;align-items:center;padding:10px 14px;border-top:1px solid #2a2925;font-size:12.5px}.lend select{flex:1;background:#000;color:var(--ac);border:1px solid #6b685f;padding:5px 8px;font:inherit;min-width:0}
 #winx{all:unset;cursor:pointer;font-size:24px;line-height:1;padding:2px 8px}#winx:hover{background:var(--ac);color:#000}
@@ -881,7 +881,7 @@ const rel=(a,b)=>a===b?(a?1:0):REL[a*RN+b];
 const natName=n=>NAT[n-1].n;
 function setRel(a,b,v){a=NID[a]||a;b=NID[b]||b;REL[a*RN+b]=REL[b*RN+a]=v}
 function refreshRel(){if(MP.as)MP.rr=1;warN.fill(0);for(let a=1;a<RN;a++)for(let b=1;b<RN;b++)if(REL[a*RN+b]<0)warN[a]=1;
-  for(const u of units)u.side=u.nat===PID?1:rel(PID,u.nat)<0?-1:0;rowLow.fill(1);lowI0=1;lowI1=GW-2;dirtyAll()}
+  for(const u of units)u.side=u.nat===PID?1:rel(PID,u.nat)<0?-1:0;rowLow.fill(1);rowL0.fill(1);rowL1.fill(GW-2);lowI0=1;lowI1=GW-2;dirtyAll()}
 const cellAt=(x,y)=>{const i=clamp(Math.floor((x-GX0)/CW),0,GW-1),j=clamp(Math.floor((y-GY0)/CH),0,GH-1);return j*GW+i};
 const canEnter=(u,k)=>!blocked[k]&&(rel(u.nat,own[k])!==0||u.nat===PID&&GOV&&GOV.dip[own[k]]&&GOV.dip[own[k]].acc);
 function relAt(n,x,y){ // 그 나라가 본 통제도: 제 편 땅은 +, 교전국 땅은 −
@@ -898,7 +898,9 @@ function resetSim(){
   for(const line of RAILS)for(let n=0;n<line.length-1;n++){const a=CITY[line[n]],b=CITY[line[n+1]],ax=X(a[0]),ay=Y(a[1]),bx=X(b[0]),by=Y(b[1]),st=Math.ceil(Math.hypot(bx-ax,by-ay)/3);
     for(let s=0;s<=st;s++){const x=lerp(ax,bx,s/st),y=lerp(ay,by,s/st);if(x>GX0&&y>GY0&&x<GX0+GWW&&y<GY0+GHH)railCell[cellAt(x,y)]=1}}
   depots=Object.entries(CITY).map(([n,c])=>({name:n,x:X(c[0]),y:Y(c[1]),nat:0})).filter(d=>d.x>GX0&&d.y>GY0&&d.x<GX0+GWW&&d.y<GY0+GHH);
-  if(NID.NSP)NAT[NID.NSP-1].n='스페인 국민파';if(NID.SPA)NAT[NID.SPA-1].n='스페인';units=[];for(const u of SCEN.units)if(!SCEN.later(u))addUnit([u[0],u[1],u[2],u[3],u[4],null]);autoForces();natCnt=new Int32Array(RN);for(let k=0;k<NC;k++)natCnt[own[k]]++;hadCity=null;
+  if(NID.NSP)NAT[NID.NSP-1].n='스페인 국민파';if(NID.SPA)NAT[NID.SPA-1].n='스페인';units=[];{const sc={},gu=new Set(GENERALS0.map(g=>g[7]+g[6])),L=SCEN.units.filter(u=>!SCEN.later(u)),ok=new Set(); // 역사상 군단 수를 넘는 시나리오 군단은 두지 않는다(장군이 맡은 군단부터 남긴다)
+   for(const pass of [1,0])for(const u of L){if(u[1]!=='inf'&&u[1]!=='arm'){ok.add(u);continue}if(gu.has(u[0]+u[2])!==!!pass)continue;sc[u[0]]=(sc[u[0]]||0)+1;if(sc[u[0]]<=(NHIST[u[0]]||1))ok.add(u)}
+   for(const u of L)if(ok.has(u))addUnit([u[0],u[1],u[2],u[3],u[4],null])}autoForces();natCnt=new Int32Array(RN);for(let k=0;k<NC;k++)natCnt[own[k]]++;hadCity=null;
   generals=GENERALS0.map((a,i)=>({id:i,side:a[7]===SCEN.player?1:0,name:a[0],lead:a[1],atk:a[2],def:a[3],mob:a[4],sup:a[5],unit:null,nat:a[7],br:a[8]}));selNat=null;
   GENERALS0.forEach((a,i)=>{const u=a[6]&&units.find(x=>x.name===a[6]);if(u){generals[i].unit=u;u.gen=generals[i]}});for(const u of units)u.mor=clamp(morBase(u)+10,1,100);picking=false;
   gameEnd=false;tDays=0;supplyClock=0;fx=[];scorch=[];battles=[];logItems=[];selected=null;group=[];box=null;addMode=false;cv.classList.remove('order');$('toasts').innerHTML='';
@@ -914,10 +916,10 @@ function autoForces(){ // 시나리오가 정하지 않은 나라는 본토 넓�
   const AIRN={USA:1,JAP:1,ITA:1,SPA:1,TUR:1,CHI:1,CAN:1,AUS:1,ROM:1,YUG:1,SWE:1,NET:1,BEL:1,FIN:1,HUN:1,BRA:1,ARG:1,GRE:1},
    NAVB={USA:[-73,37.5],JAP:[138.6,33.6],ITA:[17.6,39.4],SPA:[.4,38.6],TUR:[31,35.9],NET:[3.6,53.4],SWE:[19.2,58.4],BRA:[-41,-24],ARG:[-56,-37.5],NOR:[4.2,60.4],GRE:[24.2,38.2],DEN:[11,56.6],POR:[-9.9,38.6],AUS:[152.3,-33.5],CAN:[-62.5,44]};
   for(const u of units)if(isG(u)){const k=cellAt(u.x,u.y);if(blocked[k]||rel(u.nat,cellNat[k])<=0){const m=near(LON(u.x),LAT(u.y),u.nat);if(m>=0){u.x=u.bx=GX0+(m%GW+.5)*CW;u.y=u.by=GY0+(((m/GW)|0)+.5)*CH}}} // 칸이 굵어져 국경 밖에 놓인 부대는 제 땅으로
-  NAT.forEach((nt,ix)=>{const n=ix+1,c0=near(nt.lon,nt.lat,n);if(c0<0)return;depAt(c0,nt.n);const fx=SCEN.fixed.includes(nt.c);if(fx&&!NFIX[nt.c])return;
+  NAT.forEach((nt,ix)=>{const n=ix+1,c0=near(nt.lon,nt.lat,n);if(c0<0)return;depAt(c0,nt.n);const fx=SCEN.fixed.includes(nt.c),NH=NHIST[nt.c]||1,rsv=fx?NH-units.filter(u=>u.nat===n&&isG(u)).length:0;if(fx&&rsv<=0)return;
     const ci=c0%GW,cj=(c0/GW)|0,rj=Math.round(14*DEG/CH),ri=Math.round(20*DEG*KX/CW),cand=[];let H=0;
     for(let j=Math.max(1,cj-rj);j<=Math.min(GH-2,cj+rj);j++)for(let i=Math.max(1,ci-ri);i<=Math.min(GW-2,ci+ri);i++){const k=j*GW+i;if(blocked[k]||cellNat[k]!==n)continue;H++;if((i+j*3)%4===0&&landComp[k]===landComp[c0])cand.push(k)}
-    const N0=clamp(Math.round(Math.sqrt(H)*CW/8.33/5.5),3,20),N=fx?NFIX[nt.c]+1:Math.round((NPOW[nt.c]||clamp(Math.round(N0*.45),2,5))*1.45)+(NMIL[nt.c]||0),pick=[c0]; // 군단 수는 국력에 맞춘다: 강대국은 많고, 땅만 넓은 나라는 적다 // 나라 크기에 맞춘 군단 수: 작은 나라도 셋, 큰 나라는 스물까지
+    const N=fx?rsv+1:NH,pick=[c0]; // 군단 수는 국력에 맞춘다: 강대국은 많고, 땅만 넓은 나라는 적다 // 나라 크기에 맞춘 군단 수: 작은 나라도 셋, 큰 나라는 스물까지
     while(pick.length<N&&cand.length){let bk=-1,bd=-1;for(const k of cand){let md=1e9;for(const p of pick){const d=Math.hypot(k%GW-p%GW,((k/GW)|0)-((p/GW)|0));if(d<md)md=d}if(md>bd){bd=md;bk=k}}if(bd<1.6)break;pick.push(bk)}
     if(fx){pick.slice(1).forEach((k,i)=>{const p=ll(k);addUnit([nt.c,i%6===2?'arm':'inf',(nt.c===SCEN.player?'':nt.n+' ')+'예비 제'+(i+1)+(i%6===2?'기갑군단':'군단'),p[0],p[1],null])});return} // 시나리오가 정한 나라도 후방에 예비 군단을 더 둔다
     let ar=0,ml=0;const nm=NMIL[nt.c]?Math.round(pick.length*.6):0;pick.forEach((k,i)=>{const arm=pick.length>=4&&i%5===1&&!(nm&&i>=10),mil=!arm&&nm&&i>0&&(i%5===2||i%5===3||i%5===4||i>=10)&&ml<nm,p=ll(k);
@@ -931,9 +933,14 @@ function autoForces(){ // 시나리오가 정하지 않은 나라는 본토 넓�
 const NQ={GER:[85,90,90],JAP:[85,65,75],UKG:[80,85,75],FRA:[70,80,60],USA:[65,90,70],SOV:[55,65,40],ITA:[60,50,50],CHI:[35,30,35],POL:[65,50,65],FIN:[85,55,85],MAN:[35,35,30],ETH:[40,15,35],ALB:[35,25,30],SPA:[50,40,45],NSP:[70,55,70],CZE:[70,85,65]};
 function natQ(c){return {tr:70,eq:70,of:70}} // 같은 병종이면 어느 나라든 능력이 같다
 const qOf=u=>1.18*(.45+.55*u.tr/100)*(.55+.45*u.eq/100)*(.7+.3*Math.min(100,u.of+(u.gen?10:0))/100);
+// 군단 경험: 싸우는 동안 경험치가 쌓이고(장군의 통솔력만큼 더 빨리), 100이 차면 0으로 돌아가며 레벨이 오른다. 레벨 하나에 공격력·방어력 +5%
+const XPMAX=100,LVMAX=10,LV0={GER:[4,60],ITA:[0,10],SOV:[0,10],CHI:[0,10]},lvM=u=>1+.05*(u.lv||0);
+for(const c of ['FRA','UKG','USA','CAN','AUS','NZL','SAF','BEL','NET','LUX','IRE','DEN','NOR','SWE','SWI'])LV0[c]=[2,40];
+const natLv=c=>LV0[c]||[1,20];
+function xpGain(u,dt){u.xp=(u.xp||0)+3*dt*(1+gS(u,'lead'))*(KD(u).id==='ss'?1.15:1);if(u.xp>=XPMAX){if((u.lv||0)<LVMAX){u.xp=0;u.lv=(u.lv||0)+1;if(u.nat===PID)log(u.name+' 레벨 '+u.lv,0)}else u.xp=XPMAX}}
 function addUnit(u){const n=NID[u[0]],x=X(u[3]),y=Y(u[4]);
   const o={id:units.length,nat:n,side:0,type:u[1],name:u[2],gen:null,x,y,path:u[5]&&n!==PID?[{x:X(u[5][0]),y:Y(u[5][1])}]:[], /* 내 부대는 시작할 때 목표 없이 제자리에서 명령을 기다린다 */
-    hx:u[3]<21?1:-1,hy:0,bx:x,by:y,atBase:true,str:100,org:100,mor:60,sup:1,stock:1,cut:false,cutN:0,cutLogged:false,combat:false,rout:false,dead:false,q:1,...natQ(u[0]),sea:false,size:1,kd:defKind(u[1],u[0]),gm:1,gar:null,trench:false};units.push(o);return o}
+    hx:u[3]<21?1:-1,hy:0,bx:x,by:y,atBase:true,str:100,org:100,mor:60,sup:1,stock:1,cut:false,cutN:0,cutLogged:false,combat:false,rout:false,dead:false,q:1,...natQ(u[0]),sea:false,size:1,kd:defKind(u[1],u[0]),gm:1,gar:null,trench:false,lv:natLv(u[0])[0],xp:natLv(u[0])[1]};units.push(o);return o}
 function updateDepots(quiet){for(const d of depots){const k=cellAt(d.x,d.y),n=own[k];if(!n||ctl[k]<.25||n===d.nat)continue;
   if(!quiet&&d.nat&&rel(n,d.nat)<0){morShift(n,2);log(natName(n)+'군이 '+d.name+' 보급 거점을 장악',rel(PID,n)<0,rel(PID,n)!==0||rel(PID,d.nat)!==0)}d.nat=n}}
 /* 사건으로 땅이 넘어갈 때: 칸의 주인을 바꾸고, 그 위에 있던 부대는 남은 제 땅으로 물러나거나(나라가 남아 있을 때) 새 주인의 군대가 된다 */
@@ -950,7 +957,9 @@ function natCede(from,toOf){let n=0;const got={};for(let k=0;k<NC;k++){if(own[k]
     u.nat=o;u.path=[]}
   for(const c of cities)if(own[c.k]!==c.nat&&c.nat===from){c.nat=own[c.k];if(typeof cityHpMax==='function'){c.hpMax=cityHpMax(c);c.hp=c.hpMax}}
   return n}
-function fireEvents(){while(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d){const e=SCEN.events[evI++];let txt=e.text,body=e.body,did=0,tried=0;
+// 중점을 마쳐야 일어나는 사건
+const FEV={rearm:{d:0,text:"독일, 재군비 선언 — 징병제를 되살리고 군비 제한을 파기",body:["독일 정부가 베르사유 조약의 군비 제한 조항을 더는 따르지 않겠다고 선언했다. 일반 징병제가 다시 시행되고 평시 육군은 36개 사단으로 늘어난다.", "새 전차 부대와 포병 연대가 편성에 들어갔으며 공군의 존재도 공식화되었다.", "파리와 런던은 항의 각서를 보냈으나 그 이상의 조치는 나오지 않았다."],spawn:['GER',['ltank',2],['rifle',4],['lightgun',2]]}};let evQ=[];function evFire(id){if(FEV[id])evQ.push(FEV[id])}
+function fireEvents(){while(evQ.length||(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d)){const e=evQ.length?evQ.shift():SCEN.events[evI++];let txt=e.text,body=e.body,did=0,tried=0;
   if(MP.on){const H=c=>{const n=NID[c];return !!(n&&MP.hum[n])};let hit=false;for(const k of ['annex','to39','war','ally','peace'])for(const p of e[k]||[])if(H(p[0])||H(p[1]))hit=true;for(const k of ['split','settle','when'])if(e[k]&&(H(e[k][0])||H(e[k][1])))hit=true;if(e.axis&&(H(e.axis)||H('GER')))hit=true;if(e.raise&&H(e.raise[0]))hit=true;for(const u of e.units||[])if(H(u[0]))hit=true;if(hit)continue} // 사람이 맡은 나라가 얽힌 사건은 일어나지 않는다
   if(e.when&&rel(NID[e.when[0]],NID[e.when[1]])>=0)continue;
   for(const [a,b] of e.annex||[]){tried++;const f=NID[a],t=NID[b];if(!f||!t||!natCnt[f]||!natCnt[t]||(rel(f,t)<0&&!e.force)||rel(f,t)>0)continue;
@@ -971,6 +980,7 @@ function fireEvents(){while(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d){c
   natCnt.fill(0);for(let k=0;k<NC;k++)natCnt[own[k]]++;
   if(did){for(const pr of [...(e.annex||[]),...(e.to39||[]),...(e.settle?[[e.settle[0]],[e.settle[1]]]:[])]){const f=NID[pr[0]];if(f&&!natCnt[f]&&f!==PID){for(let a=1;a<RN;a++)REL[a*RN+f]=REL[f*RN+a]=0;if(hadCity)hadCity[f]=0}}
     for(const c of cities)if(c.nat!==c.on&&natCnt[c.nat]&&cellNat39&&(e.annex||e.to39||e.split||e.settle)&&own[c.k]===c.nat&&e.d<1704)c.on=c.nat;if(typeof keyInit==='function')keyInit()}
+  if(e.spawn){const n=NID[e.spawn[0]],C=n?cities.filter(c=>c.nat===n&&own[c.k]===n).sort((a,b)=>b.lvl-a.lvl):[];let q=0;if(C.length)for(const [kd,m] of e.spawn.slice(1))for(let x=0;x<m;x++){const o=spawnUnit(C[q++%C.length],kd,1,n);if(o){o.org=70;o.x+=((q*37)%9-4)*3;o.y+=((q*53)%9-4)*3;o.bx=o.x;o.by=o.y}}did++} // 사건으로 생기는 군단: 큰 도시부터 돌아가며 선다
   if(e.raise&&natCnt[NID[e.raise[0]]])for(const u of SCEN.units)if(u[0]===e.raise[0]&&e.raise[1].includes(u[1])&&!units.some(x=>x.name===u[2]&&NAT[x.nat-1].c===u[0])){const o=addUnit([u[0],u[1],u[2],u[3],u[4],null]),k=cellAt(o.x,o.y);
     if(own[k]!==o.nat&&isG(o)){let best=-1,bd=1e9;for(let m=0;m<NC;m+=3)if(own[m]===o.nat&&!blocked[m]){const d=Math.hypot(m%GW-k%GW,((m/GW)|0)-((k/GW)|0));if(d<bd){bd=d;best=m}}if(best>=0){o.x=o.bx=GX0+(best%GW+.5)*CW;o.y=o.by=GY0+(((best/GW)|0)+.5)*CH}}o.mor=clamp(morBase(o)+10,1,100)}
   for(const u of e.units||[]){const o=addUnit(u);o.mor=clamp(morBase(o)+10,1,100)}
@@ -978,9 +988,9 @@ function fireEvents(){while(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d){c
   refreshRel();updateDepots(true);computeSupply();buildList();if(typeof govSync==='function')govSync();log(txt,1,2,body,e.img||['news/'+e.d+'.jpg',NEWSCRED[e.d]||''])}}
 function declareWar(t){ // 플레이어가 중립국에 선전포고: 내 동맹도 함께 교전하고, 그 나라는 내 적들과 한편이 된다
   if(t===PID||rel(PID,t)!==0||natOut[t])return;if(vasOf(PID)){toast('속국은 스스로 전쟁을 벌일 수 없습니다',1);return}const en=[],al=[PID];for(let m=1;m<RN;m++){if(m===PID||m===t)continue;const r=rel(PID,m);if(r<0)en.push(m);else if(r>0)al.push(m)}
-  if(GOV&&typeof stWar==='function')stWar(t);
+  const jf=GOV&&GOV.dip[t]&&GOV.dip[t].cb>tDays?.5:1;if(GOV&&typeof stWar==='function')stWar(t);if(jf<1)GOV.dip[t].cb=0;
   for(const m of al)setRel(m,t,-1);for(const m of en)setRel(m,t,1);
-  if(GOV&&WD)for(let m=1;m<RN;m++){const D=GOV.dip[m];if(m===PID||m===t||!D||rel(PID,m)!==0)continue;const w=WD.rel[t*RN+m];if(!(w>=0))continue;D.rel=clamp(D.rel-(8+w*.12)*(D.rel<=20?2.5:1),-100,100)} // 그 나라와 사이가 나쁘지 않던 나라들도 등을 돌린다. 나와 관계가 20 이하였으면 훨씬 크게
+  if(GOV&&WD)for(let m=1;m<RN;m++){const D=GOV.dip[m];if(m===PID||m===t||!D||rel(PID,m)!==0)continue;const w=WD.rel[t*RN+m];if(!(w>=0))continue;D.rel=clamp(D.rel-(8+w*.12)*(D.rel<=20?2.5:1)*jf,-100,100)} // 그 나라와 사이가 나쁘지 않던 나라들도 등을 돌린다. 나와 관계가 20 이하였으면 훨씬 크게
   refreshRel();updateDepots(true);computeSupply();buildList();govOnWar(t);log(natName(PID)+'이(가) '+natName(t)+'에 선전포고'+(en.length?' — '+natName(t)+'은(는) 연합 측으로 참전':''),0,2)}
 function defeat(n){if(NAT[n-1].c==='SPA'&&NID.NSP&&natCnt&&natCnt[NID.NSP])NAT[NID.NSP-1].n='스페인'; // 모든 영토를 잃은 나라는 항복한다
   for(const u of units)if(!u.dead&&u.nat===n){u.dead=true;if(u.gen)assign(u.gen,null)}
@@ -1011,7 +1021,8 @@ function computeSupply(){if(mode==='supply')dirtyAll();const need={};for(const u
   for(const n in supD)if(!need[n])delete supD[n];for(const n in need)dijkstra(+n,supD[n]||(supD[n]=new Float32Array(NC)));
   for(const u of units){if(u.dead)continue;const D=supD[u.nat];if(!isG(u)||!D){u.cut=false;u.sup=1;u.cutN=0;continue}const uk=cellAt(u.x,u.y),d=D[uk];
     if(u.sea||(!isFinite(d)&&!hadSup[uk])){u.cut=false;u.sup=u.sea?.6:.5;u.cutN=0;continue} // 수송 중이거나, 처음부터 보급 거점과 떨어진 땅(섬·해외 영토)에서는 현지 조달
-    u.cut=!isFinite(d);u.sup=u.cut?0:clamp(1-d/SUP_RANGE,.2,1);u.cutN=u.cut?u.cutN+1:0;
+    u.cut=!isFinite(d);u.sup=u.cut?0:clamp(1-d/SUP_RANGE,.2,1);if(u.cut&&u.gar&&own[u.gar.k]===u.gar.nat){u.cut=false;u.sup=.6} // 도시에 주둔한 군단은 도시의 비축으로 버틴다
+    u.cutN=u.cut?u.cutN+1:0;
     if(u.cutN===4&&!u.cutLogged){u.cutLogged=true;if(u.side)log(u.name+' 보급로 차단, 포위됨',u.side>0,u.side>0)}if(!u.cut&&u.cutLogged){u.cutLogged=false;if(u.side>0)log(u.name+' 보급로 회복')}}}
 
 const aidB=n=>typeof WD!=='undefined'&&WD&&WD.aid&&WD.aid[n]>0?1.2:1; // 외국의 장비 지원을 받는 동안 전투력 +20%
@@ -1033,7 +1044,7 @@ function lost(u,msg){u.dead=true;morShift(u.nat,-2);if(u.side||u.nat===PID)log(u
 function stepAux(u,dt,live){
   const air=u.type==='air',KU=KD(u),R=(air?.9:1.1*KU.rng)*DEG,hit=(1+.6*gS(u,'atk'))*(u.str/100)*u.q*KU.atk*(u.gm||1)*(u.nat===PID&&ECO&&ECO.short.oil?.6:1),AR=AIR_RANGE*KU.range;
   u.combat=false;u.cut=false;u.rout=false;u.org=clamp(u.org+6*dt,0,100);{const d=morBase(u)-u.mor;u.mor=clamp(u.mor+clamp(d,-3*dt,6*dt),1,100)}
-  for(const e of live){if(e.dead||rel(u.nat,e.nat)>=0)continue;const d=Math.hypot(e.x-u.x,e.y-u.y),df=(1-.45*gS(e,'def'))/KD(e).def*stDef(e.nat);
+  for(const e of live){if(e.dead||rel(u.nat,e.nat)>=0)continue;const d=Math.hypot(e.x-u.x,e.y-u.y),df=KU.nodef?stDef(e.nat):(1-.45*gS(e,'def'))/KD(e).def*stDef(e.nat);
     if(e.type==='air'){if(air&&d<1.4*DEG&&!(u.atBase&&e.atBase)){e.str-=1/e.size*10*hit*(KU.vsAirA||1)*kVs(u,e)*df*dt;e.org-=10*hit*df*dt;u.combat=true}continue} // 총기 모델의 대공 추가 데미지
     if(d>R||(air&&u.atBase))continue;
     if(e.type==='nav'||e.sea){e.str-=1/e.size*(air?6:7)*hit*kVs(u,e)*df*dt;u.combat=true}
@@ -1103,32 +1114,36 @@ function botRecruit(){const B=botCfg();if(B.pm!=='recruit'||!warN[PID]||tDays<(B
 function aiFleet(u,live){let best=null,bd=45*DEG;for(const e of live){if(rel(u.nat,e.nat)>=0||!(e.type==='nav'||e.sea))continue;const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;best=e}}
   let x,y;if(best){if(bd<.5*DEG)return;x=best.x;y=best.y}else{if(Math.hypot(u.bx-u.x,u.by-u.y)<1*DEG||!seaAt(u.bx,u.by))return;x=u.bx;y=u.by}
   if(!seaAt(x,y))return;const r=seaRoute(u,x,y);if(r){u.route=r;u.path=[{x,y}]}}
-const NFIX={GER:10,FRA:10,UKG:8,SOV:14,POL:5,SLO:1},NMIL={CHI:10}; // NMIL: 민병 군단을 더 두는 나라
-const NPOW={CZE:7,AUT:3,ETH:5,ALB:1,USA:16,JAP:18,ITA:14,CHI:16,MAN:4,SPA:6,TUR:7,ROM:7,HUN:5,YUG:6,BUL:4,SWE:5,FIN:4,GRE:4,NET:3,BEL:4,LUX:1,CAN:4,AUS:3,NZL:1,SAF:2,BRA:4,ARG:3,MEX:3,SWI:3,POR:2,DEN:2,NOR:2,IRE:1,IRN:2};
+// 1935년 초의 야전 군단 수. 군단 하나가 대략 세 사단(식민지 주둔군은 따로 센다). 적지 않은 나라는 하나
+const NHIST={SOV:30,CHI:30,FRA:13,POL:11,ITA:10,GER:8,ETH:8,TUR:7,ROM:7,UKG:6,YUG:6,JAP:5,CZE:5,SPA:4,GRE:4,USA:3,BEL:3,BUL:3,IRN:3,MAN:3,HUN:2,AUT:2,NET:2,SWE:2,SWI:2,POR:2,FIN:2,BRA:2,ARG:2,MEX:2,SIA:2,AFG:2,BOL:2,PAR:2},NMIL={CHI:1,ETH:1}; // NMIL: 군단의 여섯 할이 민병인 나라
 const freed=(n,k)=>rel(n,cellNat[k])>0&&warN[cellNat[k]]?cellNat[k]:n; // 동맹국의 본래 땅을 되찾으면 그 나라에 돌려준다
 const stance={};
 function aiStance(){ // 나라마다: 제 편 전력이 적의 0.8배를 넘으면 공세, 아니면 수세. 시나리오가 정한 나라는 그대로
   const pw=new Float64Array(RN);for(const u of units)if(!u.dead&&isG(u))pw[u.nat]+=u.str*u.q*(u.type==='arm'?1.7:1);
   for(let n=1;n<RN;n++){if(!warN[n]){stance[n]='defend';continue}const f=SCEN.ai[NAT[n-1].c];if(f){stance[n]=f;continue}let a=0,b=0;for(let m=1;m<RN;m++){const r=rel(n,m);if(r>0)a+=pw[m];else if(r<0)b+=pw[m]}stance[n]=a>=b*.8?'attack':'defend'}}
 function markCut(){ // 보급이 끊긴 땅이 있는 줄을 통제 갱신 대상으로 올린다
-  for(let j=1;j<GH-1;j++){const b=j*GW;for(let i=1;i<GW-1;i++){const k=b+i,o=own[k];if(!warN[o]||blocked[k]||!hadSup[k]||ctl[k]<=.031)continue;const D=supD[o];if(D&&!isFinite(D[k])){rowLow[j]=1;if(i<lowI0)lowI0=i;lowI1=GW-2;break}}}} // 이미 올라 있는 줄도 다시 본다(왼쪽 끝이 창 밖에 남으면 네모난 얼룩이 생긴다)
+  for(let j=1;j<GH-1;j++){const b=j*GW;for(let i=1;i<GW-1;i++){const k=b+i,o=own[k];if(!warN[o]||blocked[k]||!hadSup[k]||ctl[k]<=.031)continue;const D=supD[o];if(D&&!isFinite(D[k])){rowLow[j]=1;if(i<rowL0[j])rowL0[j]=i;rowL1[j]=GW-2;if(i<lowI0)lowI0=i;lowI1=GW-2;break}}}} // 이미 올라 있는 줄도 다시 본다(왼쪽 끝이 창 밖에 남으면 네모난 얼룩이 생긴다)
 // 두 부대 사이에 바다(해협)가 끼어 있으면 지상군끼리는 서로 쏘지 못한다
 function seaBetween(a,b){let w=0;for(let i=1;i<12;i++){const t=i/12;if(!cellLand[cellAt(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t)])w++}return w>=2}
+let stepN=0,ctlAcc=0;
+// 넓은 범위 포격: 표적 둘레의 다른 적 지상군도 절반의 피해를 입는다
+function splash(a,b,p,L){for(const e of L){if(e===b||e.dead||e.sea||e.nat===a.nat||REL[a.nat*RN+e.nat]>=0)continue;const dx=e.x-b.x;if(dx>.7*DEG||dx<-.7*DEG||Math.hypot(dx,e.y-b.y)>.7*DEG)continue;const k=kDef(e);e.str-=1/e.size*p*3*k;e.org-=p*8*k;e.combat=true;if(Math.random()<.15)fx.push({k:'f',x:e.x+(Math.random()-.5)*14,y:e.y+(Math.random()-.5)*14,t:0,life:.4})}}
 function step(dt){ // dt: 일
   tDays+=dt;supplyClock+=dt;fireEvents();ecoStep(dt);
-  if(supplyClock>.25){supplyClock=0;updateDepots();computeSupply();checkDefeat();aiStance();markCut();keyTick()}
+  if(supplyClock>.4){supplyClock=0;updateDepots();computeSupply();checkDefeat();aiStance();markCut();keyTick()}
   const live=units.filter(u=>!u.dead),gnd=live.filter(isG);for(const u of live)if(!u.armed)armU(u);
   // 교전: 서로 교전 중인 나라의 지상군이 가까이 있으면 싸운다
   fogTick(live);for(const u of live){u.combat0=u.combat;u.combat=false;u.eng=false}
   battles.length=0;const RC=.85*DEG;
-  for(let i=0;i<gnd.length;i++)for(let j=i+1;j<gnd.length;j++){let a=gnd[i],b=gnd[j];if(rel(a.nat,b.nat)>=0)continue;const d=Math.hypot(a.x-b.x,a.y-b.y),ra=RC*KD(a).rng,rb=RC*KD(b).rng;if(d>ra&&d>rb)continue;if(!a.sea&&!b.sea&&seaBetween(a,b))continue;if(b.side>a.side){const t=a;a=b;b=t}
+  const wg=gnd.filter(u=>warN[u.nat]);for(let i=0;i<wg.length;i++)for(let j=i+1;j<wg.length;j++){let a=wg[i],b=wg[j];if(a.nat===b.nat||REL[a.nat*RN+b.nat]>=0)continue;const d=Math.hypot(a.x-b.x,a.y-b.y),ra=RC*KD(a).rng,rb=RC*KD(b).rng;if(d>ra&&d>rb)continue;if(!a.sea&&!b.sea&&seaBetween(a,b))continue;if(b.side>a.side){const t=a;a=b;b=t}
     a.combat=b.combat=true;if(d<=RC*KD(a).rng){a.eng=true;a.ex=b.x;a.ey=b.y}if(d<=RC*KD(b).rng){b.eng=true;b.ex=a.x;b.ey=a.y}for(const [x,y] of [[a,b],[b,a]])if(!x.combat0&&(x.seenT===undefined||x.seenT===null||tDays-x.seenT<1.5)&&!(x.amb>tDays-3)){x.amb=tDays+.5;if(x.nat===PID||y.nat===PID)log(x.name+(x.nat===PID?'이(가) 기습에 성공':'의 기습 — '+y.name+' 피습'),x.nat!==PID,0)} // 상대가 미처 보지 못한 채 붙으면 반나절 기습 보너스
     const pa=d>RC*KD(a).rng?0:power(a)*kVs(a,b)*(a.amb>tDays?1.3:1),pb=d>RC*KD(b).rng?0:power(b)*kVs(b,a)*(b.amb>tDays?1.3:1);battles.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,pa,pb}); // 사거리가 닿는 쪽만 때린다(포병은 멀리서 쏜다)
     const defA=(!a.path.length?.7:1)*(cellTF[cellAt(a.x,a.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(a.x,a.y)]), defB=(!b.path.length?.7:1)*(cellTF[cellAt(b.x,b.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(b.x,b.y)]); // 숲에 든 부대는 피해를 덜 받는다
     const armA=kDef(a),armB=kDef(b);
-    const hitA=(1+.6*gS(a,'atk'))*(1-.45*gS(b,'def')),hitB=(1+.6*gS(b,'atk'))*(1-.45*gS(a,'def')); // 공격력은 주는 피해, 방어력은 받는 피해
+    const hitA=(1+.6*gS(a,'atk'))*(1-.45*gS(b,'def'))*lvM(a)/lvM(b),hitB=(1+.6*gS(b,'atk'))*(1-.45*gS(a,'def'))*lvM(b)/lvM(a); // 공격력은 주는 피해, 방어력은 받는 피해
     const ldA=1-.3*gS(a,'lead'),ldB=1-.3*gS(b,'lead');                                              // 통솔력은 조직력·사기 손실을 줄인다
-    b.str-=1/b.size*pa*6*defB*armB*hitA*dt;b.org-=pa*16*defB*armB*hitA*ldB*dt;a.str-=1/a.size*pb*6*defA*armA*hitB*dt;a.org-=pb*13*defA*armA*hitB*ldA*dt;
+    const igB=KD(b).id==='panther'&&Math.random()<.2?0:1,igA=KD(a).id==='panther'&&Math.random()<.2?0:1; // 판터: 다섯 번에 한 번은 피해를 흘린다
+    b.str-=igB/b.size*pa*6*defB*armB*hitA*dt;b.org-=igB*pa*16*defB*armB*hitA*ldB*dt;a.str-=igA/a.size*pb*6*defA*armA*hitB*dt;a.org-=igA*pb*13*defA*armA*hitB*ldA*dt;if(KD(a).splash&&pa>0)splash(a,b,pa*hitA*dt,wg);if(KD(b).splash&&pb>0)splash(b,a,pb*hitB*dt,wg);
     b.mor-=pa*2*hitA*(1-.4*gS(b,'lead'))*dt;a.mor-=pb*2*hitB*(1-.4*gS(a,'lead'))*dt;
     if(pa>pb*1.25)a.mor+=1.5*dt;else if(pb>pa*1.25)b.mor+=1.5*dt;                                        // 우세한 쪽은 사기가 오른다
     const rp=()=>{const t=.3+Math.random()*.4;return [lerp(a.x,b.x,t)+(Math.random()-.5)*20,lerp(a.y,b.y,t)+(Math.random()-.5)*20]};
@@ -1138,21 +1153,22 @@ function step(dt){ // dt: 일
   if(scorch.length>420)scorch.splice(0,scorch.length-420);if(!SET.fx)fx.length=0;
   // 부대 상태·이동
   const armM={};for(const u of gnd)if(u.arm){const m=kMob(u)*(1+.5*gS(u,'mob'));if(!(armM[u.arm]<=m))armM[u.arm]=m} // 묶인 군단은 가장 느린 군단에 맞춰 간다
-  for(const u of live){
+  const dt0=dt;stepN++;
+  for(const u of live){const idle=!warN[u.nat]&&!u.path.length&&u.nat!==PID,dt=idle?dt0*4:dt0;if(idle&&(u.id+stepN)&3)continue; // 평화로운 나라의 서 있는 부대는 네 걸음에 한 번만
     if(!isG(u)){if(u.type==='nav'&&warN[u.nat]&&(u.nat===PID?u.auto:!MP.hum[u.nat])&&!u.path.length&&Math.random()<dt*1.5)aiFleet(u,live);stepAux(u,dt,live);continue}
-    u.sea=!cellLand[cellAt(u.x,u.y)];if(u.sea){u.rout=false;u.cut=false}
+    {const ws=u.sea;u.sea=!cellLand[cellAt(u.x,u.y)];if(ws&&!u.sea)u.landT=tDays}if(u.sea){u.rout=false;u.cut=false}
     {const es=Math.min(1,u.sup*(1+.4*gS(u,'sup')));u.stock=clamp(u.sup>0?u.stock+(es-u.stock)*1.6*dt:u.stock-.3*(1-.6*gS(u,'sup'))*dt,0,1)}
     if(u.stock<=0){if(u.str>25)u.str=Math.max(25,u.str-4*dt);u.org-=25*dt} // 보급이 끊기면 약해질 뿐, 굶어서 항복하지는 않는다. 없애려면 싸워서 무너뜨려야 한다
-    if(!u.combat)u.org+=9*dt*(.2+.8*u.stock)*(1+.8*gS(u,'lead'));
+    if(!u.combat)u.org+=9*dt*(.2+.8*u.stock)*(1+.8*gS(u,'lead'));else xpGain(u,dt);
     {const fl=gS(u,'lead');if(u.cut)u.mor-=10*(1-.4*fl)*dt;else if(u.stock<.25)u.mor-=5*(1-.4*fl)*dt;   // 사기: 포위·보급 부족에 떨어지고, 쉬면 통솔력에 따른 기준값으로 돌아간다
-      if(!u.combat&&!u.cut){const d=morBase(u)-u.mor;u.mor+=d>0?Math.min(d,6*(1+fl)*dt):Math.max(d,-3*dt)}u.mor=clamp(u.mor,1,100)}
+      if(!u.combat&&!u.cut){const d=morBase(u)-u.mor;u.mor+=d>0?Math.min(d,6*(1+fl)*dt):Math.max(d,-3*dt)}if(KD(u).id==='homeguard'&&homeIsle(u))u.mor=Math.max(u.mor,morBase(u));u.mor=clamp(u.mor,1,100)}
     u.org=clamp(u.org,0,100);u.str=clamp(u.str,0,100);
     {const cl=climU(u);if(cl.frost&&!u.gar&&!u.sea)u.str-=1.2*cl.frost*dt} // 혹한: 도시 밖에 있으면 동상으로 전력이 준다
     if(u.str<9){lost(u,u.cut?' 항복, 포로 발생':' 전투력 상실');continue}
-    if(u.org<14||u.mor<15)u.rout=true;else if(u.org>42&&u.mor>30)u.rout=false;
-    if(u.nat===PID){if(u.auto&&warN[PID]&&isG(u)&&!u.sea&&!u.path.length&&!u.rout&&Math.random()<dt*2)botUnit(u,live)}
-    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]==='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&Math.random()<dt*2)aiOrder(u,live);
-    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]!=='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&u.org>55&&Math.random()<dt*1.2)aiCounter(u,live);
+    if(u.org<14||u.mor<15)u.rout=true;else if(u.org>42&&u.mor>30)u.rout=false;if(u.gar&&!u.path.length)u.rout=false; // 도시에 주둔한 군단은 명령 없이는 물러서지 않는다
+    if(u.nat===PID){if(u.auto&&warN[PID]&&isG(u)&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){botUnit(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}}
+    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]==='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){aiOrder(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
+    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]!=='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&u.org>55&&Math.random()<dt*1.2){aiCounter(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
     const here=relAt(u.nat,u.x,u.y);let dx=0,dy=0,retreat=false;const tg=u.path[0];
     const obey=u.nat===PID&&!!tg; // 내 부대는 사기가 무너져도 명령은 따른다(느리게)
     if(tg&&(!u.rout||obey)){const wp=tg.via&&tg.via.length?tg.via[0]:tg;dx=wp.x-u.x;dy=wp.y-u.y;const d=Math.hypot(dx,dy);if(d<(wp===tg?4:CW*.6)){if(wp===tg)u.path.shift();else tg.via.shift();dx=dy=0}else{dx/=d;dy/=d}} // via: 바다나 막힌 땅을 돌아가는 길
@@ -1162,7 +1178,7 @@ function step(dt){ // dt: 일
     const ox=u.x,oy=u.y;
     if(dx||dy){const v0=.375*DEG*(u.arm&&armM[u.arm]?armM[u.arm]:kMob(u)*(1+.5*gS(u,'mob')));let v=v0;
       const ahead=relAt(u.nat,u.x+dx*10,u.y+dy*10);
-      if(u.sea)v=.675*DEG*(1+.3*gS(u,'mob'));   // 수송선 속도
+      if(u.sea)v=.675*DEG*(1+.3*gS(u,'mob'))*(KD(u).id==='commando'?1.15:1);   // 수송선 속도
       else{v*=kTF(u)*(retreat?1:lerp(.5,1,sstep(-.5,.2,ahead)))*(.55+.45*u.stock)*(u.combat&&!retreat?(u.eng&&dx*(u.ex-u.x)+dy*(u.ey-u.y)>-.35*Math.hypot(u.ex-u.x,u.ey-u.y)?0:u.eng?.55:1):1); // 적과 맞붙으면 멈춰 싸우고, 교전이 끝나야 다시 목표로 간다(적에게서 멀어지는 명령은 빠져나갈 수 있다)
       if(u.type==='arm'&&u.stock<.15)v*=.45;if(u.rout&&obey)v*=.6;
       if(v>0)v=Math.max(v,v0*.3)*climU(u).mv} // 날씨·진흙철은 그 뒤에 곱한다. 교전으로 멈춘 게 아니면 너무 느려 멈춘 것처럼 보이지 않게
@@ -1173,31 +1189,34 @@ function step(dt){ // dt: 일
     u.mvA=lerp(u.mvA||0,Math.hypot(u.x-ox,u.y-oy)/Math.max(dt,1e-6),.25); // 실제로 움직인 속도(걷는 모습은 이 값으로 정한다)
   }
   for(const k of holdL)cityLock[k]=0;holdL.length=0;for(const u of gnd){if(u.dead||u.sea)continue;const k=cellAt(u.x,u.y),o=own[k];if(o&&(o===u.nat||rel(u.nat,o)>0)&&!cityLock[k]){cityLock[k]=1;holdL.push(k)}} // 군단이 서 있는 칸은 점령되지 않는다
+  ctlAcc+=dt;if(stepN&1)return;dt=ctlAcc;ctlAcc=0; // 통제는 두 걸음에 한 번, 그동안의 시간을 모아서
   // 통제 갱신: 교전 중인 나라의 땅만 바뀐다. 부대가 닿는 줄과 통제가 덜 찬 줄만 훑는다(전 세계 격자라 전부 돌면 무겁다)
-  for(let j=0;j<GH;j++)if(rowAct[j]){const b=j*GW;accF.fill(0,b,b+GW);accH.fill(0,b,b+GW);accB.fill(0,b,b+GW);rowAct[j]=0}
+  for(let j=0;j<GH;j++)if(rowAct[j]){const b=j*GW;accF.fill(0,b,b+GW);accH.fill(0,b,b+GW);accB.fill(0,b,b+GW);rowAct[j]=0;rowA0[j]=GW;rowA1[j]=-1}
   const R=1.05*DEG;let uI0=GW,uI1=0;
   for(const u of gnd){if(u.dead||u.sea||!warN[u.nat])continue;const p=power(u),ux=u.x-GX0,uy=u.y-GY0,i0=Math.max(0,Math.floor((ux-R)/CW)),i1=Math.min(GW-1,Math.ceil((ux+R)/CW)),j0=Math.max(0,Math.floor((uy-R)/CH)),j1=Math.min(GH-1,Math.ceil((uy+R)/CH));if(i0<uI0)uI0=i0;if(i1>uI1)uI1=i1;
-    for(let j=j0;j<=j1;j++){rowAct[j]=1;for(let i=i0;i<=i1;i++){const d=Math.hypot((i+.5)*CW-ux,(j+.5)*CH-uy);if(d>=R)continue;const k=j*GW+i,r=rel(u.nat,own[k]);if(!r)continue;const f=1-d/R,v=p*f*f;
+    for(let j=j0;j<=j1;j++){rowAct[j]=1;if(i0<rowA0[j])rowA0[j]=i0;if(i1>rowA1[j])rowA1[j]=i1;for(let i=i0;i<=i1;i++){const d=Math.hypot((i+.5)*CW-ux,(j+.5)*CH-uy);if(d>=R)continue;const k=j*GW+i,r=rel(u.nat,own[k]);if(!r)continue;const f=1-d/R,v=p*f*f;
       if(r>0)accF[k]+=v;else{accH[k]+=v;if(v>accB[k]){accB[k]=v;accN[k]=u.nat}}}}}
   for(let j=1;j<GH-1;j++)rowNow[j]=(rowAct[j]|rowLow[j]|rowAct[j-1]|rowLow[j-1]|rowAct[j+1]|rowLow[j+1])?1:0;
-  const ca=Math.max(1,Math.min(uI0,lowI0)-1),cb=Math.min(GW-2,Math.max(uI1,lowI1)+1);let nI0=GW,nI1=0; // 훑을 칸 범위(가로)
+  let nI0=GW,nI1=0; // 줄마다 훑을 칸 범위(가로): 그 줄과 위아래 줄에서 부대가 닿는 곳과 통제가 덜 찬 곳만
+  for(let j=1;j<GH-1;j++){if(!rowNow[j])continue;let a=GW,b=-1;for(let q=j-1;q<=j+1;q++){if(rowA0[q]<a)a=rowA0[q];if(rowL0[q]<a)a=rowL0[q];if(rowA1[q]>b)b=rowA1[q];if(rowL1[q]>b)b=rowL1[q]}rowC0[j]=Math.max(1,a-1);rowC1[j]=Math.min(GW-2,b+1);tL0[j]=GW;tL1[j]=-1}
   const kr=1.7*KC*dt;
   for(let j=1;j<GH-1;j++){if(!rowNow[j])continue;let low=0;const b=j*GW;
-    for(let i=ca;i<=cb;i++){const k=b+i,o=own[k];if(!warN[o]||blocked[k])continue;let c=ctl[k];const c0=c,F=accF[k],H=accH[k];
+    for(let i=rowC0[j],cb=rowC1[j];i<=cb;i++){const k=b+i,o=own[k];if(!warN[o]||blocked[k])continue;let c=ctl[k];const c0=c,F=accF[k],H=accH[k];
       if(F+H>.002){c+=clamp(F-H,-1.4,1.4)*kr*cellTF[k];if(c<0){if(cityLock[k])c=.02;else{own[k]=freed(accN[k],k);hadSup[k]=1;c=Math.min(1,-c)}}}
       else if(c<1||hadSup[k]){const D=supD[o];if(!D||isFinite(D[k])){c+=.25*dt;if(D)hadSup[k]=1}else if(!hadSup[k])c+=.25*dt;else if(c>.03)c-=Math.min(c-.03,.28*dt)} // 부대가 없는 곳: 보급이 닿으면 굳어지고, 닿던 보급이 끊기면 회색 지대로. 처음부터 보급 거점과 떨어진 본토(섬·해외 영토)는 회색이 되지 않는다
       else if(supD[o]&&isFinite(supD[o][k]))hadSup[k]=1;
-      if(c>1)c=1;if(c<1){low=1;if(i<nI0)nI0=i;if(i>nI1)nI1=i}if(c!==c0){ctl[k]=c;dirtyCell(i,j)}}
+      if(c>1)c=1;if(c<1){low=1;if(i<tL0[j])tL0[j]=i;if(i>tL1[j])tL1[j]=i}if(c!==c0){ctl[k]=c;dirtyCell(i,j)}}
     rowLow[j]=low}
   // 약한 확산으로 전선을 매끄럽게
   const rate=Math.min(.5,1.4*KC*dt);
-  for(let j=1;j<GH-1;j++){if(!rowNow[j])continue;for(let i=ca;i<=cb;i++){const k=j*GW+i,o=own[k];tmpN[k]=0;if(!warN[o]||blocked[k]){tmpC[k]=ctl[k];continue}let s=0,n=0,hb=0,hn=0;
+  for(let j=1;j<GH-1;j++){if(!rowNow[j])continue;for(let i=rowC0[j],cb=rowC1[j];i<=cb;i++){const k=j*GW+i,o=own[k];tmpN[k]=0;if(!warN[o]||blocked[k]){tmpC[k]=ctl[k];continue}let s=0,n=0,hb=0,hn=0;
     for(let q=0;q<4;q++){const m=q===0?k-1:q===1?k+1:q===2?k-GW:k+GW;if(blocked[m])continue;const r=rel(o,own[m]);if(!r)continue;n++;if(r>0)s+=ctl[m];else{s-=ctl[m];if(ctl[m]>hb){hb=ctl[m];hn=own[m]}}}
     let v=n?ctl[k]+(s/n-ctl[k])*rate:ctl[k];if(v<0){if(cityLock[k])v=.02;else{tmpN[k]=hn;v=-v}}tmpC[k]=v}}
-  for(let j=1;j<GH-1;j++){if(!rowNow[j])continue;let low=rowLow[j];for(let i=ca;i<=cb;i++){const k=j*GW+i;if(tmpC[k]!==ctl[k]||tmpN[k]){ctl[k]=tmpC[k];if(tmpN[k]){own[k]=freed(tmpN[k],k);hadSup[k]=1}if(ctl[k]<1){low=1;if(i<nI0)nI0=i;if(i>nI1)nI1=i}dirtyCell(i,j)}}rowLow[j]=low}
+  for(let j=1;j<GH-1;j++){if(!rowNow[j])continue;let low=rowLow[j];for(let i=rowC0[j],cb=rowC1[j];i<=cb;i++){const k=j*GW+i;if(tmpC[k]!==ctl[k]||tmpN[k]){ctl[k]=tmpC[k];if(tmpN[k]){own[k]=freed(tmpN[k],k);hadSup[k]=1}if(ctl[k]<1){low=1;if(i<tL0[j])tL0[j]=i;if(i>tL1[j])tL1[j]=i}dirtyCell(i,j)}}rowLow[j]=low;rowL0[j]=tL0[j];rowL1[j]=tL1[j]}
   lowI0=nI0;lowI1=nI1;
 }
 const rowAct=new Uint8Array(GH), rowLow=new Uint8Array(GH), rowNow=new Uint8Array(GH);
+const rowA0=new Int16Array(GH).fill(GW),rowA1=new Int16Array(GH).fill(-1),rowL0=new Int16Array(GH).fill(1),rowL1=new Int16Array(GH).fill(GW-2),rowC0=new Int16Array(GH),rowC1=new Int16Array(GH),tL0=new Int16Array(GH),tL1=new Int16Array(GH);
 // 바뀐 곳은 48칸짜리 타일로 표시해 두고, 붙어 있는 타일 묶음마다 따로 다시 만든다(유럽과 중국처럼 떨어진 전선을 한 덩어리로 훑지 않게)
 const TS=48,TXN=Math.ceil(GW/TS),TYN=Math.ceil(GH/TS),dTile=new Uint8Array(TXN*TYN);
 let dI0=0,dI1=GW-1,dJ0=0,dJ1=GH-1,lowI0=1,lowI1=GW-2;
@@ -1878,9 +1897,11 @@ function natCard(el){const n=selNat,key='N'+n.c+evI+warN.join('')+govV+Math.floo
    (id!==PID&&GOV&&GOV.dip[id]?'<div class="cap gcap">외교</div>'+govDipRow(id):'')+
    '<div class="cap gcap">장군</div>'+(gs.length?'<div class="glist">'+gs.map(x=>'<button disabled class="wp">'+(PORTRAIT_FILES[x.name]?'<img src="'+PORTRAIT_FILES[x.name]+'" alt="">':'<i></i>')+'<b>'+x.name+'</b><small>적성 '+BR[x.br]+' · '+(x.unit?x.unit.name+' 지휘 중':'대기 중')+'</small><span>통'+x.lead+' 공'+x.atk+' 방'+x.def+'<br>기'+x.mob+' 보'+x.sup+'</span></button>').join('')+'</div>':'<p style="display:block">등록된 장군이 없습니다.</p>')+
    '<p class="credit" style="display:block">국경: historical-basemaps(1938년 지도, GPL-3.0)를 1935년 1월과 1939년 9월 기준으로 고쳐 씀. 식민지와 속령은 본국 색.</p>'}
-function renderCard(){if(MP.as)return;const u=selected,el=$('card');if(group.length>1){groupCard(el);return}if(!u){if(selCity)cityCard(el);else if(selNat)natCard(el);else{el.className='panel';cardKey2=''}return}
+let heldEl=null;addEventListener('pointerdown',e=>{heldEl=e.target},true);addEventListener('pointerup',()=>{heldEl=null},true);addEventListener('pointercancel',()=>{heldEl=null},true);
+const held=el=>!!(heldEl&&el&&el.contains(heldEl)&&heldEl.closest('button,select,input,[data-f],[data-e],[data-g],[data-a]'));
+function renderCard(){if(MP.as)return;if(held($('card')))return;const u=selected,el=$('card');if(group.length>1){groupCard(el);return}if(!u){if(selCity)cityCard(el);else if(selNat)natCard(el);else{el.className='panel';cardKey2=''}return}
   const st=status(u);
-  const key=[u.id,Math.round(u.str),Math.round(u.org),Math.round(u.mor),Math.round(u.stock*100),st[0],u.path.length,addMode].join();
+  const key=[u.id,Math.round(u.str),Math.round(u.org),Math.round(u.mor),Math.round(u.stock*100),st[0],u.path.length,addMode,u.lv,Math.round(u.xp||0)].join();
   const bar=(v,c)=>'<span class="bar"><i style="width:'+v+'%;background:'+c+'"></i></span>';
   const gn=u.gen;
   const key2=[gn?gn.id:-1,picking,generals.map(x=>x.unit?x.unit.id:'-').join('')].join();if(key+key2===cardKey2)return;cardKey2=key+key2;
@@ -1889,6 +1910,7 @@ function renderCard(){if(MP.as)return;const u=selected,el=$('card');if(group.len
   let h='<div class="head"><div><h2>'+u.name+'</h2><div class="sub">'+natName(u.nat)+'군 · '+CLSN[KD(u).cls]+' · '+unitTitle(u)+(u.gmod&&GMOF[u.gmod]?' · '+GMOF[u.gmod].n:'')+(u.size>1?' · 규모 ×'+u.size:'')+'</div></div><button class="x" data-a="close" aria-label="선택 해제">×</button></div>'+
    '<div class="stat"><span>병력</span>'+bar(u.str,hpCol(u))+'<b>'+Math.round(u.str)+'</b></div>'+
    '<div class="stat"><span>조직력</span>'+bar(u.org,'var(--blue)')+'<b>'+Math.round(u.org)+'</b></div>'+
+   '<div class="stat"><span>레벨 '+(u.lv||0)+'</span>'+bar((u.xp||0)/XPMAX*100,'var(--ac)')+'<b>'+Math.round(u.xp||0)+'</b></div>'+
    '<div class="stat"><span>사기</span>'+bar(u.mor,u.mor>40?'#e6c35c':u.mor>20?'var(--warn)':'var(--bad)')+'<b>'+Math.round(u.mor)+'</b></div>'+
    '<div class="stat"><span>보급</span>'+bar(u.stock*100,u.stock>.5?'var(--ok)':u.stock>.2?'var(--warn)':'var(--bad)')+'<b>'+Math.round(u.stock*100)+'</b></div>'+
    '<span class="tag '+st[1]+'">'+st[0]+(u.sea?' · 전투력 −50%':'')+(u.path.length>1?' · 경유지 '+(u.path.length-1)+'곳':'')+'</span>'+
@@ -1924,7 +1946,7 @@ function setSpeed(v){if(MP.on){if(!MP.host&&!MP.net)return;if(v>4)v=4}speed=v;do
 $('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSpeed(+b.dataset.s)});
 $('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;dirtyAll();document.querySelectorAll('#mode button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
 $('reset').addEventListener('click',()=>{SCEN.player=PLAYER;resetSim();enterLobby()});
-$('lobby').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.l;if(b.dataset.o){setOpt(b.dataset.o,b.dataset.v);return}if(k==='new')enterPick();else if(k==='mp')mpMenu();else if(k==='acct')mpAcctUI();else if(k==='load')svLoad();else if(k==='set')winOpen('설정',setHTML2(),'set');else if(k==='cred'){winOpen('출처','<p>지도 바탕: Natural Earth(퍼블릭 도메인)</p><p>국경: historical-basemaps(1938년 지도, GPL-3.0)를 1935년 1월과 1939년 9월 기준으로 고쳐 씀</p><p>지형 높이: Mapzen Terrain Tiles(Terrarium)</p><p>국가 음원(프랑스): La Marseillaise, 1907년 녹음, 노래 Jean Noté, 지휘 Georges Mendel — Wikimedia Commons, 퍼블릭 도메인</p><p>주(행정구역) 경계: Natural Earth 1급 행정구역 — 퍼블릭 도메인. 오늘날의 경계</p><p>호수 윤곽: Natural Earth 호수 — 퍼블릭 도메인</p><p>신문 사진</p><p>오스트리아 병합: <a href="https://commons.wikimedia.org/wiki/Special:Redirect/page/5418818" target="_blank" rel="noopener">Bundesarchiv, Bild 146-1970-005-28</a> / <a href="https://creativecommons.org/licenses/by-sa/3.0/de/deed.en" target="_blank" rel="noopener">CC BY-SA 3.0 DE</a> · 흑백으로 바꾸고 잘라 씀</p><p>뮌헨 협정: <a href="https://commons.wikimedia.org/wiki/Special:Redirect/page/5368502" target="_blank" rel="noopener">Bundesarchiv, Bild 183-R69173</a> / <a href="https://creativecommons.org/licenses/by-sa/3.0/de/deed.en" target="_blank" rel="noopener">CC BY-SA 3.0 DE</a> · 잘라 씀</p><p>독소 전쟁: <a href="https://commons.wikimedia.org/wiki/Special:Redirect/page/983553" target="_blank" rel="noopener">RIA Novosti archive, image #543 / Alpert</a> / <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a> · 잘라 씀</p><p>장군 사진</p>'+Object.keys(PORTRAIT_CREDITS).map(n=>{const c=PORTRAIT_CREDITS[n];return '<p>'+n+': <a href="'+c[1]+'" target="_blank" rel="noopener">'+c[0]+'</a> · <a href="'+c[2]+'" target="_blank" rel="noopener">'+(c[3]||'CC BY-SA 3.0 DE')+'</a>'+(c[4]===''?'':' · 원본 흑백 사진에 색을 입힘')+'</p>'}).join(''),'cred')}});
+$('lobby').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.l;if(b.dataset.o){setOpt(b.dataset.o,b.dataset.v);return}if(k==='new')enterPick();else if(k==='mp')mpMenu();else if(k==='acct')mpAcctUI();else if(k==='load')svLoad();else if(k==='set')winOpen('설정',setHTML2(),'set');else if(k==='cred'){winOpen('출처','<p>지도 바탕: Natural Earth(퍼블릭 도메인)</p><p>국경: historical-basemaps(1938년 지도, GPL-3.0)를 1935년 1월과 1939년 9월 기준으로 고쳐 씀</p><p>지형 높이: Mapzen Terrain Tiles(Terrarium)</p><p>국가 음원(프랑스): La Marseillaise, 1907년 녹음, 노래 Jean Noté, 지휘 Georges Mendel — Wikimedia Commons, 퍼블릭 도메인</p><p>국가 음원(캐나다): O Canada, 1916년 녹음, Victor Military Band — Wikimedia Commons, 퍼블릭 도메인</p><p>국가 음원(일본·이란·멕시코·아르헨티나·페루·콜롬비아·스웨덴·노르웨이·베네수엘라·아이슬란드): 미국 해군 군악대 연주 — Wikimedia Commons, 퍼블릭 도메인</p><p>국가 음원(만주국): 1933년 녹음 — Wikimedia Commons, 퍼블릭 도메인</p><p>주(행정구역) 경계: Natural Earth 1급 행정구역 — 퍼블릭 도메인. 오늘날의 경계</p><p>호수 윤곽: Natural Earth 호수 — 퍼블릭 도메인</p><p>신문 사진</p><p>오스트리아 병합: <a href="https://commons.wikimedia.org/wiki/Special:Redirect/page/5418818" target="_blank" rel="noopener">Bundesarchiv, Bild 146-1970-005-28</a> / <a href="https://creativecommons.org/licenses/by-sa/3.0/de/deed.en" target="_blank" rel="noopener">CC BY-SA 3.0 DE</a> · 흑백으로 바꾸고 잘라 씀</p><p>뮌헨 협정: <a href="https://commons.wikimedia.org/wiki/Special:Redirect/page/5368502" target="_blank" rel="noopener">Bundesarchiv, Bild 183-R69173</a> / <a href="https://creativecommons.org/licenses/by-sa/3.0/de/deed.en" target="_blank" rel="noopener">CC BY-SA 3.0 DE</a> · 잘라 씀</p><p>독소 전쟁: <a href="https://commons.wikimedia.org/wiki/Special:Redirect/page/983553" target="_blank" rel="noopener">RIA Novosti archive, image #543 / Alpert</a> / <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a> · 잘라 씀</p><p>장군 사진</p>'+Object.keys(PORTRAIT_CREDITS).map(n=>{const c=PORTRAIT_CREDITS[n];return '<p>'+n+': <a href="'+c[1]+'" target="_blank" rel="noopener">'+c[0]+'</a> · <a href="'+c[2]+'" target="_blank" rel="noopener">'+(c[3]||'CC BY-SA 3.0 DE')+'</a>'+(c[4]===''?'':' · 원본 흑백 사진에 색을 입힘')+'</p>'}).join(''),'cred')}});
 addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();setSpeed(speed?0:1)}if(e.key==='Escape')select(null);
   const pan={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1],KeyA:[1,0],KeyD:[-1,0],KeyW:[0,1],KeyS:[0,-1]}[e.code];if(pan&&!e.ctrlKey&&!e.metaKey){e.preventDefault();view.x+=pan[0]*90;view.y+=pan[1]*90;clampView()}});
 let lastTB=-1,lastRB=-1;
@@ -2014,8 +2036,8 @@ function enterLobby(){propQ=[];propRender();newsQ=[];newsSp=null;$('news').class
    '<button class="lpf" data-l="acct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="9.5" r="3.6"/><path d="M4.6 20c1.3-3.6 4-5.2 7.4-5.2s6.1 1.6 7.4 5.2"/></svg><b>로그인</b></button>'+
    '<div class="lcr" id="lcr"></div>';svLobby();mpLobAcct()}
 function enterPick(){document.body.classList.remove('lobby');pickMode=true;pickNat=0;setSpeed(0);document.body.classList.add('pick');view.s=Math.max(minScale(),.42);focusW(X(15),Y(45));renderPick()}
-const ANTH=['CZE','GER','FRA','UKG','SOV','ITA','POL','USA','SPA','NSP','POR','SWI','GRE','HUN','YUG','AUT','BEL','NET','LUX','TUR','BUL','ROM','CHI','ALB'];let anth=null,anthC='';
-function anthem(c){if(c===anthC)return;anthC=c;if(anth){anth.pause();anth=null}if(c&&ANTH.includes(c)){anth=new Audio('anthem/'+c+'.mp3');anth.loop=true;anth.volume=SET.vol/100;anth.play().catch(()=>{})}}
+const ANTH=['CZE','GER','FRA','UKG','SOV','ITA','POL','USA','SPA','NSP','POR','SWI','GRE','HUN','YUG','AUT','BEL','NET','LUX','TUR','BUL','ROM','CHI','ALB','CAN','JAP','IRN','MEX','ARG','PER','COL','MAN','SWE','NOR','VEN','ICE'],ANTHAS={AUS:'UKG',NZL:'UKG',SAF:'UKG'};let anth=null,anthC=''; // 영연방 자치령은 영국 국가를 쓴다
+function anthem(c){c=ANTHAS[c]||c;if(c===anthC)return;anthC=c;if(anth){anth.pause();anth=null}if(c&&ANTH.includes(c)){anth=new Audio('anthem/'+c+'.mp3');anth.loop=true;anth.volume=SET.vol/100;anth.play().catch(()=>{})}}
 function renderPick(){if(MP.on){mpRenderPick();return}const el=$('pick');anthem(pickNat?NAT[pickNat-1].c:'');if(!pickNat){el.innerHTML='<div class="pk0"><b>통치할 나라를 지도에서 고르십시오</b><span>1935년 1월 1일 · 어느 나라든 고를 수 있습니다 · 끌어서 지도를 옮기고 굴려서 확대합니다</span></div>';return}
   const n=pickNat,N=NAT[n-1],cnt=t=>units.filter(u=>!u.dead&&u.nat===n&&u.type===t).length,cs=cities.filter(c=>c.nat===n),fac=cs.reduce((t,c)=>t+c.fac.length,0),en=[],al=[];
   for(let m=1;m<RN;m++){if(m===n)continue;const r=rel(n,m);if(r<0)en.push(NAT[m-1].n);else if(r>0)al.push(NAT[m-1].n)}
@@ -2046,7 +2068,7 @@ function tap(sx,sy,ctrl){if(TERR){terrTap(sx,sy);return}if(CFon&&CF){confTap(sx,
 let last=0,hudT=0;
 function frame(now){const dtReal=Math.min(.05,(now-last)/1000||0);last=now;
   mpFrame(dtReal);mpTick();
-  if(speed>0&&!pickMode&&!gameEnd&&!(MP.on&&!MP.host)){let dt=dtReal*.46875*speed;const n=Math.min(8,Math.ceil(dt/.012));for(let i=0;i<n;i++)step(dt/n);
+  if(speed>0&&!pickMode&&!gameEnd&&!(MP.on&&!MP.host)){let dt=dtReal*.46875*speed;const n=Math.min(4,Math.ceil(dt/.032));for(let i=0;i<n;i++)step(dt/n);
     for(const f of fx)f.t+=dtReal*(f.k==='s'?.6*speed:1);
     for(let i=fx.length-1;i>=0;i--){const f=fx[i];if(f.k==='p'&&f.t>=f.life){const m=f.m||1;fx.push({k:'f',x:f.x2,y:f.y2,t:0,life:.38,r:1.5+m*.7},{k:'d',x:f.x2,y:f.y2,t:0,life:.75,m,q:i%7},{k:'s',x:f.x2,y:f.y2,t:0,life:2.6+m,vx:4,vy:-3});if(scorch.length<900)scorch.push({x:f.x2,y:f.y2,r:.6+m*.5,d:tDays})}}fx=fx.filter(f=>f.t<f.life);if(fx.length>500)fx.splice(0,fx.length-500)}
   render(now);

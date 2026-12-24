@@ -12,6 +12,7 @@ const GOODS=[ // 2차 가공품: [키, 이름, 만드는 시설, 재료, 산출�
  ['smg','기관단총','arms',{barrel:1,parts:1},1],['lmg','경기관총','arms',{barrel:1,parts:2},1],['ar','돌격소총','arms',{barrel:1,parts:2,wood:1},1],
  ['hmg','수랭식 중기관총','arms',{barrel:2,parts:2,iron:1},1],['hmg2','공랭식 중기관총','arms',{barrel:2,parts:3,iron:1},1],
  ['atr','대전차소총','arms',{barrel:2,iron:1,parts:1},1],['atr2','대구경 대전차소총','arms',{barrel:3,steel:1,parts:1},1],
+ ['fineuni','고급군복','arms',{uniform:2},1],['finecap','고급모자','arms',{uniform:1,helmet:1},1],['gear','톱니바퀴','factory',{steel:1},2],['rocketl','로켓포','arms',{barrel:2,steel:1},1],
  ['horse','말','',null,0]];
 const RNAME={};for(const r of RES)RNAME[r[0]]=r[1];for(const g of GOODS)RNAME[g[0]]=g[1];RNAME.rp='연구 포인트';
 // 총기 분류("~류"): 같은 분류의 총은 모집 재료로 서로 바꿔 넣을 수 있다. 값은 [총, 공격력 배수, 필요 연구]
@@ -37,13 +38,15 @@ const GMODEL={
  atr2:[['ptrd','PTRD-41','SOV',1.5,.5,{mech:1.45}],['lahti','라티 L-39','FIN',1.7,.9,{mech:1.5,air:1.1}],['solothurn','졸로투른 S-18/1000','SWI',1.7,.8,{mech:1.45}],['ptrs','PTRS-41','SOV',1.5,.9,{mech:1.45}]]};
 const GMOF={};for(const g in GMODEL){const b=GMODEL[g][0],base=b[3]*Math.pow(b[4],.3);for(const m of GMODEL[g])GMOF[m[0]]={g,n:m[1],nat:m[2],dmg:m[3],rof:m[4],vs:m[5],m:+(m[3]*Math.pow(m[4],.3)/base).toFixed(3)}} // m: 같은 종류의 첫 모델 대비 화력 배수
 const GUNOF={};for(const c in GUNC)for(const g of GUNC[c].g)GUNOF[g[0]]={c,m:g[1],t:g[2]};
+// 특수병종이 쓰는 묶음(생산 쪽 분류에는 끼지 않는다)
+GUNC.lmgc={n:'경기관총류',g:[['lmg',1,'']]};GUNC.anyg={n:'모든 총류',g:Object.keys(GUNOF).map(k=>[k,1,GUNOF[k].t])};
 
 // ───── 병종 ─────
 // cls: 분류, type: 엔진의 이동·전투 틀(inf 도보·arm 기계·air·nav), draw: 그림, atk/def/mob: 소총병=1 기준 배수,
 // rng: 교전 거리 배수(포병·함포), cost: 재료, gun: 총기 분류와 수, need: 모집에 필요한 시설, tech: 필요 연구, t: 모집 일수
 const CLSN={inf:'보병',art:'포병',mech:'기계',cav:'기병',nav:'함대',air:'항공기'};
 const KIND={
- militia:{cls:'inf',n:'민병',atk:.6,def:.6,mob:.8,cost:{pop:1},gun:['rifle',1],t:2,d:'낮은 공격력·방어력·기동력'},
+ militia:{cls:'inf',n:'민병',atk:.45,def:.45,mob:.8,cost:{pop:1},gun:['rifle',1],t:1,d:'매우 낮은 공격력·방어력, 낮은 기동력'},
  mountain:{cls:'inf',n:'산악병',atk:.85,def:.85,mob:1,mtn:1.6,cost:{pop:1,uniform:1,helmet:1,mboots:1},gun:['lrifle',1],need:'academy',tech:'mountain',t:5,d:'조금 낮은 능력, 산악에서 공격·방어·기동 크게 증가'},
  light:{cls:'inf',n:'경보병',atk:.85,def:.85,mob:1.4,cost:{pop:1,helmet:1,boots:1},gun:['lrifle',1],t:3,d:'조금 낮은 공격력·방어력, 높은 기동력'},
  rifle:{cls:'inf',n:'소총병',atk:1,def:1,mob:.95,cost:{pop:1,uniform:1,helmet:1},gun:['rifle',1],t:4,d:'중간 공격력·방어력, 조금 낮은 기동력'},
@@ -51,6 +54,15 @@ const KIND={
  mg:{cls:'inf',n:'기관총병',atk:1.7,def:1,mob:.7,cost:{pop:1,uniform:1,helmet:1,boots:1},gun:['hmg',1],need:'academy',tech:'mgdoc',t:5,d:'매우 높은 공격력, 낮은 기동력'},
  engineer:{cls:'inf',n:'공병',atk:.6,def:.6,mob:.8,dig:1,cost:{pop:1,helmet:1,boots:1,spade:1,powder:2},gun:['rifle',1],need:'academy',tech:'fieldworks',t:4,d:'민병과 같은 능력, 하루 이상 머물면 참호를 판다'},
  at:{cls:'inf',n:'대전차병',atk:.85,def:.85,mob:.9,vsMech:2.2,cost:{pop:1,uniform:1,helmet:1,boots:1,powder:1},gun:['atr',1],need:'academy',tech:'atweap',t:5,d:'조금 낮은 능력, 기계 병종에게 큰 피해'},
+
+ // ── 나라별 특수병종: nat 그 나라만, foc 그 중점을 마쳐야, tech 그 연구를 마쳐야 모집할 수 있다 ──
+ ss:{cls:'inf',n:'슈츠슈타펠',nat:'GER',foc:'ss1',cost:{pop:1,fineuni:1,finecap:1},gun:['rifle',1],need:'academy',t:6,d:'조금 높은 기동력, 매우 높은 공격력·방어력. 병력이 30% 이하로 남으면 공격력·방어력 +45%, 내전에서 주는 피해 +25%, 얻는 경험치 +15%'},
+ homeguard:{cls:'inf',n:'국토방위대',nat:'UKG',foc:'m9',cost:{pop:1},gun:['anyg',1],t:1,d:'아주 낮은 공격력, 아주아주 낮은 방어력, 조금 낮은 기동력. 영국 본토 안에서는 사기가 떨어지지 않고 공격력·방어력 2배'},
+ commando:{cls:'inf',n:'코만도',nat:'UKG',tech:'raid',cost:{pop:1,uniform:1,blade:1},gun:['lmgc',1],need:'academy',t:6,d:'높은 기동력·공격력, 낮은 방어력. 수송선에 타면 이동 속도·공격력 +15%, 내린 뒤 7일 동안 공격력·방어력 +25%'},
+ katyusha:{cls:'art',draw:'art',n:'카츄샤 로켓포병',nat:'SOV',tech:'rocket',rng:1.9,splash:1,cost:{pop:1,shell:1,uniform:1,boots:1,rocketl:1},need:'academy',t:6,d:'매우 높은 공격력, 매우 낮은 방어력, 조금 높은 기동력, 중간 사거리. 넓은 범위를 포격한다'},
+ panther:{cls:'mech',type:'arm',draw:'arm',n:'판터',nat:'GER',tech:'mbt',rng:1.05,cost:{pop:4,cannon:4,armor:12,iron:12,gear:4},need:'arms',t:12,d:'매우 높은 기동력, 조금 높은 공격력, 매우 높디높은 방어력. 사거리 +5%, 피해를 입을 때마다 20% 확률로 그 피해를 무시'},
+ t34:{cls:'mech',type:'arm',draw:'arm',n:'T-34',nat:'SOV',foc:'t34',cost:{pop:2,cannon:2,armor:2,iron:1},need:'arms',t:6.3,d:'낮은 공격력·방어력, 중간 기동력. 모집 시간 10% 단축'},
+ luft:{cls:'air',type:'air',n:'루프트바페',nat:'GER',foc:'lw',range:1.6,nodef:1,cost:{pop:1,alu:5,engine:1,parts:3},need:'airfield',t:8,d:'높은 공격력·기동력, 낮은 방어력, 넓은 이동 범위. 상대의 방어력을 무시'},
 
  mortar:{cls:'art',draw:'art',n:'박격포',atk:.7,def:.5,mob:.7,rng:1.3,cost:{pop:1,cannon:1,powder:1},t:3,d:'낮은 공격력·방어력·기동력, 짧은 사거리'},
  howitzer:{cls:'art',draw:'art',n:'구포',atk:1.25,def:.7,mob:.6,rng:1.5,cost:{pop:2,cannon:1,powder:1,parts:1,iron:2},need:'academy',tech:'howitzer',t:5,d:'조금 높은 공격력, 조금 낮은 방어력·사거리'},
@@ -84,11 +96,12 @@ for(const k in KIND){const K=KIND[k];K.cost=Object.assign({money:Math.max(10,Mat
 //  공격력·방어력: 보병 = 기병 < 항공기 = 포병 < 함대 = 기계      기동력: 포병 < 보병 < 함대 < 기병 = 기계 < 항공기(항공기는 따로 난다)
 const BASE_AD={inf:1,cav:1,air:1.3,art:1.3,nav:1.6,mech:1.6}, BASE_M={art:.85,inf:1,nav:1.3,cav:1.7,mech:1.7,air:1};
 // 단계: 매우 낮음 .5 · 낮음 .65 · 조금 낮음 .85 · 중간 1 · 조금 높음 1.15 · 높음 1.3 · 더 높음 1.45 · 매우 높음 1.6    [공격, 방어, 기동]
-const LV={militia:[.65,.65,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
+const LV={militia:[.5,.5,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
  mortar:[.65,.65,.65],howitzer:[1.15,.85,1],lightgun:[1,.65,1],field:[1.3,1.3,1],aa:[1,1,1],
  acar:[1,1,1.6],ltank:[1.3,1.3,1.3],mtank:[1.45,1.45,1.15],htank:[1.6,1.6,1],
  lcav:[1,.5,1.6],shock:[1.3,.65,1.6],dragoon:[1.3,.85,1.3],
  sub:[1,.65,1.3],dd:[1,.65,1.3],ca:[1,1,1],bb:[1.6,1.6,.85],cv:[1.3,1.6,1],
+ ss:[1.6,1.6,1.15],homeguard:[.5,.35,.85],commando:[1.3,.65,1.3],katyusha:[1.6,.5,1.15],panther:[1.15,1.9,1.6],t34:[.65,.65,1],luft:[1.3,.65,1.3],
  recon:[.65,.65,1.6],fighter:[1,.65,1.3],dive:[1.3,.65,1.3],strat:[1.3,1,1]};
 const r2=v=>Math.round(v*100)/100;
 for(const k in KIND){const K=KIND[k],L=LV[k];K.id=k;K.type=K.type||'inf';K.draw=K.draw||K.type;K.rng=K.rng||1;K.range=K.range||1;
@@ -98,12 +111,12 @@ for(const k in KIND){const K=KIND[k],L=LV[k];K.id=k;K.type=K.type||'inf';K.draw=
 // cost: 건설 재료, t: 건설 일수
 const FAC={
  port:{n:'항구',cost:{money:120,wood:10,iron:6},t:8,coast:1,d:'함대 모집 · 군단 수송선 출항 · 주둔 함대 회복 (바다에 닿은 도시만)'},
- factory:{n:'공장',cost:{money:150,wood:8,iron:10},t:10,prod:['parts','copper','iron','steel','armor','turbine','engine','spade','blade'],d:'기계 부품·구리·철 가운데 하나를 생산, 2차 가공'},
+ factory:{n:'공장',cost:{money:150,wood:8,iron:10},t:10,prod:['parts','copper','iron','steel','armor','turbine','engine','spade','blade','gear'],d:'기계 부품·구리·철 가운데 하나를 생산, 2차 가공'},
  airfield:{n:'활주로',cost:{money:100,wood:6,iron:4},t:6,d:'항공기 모집 · 주둔 항공기 보급과 회복'},
  academy:{n:'사관학교',cost:{money:110,wood:8},t:8,d:'더 많은 병종 모집 · 주둔 보병 회복'},
  fort:{n:'방어시설',cost:{money:90,wood:6,iron:8},t:6,d:'주둔 군단 공격력·방어력 +10%'},
  market:{n:'시장',cost:{money:80,wood:6},t:5,d:'일정 시간마다 돈 생산'},
- arms:{n:'군수공장',cost:{money:160,wood:8,iron:12},t:10,prod:['barrel','helmet','uniform','cannon','shell','boots','mboots','rifle','semi','carbine','lsemi','smg','lmg','ar','hmg','hmg2','atr','atr2'],d:'총신·철모·군복 가운데 하나를 생산, 2차 가공 · 기계 병종 모집과 회복'},
+ arms:{n:'군수공장',cost:{money:160,wood:8,iron:12},t:10,prod:['barrel','helmet','uniform','cannon','shell','boots','mboots','rifle','semi','carbine','lsemi','smg','lmg','ar','hmg','hmg2','atr','atr2','fineuni','finecap','rocketl'],d:'총신·철모·군복 가운데 하나를 생산, 2차 가공 · 기계 병종 모집과 회복'},
  lab:{n:'연구소',cost:{money:140,wood:6,parts:4},t:10,d:'일정 시간마다 연구 포인트 +1'}};
 const SLOTS=[0,1,2,3,5,7];   // 도시 레벨(1~5)별 시설 칸 수
 
@@ -123,6 +136,9 @@ const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금
  fieldart:{n:'야전 포병 교리',b:'art',rp:5,t:10,era:1,req:['howitzer'],un:['field'],d:'야포 해금'},
  aadoc:{n:'방공 포병',b:'art',rp:5,t:10,era:2,req:['fieldart','optics'],un:['aa'],d:'대공포 해금'},
  mtank:{n:'중형전차 설계',b:'mech',rp:6,t:12,era:2,req:['engine'],un:['mtank'],d:'중형전차 해금'},
+ mbt:{n:'현대적 주력전차',b:'mech',rp:10,t:18,era:2,req:['mtank'],un:['panther'],nat:'GER',d:'판터 해금'},
+ rocket:{n:'로켓포',b:'art',rp:6,t:12,era:2,req:['fieldart'],un:['katyusha'],nat:'SOV',d:'카츄샤 로켓포병 해금'},
+ raid:{n:'기습 부대',b:'inf',rp:5,t:10,era:2,req:['machining'],un:['commando'],nat:'UKG',d:'코만도 해금'},
  htank:{n:'중전차 설계',b:'mech',rp:10,t:20,era:3,req:['mtank','logistics'],un:['htank'],d:'중전차 해금'},
  shockcav:{n:'충격 기병',b:'cav',rp:2,t:4,era:0,un:['shock'],d:'돌격기병 해금'},
  dragoon:{n:'승마 보병',b:'cav',rp:3,t:6,era:0,req:['shockcav'],un:['dragoon'],d:'용기병 해금'},
