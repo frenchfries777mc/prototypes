@@ -1950,7 +1950,7 @@ function enterLobby(){propQ=[];propRender();newsQ=[];newsSp=null;$('news').class
    '<div class="lcr" id="lcr"></div>';svLobby();mpLobAcct()}
 function enterPick(){document.body.classList.remove('lobby');pickMode=true;pickNat=0;setSpeed(0);document.body.classList.add('pick');view.s=Math.max(minScale(),.42);focusW(X(15),Y(45));renderPick()}
 const ANTH=['CZE','GER','FRA','UKG','SOV','ITA','POL','USA','SPA','NSP','POR','SWI','GRE','HUN','YUG','AUT','BEL','NET','LUX','TUR','BUL','ROM','CHI','ALB'];let anth=null,anthC='';
-function anthem(c){if(c===anthC)return;anthC=c;if(anth){anth.pause();anth=null}if(c&&ANTH.includes(c)){anth=new Audio('anthem/'+c+'.mp3');anth.volume=SET.vol/100;anth.play().catch(()=>{})}}
+function anthem(c){if(c===anthC)return;anthC=c;if(anth){anth.pause();anth=null}if(c&&ANTH.includes(c)){anth=new Audio('anthem/'+c+'.mp3');anth.loop=true;anth.volume=SET.vol/100;anth.play().catch(()=>{})}}
 function renderPick(){if(MP.on){mpRenderPick();return}const el=$('pick');anthem(pickNat?NAT[pickNat-1].c:'');if(!pickNat){el.innerHTML='<div class="pk0"><b>통치할 나라를 지도에서 고르십시오</b><span>1935년 1월 1일 · 어느 나라든 고를 수 있습니다 · 끌어서 지도를 옮기고 굴려서 확대합니다</span></div>';return}
   const n=pickNat,N=NAT[n-1],cnt=t=>units.filter(u=>!u.dead&&u.nat===n&&u.type===t).length,cs=cities.filter(c=>c.nat===n),fac=cs.reduce((t,c)=>t+c.fac.length,0),en=[],al=[];
   for(let m=1;m<RN;m++){if(m===n)continue;const r=rel(n,m);if(r<0)en.push(NAT[m-1].n);else if(r>0)al.push(NAT[m-1].n)}
