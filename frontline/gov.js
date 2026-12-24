@@ -105,11 +105,11 @@ function worldTick(dd){const W=WD;if(!W)return;const sub=MP.as,isP=n=>n===PID||!
     if(!(f&2)&&v>=15&&p((BSH[a]&&(BSH[a].oil||BSH[a].rubber))||(BSH[b]&&(BSH[b].oil||BSH[b].rubber))?.1:.05)){f|=2;wNews(nm+' 무역 협정',0)}else if(f&2&&v<-5){f&=~2;wNews(nm+' 무역 중단',0)}
     if(!(f&1)&&r===0&&v>=40&&p(.03)&&natBorder(a,b)){f|=1;W.pn[i]=W.pn[j]='불가침 조약';wNews(nm+' 불가침 조약 체결',big?1:0)}else if(f&1&&v<-10){f&=~13;wNews(nm+' 조약 파기',big?1:0)}
     W.f[i]=W.f[j]=f}}
-  // 국경의 병력 집결: 평시에 중립국 국경 2도 안에 내 군단을 셋 넘게 두면 그 나라가 위협을 느낀다 — 관계가 내려가고, 제 군단을 국경으로 옮기고, 징집을 늘린다
+  // 국경의 병력 집결: 평시에 중립국 국경 2도 안에 내 군단을 셋 넘게 두면 그 나라도 제 군단을 국경으로 옮겨 수를 맞춘다
   {const R=Math.round(2*DEG/CW),thr={},cx={},cy={};for(const u of units){if(u.dead||u.nat!==PID||!isG(u)||u.sea)continue;const k=cellAt(u.x,u.y),ci=k%GW,cj=(k/GW)|0,seen={};
       for(let dj=-R;dj<=R;dj+=2){const j=cj+dj;if(j<0||j>=GH)continue;for(let di=-R;di<=R;di+=2){const i=ci+di;if(i<0||i>=GW||di*di+dj*dj>R*R)continue;const o=own[j*GW+i];if(o&&o!==PID&&!seen[o]&&rel(PID,o)===0){seen[o]=1;thr[o]=(thr[o]||0)+1;cx[o]=(cx[o]||0)+u.x;cy[o]=(cy[o]||0)+u.y}}}}
     for(const k in GOV.dip){const n=+k,D=GOV.dip[n];if(D.thr0===undefined)D.thr0=thr[n]||0;const T=(thr[n]||0)-Math.max(3,D.thr0);if(typeof AIE!=='undefined'&&AIE[n])AIE[n].thr=T>0?1:0;if(T<=0){D.thr=0;continue}
-      D.rel=clamp(D.rel-Math.min(6,T)*t/5,-100,100);if(!D.thr||tDays-D.thr>90){D.thr=tDays;D.msg={t:'국경의 병력 집결에 항의합니다.',ok:false,d:Math.floor(tDays)};log(natName(n)+': 국경의 병력 집결에 항의',1,1)}
+      // 관계가 깎이거나 항의를 받지는 않는다. 그 나라가 제 군단을 국경으로 옮겨 수를 맞출 뿐이다
       const mx=cx[n]/thr[n],my=cy[n]/thr[n];let c=0;for(const u of units){if(c>=T+2)break;if(u.dead||u.nat!==n||!isG(u)||u.sea||u.path.length||Math.hypot(u.x-mx,u.y-my)<2.5*DEG)continue;
         let bx=0,by=0,bd=1e9;for(let a=0;a<24;a++){const r=(1+a%4)*.8*DEG,th=a*.9,x=mx+Math.cos(th)*r,y=my+Math.sin(th)*r,kk=cellAt(x,y);if(own[kk]===n&&!blocked[kk]){const d=Math.hypot(x-u.x,y-u.y);if(d<bd){bd=d;bx=x;by=y}}}
         if(bd<25*DEG&&order(u,bx,by,false,true))c++}}}

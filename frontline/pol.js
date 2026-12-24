@@ -190,7 +190,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
    FOCUS[나라 코드]={passive:{n:이름,fx:{sup,prod,pow,atk,def}}, leader:초상 파일, tree:[{id,n:이름,ic:아이콘,t:일수,req:[선행 id(첫째가 나무에서의 부모)],ex:[함께 고를 수 없는 id],
      fx:{sup,prod,pow,atk,def(영구 %)}, now:{money,rp,sup,stab,res:{재화:양},tech:연구 id,rel:{나라 코드:변화},fac:[도시,시설],unit:[병과,이름]}}]} */
 const FOCUS={};
-const focOf=()=>FOCUS[NAT[PID-1].c]||null,focS=()=>GOV.foc||(GOV.foc={done:{},cur:null,perm:{}});
+const focOf=()=>FOCUS[NAT[PID-1].c]||FOCUS._||null,focS=()=>GOV.foc||(GOV.foc={done:{},cur:null,perm:{}});
 function focWhy(id){const T=focOf(),S=focS(),N=T&&T.tree.find(x=>x.id===id);if(!N)return '없음';if(S.done[id])return '완료';for(const x of N.ex||[])if(S.done[x]||(S.cur&&S.cur.id===x))return '다른 길을 골랐음';for(const M of T.tree)if((M.ex||[]).includes(id)&&(S.done[M.id]||(S.cur&&S.cur.id===M.id)))return '다른 길을 골랐음';if(S.cur)return S.cur.id===id?'진행 중':'다른 중점 진행 중';const m=(N.req||[]).filter(r=>!S.done[r]);return m.length?'선행: '+m.map(r=>T.tree.find(x=>x.id===r).n).join(' · '):''}
 function focPick(id){if(focWhy(id))return;const N=focOf().tree.find(x=>x.id===id);focS().cur={id,left:N.t||70};govV++;ecoKey=''}
 function focDone(N){const S=focS(),G=GOV,w=N.now||{};S.done[N.id]=1;S.cur=null;for(const k in N.fx||{})S.perm[k]=(S.perm[k]||0)+N.fx[k];
@@ -230,3 +230,71 @@ function focDraw(){const w=document.getElementById('focw');if(!w||!w.classList.c
   {const c=w.querySelector('canvas').getContext('2d');c.translate(48,32);try{drawFlag(c,NAT[PID-1].c,31)}catch(e){}}
   if(!focV){const a=w.querySelector('.fa').getBoundingClientRect(),s=clamp(Math.min(a.width/(L.W+60),a.height/(L.H+60)),.55,1);focV={s,x:(a.width-L.W*s)/2,y:L.H*s+60<a.height?(a.height-L.H*s)/2:30}}focApply()}
 setInterval(focDraw,700);addEventListener('keydown',e=>{if(e.key==='Escape'){const w=document.getElementById('focw');if(w)w.classList.remove('on')}});
+
+/* ── 나라별 중점 나무. 한 줄: [id, 이름, 선행('a,b'), 일수, 계속 걸리는 효과, 완료할 때 받는 것, 같이 못 고르는 id, 아이콘] ── */
+function focDef(code,rows){FOCUS[code]={passive:(FOCUS[code]||{}).passive||null,tree:rows.map(r=>({id:r[0],n:r[1],req:r[2]?r[2].split(','):[],t:r[3]||70,fx:r[4]||{},now:r[5]||{},ex:r[6]?r[6].split(','):[],ic:r[7]||'def'}))}}
+focDef('GER',[
+ ['a','재군비 선언','',50,{pow:3},{sup:3,rel:{FRA:-10,UKG:-5}},'','war'],
+ ['b','4개년 계획','a',70,{prod:8},{},'','jobs'],
+ ['i1','아우토반 건설','b',60,{},{money:150,stab:3},'','jobs'],['i2','헤르만 괴링 제철소','i1',70,{prod:4},{fac:['에센','factory'],res:{iron:40}},'','jobs'],['i3','합성 연료 공장','i1',70,{},{tech:'synth',res:{oil:40}},'','oil'],
+ ['m1','국방군 확대','b',60,{},{unit:['inf','신편 제1군단']},'','war'],['m2','기갑 부대 창설','m1',70,{atk:3},{unit:['arm','신편 제1기갑군단'],tech:'engine'},'','aggr'],['m3','공군 창설','m1',70,{},{unit:['air','신편 비행단'],fac:['베를린','airfield']},'','win'],['m4','기동전 연구','m2,m3',80,{atk:4},{tech:'radio',rp:4},'','stale'],
+ ['d1','라인란트 재무장','a',40,{def:3},{sup:5,rel:{FRA:-15}},'','conq'],['d2','베를린-로마 추축','d1',50,{},{rel:{ITA:30}},'','lib'],
+ ['d3','방공 협정','d2',50,{},{rel:{JAP:25,ITA:10,SOV:-20}},'d4','aid'],['d4','독소 접근','d2',50,{},{rel:{SOV:30,JAP:-10},res:{oil:30,wheat:40}},'d3','aid']]);
+focDef('ITA',[
+ ['a','제국의 길','',50,{sup:3},{rel:{UKG:-5,FRA:-5}},'','conq'],
+ ['i1','자급자족 경제','a',70,{prod:5},{res:{wheat:40}},'','jobs'],['i2','폰티네 습지 개간','i1',60,{},{res:{wheat:60},stab:3},'','food'],['i3','북부 공업 지대','i1',70,{prod:4},{fac:['밀라노','factory']},'','jobs'],
+ ['m1','육군 개편','a',60,{pow:3},{unit:['inf','신편 제1군단']},'','war'],['m2','산악 사단','m1',60,{def:3},{tech:'mountain'},'','frost'],['m3','쾌속 사단','m1',70,{atk:3},{unit:['arm','신편 쾌속군단']},'','aggr'],
+ ['n1','우리의 바다','a',70,{},{fac:['타란토','port'],tech:'capital'},'','aid'],['n2','잠수함 함대','n1',60,{},{tech:'subwar'},'','oil'],
+ ['d1','스트레사 전선','a',50,{},{rel:{UKG:20,FRA:20,GER:-15}},'d2','lib'],['d2','로마-베를린 추축','a',50,{},{rel:{GER:30,UKG:-10,FRA:-10}},'d1','lib'],['d3','강철 조약','d2',60,{pow:3},{rel:{GER:20}},'','war']]);
+focDef('JAP',[
+ ['a','국가 총동원','',60,{prod:5},{sup:-2},'','jobs'],
+ ['i1','만주 산업 개발','a',70,{prod:5},{res:{coal:50,iron:40}},'','jobs'],['i2','재벌과의 협력','i1',60,{},{money:200,fac:['오사카','factory']},'','money'],['i3','남방 자원 조사','i1',60,{},{res:{oil:40,rubber:30}},'','oil'],
+ ['m1','육군 확장','a',60,{},{unit:['inf','신편 제1군']},'m2','war'],['m2','해군 확장','a',60,{},{fac:['요코스카','port'],tech:'carrier'},'m1','aid'],
+ ['m3','대륙 진출','m1',70,{atk:4},{rel:{CHI:-20,SOV:-10}},'','aggr'],['m4','함대 결전 사상','m2',70,{pow:3},{tech:'capital'},'','win'],['m5','항공대 육성','a',70,{},{unit:['air','신편 항공대'],tech:'divebomb'},'','win'],
+ ['d1','방공 협정 가입','a',50,{},{rel:{GER:25,SOV:-15}},'','lib'],['d2','대동아 공영권','d1',70,{sup:5},{rel:{UKG:-15,USA:-15,SIA:20}},'','conq']]);
+focDef('UKG',[
+ ['a','제국 방위 검토','',50,{},{rp:3,stab:3},'','stab'],
+ ['i1','그림자 공장 계획','a',70,{prod:6},{fac:['버밍엄','factory']},'','jobs'],['i2','제국 특혜 관세','i1',60,{},{money:200,rel:{CAN:10,AUS:10}},'','money'],['i3','레이더 개발','i1',70,{def:3},{tech:'radio',rp:4},'','stale'],
+ ['m1','본국 함대 증강','a',70,{},{fac:['포츠머스','port'],tech:'carrier'},'','aid'],['m2','공군 재무장','a',70,{def:3},{unit:['air','신편 전투기 군단'],fac:['런던','airfield']},'','win'],['m3','폭격기 사령부','m2',70,{},{tech:'stratbomb'},'','win'],['m4','원정군 편성','a',60,{},{unit:['inf','신편 원정군']},'','war'],
+ ['d1','유화 정책','a',50,{sup:4},{rel:{GER:15,ITA:10}},'d2','lib'],['d2','재무장과 억지','a',50,{pow:3},{rel:{GER:-15,FRA:10}},'d1','war'],['d3','폴란드 독립 보장','d2',50,{},{rel:{POL:30,FRA:10,GER:-15}},'','conq'],['d4','미국과의 협력','d2',60,{},{rel:{USA:25},money:150},'','aid']]);
+focDef('FRA',[
+ ['a','국방 최고 회의','',50,{},{stab:3,rp:2},'','stab'],
+ ['i1','마티뇽 협정','a',60,{sup:6,prod:-3},{},'i2','lib'],['i2','재정 긴축','a',60,{prod:4,sup:-3},{money:200},'i1','money'],['i3','군수 산업 국유화','a',70,{prod:4},{fac:['리옹','arms']},'','jobs'],
+ ['m1','마지노선 연장','a',70,{def:5},{fac:['파리','fort']},'m2','stale'],['m2','기계화 군단','a',70,{atk:4},{unit:['arm','신편 기갑군단'],tech:'engine'},'m1','aggr'],['m3','공군 근대화','a',70,{},{unit:['air','신편 비행단']},'','win'],['m4','식민지 병력 동원','a',60,{},{unit:['inf','신편 식민지 군단']},'','war'],
+ ['d1','소협상국 강화','a',50,{},{rel:{CZE:20,ROM:15,YUG:15}},'','aid'],['d2','불소 상호 원조','d1',50,{},{rel:{SOV:25,GER:-15}},'','lib'],['d3','영불 협조','a',50,{},{rel:{UKG:25}},'','lib']]);
+focDef('SOV',[
+ ['a','제2차 5개년 계획','',70,{prod:8},{},'','jobs'],
+ ['i1','우랄 공업 지대','a',70,{prod:5},{fac:['스베르들롭스크','factory'],res:{iron:50}},'','jobs'],['i2','집단 농장 기계화','a',60,{},{tech:'agri',res:{wheat:60}},'','food'],['i3','스타하노프 운동','i1',60,{prod:4},{sup:2},'','win'],['i4','바쿠 유전 확장','i1',60,{},{res:{oil:60}},'','oil'],
+ ['m1','붉은 군대 확장','a',60,{},{unit:['inf','신편 제1군'],sup:-1},'','war'],['m2','종심 전투 이론','m1',70,{atk:4},{rp:3},'m3','aggr'],['m3','군부 숙청','m1',50,{pow:-5,sup:8},{stab:8},'m2','betray'],['m4','기계화 군단','m1',70,{},{unit:['arm','신편 기계화군단'],tech:'engine'},'','aggr'],
+ ['d1','집단 안보','a',50,{},{rel:{FRA:20,CZE:20,GER:-15}},'d2','lib'],['d2','독일과의 거래','a',50,{},{rel:{GER:30,UKG:-10,FRA:-10},money:150},'d1','aid'],['d3','스페인 공화국 지원','d1',50,{},{rel:{SPA:30}},'','aid']]);
+focDef('USA',[
+ ['a','뉴딜','',60,{sup:5},{stab:5},'','lib'],
+ ['i1','공공사업 진흥국','a',60,{prod:5},{money:150},'','jobs'],['i2','테네시강 개발','i1',70,{prod:4},{res:{alu:40}},'','jobs'],['i3','민주주의의 병기창','i2',80,{prod:8},{fac:['디트로이트','arms']},'','war'],
+ ['m1','양대양 해군법','a',70,{},{fac:['노퍽','port'],tech:'carrier'},'','aid'],['m2','육군 항공대 확장','a',70,{},{unit:['air','신편 항공군'],tech:'stratbomb'},'','win'],['m3','선발 징병제','a',60,{},{unit:['inf','신편 제1군'],sup:-2},'','war'],['m4','기갑군 창설','m3',70,{atk:3},{unit:['arm','신편 기갑군단'],tech:'engine'},'','aggr'],
+ ['d1','중립법','a',50,{sup:4,pow:-3},{},'d2','stab'],['d2','무기 대여법','a',60,{},{rel:{UKG:30,FRA:15,CHI:15,GER:-20,JAP:-15}},'d1','aid'],['d3','선린 외교','a',50,{},{rel:{MEX:20,BRA:20,ARG:15},money:100},'','lib']]);
+focDef('CHI',[
+ ['a','안내양외','',50,{stab:3},{stab:5},'a2','stab'],['a2','항일 통일 전선','',50,{sup:6},{rel:{SOV:20,JAP:-15}},'a','lib'],
+ ['i1','법폐 개혁','',60,{},{money:200,stab:3},'','money'],['i2','자원 위원회','i1',70,{prod:6},{fac:['충칭','factory'],res:{iron:40}},'','jobs'],['i3','내륙으로의 공장 이전','i2',70,{prod:4,def:3},{},'','jobs'],
+ ['m1','독일식 사단 편성','',70,{pow:5},{unit:['inf','신편 교도 군단']},'','war'],['m2','황푸 군관학교 확대','m1',60,{},{fac:['난징','academy'],rp:3},'','win'],['m3','지구전','m1',70,{def:6},{},'','stale'],['m4','유격전','m3',60,{def:3,sup:3},{},'','betray'],
+ ['d1','소련의 원조','a2',50,{},{rel:{SOV:25},unit:['air','소련 지원 항공대']},'','aid'],['d2','미국의 차관','i1',50,{},{rel:{USA:25},money:250},'','aid']]);
+focDef('POL',[
+ ['a','4월 헌법','',50,{stab:3},{stab:6},'','stab'],
+ ['i1','중앙 공업 지대','a',70,{prod:8},{fac:['루블린','arms']},'','jobs'],['i2','그디니아 항 확장','i1',60,{},{fac:['그디니아','port'],money:100},'','aid'],
+ ['m1','군 근대화 계획','a',70,{pow:4},{unit:['inf','신편 예비군']},'','war'],['m2','기병의 기계화','m1',70,{atk:3},{unit:['arm','신편 기갑여단']},'','aggr'],['m3','국경 요새화','m1',60,{def:5},{fac:['카토비체','fort']},'','stale'],
+ ['d1','두 적 사이의 균형','a',50,{},{rel:{GER:15,SOV:15}},'d2','lib'],['d2','서방과의 동맹','a',50,{},{rel:{FRA:25,UKG:20,GER:-15}},'d1','lib'],['d3','발트에서 흑해까지','a',60,{},{rel:{ROM:25,HUN:15,LIT:10}},'','conq']]);
+focDef('SPA',[
+ ['a','공화국 수호','',50,{sup:4},{stab:4},'','stab'],
+ ['i1','토지 개혁','a',60,{sup:5},{res:{wheat:40}},'','food'],['i2','카탈루냐 군수 산업','a',70,{prod:6},{fac:['바르셀로나','arms']},'','jobs'],
+ ['m1','인민군 편성','a',60,{pow:4},{unit:['inf','신편 인민군']},'','war'],['m2','국제 여단','m1',50,{},{unit:['inf','국제 여단']},'','aid'],['m3','마드리드 사수','m1',60,{def:6},{fac:['마드리드','fort']},'','stale'],
+ ['d1','소련의 지원','a',50,{},{rel:{SOV:30},unit:['arm','소련 지원 전차대']},'','aid'],['d2','프랑스 국경 개방','a',50,{},{rel:{FRA:25},money:150},'','lib']]);
+focDef('NSP',[
+ ['a','봉기','',40,{pow:4},{sup:4},'','war'],
+ ['m1','아프리카군 수송','a',40,{},{unit:['inf','아프리카군']},'','aid'],['m2','단일 지휘','a',50,{pow:4},{stab:6},'','stab'],['m3','북부 전역','m2',60,{atk:4},{},'','aggr'],
+ ['d1','콘도르 군단','a',50,{},{rel:{GER:30},unit:['air','콘도르 군단']},'','win'],['d2','이탈리아 의용군','a',50,{},{rel:{ITA:30},unit:['inf','이탈리아 의용군단']},'','aid'],
+ ['i1','점령지 재건','m2',60,{prod:5},{money:120},'','jobs']]);
+// 그 밖의 나라: 같은 뼈대의 작은 나무
+FOCUS._={passive:null,tree:[]};focDef('_',[
+ ['a','국가 계획','',50,{},{stab:4,rp:2},'','stab'],
+ ['i1','공업화','a',70,{prod:6},{},'','jobs'],['i2','농업 진흥','a',60,{},{res:{wheat:50}},'','food'],['i3','기간 시설','i1',70,{prod:4},{money:100},'','jobs'],
+ ['m1','군 근대화','a',70,{pow:4},{},'','war'],['m2','예비군 편성','m1',60,{},{unit:['inf','신편 예비군']},'','war'],['m3','국경 방어선','m1',60,{def:5},{},'','stale'],
+ ['d1','중립 선언','a',50,{sup:4,pow:-2},{},'d2','stab'],['d2','강대국과의 제휴','a',50,{pow:2},{money:100},'d1','lib']]);
