@@ -223,7 +223,7 @@ function stTick(){const G=GOV,S=stS(),A=[],war=!!warN[PID];let my=0;for(const u 
     if(tot&&mine>=tot*.5){const c=ethCul(+n);let more=false;for(let m=1;m<RN;m++)if(m!==PID&&m!==+n&&G.cnt[m]>0&&NAT[m-1].c!=='REB'&&ethCul(m)===c)more=true;stOn(c===ethCul(PID)&&!more?'lib':'conq',365)}}
   S.foe={};for(let n=1;n<RN;n++)if(n!==PID&&rel(PID,n)<0&&G.cnt[n]>0)S.foe[n]=1;
   for(const k of ['aggr','lib','conq','betray'])if(S.t[k]>tDays)A.push(k);
-  const F=Object.assign({},STF0);for(const k of A){const e=STD[k][3];for(const x in F)if(e[x])F[x]+=e[x]}
+  const F=Object.assign({},STF0);for(const k of A){const e=STD[k][3];for(const x in F)if(e[x])F[x]+=e[x]}if(typeof focFx==='function')focFx(F);
   if(A.join()!==(G.stA||[]).join())govV++;G.stA=A;G.stF=F}
 const stF=n=>{const G=gvOf(n);return G&&G.stF||STF0};
 const stPow=u=>{const F=stF(u.nat);return F===STF0?1:(1+F.pow/100)*(u.path.length?1+F.atk/100:1)},stDef=n=>{const F=stF(n);return F.def?1/(1+F.def/100):1};
@@ -318,7 +318,8 @@ function govTick(d){const G=GOV;if(!G||!ECO)return;G.day+=d;if(G.day<1)return;co
   // 지지율: 하루에 얼마씩 오르내리는지 까닭별로 모은다
   add('세금',-(G.tax-.25)*14);add('징병 부담',-(G.con-.3)*5);add('전시 동원 부담',-(G.mob-.3)*(war?3:7));add('교육·연구 투자',(G.edu-.3)*1.5);add('복지 지출',(G.wel-.3)*6);add('치안 강화에 대한 반감',-(G.pol-.3)*2);
   if(ECO.short.wheat||ECO.short.meat)add('식량 부족',-1.1);if(ECO.short.money)add('국고 바닥',-.7);
-  for(const k of G.stA||[])if(STD[k][3].sup)add(STD[k][0],STD[k][3].sup*.012); // 민심 ±N%: 지지율이 머무는 자리가 그만큼 옮겨 간다
+  for(const k of G.stA||[])if(STD[k][3].sup)add(STD[k][0],STD[k][3].sup*.012);
+  if(typeof focOf==='function'&&focOf()){focTick(dd);const X={sup:0};focFx(X);if(X.sup)add('중점·패시브',X.sup*.012)} // 민심 ±N%: 지지율이 머무는 자리가 그만큼 옮겨 간다
   if(war){G.warDays+=dd;add('전쟁 피로',-Math.min(G.warDays,300)/300*.9)}else G.warDays=Math.max(0,G.warDays-dd*2);
   {const t=clamp((G.cnt[PID]-G.lastCells)/G.cells0*300/dd,-3,3);add(t>0?'영토 확장':'영토 상실',t);G.lastCells=G.cnt[PID]}
   add('평상으로 돌아가려는 흐름',(55-G.sup)*.012);
@@ -472,7 +473,7 @@ function govDipRow(n){const D=GOV.dip[n],N=NAT[n-1],r=rel(PID,n),st=r>0?'동맹�
     '<div class="cap gcap">조약</div><div class="dt">'+govSeal('trade',n,'무역','관계 10')+(r>0?'':govSeal('gua',n,'보장','관계 20')+govSeal('nap',n,'불가침','관계 30')+govSeal('acc',n,'통행','관계 45'))+govSeal('ally',n,D.pact?'참전':'동맹','관계 70')+'</div>'+
     '<div class="de"><label class="gs sm"><span class="gl"><b>외교 노력 (관계를 서서히 올림, 자금 소모)</b><em>'+['없음','조금','보통','전력'][D.eff]+'</em></span><input type="range" min="0" max="3" step="1" value="'+D.eff+'" data-g="eff:'+n+'"></label>'+
     '</div>'+(D.trade&&!(MP.on&&MP.hum[n])?'<div class="ops"><button class="op" data-e="trd:open:'+n+'"><b>거래한다</b><span>무역 창</span><em></em></button></div>':'')+
-    vasHTML(n)+giveHTML(n)+plHTML(n)+
+    vasHTML(n)+giveHTML(n)+(typeof lendHTML==='function'?lendHTML(n):'')+plHTML(n)+
     '<div class="cap gcap">전문 보내기</div><div class="ops">'+govOp('gift',n,'원조를 보낸다','자금 30 → 관계 +12')+(warN[n]&&r>=0?govOp('aideq',n,'장비를 지원한다','자금 150 → 30일 동안 전투력 +20%')+govOp('aidvol',n,'의용군을 보낸다','자금 100 · 인력 2 → 군단 하나'):'')+
      (r>0?govOp('unally',n,'동맹을 파기한다','관계 −20, 지지율 −2. 이 나라는 우리 전쟁에서 빠집니다'):
       govOp('denounce',n,'규탄 성명을 낸다','관계 −20, 이 나라의 적국과 관계 +6, 지지율 +2')+govOp('demand',n,'접경 영토를 요구한다','상대보다 훨씬 강해야 굴복합니다. 거절당하면 관계와 지지율이 떨어집니다')+govOp('war',n,'선전포고','이 나라는 우리 적들과 한편이 됩니다. 불가침을 깨면 신뢰가 크게 떨어집니다'))+'</div>')+spyHTML(n)+'</div>'}
