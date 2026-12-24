@@ -227,7 +227,7 @@ function mpDec(a,nat){if(a===null)return null;const t=typeof a;if(t==='string')r
   if('$u' in a){const u=units[a.$u|0];return u&&!u.dead&&u.nat===nat?u:undefined}if('$c' in a){const c=cities[a.$c|0];return c&&c.nat===nat?c:undefined}
   if('$g' in a){const gn=generals[a.$g|0];return gn&&(gn.nat===nat||gn.nat===NAT[nat-1].c)?gn:undefined}
   if('$f' in a&&Array.isArray(a.$f)){const c=cities[a.$f[0]|0];return c&&c.nat===nat&&c.fac[a.$f[1]|0]||undefined}return undefined}
-function unitAuto(ids,v){for(const id of ids){const u=units[id];if(u&&!u.dead&&u.nat===PID&&isG(u))u.auto=!!v}mpUF(ids)}
+function unitAuto(ids,v){for(const id of ids){const u=units[id];if(u&&!u.dead&&u.nat===PID&&(isG(u)||u.type==='nav'))u.auto=!!v}mpUF(ids)}
 function armSet(ids){const sv=group;group=ids.map(i=>units[i]).filter(u=>u&&!u.dead&&u.nat===PID);try{mergeGroup()}finally{group=sv}mpUF(ids)}
 let mpWrapped=false;
 function mpWrap(){if(mpWrapped)return;mpWrapped=true;for(const f in MPDO){const o=window[f];if(typeof o!=='function'){delete MPDO[f];continue}MPDO[f]=o;window[f]=function(...a){if(mpCli()){if(f==='govAct'&&!MP.hum[a[1]]&&GOV&&GOV.dip[a[1]]){const P=GOV.dip[a[1]].prop;if(a[0]==='offer'||(a[0]==='demand'&&!a[2])||(a[0]==='yes'&&P&&P.k==='peace'&&!P.h))return o.apply(this,a)} // 영토를 긋는 화면은 내 쪽에서 연다

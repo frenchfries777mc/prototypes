@@ -207,7 +207,7 @@ button:focus-visible{outline:2px solid var(--paper);outline-offset:-2px}
 html,body{background:#000}
 
 /* 재화·도시·연구 */
-#res{left:240px;right:0;top:52px;border-width:0 0 1px;padding:4px 10px;display:flex;gap:8px;align-items:center;font-size:11.5px;z-index:2}#resv{flex:1;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center}
+#res{left:240px;right:0;top:52px;border-width:0 0 1px;padding:4px 10px;display:flex;gap:8px;align-items:center;font-size:11.5px;z-index:2}#resw{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}#resv{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center}
 #res span{white-space:nowrap;font-family:var(--font-num);font-variant-numeric:tabular-nums}#res span i{font-style:normal;color:var(--muted);margin-right:4px;font-family:var(--font-ui,inherit)}
 .ic{width:17px;height:17px;vertical-align:-4px;flex:none}#res span .ic{margin-right:3px}.ib{display:inline-flex;align-items:center;gap:1px;margin-right:5px;white-space:nowrap}.ib b{font-family:var(--font-num);font-size:10.5px;font-weight:600}.ib .ic{width:15px;height:15px}
 .ln{grid-column:1/3;display:flex;align-items:center;gap:4px;margin-top:4px;min-height:19px}.ln em{color:var(--muted);font-weight:400}.ln small{font-size:10.5px;color:var(--muted)}.ln .pb{flex:1;min-width:30px;height:5px;background:var(--line);position:relative;overflow:hidden}.ln .pb i{display:block;height:100%;background:var(--ac);transition:width .3s linear}
@@ -273,7 +273,17 @@ body.pick #oob,body.pick #res,body.pick #eco,body.pick #card,body.pick #hint,bod
 #res button{display:inline-flex;align-items:center;gap:5px}#res button svg{width:14px;height:14px}
 @media (max-width:860px){#eco .gcols{grid-template-columns:1fr}#eco .drs{grid-template-columns:1fr}}
 #eco .lines{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 10px;margin-bottom:6px}#eco .fl{display:grid;grid-template-columns:auto 1fr;gap:0 7px;align-items:baseline;border:1px solid var(--line);padding:4px 8px}#eco .fl b{font-size:12px}#eco .fl>small{font-size:10px;color:var(--muted)}#eco .gc button .ic{width:15px;height:15px}
-#res span.lo{background:var(--ac);color:#000;padding:0 4px}#res span.lo i{color:#000}#res span.rp{border-left:1px solid var(--line);padding-left:10px}
+#res span.lo{background:var(--ac);color:#000;padding:0 4px}
+#mods[hidden]{display:none}#mods{display:flex;gap:5px;flex-wrap:wrap;padding-bottom:2px}
+#res .mod{all:unset;box-sizing:border-box;position:relative;width:26px;height:26px;border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;background:rgba(0,0,0,.5)}
+#res .mod svg{width:16px;height:16px;fill:none;stroke:var(--ac);stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+#res .mod i{position:absolute;left:2px;top:2px;width:0;height:0;border:3px solid transparent}#res .mod.d i{border-top-color:var(--ac);border-bottom-width:0}
+#res .mod.u{background:var(--ac);border-color:var(--ac)}#res .mod.u svg{stroke:#0a0b0c}#res .mod.u i{border-bottom-color:#0a0b0c;border-top-width:0}
+#res .mod em{position:absolute;right:1px;bottom:0;font-style:normal;font-size:8.5px;line-height:1;padding:1px 2px;background:#0a0b0c;color:var(--ac);font-family:var(--font-num)}
+#res .mod:hover,#res .mod:focus-visible{border-color:var(--ac)}
+#res .mod .tip{display:none;position:absolute;top:calc(100% + 7px);left:-1px;z-index:9;width:max-content;max-width:230px;padding:8px 11px 9px;background:#0a0b0c;border:1px solid var(--ac);text-align:left;color:var(--ac);white-space:normal;font-family:inherit}
+#res .mod .tip b{display:block;font-weight:600;font-size:12.5px;margin-bottom:2px}#res .mod .tip span{display:block;font-size:11.5px;white-space:normal;font-family:inherit}#res .mod .tip small{display:block;margin-top:4px;font-size:10.5px;opacity:.6}
+#res .mod:hover .tip,#res .mod:focus .tip{display:block}#res span.lo i{color:#000}#res span.rp{border-left:1px solid var(--line);padding-left:10px}
 #res button,#eco button,.facs button,.blds button,.tabs button{font:inherit;color:inherit;background:#000;border:1px solid var(--line);cursor:pointer}
 #res button{padding:2px 9px;font-size:11.5px}#res button:hover,.blds button:hover,#eco button:hover{border-color:var(--ac)}
 #card{top:79px!important;max-height:calc(100% - 79px)!important;width:300px}#toasts{top:112px}
@@ -1040,6 +1050,11 @@ function aiCounter(u,live){ // 수세인 AI 군단도 가만있지 않는다: �
   let best=null,bd=2.4*DEG;const pu=power(u);for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y);if(dd<bd&&power(e)<pu*1.5){bd=dd;best=e}}
   if(!best){bd=3.5*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}}
   if(best)aiGo(u,best.x+(Math.random()-.5)*20,best.y+(Math.random()-.5)*20,best)}
+const canAuto=u=>isG(u)||u.type==='nav';
+// 함대의 봇: 가까운 적 함대·수송 중인 적을 쫓고, 없으면 모항으로 돌아온다
+function aiFleet(u,live){let best=null,bd=45*DEG;for(const e of live){if(rel(u.nat,e.nat)>=0||!(e.type==='nav'||e.sea))continue;const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;best=e}}
+  let x,y;if(best){if(bd<.5*DEG)return;x=best.x;y=best.y}else{if(Math.hypot(u.bx-u.x,u.by-u.y)<1*DEG||!seaAt(u.bx,u.by))return;x=u.bx;y=u.by}
+  if(!seaAt(x,y))return;const r=seaRoute(u,x,y);if(r){u.route=r;u.path=[{x,y}]}}
 const NFIX={GER:10,FRA:10,UKG:8,SOV:14,POL:5,SLO:1},NMIL={CHI:10}; // NMIL: 민병 군단을 더 두는 나라
 const NPOW={CZE:7,AUT:3,ETH:5,ALB:1,USA:16,JAP:18,ITA:14,CHI:16,MAN:4,SPA:6,TUR:7,ROM:7,HUN:5,YUG:6,BUL:4,SWE:5,FIN:4,GRE:4,NET:3,BEL:4,LUX:1,CAN:4,AUS:3,NZL:1,SAF:2,BRA:4,ARG:3,MEX:3,SWI:3,POR:2,DEN:2,NOR:2,IRE:1,IRN:2};
 const freed=(n,k)=>rel(n,cellNat[k])>0&&warN[cellNat[k]]?cellNat[k]:n; // 동맹국의 본래 땅을 되찾으면 그 나라에 돌려준다
@@ -1076,7 +1091,7 @@ function step(dt){ // dt: 일
   // 부대 상태·이동
   const armM={};for(const u of gnd)if(u.arm){const m=kMob(u)*(1+.5*gS(u,'mob'));if(!(armM[u.arm]<=m))armM[u.arm]=m} // 묶인 군단은 가장 느린 군단에 맞춰 간다
   for(const u of live){
-    if(!isG(u)){stepAux(u,dt,live);continue}
+    if(!isG(u)){if(u.type==='nav'&&warN[u.nat]&&(u.nat===PID?u.auto:!MP.hum[u.nat])&&!u.path.length&&Math.random()<dt*1.5)aiFleet(u,live);stepAux(u,dt,live);continue}
     u.sea=!cellLand[cellAt(u.x,u.y)];if(u.sea){u.rout=false;u.cut=false}
     {const es=Math.min(1,u.sup*(1+.4*gS(u,'sup')));u.stock=clamp(u.sup>0?u.stock+(es-u.stock)*1.6*dt:u.stock-.3*(1-.6*gS(u,'sup'))*dt,0,1)}
     if(u.stock<=0){if(u.str>25)u.str=Math.max(25,u.str-4*dt);u.org-=25*dt} // 보급이 끊기면 약해질 뿐, 굶어서 항복하지는 않는다. 없애려면 싸워서 무너뜨려야 한다
@@ -1802,7 +1817,7 @@ function groupCard(el){const a=group,n=a.length,av=k=>a.reduce((t,u)=>t+(k==='st
    ['병력','조직력','사기','보급'].map((t,i)=>'<div class="stat"><span>'+t+'</span>'+bar(S[i])+'<b>'+S[i]+'</b></div>').join('')+
    '<span class="tag">평균값 · 이동 중 '+a.filter(u=>u.path.length).length+'개</span>'+
    '<div class="cap gcap">선택한 부대</div><div class="glist">'+a.map(u=>'<button data-u="'+u.id+'"><b>'+u.name+'</b><small>'+unitTitle(u)+(u.gen?' · '+u.gen.name:'')+'</small><span>병'+Math.round(u.str)+'<br>사'+Math.round(u.mor)+'</span></button>').join('')+'</div>'+
-   '<div class="orders"><button data-a="add" aria-pressed="'+addMode+'">경유 추가</button><button data-a="halt">정지</button><button data-a="back">후퇴</button><button data-a="merge" aria-pressed="'+!!armOf(a)+'">'+(armOf(a)?'묶음 풀기':'하나로 묶기')+'</button><button data-a="auto" aria-pressed="'+(group.some(isG)&&group.filter(isG).every(x=>x.auto))+'">봇에게 맡기기</button></div>'+
+   '<div class="orders"><button data-a="add" aria-pressed="'+addMode+'">경유 추가</button><button data-a="halt">정지</button><button data-a="back">후퇴</button><button data-a="merge" aria-pressed="'+!!armOf(a)+'">'+(armOf(a)?'묶음 풀기':'하나로 묶기')+'</button><button data-a="auto" aria-pressed="'+(group.some(canAuto)&&group.filter(canAuto).every(x=>x.auto))+'">봇에게 맡기기</button></div>'+
    ''}
 function select(u,solo){selNat=null;selCity=null;selected=u;group=u&&u.side>0?[u]:[];if(u&&u.side>0&&u.arm&&!solo){const g2=units.filter(x=>!x.dead&&x.nat===u.nat&&x.arm===u.arm);if(g2.length>1)group=g2}addMode=false;picking=false;cardKey2='';renderCard();updateList();cv.classList.toggle('order',!!(u&&u.side>0))}
 function natAt(wx,wy){const x=Math.floor(wx/UT),y=Math.floor(wy/UT);if(x<0||y<0||x>=TXW||y>=TXH||landMask[y*TXW+x]<128)return 0;
@@ -1837,8 +1852,7 @@ function renderCard(){if(MP.as)return;const u=selected,el=$('card');if(group.len
   if(u.side>0){
     h+='<div class="orders two"><button data-a="pick" aria-pressed="'+picking+'">'+(gn?'장군 교체':'장군 배치')+'</button><button data-a="fire"'+(gn?'':' disabled')+'>해임</button></div>';
     if(picking)h+='<div class="glist">'+generals.filter(x=>x.side>0&&x!==gn).sort((p,q)=>(p.unit?1:0)-(q.unit?1:0)).map(x=>'<button data-g="'+x.id+'"><b>'+x.name+'</b><small>적성 '+BR[x.br]+(x.br===u.type?'':' (불일치 −20%)')+' · '+(x.unit?x.unit.name+' 지휘 중':'대기 중')+'</small><span>통'+x.lead+' 공'+x.atk+' 방'+x.def+'<br>기'+x.mob+' 보'+x.sup+'</span></button>').join('')+'</div>';
-    h+='<div class="orders"><button data-a="add" aria-pressed="'+addMode+'">경유 추가</button><button data-a="halt">정지</button><button data-a="back">후퇴</button>'+(isG(u)?'<button data-a="auto" aria-pressed="'+!!u.auto+'">봇에게 맡기기</button>':'')+'</div>'+     ''}
-  if(u.tr!==undefined)h+='<div class="ql"><span>훈련 <b>'+Math.round(u.tr)+'</b></span><span>장비 <b>'+Math.round(u.eq)+'</b></span><span>장교단 <b>'+Math.round(u.of)+'</b></span><span>질 <b>×'+qOf(u).toFixed(2)+'</b></span></div>';
+    h+='<div class="orders"><button data-a="add" aria-pressed="'+addMode+'">경유 추가</button><button data-a="halt">정지</button><button data-a="back">후퇴</button>'+(canAuto(u)?'<button data-a="auto" aria-pressed="'+!!u.auto+'">봇에게 맡기기</button>':'')+'</div>'+     ''}
   const sc=el.querySelector('.glist'),top=sc?sc.scrollTop:0;el.innerHTML=h;if(top&&el.querySelector('.glist'))el.querySelector('.glist').scrollTop=top;
   const av=$('avc');if(av&&gn){const x=av.getContext('2d');portrait(x,52,52,48,u,false)}}
 let cardKey2='';
@@ -1846,7 +1860,7 @@ for(const id of ['eco','card']){$(id).addEventListener('input',e=>govInput(e,fal
 for(const id of ['res','eco'])$(id).addEventListener('click',e=>{const b=e.target.closest('button,[data-e]');if(b)ecoClick(b)});
 $('card').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(ecoClick(b))return;
   if(group.length>1){const a=b.dataset.a;if(b.dataset.u){select(units[+b.dataset.u],true);return}if(a==='close'){select(null);return}
-    if(a==='add')addMode=!addMode;if(a==='halt'){for(const u of group){u.path=[];u.route=null}addMode=false}if(a==='back'){group.forEach(retreat);addMode=false}if(a==='merge'){if(mpCli()){armSet(group.filter(u=>u.nat===PID).map(u=>u.id));return}mergeGroup();return}if(a==='auto'){const v=!group.filter(isG).every(x=>x.auto);for(const x of group)if(isG(x))x.auto=v;unitAuto(group.map(x=>x.id),v);updateList&&updateList()}cardKey2='';renderCard();return}
+    if(a==='add')addMode=!addMode;if(a==='halt'){for(const u of group){u.path=[];u.route=null}addMode=false}if(a==='back'){group.forEach(retreat);addMode=false}if(a==='merge'){if(mpCli()){armSet(group.filter(u=>u.nat===PID).map(u=>u.id));return}mergeGroup();return}if(a==='auto'){const v=!group.filter(canAuto).every(x=>x.auto);for(const x of group)if(canAuto(x))x.auto=v;unitAuto(group.map(x=>x.id),v);updateList&&updateList()}cardKey2='';renderCard();return}
   if(!selected){if(b.dataset.a==='close'){selNat=null;selCity=null;cardKey2='';renderCard()}if(b.dataset.a==='war'&&selNat){declareWar(NID[selNat.c]);cardKey2='';renderCard()}return}const a=b.dataset.a,u=selected;
   if(b.dataset.g){const gn=generals[+b.dataset.g],old=gn.unit;assign(gn,u);picking=false;log(gn.name+', '+u.name+' 지휘관 부임'+(old?' ('+old.name+'은 공석)':''),0,1);cardKey2='';renderCard();return}
   if(a==='close'){select(null);return}
