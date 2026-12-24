@@ -91,7 +91,9 @@ function ethInit(){const n=PV.P.length,cnt=new Int32Array(n),sx=new Float64Array
     ETHP.push({n:cnt[p],o,r:o?(ethRule(NAT[o-1].c,lo,la)||[[ethCul(o),1]]):null})}}
 const ethR=p=>(WD&&WD.ethM&&WD.ethM[p])||ETHP[p].r||[];
 function ethShift(p,my,d){const R=ethR(p).map(x=>[x[0],x[1]]);let o=0;for(const x of R)if(x[0]!==my)o+=x[1];if(o<=0)return;d=Math.min(d,o);for(const x of R)if(x[0]!==my)x[1]-=d*x[1]/o;const m=R.find(x=>x[0]===my);if(m)m[1]+=d;else R.push([my,d]);(WD.ethM||(WD.ethM={}))[p]=R}
-function ethHome(c,not){let dead=0;for(let n=1;n<RN;n++){if(n===not||NAT[n-1].c==='REB'||ethCul(n)!==c)continue;if(natCnt[n])return n;if(!dead)dead=n}return dead}
+function ethHome(c,not,p){let dead=0,best=0,bd=9*DEG;const P=p>=0&&PV?PV.P[p]:null,px=P?(P.x0+P.x1)/2:0,py=P?(P.y0+P.y1)/2:0;for(let n=1;n<RN;n++){if(n===not||NAT[n-1].c==='REB'||ethCul(n)!==c)continue;
+    if(P){if(!natCnt[n])continue;for(const ct of cities)if(ct.nat===n){const d=Math.hypot(ct.x-px,ct.y-py);if(d<bd){bd=d;best=n}}continue} // 주가 넘어갈 나라는 가까이 있는 같은 민족의 나라만 (먼 나라로는 붙지 않는다)
+    if(natCnt[n])return n;if(!dead)dead=n}return P?best:dead}
 const ETHPOL={none:'방치',assim:'동화',auto:'자치',repress:'탄압',move:'이주'};
 function ethPol(c,p){if(!ETHPOL[p]||!GOV)return;const E=GOV.eth||(GOV.eth={pol:{},un:{},t:0,sum:{},fc:{},res:{}});const old=E.pol[c]||'none';if(old===p)return;
   if(old==='repress'){const b=Math.min(40,E.res[c]||0);for(const k in E.fc)if(E.fc[k]===c)E.un[k]=Math.min(99,(E.un[k]||0)+b);E.res[c]=0} // 눌러 둔 불만이 한꺼번에 터진다
@@ -109,7 +111,7 @@ function ethTick(dd){const G=GOV;if(!G||!WD)return;if(!PV||!PROV){provLoad();ret
   for(const c in sum){const pl=E.pol[c];if(pl!=='repress'&&pl!=='move')continue;const h=ethHome(c,PID);if(h&&G.dip[h])G.dip[h].rel=clamp(G.dip[h].rel-(pl==='move'?.12:.06)*t,-100,100)}
   if(rise.length)ethRise(rise[0][0],rise[0][1])}
 // 봉기: 그 민족의 나라가 있으면 그 나라로 넘어가고(망한 나라면 되살아나 나와 싸운다), 없으면 독립 정부를 세운다
-function ethRise(p,fc){const G=GOV,E=G.eth,home=ethHome(fc,PID),reb=G.reb;let to=0,war=false;
+function ethRise(p,fc){const G=GOV,E=G.eth,home=ethHome(fc,PID,p),reb=G.reb;let to=0,war=false;
   if(home){to=home;war=!natCnt[home]}else if(reb&&!natCnt[reb]&&!G.fallen){to=reb;war=true;NAT[reb-1].n=fc.replace(/ 여러 민족$|인$/,'')+' 독립 정부'}
   delete E.un[p];if(!to||rel(PID,to)>0){G.stab=Math.max(0,G.stab-5);G.sup=Math.max(0,G.sup-3);E.un[p]=60;for(let k=0;k<NC;k++)if(PROV[k]===p&&own[k]===PID)ctl[k]=Math.min(ctl[k],.3);dirtyAll();log(PV.n[p]+'에서 '+fc+' 봉기 — 진압 중',1,1);return}
   if(war&&!natCnt[to]){for(let a=1;a<RN;a++)REL[a*RN+to]=REL[to*RN+a]=0;if(WD.out)delete WD.out[to]}
