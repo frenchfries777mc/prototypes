@@ -147,9 +147,9 @@ function terrDraw(){const T=TERR,s=view.s,key=[view.x|0,view.y|0,s.toFixed(4),VW
   if(!terrCv)terrCv=document.createElement('canvas');
   if(T.key!==key){T.key=key;terrCv.width=VW;terrCv.height=VH;const c=terrCv.getContext('2d');c.setTransform(s,0,0,s,view.x,view.y);
     const vx0=-view.x/s,vy0=-view.y/s,vx1=vx0+VW/s,vy1=vy0+VH/s,vis=[];for(const id of T.pids){const q=PV.P[id];if(q.x1<vx0||q.x0>vx1||q.y1<vy0||q.y0>vy1)continue;vis.push(id)}
-    c.fillStyle='rgba(240,236,224,.6)';for(const id of vis)if(T.sel.has(id))c.fill(PV.P[id].path);
-    c.lineJoin='round';c.strokeStyle='rgba(10,12,14,.95)';c.lineWidth=2.6/s;for(const id of vis)c.stroke(PV.P[id].path);
-    c.strokeStyle='rgba(240,236,224,.8)';c.lineWidth=1/s;for(const id of vis)c.stroke(PV.P[id].path);
+    c.fillStyle='rgba(240,236,224,.5)';for(const id of vis)if(T.sel.has(id))c.fill(PV.P[id].path);
+    c.lineJoin='round';c.strokeStyle='rgba(24,26,28,.5)';c.lineWidth=1.1/s;for(const id of vis)c.stroke(PV.P[id].path); // 주 경계는 지도에 묻히는 가는 선 하나로
+    c.strokeStyle='rgba(240,236,224,.95)';c.lineWidth=1.6/s;for(const id of vis)if(T.sel.has(id))c.stroke(PV.P[id].path);
     c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-in';c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(T.mcv,GX0*s+view.x,GY0*s+view.y,GW*CW*s,GH*CH*s);c.globalCompositeOperation='source-over'}
   g.drawImage(terrCv,0,0)}
 function terrClose(){const sp=TERR?TERR.sp:1;TERR=null;document.body.classList.remove('terr');terrBar();if(!MP.on)setSpeed(sp||1)}
