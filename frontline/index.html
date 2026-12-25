@@ -204,7 +204,8 @@ button:focus-visible{outline:2px solid var(--paper);outline-offset:-2px}
 .toast{background:#000;border:1px solid var(--line);border-left:3px solid var(--ac);border-radius:0}
 #hint{bottom:0;border-width:1px 1px 0}#hint b{color:var(--ac)}
 #mini canvas{filter:none}
-#loading{background:#000}#loading b{font-weight:600;font-size:34px}#prog{background:var(--line)}
+#loading{background:#000}#introCv{position:absolute;inset:0;width:100%;height:100%}#loading .lgI{position:relative;width:min(560px,78vw);height:auto;color:#ebe7dc;mix-blend-mode:difference;opacity:0}#loading.go .lgI{animation:lgIn .24s 2.06s cubic-bezier(.2,.8,.2,1) both}#loading.still .lgI{opacity:1}#loading #prog,#loading #loadT{position:relative;mix-blend-mode:difference}#loading.go #prog,#loading.go #loadT{animation:lgIn .24s 2.06s both}#loading #prog i{background:#ebe7dc}
+@keyframes lgIn{from{opacity:0;transform:scale(1.22)}to{opacity:1;transform:none}}#loading b{font-weight:600;font-size:34px}#prog{background:var(--line)}
 html,body{background:#000}
 
 /* 재화·도시·연구 */
@@ -529,7 +530,7 @@ body.mp #speed [data-s="8"],body.mp #speed [data-s="16"],body.mpc #save,body.mp.
 <div id="win"><div class="wb"><div class="wh"><b id="wint"></b><button id="winx" aria-label="닫기">×</button></div><div id="winc"></div></div></div>
 <div id="news"></div>
 <div id="hint" class="panel"><b>부대</b>를 누르거나 <b>오른쪽 끌기·Shift+끌기</b>로 여러 부대 선택 · 지도를 누르면 진격 · <b>도시</b>를 누르면 건설·모집 · 위쪽 <b>연구</b>·<b>재화</b></div>
-<div id="loading"><b style="letter-spacing:.06em;margin-right:0;font-family:Oswald,sans-serif;font-weight:700">FRONT<span style="font-weight:500;margin-left:.35em">REGION</span></b><em style="font-style:normal;font-size:13px;letter-spacing:.5em;margin:-6px -.5em 6px 0;color:var(--muted)">WW2</em><div id="prog"><i></i></div><span id="loadT">지형 생성 중</span></div>
+<div id="loading"><canvas id="introCv"></canvas><svg class="lgI" viewBox="0 0 640 158" fill="currentColor" aria-label="FrontRegion WW2"><text x="20" y="104" font-family="Oswald,sans-serif" font-weight="700" font-size="96" letter-spacing="2">FRONT</text><text x="350" y="104" font-family="Oswald,sans-serif" font-weight="500" font-size="96" letter-spacing="2">REGION</text><path d="M318 6l18 30-22 26 22 28-22 26 18 30" fill="none" stroke="currentColor" stroke-width="7"/><text x="22" y="150" font-family="Oswald,sans-serif" font-weight="500" font-size="24" letter-spacing="14">WW2</text><rect x="110" y="139" width="508" height="3"/></svg><div id="prog"><i></i></div><span id="loadT">지형 생성 중</span></div>
 
 <script src="eco-data.js"></script>
 <script src="eco.js"></script>
@@ -2244,13 +2245,18 @@ function frame(now){const dtReal=Math.min(.05,(now-last)/1000||0);last=now;
   render(now);
   if(now-hudT>250){hudT=now;updateHud();ecoBar();if(selected||selNat||selCity)renderCard()}
   requestAnimationFrame(frame)}
-async function boot(){
+// 인트로: 워커가 그린다. 워커를 못 쓰면 제목만 보여준다
+let introT=0,introOn=false;
+function introStart(){const L=$('loading'),cv=$('introCv');try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||!cv.transferControlToOffscreen)throw 0;const w=new Worker('intro.js'),off=cv.transferControlToOffscreen();
+    w.onerror=()=>{introOn=false;L.classList.add('still')};w.onmessage=e=>{if(e.data==='go'){introOn=true;introT=performance.now();L.classList.add('go')}else w.terminate()};
+    w.postMessage({cv:off,w:innerWidth,h:innerHeight,dpr:Math.min(2,devicePixelRatio||1)},[off])}catch(e){L.classList.add('still')}}
+async function boot(){introStart();
   let land;try{land=await (await fetch('land.json')).json()}catch(e){$('loadT').textContent='지도 자료(land.json)를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.';return}
   let natImg,nat39Img=null;try{const j=await (await fetch('nations.json')).json();NAT=j.nations;DEPS=j.deps;NAT.push({c:'REB',n:'반정부 세력',col:[86,82,78],lon:0,lat:0,r:3});NAT.push({c:'VIC',n:'비시 프랑스',col:[112,132,150],lon:3.2,lat:44.6,r:3});NAT.forEach((n,i)=>NID[n.c]=i+1);natImg=new Image();natImg.src='nations.png';await natImg.decode();try{nat39Img=new Image();nat39Img.src='nations39.png';await nat39Img.decode()}catch(e){nat39Img=null}}catch(e){$('loadT').textContent='국가 자료를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.';return}
   try{const a=new Image(),b=new Image();const d=new Image();a.src='for_world.png';b.src='dem_eu.jpg';d.src='dem_world.png';await Promise.all([a.decode(),b.decode(),d.decode()]);satImgs=[a,b];demImg=d;{const fc=document.createElement('canvas');fc.width=GW;fc.height=GH;const fx2=fc.getContext('2d',{willReadFrequently:true});fx2.drawImage(a,0,0,GW,GH);const fd=fx2.getImageData(0,0,GW,GH).data;for(let k=0;k<NC;k++)cellFor[k]=clamp((fd[k*4]/255-.3)/.32,0,1)}}catch(e){satImgs=null;demImg=null} // 실제 고도·숲 자료: 못 받으면 지어낸 지형으로
   await pause();await buildTerrain(land,natImg,nat39Img);buildPaths();resize();
   focusW(X(20.3),Y(51.6),Math.max(minScale()*1.9,Math.min(VW,VH)/430*1.25));
-  resetSim();addEventListener('resize',resize);$('loading').remove();enterLobby();
+  resetSim();addEventListener('resize',resize);if(introOn&&!navigator.webdriver){const left=3500-(performance.now()-introT);if(left>0)await new Promise(r=>setTimeout(r,left))}$('loading').remove();enterLobby();
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)setSpeed(0);
   requestAnimationFrame(frame)}
 boot();
