@@ -88,20 +88,26 @@ function nukeDrop(c){const w=nukeWhy(c);if(w){toast(w,1);return}const n=c.nat;EC
   for(const u of units){if(u.dead||u.sea&&u.type!=='nav')continue;const d=Math.hypot(u.x-c.x,u.y-c.y)/DEG;if(d<NK_R){u.str=Math.max(0,u.str-(d<NK_R*.45?90:55));u.org=Math.min(u.org,10);u.mor=clamp(u.mor-40,1,100);if(u.str<=2){u.dead=true;if(u.gen&&typeof assign==='function')assign(u.gen,null)}}}
   for(const u of units)if(!u.dead&&u.nat===n)u.mor=clamp(u.mor-20,1,100);
   if(typeof gvOf==='function'){const G=gvOf(n);if(G){G.sup=clamp(G.sup-30,0,100);if(n===PID&&typeof stOn==='function')stOn('fear',NK_DAYS)}}
-  if(typeof tensAdd==='function')tensAdd(25);nukeFx.push({x:c.x,y:c.y,t0:performance.now()});if(typeof buildList==='function')buildList();
+  if(typeof tensAdd==='function')tensAdd(25);nukeFx.push({x:c.x,y:c.y,t0:0,wait:1});if(typeof buildList==='function')buildList();
   log(c.name+'에 핵폭탄 투하',0,2,[natName(PID)+'의 폭격기가 '+natName(n)+'의 도시 '+c.name+' 상공에서 단 한 발의 폭탄을 떨어뜨렸다. 눈이 멀 듯한 섬광에 이어 거대한 버섯구름이 솟아올랐고, 도시는 순식간에 폐허가 됐다.','살아남은 이들의 말로는 시가지가 통째로 사라졌다고 한다. 도시의 공장과 항만은 한 해 동안 쓸 수 없고, 둘레의 땅은 사람이 머물기 어려운 곳이 됐다.',natName(n)+' 전역이 공포에 빠졌다. 같은 폭탄이 다시 떨어질 수 있다는 두려움이 전선과 후방을 가리지 않고 번지고 있다.'])}
-function nukeTick(dd){if(!WD||!WD.nk||!WD.nk.length)return;WD.nk=WD.nk.filter(z=>z.t>tDays);for(const z of WD.nk)for(const u of units){if(u.dead||u.sea||!isG(u))continue;if(Math.hypot(u.x-z.x,u.y-z.y)<NK_R*DEG){u.str-=2.5*dd;u.mor=clamp(u.mor-3*dd,1,100);if(u.str<=2){u.dead=true;if(u.gen&&typeof assign==='function')assign(u.gen,null);if(u.nat===PID)log(u.name+' — 방사능 지대에서 궤멸',1,1)}}}}
+function nukeTick(dd){if(!WD||!WD.nk||!WD.nk.length)return;WD.nk=WD.nk.filter(z=>z.t>tDays);
+  for(const z of WD.nk){ // 방사능 지대는 지킬 수 없는 땅: 어느 세력이든 한 칸이라도 차지하면 지대 전체가 그 세력 것이 된다
+    if(!z.Z){const k0=cellAt(z.x,z.y);z.own=own[k0];z.Z=[];const R=Math.ceil(NK_R*DEG/CW),x0=k0%GW,y0=(k0/GW)|0;for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=GW||y>=GH)continue;const k=y*GW+x;if(cellLand[k]&&!blocked[k]&&own[k]===z.own&&Math.hypot(GX0+(x+.5)*CW-z.x,GY0+(y+.5)*CH-z.y)<=NK_R*DEG)z.Z.push(k)}} // 투하 때 그 나라가 쥐고 있던 칸들
+    let to=0;for(const k of z.Z)if(own[k]!==z.own&&rel(own[k],z.own)<0){to=own[k];break}
+    if(to){for(const k of z.Z)if(own[k]!==to){own[k]=to;ctl[k]=Math.max(ctl[k],.6);hadSup[k]=1;if(typeof dirtyCell==='function')dirtyCell(k%GW,(k/GW)|0)}z.own=to;for(const c of cities)if(z.Z.includes(c.k))c.nat=to;if(typeof updateDepots==='function')updateDepots(true)}}
+for(const z of WD.nk)for(const u of units){if(u.dead||u.sea||!isG(u))continue;if(Math.hypot(u.x-z.x,u.y-z.y)<NK_R*DEG){u.str-=2.5*dd;u.mor=clamp(u.mor-3*dd,1,100);if(u.str<=2){u.dead=true;if(u.gen&&typeof assign==='function')assign(u.gen,null);if(u.nat===PID)log(u.name+' — 방사능 지대에서 궤멸',1,1)}}}}
 // 그리기: 방사능 지대의 테두리, 그리고 투하 순간의 섬광·불덩이·버섯구름
 function nukeDraw(s){const g2=g;if(WD&&WD.nk)for(const z of WD.nk){if(z.t<=tDays)continue;const x=z.x*s+view.x,y=z.y*s+view.y,r=NK_R*DEG*s;if(x<-r||y<-r||x>VW+r||y>VH+r)continue;const G=g2.createRadialGradient(x,y,r*.1,x,y,r);G.addColorStop(0,'rgba(60,54,30,.55)');G.addColorStop(.7,'rgba(150,170,40,.22)');G.addColorStop(1,'rgba(150,170,40,0)');g2.fillStyle=G;g2.beginPath();g2.arc(x,y,r,0,7);g2.fill();
     g2.setLineDash([6,5]);g2.strokeStyle='rgba(214,226,90,.75)';g2.lineWidth=1.4;g2.beginPath();g2.arc(x,y,r*.92,0,7);g2.stroke();g2.setLineDash([]);}
-  if(!nukeFx.length)return;const now=performance.now();nukeFx=nukeFx.filter(f=>now-f.t0<11000);
+  if(!nukeFx.length)return;const now=performance.now(),nw=document.getElementById('news'),busy=nw&&nw.classList.contains('on');for(const f of nukeFx)if(f.wait&&!busy){f.wait=0;f.t0=now} // 신문을 닫아야 폭발이 시작된다
+  nukeFx=nukeFx.filter(f=>f.wait||now-f.t0<11000);
   const hsh=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
   // 연기 덩이 하나: 위쪽에서 빛을 받고 아래는 어둡다. heat가 높을수록 속에서 불빛이 비친다
   const puff=(px,py,r,heat,al,dk)=>{if(r<.5||al<=.01)return;const G=g2.createRadialGradient(px-r*.28,py-r*.34,r*.06,px,py,r),L=1-dk*.55;
     G.addColorStop(0,'rgba('+Math.round((214+41*heat)*L)+','+Math.round((204+30*heat)*L)+','+Math.round((192-40*heat)*L)+','+al+')');
     G.addColorStop(.55,'rgba('+Math.round((128+120*heat)*L)+','+Math.round((112+18*heat)*L)+','+Math.round((104-50*heat)*L)+','+al*.92+')');
     G.addColorStop(1,'rgba('+Math.round((96+100*heat)*L)+','+Math.round(84*L)+','+Math.round(78*L)+',0)');g2.fillStyle=G;g2.beginPath();g2.arc(px,py,r,0,7);g2.fill()};
-  for(const f of nukeFx){const t=(now-f.t0)/1000,x=f.x*s+view.x,y=f.y*s+view.y,K=clamp(20+s*13,30,66),ez=v=>1-Math.pow(1-clamp(v,0,1),3),fade=clamp((11-t)/3.5,0,1),heat=clamp(1-t/3.2,0,1),sd=f.t0%97;
+  for(const f of nukeFx){if(f.wait)continue;const t=(now-f.t0)/1000,x=f.x*s+view.x,y=f.y*s+view.y,K=clamp(20+s*13,30,66),ez=v=>1-Math.pow(1-clamp(v,0,1),3),fade=clamp((11-t)/3.5,0,1),heat=clamp(1-t/3.2,0,1),sd=f.t0%97;
     if(t<1.2){g2.fillStyle='rgba(255,252,238,'+Math.pow(1-t/1.2,1.5)+')';g2.fillRect(0,0,VW,VH)}
     {const rr=K*(.6+8*ez(t/4));g2.strokeStyle='rgba(255,244,222,'+(.6*clamp(1-t/4,0,1))+')';g2.lineWidth=2+K*.05*clamp(1-t/4,0,1);g2.beginPath();g2.ellipse(x,y,rr,rr*.4,0,0,7);g2.stroke()} // 지면을 훑는 충격파
     if(t<2.2){const r=K*(.35+1.1*ez(t/1.2)),a=clamp(1-t/2.2,0,1);const G=g2.createRadialGradient(x,y-r*.3,0,x,y-r*.3,r);G.addColorStop(0,'rgba(255,255,240,'+a+')');G.addColorStop(.45,'rgba(255,214,120,'+a*.9+')');G.addColorStop(1,'rgba(255,120,30,0)');g2.fillStyle=G;g2.beginPath();g2.arc(x,y-r*.3,r,0,7);g2.fill()} // 첫 불덩이

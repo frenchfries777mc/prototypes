@@ -1130,7 +1130,7 @@ function aiOrder(u,live){ // 공세에 나선 AI 군단: 가까운 적 보급 �
     let tg=null,b2=1e9;for(const d of depots){if(rel(u.nat,d.nat)<=0||landComp[cellAt(d.x,d.y)]===cu||Math.hypot(d.x-u.x,d.y-u.y)>22*DEG)continue;let me=1e9;for(const e of depots)if(rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-d.x,e.y-d.y);if(dd<me)me=dd}if(me<10*DEG&&me<b2){b2=me;tg=d}}
     if(tg)order(u,tg.x+(Math.random()-.5)*20,tg.y+(Math.random()-.5)*20,false,true)}}
 function aiCounter(u,live){ // 수세인 AI 군단도 가만있지 않는다: 가까이 온 적이 벅차지 않으면 맞받아치고, 가까운 빼앗긴 거점은 되찾으러 간다
-  let best=null,bd=2.4*DEG;const pu=power(u);for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y);if(dd<bd&&power(e)<pu*1.5){bd=dd;best=e}}
+  let best=null,bd=2.4*DEG;const pu=power(u);for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const ek=cellAt(e.x,e.y);if(rel(u.nat,own[ek])<0&&rel(u.nat,cellNat[ek])<0)continue;const dd=Math.hypot(e.x-u.x,e.y-u.y);if(dd<bd&&power(e)<pu*1.5){bd=dd;best=e}} // 수세일 때는 제 편 땅에 들어온 적만 친다: 국경 너머 적 땅에 서 있는 군단을 쫓아 들어가지 않는다
   if(!best){bd=3.5*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0){const hn=cellNat[cellAt(d.x,d.y)];if(hn!==u.nat&&rel(u.nat,hn)<=0)continue;const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}} // 되찾는 것은 제 편 땅의 거점뿐: 수세인 나라가 거점을 따라 적 본토로 밀고 들어가지 않는다
   if(best){aiGo(u,best.x+(Math.random()-.5)*20,best.y+(Math.random()-.5)*20,best);return}
   // 전선에서 멀리 떨어져 쉬는 군단은 적과 맞닿은 제 나라 거점으로 옮겨 가 지킨다(동쪽을 끝낸 군이 서쪽 국경으로 돌아온다)
@@ -1160,7 +1160,7 @@ const sickC={};function sickle(n,live){const c=sickC[n];if(c&&tDays-c.t<5&&tDays
     if(!g){for(const e of live){if(!isG(e)||e.sea||e.dead||rel(n,e.nat)>=0)continue;const d=Math.hypot(e.x-sx,e.y-sy);if(d<16*DEG){E.push(e);if(d<ne)ne=d}}
     const cu=landComp[cellAt(sx,sy)];let bs=1e9;for(const d of depots){if(rel(n,d.nat)>=0||landComp[cellAt(d.x,d.y)]!==cu)continue;const dd=Math.hypot(d.x-sx,d.y-sy);if(dd>14*DEG||(E.length&&dd<ne+2*DEG))continue;let p=0;for(const e of E)if(Math.hypot(e.x-d.x,e.y-d.y)<1.5*DEG)p+=power(e);const s=p*6+dd/DEG;if(s<bs){bs=s;g=d}}}}
   sickC[n]={t:tDays,g};return g}
-const frontC={};function frontDep(n){const c=frontC[n];if(c&&tDays-c.t<6&&tDays>=c.t)return c.L;const H=[];for(const d of depots)if(rel(n,d.nat)<0)H.push(d);for(const e of units)if(!e.dead&&!e.sea&&isG(e)&&rel(n,e.nat)<0)H.push(e);const L=[];for(const d of depots){if(d.nat!==n)continue;for(const h of H)if(Math.abs(h.x-d.x)<6*DEG&&Math.hypot(h.x-d.x,h.y-d.y)<6*DEG){L.push(d);break}}frontC[n]={t:tDays,L};return L}
+const frontC={};function frontDep(n){const c=frontC[n];if(c&&tDays-c.t<6&&tDays>=c.t)return c.L;const H=[];for(const d of depots)if(rel(n,d.nat)<0)H.push(d);for(const e of units)if(!e.dead&&!e.sea&&isG(e)&&rel(n,e.nat)<0)H.push(e);const L=[];for(const d of depots){if(d.nat!==n||rel(n,cellNat[cellAt(d.x,d.y)]||n)<0)continue;for(const h of H)if(Math.abs(h.x-d.x)<6*DEG&&Math.hypot(h.x-d.x,h.y-d.y)<6*DEG){L.push(d);break}}frontC[n]={t:tDays,L};return L}
 const canAuto=u=>isG(u)||u.type==='nav';
 // 내 군단을 맡은 봇: 내정에서 고른 성향과 권한을 따른다
 const BOTST={attack:['공격 중심','다른 쪽에 적국이 없다면 대부분의 군단으로 여러 갈래로 공격합니다'],defend:['방어 중심','적국 국경 주위의 군단으로 전선을 지키고, 멀리 있는 군단으로 이중 방어합니다'],army:['군단 중심','적국 국경 주위의 군단으로 적국의 군단을 격파하는 것을 우선합니다'],land:['영토 중심','적국 국경 주위의 군단으로 적국의 영토를 가지는 것을 우선합니다'],
@@ -1194,9 +1194,21 @@ function aiFleet(u,live){let best=null,bd=45*DEG;for(const e of live){if(rel(u.n
   if(!seaAt(x,y))return;const r=seaRoute(u,x,y);if(r){u.route=r;u.path=[{x,y}]}}
 // 1935년 초의 야전 군단 수. 군단 하나가 대략 세 사단(식민지 주둔군은 따로 센다). 적지 않은 나라는 하나
 const NHIST={SOV:30,CHI:30,FRA:13,POL:11,ITA:10,GER:8,ETH:8,TUR:7,ROM:7,UKG:6,YUG:6,JAP:5,CZE:5,SPA:4,GRE:4,USA:9,CAN:5,BEL:3,BUL:3,IRN:3,MAN:3,HUN:2,AUT:2,NET:2,LUX:1,SWE:2,SWI:2,POR:2,FIN:2,BRA:4,ARG:3,MEX:5,CHL:3,COL:3,PER:3,VEN:3,CUB:2,SIA:2,AFG:2,BOL:2,PAR:2},NMIL={CHI:1,ETH:1};const NHN=c=>c==='LUX'||c==='NET'||c==='BEL'?NHIST[c]:NHIST[c]?Math.ceil(NHIST[c]*1.1):(NAT[NID[c]-1]&&NAT[NID[c]-1].r<3?3:2); // NMIL: 군단의 여섯 할이 민병인 나라
-const freed=(n,k)=>{if(rel(n,cellNat[k])>0&&warN[cellNat[k]])return cellNat[k];if(n!==PID&&!MP.hum[n]&&cellNat[k]!==n){const L=(typeof vasOf==='function'&&vasOf(n))||(NAT[n-1].c==='MAN'?NID.JAP:0);if(L&&natCnt[L]&&rel(n,L)>0)return L;const h=cellNat[k];if(h){const O=occOf(h);let b=n,bc=O[n]||0;for(const m in O){const mm=+m;if(mm!==n&&mm!==h&&O[m]>bc&&rel(n,mm)>0&&rel(mm,h)<0){b=mm;bc=O[m]}}return b}}return n};
-// 한 나라의 본래 땅을 누가 얼마나 차지하고 있나(닷새마다 다시 센다). 봇이 빼앗은 땅은 그 나라 땅을 가장 많이 쥔 동맹국 몫이 되어, 점령지가 여러 나라 색으로 얼룩지지 않는다
-let occC=null;function occOf(h){if(!occC||tDays-occC.t>5||tDays<occC.t){const M={};for(let k=0;k<NC;k++){const c=cellNat[k],o=own[k];if(!c||!o||o===c)continue;(M[c]||(M[c]={}))[o]=(M[c][o]||0)+1}occC={t:tDays,M}}return occC.M[h]||{}} // 봇 속국(만주국 등)이 빼앗은 남의 땅은 종주국 땅이 된다 // 동맹국의 본래 땅을 되찾으면 그 나라에 돌려준다
+const freed=(n,k)=>{if(rel(n,cellNat[k])>0&&warN[cellNat[k]])return cellNat[k];if(n!==PID&&!MP.hum[n]&&cellNat[k]!==n){const L=(typeof vasOf==='function'&&vasOf(n))||(NAT[n-1].c==='MAN'?NID.JAP:0);if(L&&natCnt[L]&&rel(n,L)>0)return L}{const h=cellNat[k];if(h&&h!==n&&rel(n,h)<0)return occWho(n,h)}return n};
+// 점령지의 주인: 한 나라의 본래 땅을 치는 데 한 나라 군대만 가담했으면 그 나라 것. 둘 이상이 가담했으면 제 땅이 그 점령지와 닿아 있는 나라가 하나뿐일 때 그 나라 것,
+// 둘 이상이 닿아 있거나 아무도 안 닿아 있으면 가담한 나라 가운데 독일 > 이탈리아 > 군단이 많은 나라 순. 닷새마다 다시 따지고, 이미 얼룩진 점령지도 그때 한 나라 몫으로 모은다
+let occC=null;function occMap(){if(occC&&tDays-occC.t<=5&&tDays>=occC.t)return occC;const M={},T={},U={},N={};
+  for(let k=0;k<NC;k++){const c=cellNat[k],o=own[k];if(!c||!o)continue;if(o!==c){(M[c]||(M[c]={}))[o]=1}
+    const x=k%GW;for(const m of [x>0?k-1:-1,x<GW-1?k+1:-1,k-GW,k+GW]){if(m<0||m>=NC)continue;const o2=own[m];if(o2&&o2!==c&&cellNat[m]!==c)(T[c]||(T[c]={}))[o2]=1}}
+  for(const u of units){if(u.dead||!isG(u))continue;N[u.nat]=(N[u.nat]||0)+1;if(u.sea)continue;const c=cellNat[cellAt(u.x,u.y)];if(c&&c!==u.nat)(U[c]||(U[c]={}))[u.nat]=1}
+  occC={t:tDays,M,T,U,N,W:{}};
+  let ch=0;for(let k=0;k<NC;k++){const c=cellNat[k],o=own[k];if(!c||!o||o===c||rel(o,c)>=0||blocked[k])continue;const r=occWho(o,c);if(r!==o&&rel(r,o)>0){own[k]=r;ch++;if(typeof dirtyCell==='function')dirtyCell(k%GW,(k/GW)|0)}}
+  if(ch){for(const c of cities)if(own[c.k]!==c.nat&&rel(own[c.k],c.nat)>0&&cellNat[c.k]!==c.nat&&cellNat[c.k]!==own[c.k]){c.nat=own[c.k];if(typeof cityHpMax==='function'){c.hpMax=cityHpMax(c);c.hp=Math.min(c.hp,c.hpMax)}}if(typeof updateDepots==='function')updateDepots(true)}
+  return occC}
+function occWho(n,h){const C=occC&&tDays-occC.t<=5&&tDays>=occC.t?occC:occMap(),key=n*RN+h;if(C.W[key])return C.W[key];const ok=m=>(m===n||rel(m,n)>0)&&rel(m,h)<0&&natCnt[m],P=[n];
+  for(const S of [C.M[h]||{},C.U[h]||{}])for(const m in S){const mm=+m;if(mm!==n&&ok(mm)&&!P.includes(mm))P.push(mm)}
+  let r=n;if(P.length>1){const T=P.filter(m=>C.T[h]&&C.T[h][m]);if(T.length===1)r=T[0];else{const g=NID.GER,i=NID.ITA;r=P.includes(g)?g:P.includes(i)?i:P.slice().sort((a,b)=>(C.N[b]||0)-(C.N[a]||0))[0]}}
+  return C.W[key]=r}
 const stance={};
 function aiStance(){ // 나라마다: 제 편 전력이 적의 0.8배를 넘으면 공세, 아니면 수세. 시나리오가 정한 나라는 그대로
   const pw=new Float64Array(RN);for(const u of units)if(!u.dead&&isG(u))pw[u.nat]+=u.str*u.q*(u.type==='arm'?1.7:1);
