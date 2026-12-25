@@ -57,7 +57,7 @@ const KIND={
  at:{cls:'inf',n:'대전차병',atk:.85,def:.85,mob:.9,vsMech:2.2,cost:{pop:1,uniform:1,helmet:1,boots:1,powder:1},gun:['atr',1],need:'academy',tech:'atweap',t:5,d:'조금 낮은 능력, 기계 병종에게 큰 피해'},
 
  // ── 나라별 특수병종: nat 그 나라만, foc 그 중점을 마쳐야, tech 그 연구를 마쳐야 모집할 수 있다 ──
- ss:{cls:'inf',n:'슈츠슈타펠',nat:'GER',foc:'ss1',cost:{pop:1,fineuni:1,finecap:1},gun:['rifle',1],need:'academy',t:6,d:'조금 높은 기동력, 매우 높은 공격력·방어력. 병력이 30% 이하로 남으면 공격력·방어력 +45%, 내전에서 주는 피해 +25%, 얻는 경험치 +15%'},
+ ss:{cls:'inf',n:'슈츠슈타펠',nat:'GER',foc:'ss1',cost:{pop:1,fineuni:1,finecap:1},gun:['rifle',1],need:'academy. 군단 하나마다 점령지의 독립 움직임 −2.5%',t:6,d:'조금 높은 기동력, 매우 높은 공격력·방어력. 병력이 30% 이하로 남으면 공격력·방어력 +45%, 내전에서 주는 피해 +25%, 얻는 경험치 +15%'},
  homeguard:{cls:'inf',n:'국토방위대',nat:'UKG',foc:'m9',cost:{pop:1},gun:['anyg',1],t:1,d:'아주 낮은 공격력, 아주아주 낮은 방어력, 조금 낮은 기동력. 영국 본토 안에서는 사기가 떨어지지 않고 공격력·방어력 2배'},
  commando:{cls:'inf',n:'코만도',nat:'UKG',tech:'raid',cost:{pop:1,uniform:1,blade:1},gun:['lmgc',1],need:'academy',t:6,d:'높은 기동력·공격력, 낮은 방어력. 수송선에 타면 이동 속도·공격력 +15%, 내린 뒤 14일 동안 공격력·방어력 +25%'},
  katyusha:{cls:'art',draw:'art',n:'카츄샤 로켓포병',nat:'SOV',tech:'rocket',rng:1.9,splash:1,cost:{pop:1,shell:1,uniform:1,boots:1,rocketl:1},need:'academy',t:6,d:'매우 높은 공격력, 매우 낮은 방어력, 조금 높은 기동력, 중간 사거리. 넓은 범위를 포격한다'},

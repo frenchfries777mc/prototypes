@@ -100,11 +100,11 @@ function ethWhy(c){const E=GOV&&GOV.eth;if(!E)return 'x';return E.as&&E.as[c]>0?
 function ethPol(c){if(!GOV)return;const E=GOV.eth||(GOV.eth={pol:{},un:{},t:0,sum:{},fc:{},res:{}});if(ethWhy(c))return;(E.as||(E.as={}))[c]=ETHD;govV++;ecoKey=''}
 function ethTick(dd){const G=GOV;if(!G||!WD)return;if(!PV||!PROV){provLoad();return}if(!ETHP)ethInit();const E=G.eth||(G.eth={pol:{},un:{},t:0,sum:{},fc:{},res:{}});E.t+=dd;if(E.t<5)return;const t=E.t;E.t=0;
   const mine=new Int32Array(PV.P.length);for(let k=0;k<NC;k++)if(own[k]===PID&&PROV[k]>=0)mine[PROV[k]]++;
-  const AS=E.as||(E.as={});if(ECO.res.money<=0)for(const c in AS)AS[c]=0;const my=ethCul(PID),war=warN[PID]?1.5:1,st=1+Math.max(0,50-G.stab)/100,sum={},rise=[];let cost=0,supd=0;E.fc={};
+  const AS=E.as||(E.as={});if(ECO.res.money<=0)for(const c in AS)AS[c]=0;const my=ethCul(PID),war=warN[PID]?1.5:1,st=1+Math.max(0,50-G.stab)/100,ssF=Math.max(0,1-.025*units.filter(u=>!u.dead&&u.nat===PID&&u.kd==='ss').length),sum={},rise=[];let cost=0,supd=0;E.fc={};
   for(let p=0;p<mine.length;p++){if(!ETHP[p].n||mine[p]*2<=ETHP[p].n){if(E.un[p]!==undefined)delete E.un[p];continue}
     const R=ethR(p);let ms=0,fc='',ff=0;for(const [c,f] of R){if(c===my)ms+=f;else if(f>ff){ff=f;fc=c}}if(ms>=.5||!fc){if(E.un[p]!==undefined)delete E.un[p];continue}
     const on=AS[fc]>0,f=1-ms;let u=E.un[p]||0;E.fc[p]=fc;
-    if(on){u-=.6*t;cost+=ETHK*t}else u+=.25*f*war*st*t;
+    if(on){u-=.6*t;cost+=ETHK*t}else u+=.25*f*war*st*ssF*t; // 슈츠슈타펠 군단 하나마다 독립 움직임이 2.5%씩 느려진다
     u=clamp(u,0,100);E.un[p]=u;const S=sum[fc]||(sum[fc]={n:0,u:0,mx:0});S.n++;S.u+=u;S.mx=Math.max(S.mx,u);if(u>=100)rise.push([p,fc])}
   ECO.res.money=Math.max(0,ECO.res.money-cost);G.sup=clamp(G.sup-supd,0,100);E.sum=sum;E.cost=cost/t;
   for(const c in AS)if(AS[c]>0){AS[c]-=t*TSC;if(AS[c]<=0||!sum[c]){AS[c]=0;govV++}}
