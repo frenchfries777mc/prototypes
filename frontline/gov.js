@@ -67,15 +67,16 @@ function wNews(t,big,bad){WD.news.unshift({d:Math.floor(tDays),t});if(WD.news.le
 function natBorder(a,b){for(let k=GW;k<NC-GW;k++){if(own[k]!==a)continue;if(own[k-1]===b||own[k+1]===b||own[k-GW]===b||own[k+GW]===b)return true}return false}
 // 교전국 지원: 장비(받는 나라 전투력 +20%, 한 번에 30일·최대 180일)와 의용군(받는 나라의 군단 하나, 나라마다 셋까지)
 function aidFoes(n){const L=[];for(let m=1;m<RN;m++)if(m!==n&&rel(n,m)<0&&GOV.cnt[m]>0)L.push(m);return L}
-function aidDo(a,b,kind){const W=WD;if(!W.aid)W.aid={};if(!W.vol)W.vol={};
-  if(kind==='vol'){const key=a*RN+b;if((W.vol[key]||0)>=3)return false;let c=null,bd=1e9;const A=NAT[a-1];for(const ct of cities)if(ct.nat===b){const d=Math.hypot(ct.x-X(A.lon),ct.y-Y(A.lat));if(d<bd){bd=d;c=ct}}if(!c)return false;
+function aidDo(a,b,kind,cap){const W=WD;if(!W.aid)W.aid={};if(!W.vol)W.vol={};
+  if(kind==='vol'){const key=a*RN+b;if((W.vol[key]||0)>=(cap||3))return false;let c=null,bd=1e9;const A=NAT[a-1];for(const ct of cities)if(ct.nat===b){const d=Math.hypot(ct.x-X(A.lon),ct.y-Y(A.lat));if(d<bd){bd=d;c=ct}}if(!c)return false;
     W.vol[key]=(W.vol[key]||0)+1;const u=addUnit([NAT[b-1].c,'inf',NAT[a-1].n+' 의용군 제'+W.vol[key]+'군',LON(c.x),LAT(c.y),null]);u.x=u.bx=c.x;u.y=u.by=c.y;u.side=b===PID?1:rel(PID,b)<0?-1:0;u.org=70}
   else W.aid[b]=Math.min(180,(W.aid[b]||0)+30);return true}
 function botAid(t){const W=WD;if(W.aid)for(const k in W.aid){W.aid[k]-=t*TSC;if(W.aid[k]<=0)delete W.aid[k]}
   for(const ac of MAJ.split(' ')){const a=NID[ac],ia=IDEO0[ac];if(!a||a===PID||MP.hum[a]||!GOV.cnt[a]||!ia||ia==='dem')continue; // 민주주의 나라의 봇은 남의 전쟁에 끼어들지 않는다
     for(let b=1;b<RN;b++){if(b===a||!warN[b]||!GOV.cnt[b]||rel(a,b)<0||NAT[b-1].c==='REB')continue;const ib=IDEO0[NAT[b-1].c],F=aidFoes(b);if(!F.length||F.some(m=>rel(a,m)>0))continue;
       const same=ib===ia,anti=F.some(m=>{const im=IDEO0[NAT[m-1].c];return (ia==='fas'&&im==='com')||(ia==='com'&&im==='fas')});if(!(same||anti)||F.some(m=>IDEO0[NAT[m-1].c]===ia)&&!same)continue;
-      if(Math.random()<.06*t/5){const v=Math.random()<.35&&aidDo(a,b,'vol');if(!v)aidDo(a,b,'eq');wNews(jo(natName(a),'이','가')+' '+natName(b)+'에 '+(v?'의용군 파견':'장비 지원'),b===PID||rel(PID,b)!==0?2:1,rel(PID,b)<0)}}}}
+      const nsp=NAT[b-1].c==='NSP'&&(ac==='GER'||ac==='ITA'); // 독일과 이탈리아는 스페인 국민파를 크게 돕는다
+      if(Math.random()<(nsp?.4:.06)*t/5){const v=Math.random()<(nsp?.6:.35)&&aidDo(a,b,'vol',nsp?6:3);if(!v)aidDo(a,b,'eq');wNews(jo(natName(a),'이','가')+' '+natName(b)+'에 '+(v?'의용군 파견':'장비 지원'),b===PID||rel(PID,b)!==0?2:1,rel(PID,b)<0)}}}}
 function botWar(a,t){if(MP.hum[a]&&!MP.cmd)return;if(vasOf(a))return;if(rlDem(a)&&rlTens()<TENS_WAR)return; // 사람이 맡은 나라는 봇이 대신 선전포고하지 않는다
   const al=[a],en=[t];for(let m=1;m<RN;m++){if(m===a||m===t)continue;if(rel(a,m)>0&&rel(t,m)===0){if(!rlStay(m))al.push(m)}else if(rel(t,m)>0&&rel(a,m)===0&&!rlStay(m,1))en.push(m)}
   for(const x of al)for(const y of en)if(rel(x,y)===0)setRel(x,y,-1);tensAdd((rlMaj(a)||rlMaj(t)?12:5));

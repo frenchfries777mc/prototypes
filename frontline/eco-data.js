@@ -256,4 +256,5 @@ const CITY_X={
  '산타크루즈':[-63.18,-17.78,4],'캄포그란데':[-54.62,-20.45,4],'안토파가스타':[-70.4,-23.65,4,{copper:2}],'쿠스코':[-71.97,-13.53,4],'아레키파':[-71.54,-16.41,4],'푸에르토몬트':[-72.94,-41.47,4],'메데인':[-75.57,6.25,3],
 };
 
+for(const k in KIND){const K=KIND[k];if(K.cls==='mech'){K.t*=2.5;for(const g in K.cost)if(g!=='pop')K.cost[g]=Math.ceil(K.cost[g]*1.4)}} // 기갑은 재료 1.4배, 모집 기간 2.5배
 for(const k in KIND)if(KIND[k].t)KIND[k].t*=TSC;for(const k in FAC)if(FAC[k].t)FAC[k].t*=TSC; // 모집·건설 일수도 날짜 배율만큼

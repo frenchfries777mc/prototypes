@@ -173,8 +173,10 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
     A.bp+=sb*dd*(.012+fac*.0016)*(war?1.4:1)*(1+.05*Math.min(6,wTrades(n))); // 무역 상대가 많을수록 빨리 짓는다
     if(A.bp>=1){let best=null;for(const c of C)if(c.fac.length<SLOTS[c.lvl]&&(!best||c.lvl>best.lvl))best=c;if(best){A.bp-=1;const has=t=>best.fac.some(f=>f.t===t),seq=['factory','arms','fort','factory','market','arms','academy','airfield','lab','port'];let t=seq[A.n++%seq.length];if((t==='port'&&!best.coast)||(['fort','academy','airfield','lab','port','market'].includes(t)&&has(t)))t=(A.n%2)?'arms':'factory';best.fac.push({t,job:null,p:0,idle:'',line:null,eff:.1});if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function'&&Math.random()<.25)wNews(natName(n)+': '+best.name+'에 '+FAC[t].n+' 건설',0)}else A.bp=1}
     // 징집: 전쟁 중이면 공장 수에 비례해 새 군단을 뽑는다(상한은 처음 병력의 1.8배+2)
-    A.rp+=sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
-    if(A.rp>=1&&rlMp(n)>=1&&(cnt[n]||0)<(war?A.cap:Math.round((A.cap-2)/1.5*1.15)+1)){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
+    const arm=NAT[n-1].c==='GER'&&WD&&WD.bf&&WD.bf[n]&&WD.bf[n].done.a?1:0; // 재군비를 선언한 독일은 평시에도 전시처럼 군을 늘린다
+    if(arm&&!A.arm){A.arm=1;A.cap=Math.max(A.cap,56);rlMp(n);RL().mp0[n]=Math.max(RL().mp0[n],30)}
+    A.rp+=sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)*(arm?3:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
+    if(A.rp>=1&&rlMp(n)>=1&&(cnt[n]||0)<(war||arm?A.cap:Math.round((A.cap-2)/1.5*1.15)+1)){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
       if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';kd=aiKd(n,A,kd);rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
     else if(A.rp>3)A.rp=3;
     aiTech(n,A);A.tp=(A.tp||0)+dd*(.001+Math.min(fac,40)*.00015);if(A.tp>=1){A.tp=0;const t=AI_ORD.find(t=>!A.tech[t]&&(TECH[t].req||[]).every(r=>A.tech[r]||!AI_ORD.includes(r)));if(t){A.tech[t]=1;for(const r of TECH[t].req||[])A.tech[r]=1;if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+TECH[t].n+' 연구 완료',0)}}}}

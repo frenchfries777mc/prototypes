@@ -956,12 +956,12 @@ function natCede(from,toOf){let n=0;const got={};for(let k=0;k<NC;k++){if(own[k]
   return n}
 // 중점을 마쳐야 일어나는 사건
 const FEV={rearm:{d:0,text:"독일, 재군비 선언 — 징병제를 되살리고 군비 제한을 파기",body:["독일 정부가 베르사유 조약의 군비 제한 조항을 더는 따르지 않겠다고 선언했다. 일반 징병제가 다시 시행되고 평시 육군은 36개 사단으로 늘어난다.", "새 전차 부대와 포병 연대가 편성에 들어갔으며 공군의 존재도 공식화되었다.", "파리와 런던은 항의 각서를 보냈으나 그 이상의 조치는 나오지 않았다."],spawn:['GER',['ltank',2],['rifle',4],['lightgun',2]]}};// 독일 중점이 끝나야 일어나는 사건(날짜가 되어도 저절로 일어나지 않는다)
-FEV.anschluss={d:0,text:"독일, 오스트리아 병합",body:["독일군이 국경을 넘어 오스트리아로 들어갔다. 저항은 없었고, 빈의 거리에는 환영 인파가 몰렸다. 오스트리아는 독일의 한 주로 편입된다.", "슈슈니크 총리는 독립을 묻는 국민투표를 준비했으나 베를린의 최후통첩에 물러났다. 베르사유 조약이 금지한 두 나라의 합병이 이뤄진 것이다.", "영국과 프랑스는 항의에 그쳤다. 체코슬로바키아는 이제 세 방향에서 독일에 둘러싸이게 됐다."],annex:[['AUT','GER']]};
-FEV.sudeten={d:0,text:"뮌헨 협정 — 주데텐란트가 독일로 넘어감",body:["영국·프랑스·독일·이탈리아 네 나라 정상이 뮌헨에서 만나 체코슬로바키아의 주데텐란트를 독일에 넘기기로 합의했다. 당사국 체코슬로바키아는 회담에 초대받지 못했다.", "체임벌린 영국 총리는 귀국길에 \"우리 시대의 평화\"를 가져왔다고 말했다. 체코슬로바키아는 국경 요새 지대와 공업 지대를 한꺼번에 잃는다.", "프라하에서는 동맹국에 버림받았다는 분노가 터져 나오고 있다."],to39:[['CZE','GER','edge']]};
-FEV.saar={d:0,text:"자르 주민투표 — 주민 열에 아홉이 독일 귀속을 택함",body:["국제연맹이 15년 동안 관리해 온 자르 지방에서 귀속을 묻는 주민투표가 치러졌다. 개표 결과 독일로 돌아가자는 표가 90퍼센트를 넘었다.", "프랑스와의 합병이나 연맹 관리 유지를 택한 표는 소수에 그쳤다. 자르의 탄광과 제철소는 3월 1일부로 독일의 손에 돌아간다.", "베를린은 이번 결과를 베르사유 체제에 대한 첫 승리로 선전하고 있다. 파리는 결과를 받아들이되 국경 수비를 다시 살피고 있다."]};
-FEV.ethiopia={d:0,text:"이탈리아가 에티오피아를 침공",body:["이탈리아군이 선전포고 없이 에리트레아와 소말릴란드 양쪽에서 국경을 넘어 에티오피아로 진격했다. 지난해 왈왈 오아시스에서 벌어진 충돌이 구실이 됐다.", "에티오피아의 하일레 셀라시에 황제는 총동원령을 내리고 국제연맹에 호소했다. 연맹은 이탈리아를 침략국으로 규정하고 경제 제재를 논의하고 있다.", "항공기와 전차를 앞세운 이탈리아군에 견줘 에티오피아군의 장비는 크게 뒤진다. 열강이 실제로 움직일지가 관건이다."],war:[['ITA','ETH']]};
-FEV.albania={d:0,text:"이탈리아, 알바니아 침공",body:["이탈리아군이 아드리아해를 건너 두러스와 블로러 등 알바니아의 항구에 상륙했다. 알바니아군의 저항은 며칠을 넘기지 못했고, 수도 티라나가 곧 함락됐다.","조구 1세 국왕은 가족과 함께 그리스로 몸을 피했다. 이탈리아 국왕 비토리오 에마누엘레 3세가 알바니아 왕위를 겸하게 되면서, 알바니아는 이탈리아의 보호령이 됐다.","독일이 체코슬로바키아를 삼킨 지 한 달 만의 일이다. 영국과 프랑스는 그리스와 루마니아의 독립을 보장하겠다고 밝혔다."],annex:[['ALB','ITA']]};
-let evQ=[];function evFire(id){if(FEV[id]){evQ.push(FEV[id]);tensAdd({rearm:10,anschluss:8,sudeten:6,ethiopia:5,albania:5}[id]||0)}}
+FEV.anschluss={d:0,nd:1166,text:"독일, 오스트리아 병합",body:["독일군이 국경을 넘어 오스트리아로 들어갔다. 저항은 없었고, 빈의 거리에는 환영 인파가 몰렸다. 오스트리아는 독일의 한 주로 편입된다.", "슈슈니크 총리는 독립을 묻는 국민투표를 준비했으나 베를린의 최후통첩에 물러났다. 베르사유 조약이 금지한 두 나라의 합병이 이뤄진 것이다.", "영국과 프랑스는 항의에 그쳤다. 체코슬로바키아는 이제 세 방향에서 독일에 둘러싸이게 됐다."],annex:[['AUT','GER']]};
+FEV.sudeten={d:0,nd:1368,text:"뮌헨 협정 — 주데텐란트가 독일로 넘어감",body:["영국·프랑스·독일·이탈리아 네 나라 정상이 뮌헨에서 만나 체코슬로바키아의 주데텐란트를 독일에 넘기기로 합의했다. 당사국 체코슬로바키아는 회담에 초대받지 못했다.", "체임벌린 영국 총리는 귀국길에 \"우리 시대의 평화\"를 가져왔다고 말했다. 체코슬로바키아는 국경 요새 지대와 공업 지대를 한꺼번에 잃는다.", "프라하에서는 동맹국에 버림받았다는 분노가 터져 나오고 있다."],to39:[['CZE','GER','edge']]};
+FEV.saar={d:0,nd:12,text:"자르 주민투표 — 주민 열에 아홉이 독일 귀속을 택함",body:["국제연맹이 15년 동안 관리해 온 자르 지방에서 귀속을 묻는 주민투표가 치러졌다. 개표 결과 독일로 돌아가자는 표가 90퍼센트를 넘었다.", "프랑스와의 합병이나 연맹 관리 유지를 택한 표는 소수에 그쳤다. 자르의 탄광과 제철소는 3월 1일부로 독일의 손에 돌아간다.", "베를린은 이번 결과를 베르사유 체제에 대한 첫 승리로 선전하고 있다. 파리는 결과를 받아들이되 국경 수비를 다시 살피고 있다."]};
+FEV.ethiopia={d:0,nd:275,text:"이탈리아가 에티오피아를 침공",body:["이탈리아군이 선전포고 없이 에리트레아와 소말릴란드 양쪽에서 국경을 넘어 에티오피아로 진격했다. 지난해 왈왈 오아시스에서 벌어진 충돌이 구실이 됐다.", "에티오피아의 하일레 셀라시에 황제는 총동원령을 내리고 국제연맹에 호소했다. 연맹은 이탈리아를 침략국으로 규정하고 경제 제재를 논의하고 있다.", "항공기와 전차를 앞세운 이탈리아군에 견줘 에티오피아군의 장비는 크게 뒤진다. 열강이 실제로 움직일지가 관건이다."],war:[['ITA','ETH']]};
+FEV.albania={d:0,nd:1557,text:"이탈리아, 알바니아 침공",body:["이탈리아군이 아드리아해를 건너 두러스와 블로러 등 알바니아의 항구에 상륙했다. 알바니아군의 저항은 며칠을 넘기지 못했고, 수도 티라나가 곧 함락됐다.","조구 1세 국왕은 가족과 함께 그리스로 몸을 피했다. 이탈리아 국왕 비토리오 에마누엘레 3세가 알바니아 왕위를 겸하게 되면서, 알바니아는 이탈리아의 보호령이 됐다.","독일이 체코슬로바키아를 삼킨 지 한 달 만의 일이다. 영국과 프랑스는 그리스와 루마니아의 독립을 보장하겠다고 밝혔다."],annex:[['ALB','ITA']]};
+let evQ=[];function evFire(id){if(FEV[id]){evQ.push(FEV[id]);if(id==='rearm')tensAdd(10)}}
 function fireEvents(){while(evQ.length||(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d)){const e=evQ.length?evQ.shift():SCEN.events[evI++];let txt=e.text,body=e.body,did=0,tried=0;
   if(MP.on){const H=c=>{const n=NID[c];return !!(n&&MP.hum[n])};let hit=false;for(const k of ['annex','to39','war','ally','peace'])for(const p of e[k]||[])if(H(p[0])||H(p[1]))hit=true;for(const k of ['split','settle','when'])if(e[k]&&(H(e[k][0])||H(e[k][1])))hit=true;if(e.axis&&(H(e.axis)||H('GER')))hit=true;if(e.raise&&H(e.raise[0]))hit=true;for(const u of e.units||[])if(H(u[0]))hit=true;if(hit)continue} // 사람이 맡은 나라가 얽힌 사건은 일어나지 않는다
   if(e.when&&rel(NID[e.when[0]],NID[e.when[1]])>=0)continue;
@@ -978,7 +978,8 @@ function fireEvents(){while(evQ.length||(evI<SCEN.events.length&&tDays>=SCEN.eve
       setRel(a,b,0);natCede(b,()=>a);NAT[a-1].n=NAT[NID[e.settle[0]]-1].n.replace(/ .*$/,'');txt+=' — '+(a===NID[e.settle[1]]?'프랑코의 국민파가 승리':'공화국 정부가 승리');did++}}
   if(tried&&!did&&!(e.war||e.ally||e.peace||e.units||e.raise))continue;
   for(const [a,b] of e.peace||[])if(NID[a]&&NID[b]&&rel(NID[a],NID[b])<0)setRel(a,b,0);for(const [a,b] of e.ally||[])if(NID[a]&&NID[b]&&rel(NID[a],NID[b])===0)setRel(a,b,1);
-  for(const [a,b] of e.war||[])if(NID[a]&&NID[b]&&rel(NID[a],NID[b])<=0)setRel(a,b,-1);
+  for(const [a,b] of e.war||[])if(NID[a]&&NID[b]&&rel(NID[a],NID[b])<=0){if(rel(NID[a],NID[b])===0){const k=(MAJ.includes(a)?1:0)+(MAJ.includes(b)?1:0);tensAdd(k===2?15:k?6:3)}setRel(a,b,-1)}
+  if(did)tensAdd(5*((e.annex||[]).length+(e.to39||[]).length)); // 전쟁 없는 병합·할양도 긴장을 올린다
   if(e.axis&&NID[e.axis]){const t=NID[e.axis],g=NID.GER;for(let m=1;m<RN;m++)if(m!==t&&m!==g&&rel(g,m)>0&&rel(m,t)===0)setRel(m,t,-1)} // 독일의 동맹도 함께 참전
   natCnt.fill(0);for(let k=0;k<NC;k++)natCnt[own[k]]++;
   if(did){for(const pr of [...(e.annex||[]),...(e.to39||[]),...(e.settle?[[e.settle[0]],[e.settle[1]]]:[])]){const f=NID[pr[0]];if(f&&!natCnt[f]&&f!==PID){for(let a=1;a<RN;a++)REL[a*RN+f]=REL[f*RN+a]=0;if(hadCity)hadCity[f]=0}}
@@ -988,7 +989,7 @@ function fireEvents(){while(evQ.length||(evI<SCEN.events.length&&tDays>=SCEN.eve
     if(own[k]!==o.nat&&isG(o)){let best=-1,bd=1e9;for(let m=0;m<NC;m+=3)if(own[m]===o.nat&&!blocked[m]){const d=Math.hypot(m%GW-k%GW,((m/GW)|0)-((k/GW)|0));if(d<bd){bd=d;best=m}}if(best>=0){o.x=o.bx=GX0+(best%GW+.5)*CW;o.y=o.by=GY0+(((best/GW)|0)+.5)*CH}}o.mor=clamp(morBase(o)+10,1,100)}
   for(const u of e.units||[]){const o=addUnit(u);o.mor=clamp(morBase(o)+10,1,100)}
   for(const [g,un] of e.gens||[]){const gn=generals.find(x=>x.name===g),u=units.find(x=>x.name===un);if(gn&&u)assign(gn,u)}
-  refreshRel();updateDepots(true);computeSupply();buildList();if(typeof govSync==='function')govSync();log(txt,1,2,body,e.img||['news/'+e.d+'.jpg',NEWSCRED[e.d]||''])}}
+  refreshRel();updateDepots(true);computeSupply();buildList();if(typeof govSync==='function')govSync();log(txt,1,2,body,e.img||['news/'+(e.nd||e.d)+'.jpg',NEWSCRED[e.nd||e.d]||''])}}
 function declareWar(t){ // 플레이어가 중립국에 선전포고: 내 동맹도 함께 교전하고, 그 나라는 내 적들과 한편이 된다
   if(t===PID||rel(PID,t)!==0||natOut[t])return;if(vasOf(PID)){toast('속국은 스스로 전쟁을 벌일 수 없습니다',1);return}const en=[],al=[PID];for(let m=1;m<RN;m++){if(m===PID||m===t)continue;const r=rel(PID,m);if(r<0)en.push(m);else if(r>0&&!rlStay(m))al.push(m)}
   const jf=GOV&&GOV.dip[t]&&GOV.dip[t].cb>tDays?.5:1;if(GOV&&typeof stWar==='function')stWar(t);if(jf<1)GOV.dip[t].cb=0;
@@ -997,14 +998,14 @@ function declareWar(t){ // 플레이어가 중립국에 선전포고: 내 동맹
   tensAdd(10*jf+(rlMaj(t)?8:0));
   if(GOV&&WD)for(let m=1;m<RN;m++){const D=GOV.dip[m];if(m===PID||m===t||!D||rel(PID,m)!==0)continue;const w=WD.rel[t*RN+m];if(!(w>=0))continue;D.rel=clamp(D.rel-(8+w*.12)*(D.rel<=20?2.5:1)*jf,-100,100)} // 그 나라와 사이가 나쁘지 않던 나라들도 등을 돌린다. 나와 관계가 20 이하였으면 훨씬 크게
   refreshRel();updateDepots(true);computeSupply();buildList();govOnWar(t);log(natName(PID)+'이(가) '+natName(t)+'에 선전포고'+(en.length?' — '+natName(t)+'은(는) 연합 측으로 참전':''),0,2)}
-function defeat(n){tensAdd(rlMaj(n)?8:3);if(NAT[n-1].c==='SPA'&&NID.NSP&&natCnt&&natCnt[NID.NSP])NAT[NID.NSP-1].n='스페인'; // 모든 영토를 잃은 나라는 항복한다
+function defeat(n){const again=WD&&WD.dft&&WD.dft[n];if(WD)(WD.dft||(WD.dft={}))[n]=1;if(!again)tensAdd(rlMaj(n)?8:3);if(NAT[n-1].c==='SPA'&&NID.NSP&&natCnt&&natCnt[NID.NSP])NAT[NID.NSP-1].n='스페인'; // 모든 영토를 잃은 나라는 항복한다
   for(const u of units)if(!u.dead&&u.nat===n){u.dead=true;if(u.gen)assign(u.gen,null)}
   const bad=rel(PID,n)>0||n===PID;for(let a=1;a<RN;a++)if(REL[a*RN+n]<0)REL[a*RN+n]=REL[n*RN+a]=0;
-  refreshRel();log(natName(n)+' 항복 — 모든 도시와 영토를 잃음',bad,2);pruneSel();updateList();mpDefeat(n);if(n===PID)gameOver()}
+  refreshRel();if(!again)log(natName(n)+' 항복 — 모든 도시와 영토를 잃음',bad,2);pruneSel();updateList();mpDefeat(n);if(n===PID)gameOver()}
 let hadCity=null;
 function splitWar(){let ch=0;const fx=(a,b)=>{if(a&&b&&natCnt&&natCnt[a]&&natCnt[b]&&rel(a,b)===0){setRel(a,b,-1);ch=1}};if(GOV&&GOV.reb&&GOV.ended!==1)fx(PID,GOV.reb);if(tDays<1551)fx(NID.SPA,NID.NSP);if(ch)refreshRel()} // 갈라진 두 정부는 한쪽이 사라질 때까지 전쟁 상태다
 function checkDefeat(){const cnt=new Int32Array(RN),cc=new Int32Array(RN);for(let k=0;k<NC;k++)cnt[own[k]]++;natCnt=cnt;splitWar();for(const c of cities)cc[c.nat]++;if(!hadCity||hadCity.length!==RN)hadCity=new Uint8Array(RN);
-  for(let n=1;n<RN;n++){if(cc[n])hadCity[n]=1;if(!warN[n]||natOut[n])continue;
+  for(let n=1;n<RN;n++){if(cc[n]){hadCity[n]=1;if(WD&&WD.dft&&WD.dft[n])delete WD.dft[n]}if(!warN[n]||natOut[n])continue;
     if(cnt[n]&&hadCity[n]&&!cc[n]){ // 도시를 모두 잃은 나라: 남은 땅은 가장 가까운 적에게 넘어간다
       const tk=new Int32Array(RN);for(const c of cities)if(rel(n,c.nat)<0)tk[c.nat]++;let w=0;for(let m=1;m<RN;m++)if(rel(n,m)<0&&cnt[m]&&(!w||tk[m]>tk[w]))w=m;
       for(let k=0;k<NC;k++)if(own[k]===n){let o=0;const x=k%GW,y=(k/GW)|0;for(let r=1;r<8&&!o;r++)for(let dy=-r;dy<=r&&!o;dy++)for(let dx=-r;dx<=r;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const m=own[ny*GW+nx];if(m&&m!==n&&rel(n,m)<0){o=m;break}}

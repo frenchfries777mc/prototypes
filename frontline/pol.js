@@ -374,6 +374,8 @@ focAdd('_',[
 // 모든 나라: 군사 중점 아래에 '훈련 실시'
 for(const c in FOCUS){const T=FOCUS[c].tree,m=T.find(f=>f.id==='m1')||T.find(f=>/^m\d/.test(f.id));if(m&&!T.some(f=>f.id==='trn'))T.push({id:'trn',n:'훈련 실시',req:[m.id],t:60,fx:{xp:10},now:{},ex:[],ic:'war'})}
 for(const c in FOCUS)for(const f of FOCUS[c].tree)f.t=(f.t||70)*TSC; // 중점 일수도 날짜 배율만큼
+// 봇이 역사의 때에 맞춰 밟는 중점(시작하는 날). 그날 전에는 고르지 않고, 그날이 지나면 그것과 그 선행 중점을 먼저 고른다
+const FAT={GER:{a:0,d0:0,d1:350,d8:1026,d9:1228},ITA:{a:0,d4:175,d5:1457}};
 function botFocus(t){const W=WD;if(!W.bf)W.bf={};for(let n=1;n<RN;n++){if(n===PID||MP.hum[n]||!GOV.cnt[n]||NAT[n-1].c==='REB')continue;const T=FOCUS[NAT[n-1].c]||FOCUS._;if(!T)continue;
     const S=W.bf[n]||(W.bf[n]={done:{},cur:null,F:{...STF0}});
     if(S.cur){S.cur.left-=t*TSC;if(S.cur.left>0)continue;const N=T.tree.find(x=>x.id===S.cur.id);S.cur=null;if(!N)continue;S.done[N.id]=1;for(const k in N.fx||{})if(k in S.F)S.F[k]+=N.fx[k];const w=N.now||{};
@@ -383,4 +385,6 @@ function botFocus(t){const W=WD;if(!W.bf)W.bf={};for(let n=1;n<RN;n++){if(n===PI
       if(w.fac&&ct&&ct.fac.length<SLOTS[ct.lvl])ct.fac.push({t:w.fac[1]});
       if(w.unit&&ct&&w.unit[0]!=='nav'){const u=addUnit([NAT[n-1].c,w.unit[0],natName(n)+' '+w.unit[1],LON(ct.x),LAT(ct.y),null]);u.x=u.bx=ct.x;u.y=u.by=ct.y;u.side=rel(PID,n)<0?-1:0}
       continue}
-    const A=T.tree.filter(N=>!S.done[N.id]&&(N.req||[]).every(r=>S.done[r])&&!(N.ex||[]).some(x=>S.done[x])&&!T.tree.some(M=>(M.ex||[]).includes(N.id)&&S.done[M.id]));if(A.length){const N=A[Math.floor(Math.random()*A.length)];S.cur={id:N.id,left:N.t||70}}}}
+    const A=T.tree.filter(N=>!S.done[N.id]&&(N.req||[]).every(r=>S.done[r])&&!(N.ex||[]).some(x=>S.done[x])&&!T.tree.some(M=>(M.ex||[]).includes(N.id)&&S.done[M.id]));if(A.length){const D=FAT[NAT[n-1].c]||{};let N=null;const due=Object.keys(D).filter(k=>!S.done[k]&&tDays>=D[k]).sort((a,b)=>D[a]-D[b]);
+      for(const k of due){const up=id=>{const M=T.tree.find(x=>x.id===id);if(!M||S.done[id])return null;if(A.includes(M))return M;for(const r of M.req||[]){const z=up(r);if(z)return z}return null};N=up(k);if(N)break}
+      if(!N){const B=A.filter(M=>!(D[M.id]>tDays));if(B.length)N=B[Math.floor(Math.random()*B.length)]}if(N)S.cur={id:N.id,left:N.t||70}}}}

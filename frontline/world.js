@@ -37,10 +37,10 @@ function keyInit(){KEY={};NCAP={};for(const c of cities){c.key=0;c.keyLost=false
     for(const nm of (KEYC[N.c]||'').split(' ')){const c=own.find(x=>x.name===nm);if(c)L.push(c)}
     for(const c of own.slice().sort((a,b)=>b.lvl-a.lvl||a.id-b.id)){if(L.length>=3)break;if(!L.includes(c))L.push(c)}
     if(L.length){KEY[n]=L;for(const c of L)c.key=n}}}
-const keyHeld=(c,n)=>c.nat===n||rel(c.nat,n)>0; // 동맹이 쥐고 있으면 잃은 것으로 치지 않는다
+const keyRaw=(c,n)=>c.nat===n||rel(c.nat,n)>0,keyHeld=(c,n)=>keyRaw(c,n)||(c.kt0!=null&&tDays-c.kt0<20); // 적이 스무 날을 쥐고 있어야 잃은 것으로 친다(잠깐 들어온 습격으로 나라가 무너지지 않게) // 동맹이 쥐고 있으면 잃은 것으로 치지 않는다
 function keyTick(){if(!cities.length)return;
   for(const k in KEY){const n=+k,L=KEY[n];if(NCAP[n])continue;let lost=0;
-    for(const c of L){const h=keyHeld(c,n);if(!h)lost++;
+    for(const c of L){if(keyRaw(c,n))c.kt0=null;else if(c.kt0==null)c.kt0=tDays;const h=keyHeld(c,n);if(!h)lost++;
       if(!h&&!c.keyLost){c.keyLost=true;for(const u of units)if(!u.dead&&u.nat===n)u.mor=clamp(u.mor-25,1,100);if(n===PID&&GOV)GOV.sup=Math.max(0,GOV.sup-10);
         const me=n===PID||rel(PID,n)!==0;log(natName(n)+'의 주요 도시 '+c.name+' 함락 — '+natName(n)+'군 사기 급락',n===PID||rel(PID,n)>0,me||MAJ.includes(NAT[n-1].c))}
       else if(h&&c.keyLost){c.keyLost=false;for(const u of units)if(!u.dead&&u.nat===n)u.mor=clamp(u.mor+10,1,100);if(n===PID)log(c.name+' 탈환 — 사기 회복',0,1)}}

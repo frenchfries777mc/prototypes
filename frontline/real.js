@@ -46,7 +46,7 @@ function rlWill(n){const L=KEY[n];if(!L||!L.length)return 100;let lost=0;for(con
   return Math.round(clamp(100-(b?35:60)*lost/L.length-(cap?(b?8:15):0)-35*w,0,100))}
 function rlMp(n){const R=RL();if(R.mp[n]===undefined){let c=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u))c++;R.mp0[n]=c*.6+2;R.mp[n]=Math.max(2,c*.3)}return R.mp[n]}
 function rlMpUse(n){rlMp(n);RL().mp[n]-=1}
-function rlDay(dd){const R=RL();R.tens=Math.max(0,R.tens-.02*dd); // 긴장은 한 해에 7%쯤 가라앉는다
+function rlDay(dd){const R=RL();R.tens=Math.max(0,R.tens-.004*dd); // 긴장은 한 해에 0.7%쯤 가라앉는다
   const lv={},cnt={};for(const c of cities)if(c.nat)lv[c.nat]=(lv[c.nat]||0)+c.lvl;for(const u of units)if(u.dead&&isG(u)&&!u.rlD){u.rlD=1;cnt[u.nat]=(cnt[u.nat]||0)+1}
   for(let n=1;n<RN;n++){if(!GOV.cnt[n])continue;const war=!!warN[n],id=rlIdeo(n),k=id==='dem'?1.5:id==='fas'?.6:1;let w=R.wear[n]||0;
     w=war?w+.0012*k*dd:w-.004*dd;if(cnt[n])w+=.03*k*cnt[n];R.wear[n]=clamp(w,0,1);
