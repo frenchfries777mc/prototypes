@@ -12,7 +12,7 @@ const GOODS=[ // 2차 가공품: [키, 이름, 만드는 시설, 재료, 산출�
  ['smg','기관단총','arms',{barrel:1,parts:1},1],['lmg','경기관총','arms',{barrel:1,parts:2},1],['ar','돌격소총','arms',{barrel:1,parts:2,wood:1},1],
  ['hmg','수랭식 중기관총','arms',{barrel:2,parts:2,iron:1},1],['hmg2','공랭식 중기관총','arms',{barrel:2,parts:3,iron:1},1],
  ['atr','대전차소총','arms',{barrel:2,iron:1,parts:1},1],['atr2','대구경 대전차소총','arms',{barrel:3,steel:1,parts:1},1],
- ['fineuni','고급군복','arms',{uniform:2},1],['finecap','고급모자','arms',{uniform:1,helmet:1},1],['gear','톱니바퀴','factory',{steel:1},2],['rocketl','로켓포','arms',{barrel:2,steel:1},1],
+ ['fineuni','고급군복','arms',{uniform:2},1],['finecap','고급모자','arms',{uniform:1,helmet:1},1],['rocketl','로켓포','arms',{barrel:2,steel:1},1],
  ['horse','말','',null,0]];
 const RNAME={};for(const r of RES)RNAME[r[0]]=r[1];for(const g of GOODS)RNAME[g[0]]=g[1];RNAME.rp='연구 포인트';
 // 총기 분류("~류"): 같은 분류의 총은 모집 재료로 서로 바꿔 넣을 수 있다. 값은 [총, 공격력 배수, 필요 연구]
@@ -60,7 +60,7 @@ const KIND={
  homeguard:{cls:'inf',n:'국토방위대',nat:'UKG',foc:'m9',cost:{pop:1},gun:['anyg',1],t:1,d:'아주 낮은 공격력, 아주아주 낮은 방어력, 조금 낮은 기동력. 영국 본토 안에서는 사기가 떨어지지 않고 공격력·방어력 2배'},
  commando:{cls:'inf',n:'코만도',nat:'UKG',tech:'raid',cost:{pop:1,uniform:1,blade:1},gun:['lmgc',1],need:'academy',t:6,d:'높은 기동력·공격력, 낮은 방어력. 수송선에 타면 이동 속도·공격력 +15%, 내린 뒤 7일 동안 공격력·방어력 +25%'},
  katyusha:{cls:'art',draw:'art',n:'카츄샤 로켓포병',nat:'SOV',tech:'rocket',rng:1.9,splash:1,cost:{pop:1,shell:1,uniform:1,boots:1,rocketl:1},need:'academy',t:6,d:'매우 높은 공격력, 매우 낮은 방어력, 조금 높은 기동력, 중간 사거리. 넓은 범위를 포격한다'},
- panther:{cls:'mech',type:'arm',draw:'arm',n:'판터',nat:'GER',tech:'mbt',rng:1.05,cost:{pop:4,cannon:4,armor:12,iron:12,gear:4},need:'arms',t:12,d:'매우 높은 기동력, 조금 높은 공격력, 매우 높디높은 방어력. 사거리 +5%, 피해를 입을 때마다 20% 확률로 그 피해를 무시'},
+ panther:{cls:'mech',type:'arm',draw:'arm',n:'판터',nat:'GER',tech:'mbt',rng:1.05,cost:{pop:4,cannon:4,armor:12,iron:12,parts:4,powder:4},need:'arms',t:12,d:'매우 높은 기동력, 조금 높은 공격력, 매우 높디높은 방어력. 사거리 +5%, 피해를 입을 때마다 20% 확률로 그 피해를 무시'},
  t34:{cls:'mech',type:'arm',draw:'arm',n:'T-34',nat:'SOV',foc:'t34',cost:{pop:2,cannon:2,armor:2,iron:1},need:'arms',t:6.3,d:'낮은 공격력·방어력, 중간 기동력. 모집 시간 10% 단축'},
  luft:{cls:'air',type:'air',n:'루프트바페',nat:'GER',foc:'lw',range:1.6,nodef:1,cost:{pop:1,alu:5,engine:1,parts:3},need:'airfield',t:8,d:'높은 공격력·기동력, 낮은 방어력, 넓은 이동 범위. 상대의 방어력을 무시'},
 
@@ -111,7 +111,7 @@ for(const k in KIND){const K=KIND[k],L=LV[k];K.id=k;K.type=K.type||'inf';K.draw=
 // cost: 건설 재료, t: 건설 일수
 const FAC={
  port:{n:'항구',cost:{money:120,wood:10,iron:6},t:8,coast:1,d:'함대 모집 · 군단 수송선 출항 · 주둔 함대 회복 (바다에 닿은 도시만)'},
- factory:{n:'공장',cost:{money:150,wood:8,iron:10},t:10,prod:['parts','copper','iron','steel','armor','turbine','engine','spade','blade','gear'],d:'기계 부품·구리·철 가운데 하나를 생산, 2차 가공'},
+ factory:{n:'공장',cost:{money:150,wood:8,iron:10},t:10,prod:['parts','copper','iron','steel','armor','turbine','engine','spade','blade'],d:'기계 부품·구리·철 가운데 하나를 생산, 2차 가공'},
  airfield:{n:'활주로',cost:{money:100,wood:6,iron:4},t:6,d:'항공기 모집 · 주둔 항공기 보급과 회복'},
  academy:{n:'사관학교',cost:{money:110,wood:8},t:8,d:'더 많은 병종 모집 · 주둔 보병 회복'},
  fort:{n:'방어시설',cost:{money:90,wood:6,iron:8},t:6,d:'주둔 군단 공격력·방어력 +10%'},
