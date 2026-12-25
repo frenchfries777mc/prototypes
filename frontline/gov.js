@@ -207,7 +207,7 @@ const STD={ // 이름, 아이콘, 유리한가, 효과(sup 민심, prod 생산�
  short:['물자 부족','sup',0,{pow:-5,def:-5,sup:-5}],win:['승전','win',1,{sup:10,prod:5}],milit:['군국주의','war',0,{sup:-3,prod:-10}],
  aggr:['침략자','aggr',0,{sup:-7,pow:-3,dip:-20}],jobs:['일자리 부족','jobs',0,{sup:-3,prod:-10}],split:['내부 분열','stab',0,{atk:-10,def:-5}],
  lib:['해방','lib',1,{sup:15,prod:5,dip:-2.5}],conq:['정복자','conq',1,{sup:10,prod:5,dip:-10}],stale:['교착','stale',0,{sup:-3,prod:-3,atk:-3}],betray:['배신','betray',0,{sup:-5,dip:-30,atk:-2.5}]};
-const STN={sup:'민심',prod:'생산력',pow:'전투력',atk:'공격력',def:'방어력',dip:'외교',eff:'생산 효율 증가 속도',supd:'민심 하락 완화',supu:'민심 증가율',rec:'모집 시간'},STF0={sup:0,prod:0,pow:0,atk:0,def:0,eff:0,supd:0,supu:0,rec:0};
+const STN={sup:'민심',prod:'생산력',pow:'전투력',atk:'공격력',def:'방어력',dip:'외교',eff:'생산 효율 증가 속도',supd:'민심 하락 완화',supu:'민심 증가율',rec:'모집 시간',xp:'얻는 경험치'},STF0={sup:0,prod:0,pow:0,atk:0,def:0,eff:0,supd:0,supu:0,rec:0,xp:0};
 function stS(){const G=GOV;return G.st||(G.st={t:{},brk:{},fr:null,foe:{}})}
 function stOn(k,days){const G=GOV,S=stS(),was=S.t[k]>tDays;S.t[k]=tDays+days;const d=STD[k][3].dip*(S.jf||1);if(d&&!was)for(const n in G.dip)G.dip[n].rel=clamp(G.dip[n].rel+d,-100,100);if(!was)log(STD[k][0],!STD[k][2],1);govV++}
 function stWar(t){const S=stS(),D=GOV.dip[t];S.jf=D&&D.cb>tDays?.5:1;if(!warN[t])stOn('aggr',180);if((D&&(D.nap||D.pact))||(S.brk[t]!==undefined&&tDays-S.brk[t]<=120))stOn('betray',365);S.jf=1} // 선전포고 직전에 부른다

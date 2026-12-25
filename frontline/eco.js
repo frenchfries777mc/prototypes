@@ -169,8 +169,8 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
     A.bp+=sb*dd*(.012+fac*.0016)*(war?1.4:1)*(1+.05*Math.min(6,wTrades(n))); // 무역 상대가 많을수록 빨리 짓는다
     if(A.bp>=1){let best=null;for(const c of C)if(c.fac.length<SLOTS[c.lvl]&&(!best||c.lvl>best.lvl))best=c;if(best){A.bp-=1;const has=t=>best.fac.some(f=>f.t===t),seq=['factory','arms','fort','factory','market','arms','academy','airfield','lab','port'];let t=seq[A.n++%seq.length];if((t==='port'&&!best.coast)||(['fort','academy','airfield','lab','port','market'].includes(t)&&has(t)))t=(A.n%2)?'arms':'factory';best.fac.push({t,job:null,p:0,idle:'',line:null,eff:.1});if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function'&&Math.random()<.25)wNews(natName(n)+': '+best.name+'에 '+FAC[t].n+' 건설',0)}else A.bp=1}
     // 징집: 전쟁 중이면 공장 수에 비례해 새 군단을 뽑는다(상한은 처음 병력의 1.8배+2)
-    A.rp+=sb*dd*(war?.02+fac*.003:(.006+fac*.0008)*(A.thr?2.2:1));
-    if(A.rp>=1&&(cnt[n]||0)<(war?A.cap:Math.round((A.cap-2)/1.8*1.3)+1)){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
+    A.rp+=sb*dd*(war?.02+fac*.003:(.003+fac*.0004)*(A.thr?2.2:1));
+    if(A.rp>=1&&(cnt[n]||0)<(war?A.cap:Math.round((A.cap-2)/1.8*1.15)+1)){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
       if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
     else if(A.rp>3)A.rp=3}}
 function ecoStep(dt){aiEco(dt);ecoAcc+=dt;if(ecoAcc>=.25){const d=ecoAcc;ecoAcc=0;ecoTick(d);mpEco(d)}}
