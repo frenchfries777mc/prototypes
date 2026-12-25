@@ -121,7 +121,14 @@ const pip=(a,x,y)=>{let c=false;for(let i=0,j=a.length-2;i<a.length;j=i,i+=2){co
 function provInit(){PROV=new Int32Array(NC).fill(-1);PV.P.forEach((p,id)=>{const i0=Math.max(0,Math.floor((p.x0-GX0)/CW)),i1=Math.min(GW-1,Math.floor((p.x1-GX0)/CW)),j0=Math.max(0,Math.floor((p.y0-GY0)/CH)),j1=Math.min(GH-1,Math.floor((p.y1-GY0)/CH));
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*GW+i;if(PROV[k]>=0||!cellLand[k])continue;const x=GX0+(i+.5)*CW,y=GY0+(j+.5)*CH;let c=0;for(const r of p.rings)if(pip(r,x,y))c^=1;if(c)PROV[k]=id}});
   // 경계를 다듬다 생긴 빈틈의 칸은 이웃 주에 붙인다
-  let q=[];for(let k=0;k<NC;k++)if(PROV[k]>=0)q.push(k);while(q.length){const nx=[];for(const k of q){const i=k%GW;for(const j of [i>0?k-1:-1,i<GW-1?k+1:-1,k-GW,k+GW])if(j>=0&&j<NC&&PROV[j]<0&&cellLand[j]){PROV[j]=PROV[k];nx.push(j)}}q=nx}}
+  let q=[];for(let k=0;k<NC;k++)if(PROV[k]>=0)q.push(k);while(q.length){const nx=[];for(const k of q){const i=k%GW;for(const j of [i>0?k-1:-1,i<GW-1?k+1:-1,k-GW,k+GW])if(j>=0&&j<NC&&PROV[j]<0&&cellLand[j]){PROV[j]=PROV[k];nx.push(j)}}q=nx}regInit()}
+// 지방(집단): 주마다 그 한가운데에서 가장 가까운 지방 중심에 묶는다. 주에 들지 않은 칸은 칸마다 묶는다
+let cellReg=null,regTot=null;
+function regInit(){const R=REGS.length,near=(lo,la)=>{let b=0,bd=1e9;const c=Math.cos(la*Math.PI/180);for(let r=0;r<R;r++){let dx=Math.abs(REGS[r][1]-lo);if(dx>180)dx=360-dx;dx*=c;const dy=REGS[r][2]-la,d=dx*dx+dy*dy;if(d<bd){bd=d;b=r}}return b};
+  const np=PV.P.length,sx=new Float64Array(np),sy=new Float64Array(np),sn=new Uint32Array(np);for(let k=0;k<NC;k++){const p=PROV[k];if(p<0)continue;sx[p]+=k%GW;sy[p]+=(k/GW)|0;sn[p]++}
+  const pr=new Int32Array(np).fill(-1);for(let p=0;p<np;p++)if(sn[p])pr[p]=near(LON(GX0+(sx[p]/sn[p]+.5)*CW),LAT(GY0+(sy[p]/sn[p]+.5)*CH));
+  const C=new Uint16Array(NC),T=new Float64Array(R);for(let k=0;k<NC;k++){if(!cellLand[k])continue;const p=PROV[k],lo=LON(GX0+(k%GW+.5)*CW),la=LAT(GY0+(((k/GW)|0)+.5)*CH);let r=p>=0&&pr[p]>=0?pr[p]:near(lo,la);{let dx=Math.abs(REGS[r][1]-lo);if(dx>180)dx=360-dx;if(dx>20||Math.abs(REGS[r][2]-la)>14)r=near(lo,la)}C[k]=r;T[r]++} // 주가 엉뚱하게 먼 지방에 묶이면 칸 기준으로 바로잡는다
+  cellReg=C;regTot=T;if(typeof rlRT!=='undefined')rlRT=-1e9}
 const provName=p=>PV&&PV.n[p]||'외곽 지대';
 function terrOpen(n,kind,sure){if(!PV){toast('주 지도를 불러오는 중입니다');provLoad().then(()=>{if(PV)terrOpen(n,kind,sure);else toast('주 지도를 불러오지 못했습니다',1)});return}if(!PRE)casTick([]);const side=kind==='peace'?terrSide(n):[PID];
   TERR={n,kind,side,sure:!!sure,pts:kind==='peace'?terrPts(PID,[n],side):Infinity,mask:new Uint8Array(NC),sel:new Set(),key:'',used:0,last:'',sp:speed};
