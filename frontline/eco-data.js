@@ -49,7 +49,7 @@ const CLSN={inf:'보병',art:'포병',mech:'기계',cav:'기병',nav:'함대',ai
 const KIND={
  native:{cls:'inf',n:'원주민병',atk:.3,def:.3,mob:1,afr:1,cost:{pop:1},gun:['rifle',1],t:1,d:'창과 낡은 소총을 든 부족 전사들. 값이 싸고 빨리 모이지만 정규군 앞에서는 오래 버티지 못한다. 아프리카의 도시에서만 모집'},
  militia:{cls:'inf',n:'민병',atk:.45,def:.45,mob:.8,cost:{pop:1},gun:['rifle',1],t:1,d:'급히 무장시킨 민간인들. 숫자를 채우고 후방을 지키는 데 쓴다'},
- mountain:{cls:'inf',n:'산악병',atk:.85,def:.85,mob:1,mtn:1.6,cost:{pop:1,uniform:1,helmet:1,mboots:1},gun:['lrifle',1],need:'academy',tech:'mountain',t:5,d:'험한 지형에 익숙한 보병. 평지에서는 평범하지만 산악에서는 공격·방어·기동이 크게 오른다'},
+ mountain:{cls:'inf',n:'산악병',atk:.85,def:.85,mob:1,mtn:2,cost:{pop:1,uniform:1,helmet:1,mboots:1},gun:['lrifle',1],need:'academy',tech:'mountain',t:5,d:'험한 지형에 익숙한 보병. 평지에서는 평범하지만 산악에서는 공격·방어·기동이 크게 오른다'},
  light:{cls:'inf',n:'경보병',atk:.85,def:.85,mob:1.4,cost:{pop:1,helmet:1,boots:1},gun:['lrifle',1],t:3,d:'짐을 덜어 빨리 움직이는 보병. 화력은 모자라도 빈틈을 먼저 메운다'},
  rifle:{cls:'inf',n:'소총병',atk:1,def:1,mob:.95,cost:{pop:1,uniform:1,helmet:1},gun:['rifle',1],t:4,d:'전선의 대부분을 맡는 표준 보병. 두루 무난하다'},
  assault:{cls:'inf',n:'돌격병',atk:1.35,def:.7,mob:1.35,cost:{pop:1,uniform:1,helmet:1,boots:1},gun:['auto',1],need:'academy',tech:'assault',t:5,d:'적진을 뚫는 데 쓰는 정예 보병. 공격과 기동이 뛰어난 대신 버티는 힘은 약하다'},
@@ -168,7 +168,7 @@ Object.assign(TECH,{
  blitz:{n:'기동전 교리',b:'mech',rp:5,t:10,era:2,req:['mtank','radio'],ex:'doc',d:'기계화 부대 기동력 +20% · 교리는 하나만 고를 수 있음'},
  deepdef:{n:'종심 방어 교리',b:'inf',rp:5,t:10,era:2,req:['fieldworks','mgdoc','radio'],ex:'doc',d:'보병이 받는 피해 −20% · 교리는 하나만 고를 수 있음'},
  firepower:{n:'화력 집중 교리',b:'art',rp:5,t:10,era:2,req:['fieldart','radio'],ex:'doc',d:'포병 공격력 +20% · 교리는 하나만 고를 수 있음'}});
-for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC;for(const u of TECH[k].un||[])KIND[u].tech=k}
+for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC*3;for(const u of TECH[k].un||[])KIND[u].tech=k}
 // 아프리카 도시인가(원주민병을 모집할 수 있는 곳)
 const cityAfr=c=>{const lo=LON(c.x),la=LAT(c.y);return la<37.5&&la>-36&&lo>-18.5&&(lo<34.5||(la<12&&lo<52))};
 const START_KINDS=['native','militia','mortar','lcav','acar'];

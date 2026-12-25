@@ -721,7 +721,7 @@ const $=id=>document.getElementById(id);
 const pause=()=>new Promise(r=>setTimeout(r,0));
 
 /* ───────── 지형 생성 ───────── */
-let terrain, landPath, cellLand=new Uint8Array(NC), cellTF=new Float32Array(NC), blocked=new Uint8Array(NC), cellFor=new Float32Array(NC), cellNat=new Uint8Array(NC), clouds, miniBase;
+let terrain, landPath, cellLand=new Uint8Array(NC), cellTF=new Float32Array(NC), blocked=new Uint8Array(NC), cellFor=new Float32Array(NC), cellW=new Float32Array(NC), cellNat=new Uint8Array(NC), clouds, miniBase;
 const TXW=LOWMEM?2048:4096, TXH=Math.round(TXW*TH/TW), UT=TW/TXW; // 지형 텍스처 한 칸 = UT 세계 단위
 let cellNat39=null;
 async function buildTerrain(land,natImg,nat39Img){
@@ -775,9 +775,10 @@ async function buildTerrain(land,natImg,nat39Img){
   const H=w2;let demD=null,DW=0,DH=0;
   if(demImg){const c=document.createElement('canvas');DW=c.width=demImg.naturalWidth;DH=c.height=demImg.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(demImg,0,0);const d=x.getImageData(0,0,DW,DH).data;demD=new Float32Array(DW*DH);for(let i=0;i<DW*DH;i++)demD[i]=(d[i*4]*256+d[i*4+1])/7}
   const demAt=(x,y)=>{const fx=clamp((x+.5)/TXW*DW-.5,0,DW-1.001),fy=clamp((y+.5)/TXH*DH-.5,0,DH-1.001),i=fx|0,j=fy|0,u=fx-i,v=fy-j,o=j*DW+i;return lerp(lerp(demD[o],demD[o+1],u),lerp(demD[o+DW],demD[o+DW+1],u),v)};
+  const FI=NID.FIN,SO=NID.SOV,fR=Math.max(3,Math.round(.9*DEG/UT)),finB=(x,y,i)=>{const n=natId[i];if(!FI||!SO||(n!==FI&&n!==SO))return 0;const lo=LON(x*UT),la=LAT(y*UT);if(lo<26||lo>35||la<59.8||la>70.3)return 0;const t=n===FI?SO:FI;let b=fR+1;for(let dy=-fR;dy<=fR;dy+=2)for(let dx=-fR;dx<=fR;dx+=2){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=TXW||yy>=TXH)continue;if(natId[yy*TXW+xx]===t){const d=Math.hypot(dx,dy);if(d<b)b=d}}return b>fR?0:1-b/fR};
   for(let y=0;y<TXH;y++){const wy=y*UT,uy=wy/S;for(let x=0;x<TXW;x++){const i=y*TXW+x;
     if(mask[i]<128){H[i]=-1;continue}
-    if(demD){H[i]=demAt(x,y)+2;continue} // 실제 고도
+    if(demD){const f=finB(x,y,i);H[i]=demAt(x,y)+2+(f?f*(950+600*fbm(x*.09,y*.09,3)):0);continue} // 실제 고도(핀란드·소련 국경은 산지로 올린다)
     const wx=x*UT,ux=wx/S,inland=sstep(.5,.95,texA[i*4+2]/255);
     let h=30+230*Math.pow(fbm(ux*.011,uy*.011,4),1.6)+14*vnoise(ux*.06,uy*.06);
     const pl=samp(pf,wx,wy);if(pl>5)h+=pl*(.82+.36*fbm(ux*.006+3,uy*.006+8,3));
@@ -831,6 +832,7 @@ async function buildTerrain(land,natImg,nat39Img){
   // 7) 셀별 지형 정보 (작전 구역 격자)
   for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const wx=GX0+(i+.5)*CW,wy=GY0+(j+.5)*CH,x=Math.min(TXW-1,Math.round(wx/UT)),y=Math.min(TXH-1,Math.round(wy/UT)),h=H[y*TXW+x],k=j*GW+i;
     cellLand[k]=h>=0?1:0;cellTF[k]=h>1400?.3:h>800?.5:h>450?.75:1;
+    {const lo=LON(wx),la=LAT(wy),al=Math.abs(la);cellW[k]=h<0?0:(1-.9*gsum(DESERTS,lo,la))*(1-.75*gsum(JUNGLES,lo,la))*(1-.85*sstep(58,66,al))*(h>800?.5:1)} // 군단을 받쳐 주는 땅의 값: 사막·열대우림·한대·산지는 낮다
     const nv=natId[y*TXW+x];cellNat[k]=nv;blocked[k]=(!cellLand[k]||i<1||j<1||i>GW-2||j>GH-2)?1:0} // 뭍이면 어디든 갈 수 있다(주인 없는 땅도)
   // 8) 구름 그림자 (이음매 없는 타일)
   const CN=256;clouds=document.createElement('canvas');clouds.width=clouds.height=CN;const cc=clouds.getContext('2d'),ci=cc.createImageData(CN,CN);
@@ -926,8 +928,8 @@ function autoForces(){ // 시나리오가 정하지 않은 나라는 본토 넓�
     while(pick.length<N&&cand.length){let bk=-1,bd=-1;for(const k of cand){let md=1e9;for(const p of pick){const d=Math.hypot(k%GW-p%GW,((k/GW)|0)-((p/GW)|0));if(d<md)md=d}if(md>bd){bd=md;bk=k}}if(bd<1.6)break;pick.push(bk)}
     while(pick.length<N){let bk=-1,bd=0;for(const k of all){let md=1e9;for(const p of pick){const d=Math.hypot(k%GW-p%GW,((k/GW)|0)-((p/GW)|0));if(d<md)md=d}if(md>bd){bd=md;bk=k}}if(bk<0)break;pick.push(bk)} // 땅이 좁은 나라도 군단 수를 채운다
     if(fx){pick.slice(1).forEach((k,i)=>{const p=ll(k);addUnit([nt.c,i%6===2?'arm':'inf',(nt.c===SCEN.player?'':nt.n+' ')+'예비 제'+(i+1)+(i%6===2?'기갑군단':'군단'),p[0],p[1],null])});return} // 시나리오가 정한 나라도 후방에 예비 군단을 더 둔다
-    let ar=0,ml=0;const nm=NMIL[nt.c]?Math.round(pick.length*.6):0;pick.forEach((k,i)=>{const arm=pick.length>=4&&i%5===1&&!(nm&&i>=10)&&nt.c!=='ETH',mil=!arm&&nm&&i>0&&(i%5===2||i%5===3||i%5===4||i>=10)&&ml<nm,p=ll(k);
-      const o=addUnit([nt.c,arm?'arm':'inf',arm?nt.n+' 제'+(++ar)+'기갑군단':mil?nt.n+' 민병 제'+(++ml)+'군':nt.n+' 제'+(i+1-ar-ml)+'군',p[0],p[1],null]);if(mil)o.kd='militia';if(nt.c==='FIN'&&!arm&&i%4!==3)o.kd='mountain';if(nt.c==='ETH'){o.kd='native';o.name=nt.n+' 제'+(i+1)+'군'}}); // 민병이 많은 나라: 군단의 여섯 할이 민병
+    let ar=0,ml=0;const nm=NMIL[nt.c]?Math.round(pick.length*.6):0;pick.forEach((k,i)=>{const arm=pick.length>=4&&i%5===1&&!(nm&&i>=10)&&nt.c!=='ETH'&&nt.c!=='FIN',mil=!arm&&nm&&i>0&&(i%5===2||i%5===3||i%5===4||i>=10)&&ml<nm,p=ll(k);
+      const o=addUnit([nt.c,arm?'arm':'inf',arm?nt.n+' 제'+(++ar)+'기갑군단':mil?nt.n+' 민병 제'+(++ml)+'군':nt.n+' 제'+(i+1-ar-ml)+'군',p[0],p[1],null]);if(mil)o.kd='militia';if(nt.c==='FIN'){o.kd='mountain';o.type='inf'}if(nt.c==='ETH'){o.kd='native';o.name=nt.n+' 제'+(i+1)+'군'}}); // 민병이 많은 나라: 군단의 여섯 할이 민병
     if(AIRN[nt.c]){const p=ll(c0);addUnit([nt.c,'air',nt.n+' 공군',p[0],p[1],null])}
     if(NAVB[nt.c]&&seaAt(X(NAVB[nt.c][0]),Y(NAVB[nt.c][1])))addUnit([nt.c,'nav',nt.n+' 함대',NAVB[nt.c][0],NAVB[nt.c][1],null])});
   for(const d of DEPS){const k=near(d[1],d[2],0);if(k<0)continue;const nt=NAT[cellNat[k]-1];let p=ll(k);{let bd=7;for(const cn in CITY){const c=CITY[cn],dd=Math.hypot((c[0]-d[1])*.8,c[1]-d[2]);if(dd<bd){const ck=cellAt(X(c[0]),Y(c[1]));if(cellNat[ck]===cellNat[k]&&!blocked[ck]){bd=dd;p=[c[0]+.15,c[1]-.12]}}}}const nm=d[0].replace(/ \(.+\)$/,'');depAt(k,nm);addUnit([nt.c,'inf',nm+' 주둔군',p[0],p[1],null])}

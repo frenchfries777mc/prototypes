@@ -6,7 +6,7 @@ const defKind=(type,nat)=>type==='arm'?(['GER','SOV','FRA','UKG','USA'].includes
 const unitTitle=u=>{const K=KD(u);return K.n+(K.cls==='nav'?' 함대':K.cls==='air'?' 비행단':' 군단')};
 // 전투 보정 ─ 주둔(방어시설)·산악·참호·총기
 const fortB=u=>u.gar&&u.gar.fort?1.1:1;
-const mtnB=u=>{const K=KD(u);return K.mtn&&cellTF[cellAt(u.x,u.y)]<.6?K.mtn:1};
+const mtnB=u=>{const K=KD(u);return cellTF[cellAt(u.x,u.y)]<.6?(K.mtn||(K.cls==='mech'?.55:K.cls==='inf'||K.cls==='cav'?.8:1)):1}; // 산지: 산악병은 강해지고, 기계 병종은 크게, 다른 보병·기병은 조금 약해진다
 // 특수병종의 능력
 const homeIsle=u=>{const lo=LON(u.x),la=LAT(u.y);return lo>-8.6&&lo<2&&la>49.8&&la<59.5&&own[cellAt(u.x,u.y)]===u.nat};
 const landed=u=>!u.sea&&u.landT!==undefined&&tDays-u.landT<7*TSC;
@@ -15,7 +15,7 @@ function spD(u){const id=KD(u).id;return id==='ss'?(u.str<=30?1.45:1):id==='home
 const civilFoe=n=>NAT[n-1].c==='REB'||!!(GOV&&GOV.reb===n);
 function kAtk(u){const K=KD(u);return spA(u)*(K.cls==='art'&&u.nat===PID&&ECO&&ECO.tech.firepower?1.2:1)*K.atk*(u.gm||1)*fortB(u)*mtnB(u)*(K.cls==='mech'&&shortOf(u.nat,'oil')?.7:1)*((K.cls==='air')&&shortOf(u.nat,'rubber')?.85:1)}
 function kDef(u){const K=KD(u);return (K.cls==='inf'&&u.nat===PID&&ECO&&ECO.tech.deepdef?.8:1)/(K.def*spD(u)*fortB(u)*mtnB(u)*(u.trench?1.25:1))} // 받는 피해 배수
-function kMob(u){const K=KD(u);return (K.cls==='mech'&&u.nat===PID&&ECO&&ECO.tech.blitz?1.2:1)*K.mob*(K.mtn&&cellTF[cellAt(u.x,u.y)]<.6?1.5:1)*((K.cls==='mech')&&shortOf(u.nat,'oil')?.4:1)*(K.cls==='mech'&&shortOf(u.nat,'rubber')?.75:1)}
+function kMob(u){const K=KD(u);return (K.cls==='mech'&&u.nat===PID&&ECO&&ECO.tech.blitz?1.2:1)*K.mob*(cellTF[cellAt(u.x,u.y)]<.6?(K.mtn?1.6:K.cls==='mech'?.75:1):1)*((K.cls==='mech')&&shortOf(u.nat,'oil')?.4:1)*(K.cls==='mech'&&shortOf(u.nat,'rubber')?.75:1)}
 const kVs=(a,b)=>(KD(a).id==='ss'&&civilFoe(b.nat)?1.25:1)*(KD(a).vsMech&&KD(b).cls==='mech'?KD(a).vsMech:1)*(a.gmod&&GMOF[a.gmod]&&GMOF[a.gmod].vs[KD(b).cls]||1); // 총기 모델의 상대별 추가 데미지
 // 무장: 총 모델이 없는 부대(봇 부대, 시작 부대)에 그 나라가 실제로 쓰던 모델을 준다. 자국 모델이 없으면 주로 들여오던 나라의 것
 const GSRC={POL:'FRA',FIN:'SOV',HUN:'GER',ROM:'FRA',BUL:'GER',SLO:'GER',YUG:'FRA',GRE:'FRA',TUR:'GER',SPA:'GER',POR:'UKG',CHI:'GER',MAN:'JAP',SIA:'JAP',MON:'SOV',TIB:'UKG',NEP:'UKG',BHU:'UKG',CAN:'UKG',AUS:'UKG',NZL:'UKG',SAF:'UKG',IRE:'UKG',EGY:'UKG',IRQ:'UKG',ICE:'UKG',OMA:'UKG',
@@ -161,13 +161,13 @@ const speedF=()=>ECO.tech.logistics?.75:1;
 // 봇 나라의 연구: 시작 연구에서 출발해 시설 수에 비례해 하나씩 익힌다
 const AI_ORD=['std','manuf','tank','howitzer','fieldart','engine','mtank'];
 function aiTech(n,A){if(!A.tech){A.tech={};const g=t=>{if(A.tech[t])return;A.tech[t]=1;for(const r of TECH[t].req||[])g(r)};for(const t of startTech(NAT[n-1].c))g(t);if(MAJ.includes(NAT[n-1].c)&&A.tech.std)g('howitzer')}return A.tech}
-const aiKd=(n,A,kd)=>{const T=aiTech(n,A),ok=k=>!KIND[k].tech||T[KIND[k].tech];return NAT[n-1].c==='ETH'?'native':NAT[n-1].c==='FIN'&&(A.n+(A.fk=(A.fk||0)+1))%4?'mountain':ok(kd)?kd:ok('rifle')?'rifle':'militia'};
+const aiKd=(n,A,kd)=>{const T=aiTech(n,A),ok=k=>!KIND[k].tech||T[KIND[k].tech];return NAT[n-1].c==='ETH'?'native':NAT[n-1].c==='FIN'?'mountain':ok(kd)?kd:ok('rifle')?'rifle':'militia'};
 const AIE={},AI_KD=['rifle','rifle','rifle','light','rifle','field','ltank','rifle','mtank','howitzer'];let aiAcc=0;
 function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},cnt={};
   for(const c of cities){if(c.nat&&c.nat!==PID&&!MP.hum[c.nat])(by[c.nat]||(by[c.nat]=[])).push(c)}
   for(const u of units)if(!u.dead&&isG(u))cnt[u.nat]=(cnt[u.nat]||0)+1;
   for(const k in by){const n=+k,C=by[k],A=AIE[n]||(AIE[n]={bp:0,rp:0,n:0,cap:Math.max(3,Math.round((cnt[n]||0)*1.5)+2)}),war=!!warN[n];
-    let fac=0,lvs=0;for(const c of C){fac+=c.fac.length;lvs+=cityW(c.lvl)}const capC=lvs+4,armF=1-clamp(((cnt[n]||0)/capC-1)*.5,0,.35); // 도시가 받쳐 주는 군단 수와, 그것을 넘겼을 때의 생산 불이익
+    let fac=0,lvs=0;for(const c of C){fac+=c.fac.length;lvs+=c.lvl}const capC=rlCap(n),armF=1-clamp(((cnt[n]||0)/capC-1)*.5,0,.35); // 도시가 받쳐 주는 군단 수와, 그것을 넘겼을 때의 생산 불이익
     // 건설: 빈 칸이 있는 가장 큰 도시에 공장·군수공장을 번갈아 짓는다
     const sb=A.sab&&A.sab>tDays?.5:1; // 파업 선동을 당한 나라는 건설·징집이 더디다
     A.bp+=armF*sb*dd*(.012+fac*.0016)*(war?1.4:1)*(1+.05*Math.min(6,wTrades(n))); // 무역 상대가 많을수록 빨리 짓는다
@@ -179,7 +179,7 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
     if(A.rp>=1&&rlMp(n)>=1&&(cnt[n]||0)<(war||arm?capC:Math.min(capC,Math.round((A.cap-2)/1.5*1.15)+1))){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
       if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';kd=aiKd(n,A,kd);rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
     else if(A.rp>3)A.rp=3;
-    aiTech(n,A);A.tp=(A.tp||0)+dd*(.001+Math.min(fac,40)*.00015);if(A.tp>=1){A.tp=0;const t=AI_ORD.find(t=>!A.tech[t]&&(TECH[t].req||[]).every(r=>A.tech[r]||!AI_ORD.includes(r)));if(t){A.tech[t]=1;for(const r of TECH[t].req||[])A.tech[r]=1;if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+TECH[t].n+' 연구 완료',0)}}}}
+    aiTech(n,A);A.tp=(A.tp||0)+dd*(.001+Math.min(fac,40)*.00015)/3;if(A.tp>=1){A.tp=0;const t=AI_ORD.find(t=>!A.tech[t]&&(TECH[t].req||[]).every(r=>A.tech[r]||!AI_ORD.includes(r)));if(t){A.tech[t]=1;for(const r of TECH[t].req||[])A.tech[r]=1;if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+TECH[t].n+' 연구 완료',0)}}}}
 function ecoStep(dt){aiEco(dt);ecoAcc+=dt;if(ecoAcc>=.25){const d=ecoAcc;ecoAcc=0;ecoTick(d);mpEco(d)}}
 function ecoTick(d){
   const R=ECO.res,inc={},use={},add=(k,v)=>{inc[k]=(inc[k]||0)+v},mp=ECO.tech.massprod?1.25:1,ag=ECO.tech.agri?1.25:1;
