@@ -240,7 +240,7 @@ focDef('GER',[
  ['a','재군비 선언','',50,{pow:3,con:30},{sup:3,rel:{FRA:-10,UKG:-5},ev:'rearm'},'','war'],
  ['b','4개년 계획','a',70,{prod:8},{},'','jobs'],['t1','세계 제일의 기술력','b',70,{prod:10,eff:50},{},'','doc'],
  ['i1','아우토반 건설','b',60,{},{money:150,stab:3},'','jobs'],['i2','헤르만 괴링 제철소','i1',70,{prod:4},{fac:['에센','factory'],res:{iron:40}},'','jobs'],['i3','합성 연료 공장','i1',70,{},{tech:'synth',res:{oil:40}},'','oil'],
- ['m1','국방군 확대','b',60,{con:20},{unit:['inf','신편 제1군단']},'','war'],['hj','히틀러 유겐트','m1',60,{rec:-10},{},'','lib'],['m5','총동원령','m1',70,{con:40,rec:-15},{},'','war'],['m6','훈련소','m1',60,{lv0:3},{},'','doc'],['ss1','무장친위대','m1',70,{},{un:'ss'},'','aggr'],['m2','기갑 부대 창설','m1',70,{atk:3},{unit:['arm','신편 제1기갑군단'],tech:'engine'},'','aggr'],['m3','공군 창설','m1',70,{},{unit:['air','신편 비행단'],fac:['베를린','airfield']},'','win'],['m4','기동전 연구','m2,m3',80,{atk:4},{tech:'radio',rp:4},'','stale'],
+ ['m1','국방군 확대','b',60,{con:20},{unit:['inf','신편 제1군단']},'','war'],['hj','히틀러 유겐트','m1',60,{rec:-10},{},'','lib'],['mb1','총동원령','m1',70,{con:40,rec:-15},{},'','war'],['mb2','훈련소','m1',60,{lv0:3},{},'','doc'],['ss1','무장친위대','m1',70,{},{un:'ss'},'','aggr'],['m2','기갑 부대 창설','m1',70,{atk:3},{unit:['arm','신편 제1기갑군단'],tech:'engine'},'','aggr'],['m3','공군 창설','m1',70,{},{unit:['air','신편 비행단'],fac:['베를린','airfield']},'','win'],['m4','기동전 연구','m2,m3',80,{atk:4},{tech:'radio',rp:4},'','stale'],
  ['d1','라인란트 재무장','a',40,{def:3},{sup:5,rel:{FRA:-15}},'','conq'],['d2','베를린-로마 추축','d1',50,{},{rel:{ITA:30}},'','lib'],
  ['d3','방공 협정','d2',50,{},{rel:{JAP:25,ITA:10,SOV:-20}},'d4','aid'],['d4','독소 접근','d2',50,{},{rel:{SOV:30,JAP:-10},res:{oil:30,wheat:40}},'d3','aid']]);
 focDef('ITA',[
@@ -316,7 +316,7 @@ focAdd('ITA',[
  ['m4','검은 셔츠단','m1',50,{},{unit:['inf','검은 셔츠 군단'],sup:2},'','war'],['m5','식민지 군단','m1',60,{},{unit:['inf','식민지 군단']},'','conq'],['m6','포병 근대화','m2',60,{atk:2},{tech:'fieldart'},'','aggr'],['m7','공군의 독립','m1',70,{},{unit:['air','신편 비행단'],fac:['로마','airfield']},'','win'],['m8','뇌격기 부대','m7',60,{},{tech:'divebomb'},'','win'],
  ['n3','고속 전함','n1',70,{pow:2},{rp:3},'','aid'],['n4','특수 잠수 부대','n2',60,{atk:2},{},'','betray'],['n5','리비아 요새화','n1',60,{def:3},{},'','stale'],
  ['s1','로마 제국의 부활','a',50,{sup:5},{},'','conq'],['s2','라테라노 정신','s1',50,{},{stab:5},'','lib'],
- ['d4','발칸으로','d2',60,{},{rel:{ALB:-20,GRE:-15,HUN:15,BUL:15}},'','aggr'],['d5','스페인 개입','d2',50,{},{rel:{NSP:30,SPA:-30}},'','aid'],['d6','로잔의 약속','d1',50,{},{rel:{FRA:15,YUG:10},money:100},'','money']]);
+ ['d7','발칸으로','d2',60,{},{rel:{ALB:-20,GRE:-15,HUN:15,BUL:15}},'','aggr'],['d8','스페인 개입','d2',50,{},{rel:{NSP:30,SPA:-30}},'','aid'],['d6','로잔의 약속','d1',50,{},{rel:{FRA:15,YUG:10},money:100},'','money']]);
 focAdd('JAP',[
  ['i4','국가 총동원법','i2',60,{prod:5},{sup:-2},'','jobs'],['i5','인조 석유','i3',70,{},{tech:'synth',res:{oil:30}},'','oil'],['i6','제철 통합','i1',60,{prod:3},{res:{iron:50}},'','jobs'],['i7','쌀 증산 계획','a',50,{},{res:{wheat:60}},'','food'],
  ['m6','관동군 증강','m3',60,{},{unit:['inf','신편 관동 제1군']},'','war'],['m7','전차 연대','m3',60,{},{unit:['arm','신편 전차단'],tech:'engine'},'','aggr'],['m8','상륙전 연구','m1',60,{atk:2},{rp:3},'','aid'],['m9','산소 어뢰','m4',60,{atk:3},{},'','win'],['m10','기동 부대','m4,m5',80,{pow:3},{rp:4},'','win'],['m11','해군 항공대','m5',60,{},{unit:['air','신편 해군 항공대']},'','win'],
@@ -377,7 +377,7 @@ for(const c in FOCUS){const T=FOCUS[c].tree,m=T.find(f=>f.id==='m1')||T.find(f=>
 for(const c in FOCUS){const T=FOCUS[c].tree;if(T.some(f=>f.id==='w1'))continue;[['w1','대전쟁','',{atk:1,def:1,supd:3},{},'war'],['w2','무기제조업','w1',{eff:5,prod:3},{},'jobs'],['w3','전시체제','w2',{armsp:8},{},'war'],['w4','신무기','w3',{gunp:10},{},'aggr'],['w5','과학 발전','w4',{rsch:10},{},'doc'],['w6','원자지식','w5',{},{open:'nuke1'},'doc'],['w7','고급원자지식','w6',{},{open:'nuke2'},'doc'],['w8','핵실험','w7',{},{open:'nuke3'},'aggr'],['w9','핵무기 생산','w8',{},{open:'nuke4'},'war']].forEach(r=>T.push({id:r[0],n:r[1],req:r[2]?[r[2]]:[],t:70,fx:r[3],now:r[4],ex:[],ic:r[5]}))}
 for(const c in FOCUS)for(const f of FOCUS[c].tree)f.t=(f.t||70)*TSC; // 중점 일수도 날짜 배율만큼
 // 봇이 역사의 때에 맞춰 밟는 중점(시작하는 날). 그날 전에는 고르지 않고, 그날이 지나면 그것과 그 선행 중점을 먼저 고른다
-const FAT={GER:{a:0,d0:0,d1:350,d8:1026,d9:1228,d10:1784,m1:300,s5:900,m5:1500,m6:420},ITA:{a:0,d4:175,d5:1457}};
+const FAT={GER:{a:0,d0:0,d1:350,d8:1026,d9:1228,d10:1784,m1:300,s5:900,mb1:1500,mb2:420},ITA:{a:0,d4:175,d5:1457}};
 function botFocus(t){const W=WD;if(!W.bf)W.bf={};for(let n=1;n<RN;n++){if(n===PID||MP.hum[n]||!GOV.cnt[n]||NAT[n-1].c==='REB')continue;const T=FOCUS[NAT[n-1].c]||FOCUS._;if(!T)continue;
     const S=W.bf[n]||(W.bf[n]={done:{},cur:null,F:{...STF0}});
     if(S.cur){S.cur.left-=t*TSC;if(S.cur.left>0)continue;const N=T.tree.find(x=>x.id===S.cur.id);S.cur=null;if(!N)continue;S.done[N.id]=1;for(const k in N.fx||{})if(k in S.F)S.F[k]+=N.fx[k];const w=N.now||{};

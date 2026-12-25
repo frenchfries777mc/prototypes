@@ -9,6 +9,8 @@ function tensAdd(v){if(!WD)return;const R=RL(),t0=R.tens;R.tens=clamp(t0+v,0,100
   if(typeof govV!=='undefined')govV++}
 // 동맹을 따라 전쟁에 들어가지 않고 남는 나라: 긴장도가 낮을 때의 민주주의 나라 (def: 침공당한 쪽의 동맹인가)
 const rlStay=(m,def)=>rlDem(m)&&rlTens()<(def?TENS_JOIN:TENS_WAR);
+// 제국 안의 나라(영국·자치령·이집트, 일본·만주국)는 긴장도와 상관없이 서로를 지킨다
+const RL_EMP=['UKG','CAN','AUS','NZL','SAF','EGY','JAP','MAN'],rlBound=(m,t)=>{const a=NAT[m-1].c,b=NAT[t-1].c;return RL_EMP.includes(a)&&RL_EMP.includes(b)&&SCEN.allies.some(p=>p[0]===a&&p[1]===b||p[0]===b&&p[1]===a)};
 const rlMaj=n=>MAJ.includes(NAT[n-1].c);
 const rlStr=n=>{let t=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u))t+=u.size*(u.str/100)*(.5+.5*u.org/100);return t};
 const rlStrAll=n=>{let t=rlStr(n);for(let m=1;m<RN;m++)if(m!==n&&m!==PID&&rel(n,m)>0&&!rlStay(m,1))t+=rlStr(m);return t}; // 긴장도가 낮아 나서지 않을 민주주의 동맹은 셈에서 뺀다(유화)
@@ -52,7 +54,7 @@ function rlDay(dd){const R=RL();nukeTick(dd);
   const lv={},cnt={};for(const c of cities)if(c.nat)lv[c.nat]=(lv[c.nat]||0)+c.lvl;for(const u of units)if(u.dead&&isG(u)&&!u.rlD){u.rlD=1;cnt[u.nat]=(cnt[u.nat]||0)+1}
   for(let n=1;n<RN;n++){if(!GOV.cnt[n])continue;const war=!!warN[n],id=rlIdeo(n),k=id==='dem'?1.5:id==='fas'?.6:1;let w=R.wear[n]||0;
     w=war?w+.0012*k*dd:w-.004*dd;if(cnt[n])w+=.03*k*cnt[n];R.wear[n]=clamp(w,0,1);
-    if(n!==PID&&!MP.hum[n]){rlMp(n);const cp=rlCap(n);R.mp[n]=Math.min(Math.max(R.mp0[n],cp*.25),R.mp[n]+(.004+cp*.0012)*(war?1.5:1)*(NAT[n-1].c==='SOV'?2:1)*dd)}
+    if(n!==PID&&!MP.hum[n]){rlMp(n);const cp=rlCap(n);R.mp[n]=Math.min(Math.max(R.mp0[n],cp*.25),R.mp[n]+(.004+cp*.0012)*(war?1.5:1)*(NAT[n-1].c==='SOV'&&rlBigWar(n)?2:1)*dd)}
     if(war&&!NCAP[n]&&KEY[n]&&KEY[n].length>=2){let lost=0;for(const c of KEY[n])if(!keyHeld(c,n))lost++;
       if(lost>=1&&rlWill(n)<=20){const me=n===PID||rel(PID,n)!==0;log(natName(n)+' — 싸울 의지를 잃고 본토가 무너집니다',n===PID||rel(PID,n)>0,me||rlMaj(n)?2:0);keyFall(n)}}}}
 function rlStep(dt){if(!WD||!GOV||(MP.on&&!MP.host&&!MP.net))return;rlEncA+=dt;rlDayA+=dt;if(rlEncA>=.25){rlEnc(rlEncA);rlEncA=0}if(rlDayA>=1){rlDay(rlDayA);rlDayA=0}}
@@ -67,7 +69,8 @@ let rlWA=null,rlWT=-1e9;function rlArea(n){if(!rlWA||rlWA.length!==RN||Math.abs(
 // 지방 기준 한도: 지방마다 최대 3(도시가 없으면 1, 하나면 2, 둘 이상이면 3)에 그 지방에서 가진 땅의 비율을 곱해 더한다. 넓은 식민지도 지방 수만큼만 친다
 let rlRB=null,rlRT=-1e9;function rlRegBase(n){if(!rlRB||rlRB.length!==RN||Math.abs(tDays-rlRT)>5){const R=REGS.length,O=new Float32Array(RN*R),Ct=new Uint8Array(RN*R);for(let k=0;k<NC;k++){const o=own[k];if(o&&cellLand[k])O[o*R+cellReg[k]]++}for(const c of cities)if(c.nat){const i=c.nat*R+cellReg[c.k];if(Ct[i]<9)Ct[i]++}
     rlRB=new Float32Array(RN);for(let m=1;m<RN;m++){let s=0;for(let r=0;r<R;r++){const o=O[m*R+r];if(o)s+=o/regTot[r]*(Ct[m*R+r]>=2?3:Ct[m*R+r]?2:1)}rlRB[m]=s}rlRT=tDays}return rlRB[n]}
-function rlCap(n){if(typeof cellReg==='undefined'||!cellReg)return 3*Math.pow(Math.max(1,rlArea(n)),.3)*rlMob(n)+4;return (rlRegBase(n)*rlMob(n)+4)*(NAT[n-1].c==='SOV'?1.8:1)} // 소련은 인구와 땅이 많아 군단을 훨씬 많이 거느린다
+function rlCap(n){if(typeof cellReg==='undefined'||!cellReg)return 3*Math.pow(Math.max(1,rlArea(n)),.3)*rlMob(n)+4;return (rlRegBase(n)*rlMob(n)+4)*(NAT[n-1].c==='SOV'&&rlBigWar(n)?1.8:NAT[n-1].c==='USA'&&warN[n]?1.6:1)}
+function rlBigWar(n){for(const c of MAJ.split(' ')){const m=NID[c];if(m&&m!==n&&natCnt[m]&&rel(n,m)<0)return true}return false} // 강대국과 싸우고 있는가(소련의 총동원은 핀란드 같은 작은 전쟁에는 걸리지 않는다) // 소련은 인구와 땅이 많아 군단을 훨씬 많이 거느린다
 function rlArmyF(n){n=n||PID;let c=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u))c++;return 1-clamp((c/rlCap(n)-1)*.5,0,.35)}
 // 화면에 쓰는 글
 const rlTensH=()=>{const t=Math.round(rlTens());return '<div class="tn"><b>세계 긴장도</b><span class="tb"><i style="width:'+t+'%"></i><u style="left:'+TENS_JOIN+'%"></u><u style="left:'+TENS_WAR+'%"></u></span><em>'+t+'%</em></div>'};
