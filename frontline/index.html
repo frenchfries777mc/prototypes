@@ -56,7 +56,7 @@ canvas#map.order{cursor:crosshair}
   background:transparent;border:0;border-right:1px solid var(--line);padding:0 11px;height:31px;cursor:pointer;min-width:36px}
 .seg button:last-child{border-right:0}
 .seg button svg{width:13px;height:13px;fill:currentColor}
-.seg button:hover{color:var(--paper);background:rgba(255,255,255,.04)}
+.seg button:not([aria-pressed="true"]):hover{color:var(--paper);background:rgba(255,255,255,.04)}
 .seg button[aria-pressed="true"]{background:linear-gradient(180deg,#e3bd69,#c79a3f);color:#1a1509;font-weight:700}
 button:focus-visible{outline:2px solid var(--paper);outline-offset:-2px}
 #bal{flex:1 1 220px;min-width:180px;max-width:520px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;
@@ -183,7 +183,7 @@ button:focus-visible{outline:2px solid var(--paper);outline-offset:-2px}
 #brand svg rect,#brand svg path{stroke:var(--ac)}
 #clock,.seg,#reset,#save,#opt,#score,.orders button,.glist button,#card .x{border-radius:0;background:#000}
 .seg button[aria-pressed="true"],.orders button[aria-pressed="true"]{background:var(--ac);color:#000}
-.seg button:hover,.row:hover{background:color-mix(in srgb,var(--ac) 10%,#000)}
+.seg button:not([aria-pressed="true"]):hover,.row:hover{background:color-mix(in srgb,var(--ac) 10%,#000)}
 #bal .b,#bal .r{color:var(--ac)}#bal .r{color:var(--muted)}
 #bal .track{height:7px;background:#000;box-shadow:inset 0 0 0 1px var(--line);border-radius:0}
 #bal .track i{background:var(--ac);border-right:0}#bal .track::after{background:var(--muted)}
@@ -938,7 +938,7 @@ const qOf=u=>1.18*(.45+.55*u.tr/100)*(.55+.45*u.eq/100)*(.7+.3*Math.min(100,u.of
 const XPMAX=100,LVMAX=10,LV0={GER:[4,60],ITA:[0,10],SOV:[0,10],CHI:[0,10]},lvM=u=>1+.05*(u.lv||0);
 for(const c of ['FRA','UKG','USA','CAN','AUS','NZL','SAF','BEL','NET','LUX','IRE','DEN','NOR','SWE','SWI'])LV0[c]=[2,40];
 const natLv=c=>LV0[c]||[1,20];
-function xpGain(u,dt){u.xp=(u.xp||0)+3*dt*(1+gS(u,'lead'))*(KD(u).id==='ss'?1.15:1);if(u.xp>=XPMAX){if((u.lv||0)<LVMAX){u.xp=0;u.lv=(u.lv||0)+1;if(u.nat===PID)log(u.name+' 레벨 '+u.lv,0)}else u.xp=XPMAX}}
+function xpGain(u,dt){u.xp=(u.xp||0)+3*dt*(1+gS(u,'lead'))*(KD(u).id==='ss'?1.15:1)*(1+((typeof stF==='function'&&stF(u.nat).xp)||0)/100);if(u.xp>=XPMAX){if((u.lv||0)<LVMAX){u.xp=0;u.lv=(u.lv||0)+1;if(u.nat===PID)log(u.name+' 레벨 '+u.lv,0)}else u.xp=XPMAX}}
 function addUnit(u){const n=NID[u[0]],x=X(u[3]),y=Y(u[4]);
   const o={id:units.length,nat:n,side:0,type:u[1],name:u[2],gen:null,x,y,path:u[5]&&n!==PID?[{x:X(u[5][0]),y:Y(u[5][1])}]:[], /* 내 부대는 시작할 때 목표 없이 제자리에서 명령을 기다린다 */
     hx:u[3]<21?1:-1,hy:0,bx:x,by:y,atBase:true,str:100,org:100,mor:60,sup:1,stock:1,cut:false,cutN:0,cutLogged:false,combat:false,rout:false,dead:false,q:1,...natQ(u[0]),sea:false,size:1,kd:defKind(u[1],u[0]),gm:1,gar:null,trench:false,lv:natLv(u[0])[0],xp:natLv(u[0])[1]};units.push(o);return o}
@@ -1014,6 +1014,7 @@ function dijkstra(nat,dist){dist.fill(Infinity);let n=0;
   const push=(i,d)=>{if(n>=heapI.length)return;let k=n++;while(k>0){const p=(k-1)>>1;if(heapD[p]<=d)break;heapI[k]=heapI[p];heapD[k]=heapD[p];k=p}heapI[k]=i;heapD[k]=d};
   const pop=()=>{const ri=heapI[0];n--;if(n>0){const li=heapI[n],ld=heapD[n];let k=0;for(;;){let c=2*k+1;if(c>=n)break;if(c+1<n&&heapD[c+1]<heapD[c])c++;if(heapD[c]>=ld)break;heapI[k]=heapI[c];heapD[k]=heapD[c];k=c}heapI[k]=li;heapD[k]=ld}return ri};
   for(const d of depots)if(rel(nat,d.nat)>0){const c=cellAt(d.x,d.y);if(rel(nat,own[c])>0){dist[c]=0;push(c,0)}}
+  {const bd=Math.fround(SUP_RANGE*.45);for(const u of units){if(u.dead||u.sea||u.nat!==nat||!isG(u))continue;const c=cellAt(u.x,u.y);if(rel(nat,own[c])<=0||dist[c]<=bd)continue;const x=c%GW,y=(c/GW)|0;let sea=0;for(let dy=-3;dy<=3&&!sea;dy++)for(let dx=-3;dx<=3;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=GW||ny>=GH)continue;if(!cellLand[ny*GW+nx]){sea=1;break}}if(sea){dist[c]=bd;push(c,bd)}}} // 교두보: 바다 가까이 선 군단은 바닷길로 보급을 받아 그 둘레 땅을 먹여 살린다
   while(n>0){const dTop=heapD[0],i=pop();if(dTop>dist[i])continue;const x=i%GW,y=(i/GW)|0;
     for(let q=0;q<4;q++){const nx=x+(q===0)-(q===1),ny=y+(q===2)-(q===3);if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const j=ny*GW+nx;
       if(blocked[j]||ctl[j]<.12||rel(nat,own[j])<=0)continue;const nd=Math.fround(dTop+(railCell[j]?.22:1)/cellTF[j]/KC); // 32비트로 맞춰 둬야 같은 값이 '더 작다'고 다시 들어가는 폭주가 없다
@@ -1966,15 +1967,17 @@ function updateHud(){if(MP.as)return;layoutVars();
 // 마우스: 오른쪽 끌기 = 범위 선택, 왼쪽·가운데 끌기 = 지도 이동. 터치: 한 손가락 끌기 = 지도 이동, 두 손가락 = 확대
 const ptrs=new Map();let moved=0,pinch=0,boxing=false,btn=0;
 let boxAdd=false;
+let lpT=0; // 터치: 빈 땅을 길게 누르고 끌면 범위 선택
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;btn=e.button;
   if(TERR||CFon){boxing=false;box=null;cv.classList.add('drag');if(ptrs.size===2){const p=[...ptrs.values()];pinch=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}return}
   boxing=e.pointerType==='mouse'&&(e.button===2||(e.button===0&&e.shiftKey));boxAdd=e.button===2&&e.shiftKey;box=null;if(boxing)boxing=[e.clientX,e.clientY];else cv.classList.add('drag');
+  clearTimeout(lpT);if(e.pointerType!=='mouse'){if(ptrs.size===1){const x=e.clientX,y=e.clientY;lpT=setTimeout(()=>{if(ptrs.size===1&&moved<7&&!boxing){boxing=[x,y];boxAdd=false;moved=0;cv.classList.remove('drag');if(navigator.vibrate)navigator.vibrate(15)}},350)}else{boxing=false;box=null}}
   if(ptrs.size===2){const p=[...ptrs.values()];pinch=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}});
 cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);
   if(boxing){moved+=Math.abs(dx)+Math.abs(dy);if(moved>=7)box=[boxing[0],boxing[1],e.clientX,e.clientY]}
   else if(ptrs.size===1){view.x+=dx;view.y+=dy;moved+=Math.abs(dx)+Math.abs(dy);clampView()}
   else if(ptrs.size===2){const q=[...ptrs.values()],d=Math.hypot(q[0][0]-q[1][0],q[0][1]-q[1][1]),cx=(q[0][0]+q[1][0])/2,cy=(q[0][1]+q[1][1])/2;if(pinch)zoomAt(cx,cy,d/pinch);pinch=d;moved=99}});
-function up(e){const had=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);if(!ptrs.size)cv.classList.remove('drag');if(ptrs.size<2)pinch=0;
+function up(e){clearTimeout(lpT);const had=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);if(!ptrs.size)cv.classList.remove('drag');if(ptrs.size<2)pinch=0;
   if(had&&boxing&&box&&e.type==='pointerup'){const x0=Math.min(box[0],box[2]),x1=Math.max(box[0],box[2]),y0=Math.min(box[1],box[3]),y1=Math.max(box[1],box[3]);
     let a=units.filter(u=>{if(u.dead||u.side<=0)return false;const x=u.x*view.s+view.x,y=u.y*view.s+view.y;return x>=x0&&x<=x1&&y>=y0&&y<=y1});
     if(boxAdd)a=[...new Set([...(group.length>1?group:selected&&selected.side>0?[selected]:[]),...a])];selectMany(a);box=null;boxing=false;return}
