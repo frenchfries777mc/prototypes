@@ -1102,6 +1102,9 @@ function stepAux(u,dt,live){
       else{const v=Math.min(d,.3375*KU.mob*DEG*(1+.5*gS(u,'mob'))*dt);u.x+=dx/d*v;u.y+=dy/d*v;u.hx=lerp(u.hx,dx/d,.1);u.hy=lerp(u.hy,dy/d,.1)}}}
 }
 function aiGo(u,x,y,b){ // 곧장 갈 수 없으면(바다·중립국) 길을 찾아 돌아가고, 길이 없으면 해안에 몰려 서 있지 않도록 한동안 그 목표를 버린다
+  if(u.nat!==PID&&!u.combat&&u.org>90){ // 명령을 받아도 제자리인 군단(중립국에 둘러싸인 고립지 등)은 본국의 가장 가까운 도시로 빼낸다
+    if(u.lx!==undefined&&Math.hypot(u.x-u.lx,u.y-u.ly)<3)u.stk=(u.stk||0)+1;else u.stk=0;u.lx=u.x;u.ly=u.y;
+    if(u.stk>=5){u.stk=0;let h=null,hd=1e9;for(const c of cities)if(c.nat===u.nat&&cellNat[c.k]===u.nat){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<hd){hd=d;h=c}}if(h){u.x=u.bx=h.x;u.y=u.by=h.y;u.path=[];u.gar=null;u.lx=undefined;return}}}
   if(u.aiN>tDays)return;if(!cellLand[cellAt(x,y)]||!canEnter(u,cellAt(x,y))){x=b.x;y=b.y}
   if(!blockedLine(u,u.x,u.y,x,y)){u.path=[{x,y}];return}
   if(!order(u,x,y,false,true))u.aiN=tDays+4+Math.random()*3}
