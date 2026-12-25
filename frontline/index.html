@@ -264,6 +264,7 @@ body.pick #oob,body.pick #res,body.pick #eco,body.pick #card,body.pick #hint,bod
 .dr .de{margin-top:8px}@media (max-width:860px){#eco .dp{grid-template-columns:1fr}#eco .dl{max-height:150px}}
 .cz>div{display:grid;grid-template-columns:150px 1fr 42px;gap:0 8px;align-items:center;font-size:11.5px;padding:3px 0}.cz .cb{position:relative;height:9px;border-left:1px solid var(--line);border-right:1px solid var(--line);background:linear-gradient(90deg,transparent calc(50% - .5px),var(--muted) calc(50% - .5px),var(--muted) calc(50% + .5px),transparent calc(50% + .5px))}.cz .cb i{position:absolute;top:1px;bottom:1px}.cz .cb i.ng{right:50%;background:#e8715c}.cz .cb i.ps{left:50%;background:var(--ac)}.cz em{font-style:normal;font-family:var(--font-num);text-align:right}.cz em.ng{color:#e8715c}
 .gs{display:block;margin-bottom:12px}.gs .gl{display:flex;justify-content:space-between;align-items:baseline}.gs .gl b{font-size:13px;font-weight:600}.gs .gl em{font-style:normal;font-family:var(--font-num);font-size:15px;font-weight:600}.gs .gx{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:-2px}.gs .gx i{font-style:normal}.gs.sm{margin:0}
+.gsp{display:grid;gap:3px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.gsp span{font-size:11px;line-height:1.4;padding-left:10px;position:relative}.gsp span::before{content:'';position:absolute;left:0;top:.55em;width:4px;height:4px;background:var(--ac)}
 .toast.ach{border-color:#ebe7dc;background:#ebe7dc;color:#000;display:grid;gap:2px}.toast.ach small{font-size:10px;letter-spacing:.2em;color:#333}.toast.ach b{font-family:"Gowun Batang",serif;font-size:15px}
 .acs{display:flex;align-items:baseline;gap:8px;padding:2px 0 10px}.acs b{font-family:var(--font-num);font-size:34px;font-weight:600;color:var(--ac)}.acs span{font-family:var(--font-num);font-size:15px;color:var(--muted)}
 .acl{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
@@ -534,6 +535,7 @@ body.mp #speed [data-s="8"],body.mp #speed [data-s="16"],body.mpc #save,body.mp.
 <script src="gov.js"></script>
 <script src="cab.js"></script>
 <script src="ach.js"></script>
+<script src="gsp.js"></script>
 <script src="regions.js"></script>
 <script src="world.js"></script>
 <script src="sprites.js"></script>
@@ -901,7 +903,7 @@ const GENERALS0=[ // 이름, 통솔, 공격, 방어, 기동, 보급, 처음 맡�
 const GSTATS=[['lead','통솔력'],['atk','공격력'],['def','방어력'],['mob','기동력'],['sup','보급력']];
 let generals=[];
 const brFit=(gn,u)=>gn.br===u.type?1:.8;                  // 적성 병종이 아니면 모든 능력이 20% 떨어진다
-const gS=(u,k)=>u.gen?u.gen[k]/100*brFit(u.gen,u):0; // 능력을 0~1 비율로
+const gS=(u,k)=>u.gen?(u.gen[k]+(u.gen.bon&&u.gen.bon[k]||0))/100*brFit(u.gen,u):0; // 능력을 0~1 비율로
 const morBase=u=>u.gen?40+50*gS(u,'lead'):35;
 const genTitle=gn=>{const m=Math.max(gn.lead,gn.atk,gn.def,gn.mob,gn.sup);return m<75?'균형 잡힌 지휘관':gn.atk===m&&gn.mob>=80?'기동전의 대가':gn.atk===m?'공세의 맹장':gn.def===m?'방어의 명수':gn.mob===m?'기동전 전문가':gn.sup===m?'보급의 달인':'병사들이 따르는 지휘관'};
 function assign(gn,u){ // 장군을 군단에 배치 (u가 없으면 해임해 대기로). 지휘관이 바뀌면 지휘 체계 재편으로 조직력이 조금 떨어진다
@@ -1124,7 +1126,7 @@ function lost(u,msg){u.dead=true;if(typeof achKill==='function')achKill(u);morSh
 function stepAux(u,dt,live){
   const air=u.type==='air',KU=KD(u),R=(air?.9:1.1*KU.rng)*DEG,hit=(1+.6*gS(u,'atk'))*(u.str/100)*u.q*KU.atk*(u.gm||1)*(u.nat===PID&&ECO&&ECO.short.oil?.6:1),AR=AIR_RANGE*KU.range;
   u.combat=false;u.cut=false;u.rout=false;u.org=clamp(u.org+6*dt,0,100);{const d=morBase(u)-u.mor;u.mor=clamp(u.mor+clamp(d,-3*dt,6*dt),1,100)}
-  for(const e of live){if(e.dead||rel(u.nat,e.nat)>=0)continue;const d=Math.hypot(e.x-u.x,e.y-u.y),df=KU.nodef?stDef(e.nat):(1-.45*gS(e,'def'))/KD(e).def*stDef(e.nat);
+  for(const e of live){if(e.dead||rel(u.nat,e.nat)>=0)continue;const d=Math.hypot(e.x-u.x,e.y-u.y),df=(KU.nodef?stDef(e.nat):(1-.45*gS(e,'def'))/KD(e).def*stDef(e.nat))/(e.gen?gspDef(e):1);
     if(e.type==='air'){if(air&&d<1.4*DEG&&!(u.atBase&&e.atBase)){e.str-=1/e.size*10*hit*(KU.vsAirA||1)*kVs(u,e)*df*dt;e.hb=u.id;e.org-=10*hit*df*dt;u.combat=true}continue} // 총기 모델의 대공 추가 데미지
     if(d>R||(air&&u.atBase))continue;
     if(e.type==='nav'||e.sea){e.str-=1/e.size*(air?6:7)*hit*kVs(u,e)*df*dt;e.hb=u.id;u.combat=true}
@@ -1292,7 +1294,7 @@ function step(dt){ // dt: 일
     const pa=d>RC*KD(a).rng?0:power(a)*kVs(a,b)*(a.amb>tDays?1.3:1),pb=d>RC*KD(b).rng?0:power(b)*kVs(b,a)*(b.amb>tDays?1.3:1);battles.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,pa,pb}); // 사거리가 닿는 쪽만 때린다(포병은 멀리서 쏜다)
     const defA=(!a.path.length?.7:1)*(cellTF[cellAt(a.x,a.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(a.x,a.y)]), defB=(!b.path.length?.7:1)*(cellTF[cellAt(b.x,b.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(b.x,b.y)]); // 숲에 든 부대는 피해를 덜 받는다
     const armA=kDef(a),armB=kDef(b);
-    const hitA=(1+.6*gS(a,'atk'))*(1-.45*gS(b,'def'))*lvM(a)/lvM(b)*rlFlank(b)*blitzF(a,b),hitB=(1+.6*gS(b,'atk'))*(1-.45*gS(a,'def'))*lvM(b)/lvM(a)*rlFlank(a)*blitzF(b,a); // 공격력은 주는 피해, 방어력은 받는 피해
+    const hitA=(1+.6*gS(a,'atk'))*(1-.45*gS(b,'def'))*lvM(a)/lvM(b)*rlFlank(b)*blitzF(a,b)*gspHit(a,b),hitB=(1+.6*gS(b,'atk'))*(1-.45*gS(a,'def'))*lvM(b)/lvM(a)*rlFlank(a)*blitzF(b,a)*gspHit(b,a); // 공격력은 주는 피해, 방어력은 받는 피해
     const ldA=1-.3*gS(a,'lead'),ldB=1-.3*gS(b,'lead');                                              // 통솔력은 조직력·사기 손실을 줄인다
     const igB=KD(b).id==='panther'&&Math.random()<.2?0:1,igA=KD(a).id==='panther'&&Math.random()<.2?0:1; // 판터: 다섯 번에 한 번은 피해를 흘린다
     b.hb=a.id;a.hb=b.id;b.str-=igB/b.size*pa*6*defB*armB*hitA*dt;b.org-=igB*pa*16*defB*armB*hitA*ldB*dt;a.str-=igA/a.size*pb*6*defA*armA*hitB*dt;a.org-=igA*pb*13*defA*armA*hitB*ldA*dt;if(KD(a).splash&&pa>0)splash(a,b,pa*hitA*dt,wg);if(KD(b).splash&&pb>0)splash(b,a,pb*hitB*dt,wg);
@@ -1314,7 +1316,7 @@ function step(dt){ // dt: 일
     if(!u.combat)u.org+=9*dt*(.2+.8*u.stock)*(1+.8*gS(u,'lead'));else xpGain(u,dt);
     {const fl=gS(u,'lead');if(u.cut)u.mor-=10*(1-.4*fl)*dt;else if(u.stock<.25)u.mor-=5*(1-.4*fl)*dt;   // 사기: 포위·보급 부족에 떨어지고, 쉬면 통솔력에 따른 기준값으로 돌아간다
       if(!u.combat&&!u.cut){const d=morBase(u)-u.mor;u.mor+=d>0?Math.min(d,6*(1+fl)*dt):Math.max(d,-3*dt)}if(KD(u).id==='homeguard'&&homeIsle(u))u.mor=Math.max(u.mor,morBase(u));u.mor=clamp(u.mor,1,100)}
-    u.org=clamp(u.org,0,100);u.str=clamp(u.str,0,100);
+    if(u.gen)gspStep(u,dt);u.org=clamp(u.org,0,100);u.str=clamp(u.str,0,100);
     {const cl=climU(u);if(cl.frost&&!u.gar&&!u.sea)u.str-=1.2*cl.frost*dt} // 혹한: 도시 밖에 있으면 동상으로 전력이 준다
     if(u.str<9){lost(u,u.cut?' 항복, 포로 발생':' 전투력 상실');continue}
     if(u.org<14||u.mor<15)u.rout=true;else if(u.org>42&&u.mor>30)u.rout=false;if(u.gar&&!u.path.length)u.rout=false; // 도시에 주둔한 군단은 명령 없이는 물러서지 않는다
@@ -1328,10 +1330,10 @@ function step(dt){ // dt: 일
       const g=6,gx=relAt(u.nat,u.x+g,u.y)-relAt(u.nat,u.x-g,u.y),gy=relAt(u.nat,u.x,u.y+g)-relAt(u.nat,u.x,u.y-g),d=Math.hypot(gx,gy);
       if(d>.01){dx=gx/d;dy=gy/d;retreat=true}}
     const ox=u.x,oy=u.y;
-    if(dx||dy){const v0=.3*DEG*(u.arm&&armM[u.arm]?armM[u.arm]:kMob(u)*(1+.5*gS(u,'mob')));let v=v0;
+    if(dx||dy){const v0=.3*DEG*(u.arm&&armM[u.arm]?armM[u.arm]:kMob(u)*(1+.5*gS(u,'mob')))*(u.gen?gspMob(u,retreat||u.rout):1);let v=v0;
       const ahead=relAt(u.nat,u.x+dx*10,u.y+dy*10);
       if(u.sea)v=.405*DEG*(1+.3*gS(u,'mob'))*(KD(u).id==='commando'?1.15:1);   // 수송선 속도
-      else{v*=kTF(u)*(retreat?1:lerp(.5,1,sstep(-.5,.2,ahead)))*(.55+.45*u.stock)*(u.combat&&!retreat?(u.eng&&dx*(u.ex-u.x)+dy*(u.ey-u.y)>-.35*Math.hypot(u.ex-u.x,u.ey-u.y)?0:u.eng?.55:1):1); // 적과 맞붙으면 멈춰 싸우고, 교전이 끝나야 다시 목표로 간다(적에게서 멀어지는 명령은 빠져나갈 수 있다)
+      else{v*=(u.gen?gspTF(u):kTF(u))*(retreat?1:lerp(.5,1,sstep(-.5,.2,ahead)))*(.55+.45*u.stock)*(u.combat&&!retreat?(u.eng&&dx*(u.ex-u.x)+dy*(u.ey-u.y)>-.35*Math.hypot(u.ex-u.x,u.ey-u.y)?0:u.eng?.55:1):1); // 적과 맞붙으면 멈춰 싸우고, 교전이 끝나야 다시 목표로 간다(적에게서 멀어지는 명령은 빠져나갈 수 있다)
       if(u.type==='arm'&&u.stock<.15)v*=.45;if(u.rout&&obey)v*=.6;
       if(v>0)v=Math.max(v,v0*.3)*climU(u).mv} // 날씨·진흙철은 그 뒤에 곱한다. 교전으로 멈춘 게 아니면 너무 느려 멈춘 것처럼 보이지 않게
       const nx=u.x+dx*v*dt,ny=u.y+dy*v*dt;
@@ -1344,6 +1346,7 @@ function step(dt){ // dt: 일
             const r=tg.rr<=8?amphRoute(u,u.x,u.y,tg.x,tg.y):null;if(r)tg.via=r;else if(!sl||tg.rr>8)u.path.shift()}}}} // 곧은 길이 모서리에서 막히면 명령을 버리지 않고 돌아가는 길을 한 번 찾는다 // 바다로는 길(via)을 받았을 때만 나간다
     u.mvA=lerp(u.mvA||0,Math.hypot(u.x-ox,u.y-oy)/Math.max(dt,1e-6),.25); // 실제로 움직인 속도(걷는 모습은 이 값으로 정한다)
   }
+  gspHold(gnd);
   for(const k of holdL)cityLock[k]=0;holdL.length=0;for(const u of gnd){if(u.dead||u.sea)continue;const k=cellAt(u.x,u.y),o=own[k];if(o&&(o===u.nat||rel(u.nat,o)>0)&&!cityLock[k]){cityLock[k]=1;holdL.push(k)}} // 군단이 서 있는 칸은 점령되지 않는다
   for(const u of gnd){if(u.dead||u.sea||!warN[u.nat])continue;const k=cellAt(u.x,u.y),o=own[k];if(o&&rel(u.nat,o)<0&&!cityLock[k]&&!blocked[k]){own[k]=freed(u.nat,k);ctl[k]=Math.max(ctl[k],.3);hadSup[k]=1;cityLock[k]=1;holdL.push(k);dirtyCell(k%GW,(k/GW)|0)}} // 적의 땅이라도 군단이 서 있는 칸은 보급과 상관없이 바로 그 나라 땅이 된다(적 군단이 지키는 칸은 빼고)
   ctlAcc+=dt;if(stepN&1)return;dt=ctlAcc;ctlAcc=0; // 통제는 두 걸음에 한 번, 그동안의 시간을 모아서
@@ -2073,7 +2076,7 @@ function renderCard(){if(MP.as)return;if(held($('card')))return;const u=selected
    '<span class="tag '+st[1]+'">'+st[0]+(u.sea?' · 전투력 −50%':'')+(u.path.length>1?' · 경유지 '+(u.path.length-1)+'곳':'')+'</span>'+
    '<div class="cap gcap">지휘관</div>';
   if(gn)h+='<div class="gen"><canvas id="avc" width="104" height="104"></canvas><div><b>'+gn.name+'</b><small>'+genTitle(gn)+' · 적성 '+BR[gn.br]+(fit<1?' <span style="color:var(--bad)">(병종 불일치: 모든 능력 −20%)</span>':'')+'</small></div></div>'+
-     '<div class="gstats">'+GSTATS.map(([k,n])=>'<span>'+n+'</span>'+bar(gn[k]*fit,fit<1?'var(--warn)':'var(--brass)')+'<b>'+Math.round(gn[k]*fit)+'</b><em>'+fxT[k]+'</em>').join('')+'</div>'+
+     '<div class="gstats">'+GSTATS.map(([k,n])=>'<span>'+n+'</span>'+bar(gn[k]*fit,fit<1?'var(--warn)':'var(--brass)')+'<b>'+Math.round(gn[k]*fit)+'</b><em>'+fxT[k]+'</em>').join('')+'</div>'+gspHTML(gn)+
      '';
   else h+='<div class="gen none"><div class="noav">?</div><div><b>지휘관 공석</b><small>지휘 공백: 전투력 −10%, 사기 기준 35</small></div></div>';
   if(u.side>0){

@@ -189,7 +189,7 @@ function ecoTick(d){
   const R=ECO.res,inc={},use={},add=(k,v)=>{inc[k]=(inc[k]||0)+v},mp=ECO.tech.massprod?1.25:1,ag=ECO.tech.agri?1.25:1;
   const sub=MP.as; // 방장 화면에서 다른 사람의 나라 살림을 돌리는 중이면 세계 전체에 한 번만 할 일은 건너뛴다
   if(d>0&&!sub)siegeTick(d);
-  for(const c of cities){const o=own[c.k];if(o&&ctl[c.k]>=.25&&o!==c.nat){c.nat=o;if(o===PID&&typeof achCity==='function')achCity(c);c.hpMax=cityHpMax(c);c.hp=Math.max(c.hp,c.hpMax*.35);lockCity(c,1)}
+  for(const c of cities){const o=own[c.k];if(o&&ctl[c.k]>=.25&&o!==c.nat){c.nat=o;if(o===PID&&typeof achCity==='function')achCity(c);if(typeof gspCity==='function')gspCity(c,o);c.hpMax=cityHpMax(c);c.hp=Math.max(c.hp,c.hpMax*.35);lockCity(c,1)}
     if(c.nat!==PID)continue;const M=NRES[c.on?NAT[c.on-1].c:'_']||NRES._,m=k=>M[k]===undefined?1:M[k],L=c.lvl;
     add('money',L*.25*m('money'));add('pop',L*.008);add('wheat',L*.07*m('wheat')*ag);add('meat',L*.03*m('meat')*ag);add('wood',L*.05*m('wood'));add('coal',L*.04*m('coal'));
     add('iron',L*.03*m('iron'));add('copper',L*.01*m('copper'));add('oil',L*.02*m('oil'));add('rubber',L*.006*m('rubber'));add('alu',L*.01*m('alu'));add('powder',L*.02);add('horse',L*.006*m('wheat'));
