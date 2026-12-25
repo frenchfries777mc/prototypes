@@ -117,7 +117,7 @@ function worldTick(dd){const W=WD;if(!W)return;const sub=MP.as,isP=n=>n===PID||!
   for(let n=1;n<RN;n++){if(isP(n)||!live(n))continue;const D=GOV.dip[n];if(!D)continue;const r=rel(PID,n);if(D.prop&&tDays-D.prop.d>40*TSC)D.prop=null;if(D.prop)continue;if(r<0){govPT(n).land=0;const B=govBal(n);if(B.want>70&&p(.2)){D.prop={k:'peace',d:Math.floor(tDays)};const t=jo(natName(n),'이','가')+' 휴전을 제안했습니다';log(t,0,1);propWin(n)}continue}
     let k='';if(!D.trade&&D.rel>=20&&p(.1))k='trade';else if(!D.nap&&r===0&&D.rel>=40&&p(.07))k='nap';else if(r===0&&D.rel>=75&&!natOut[n]&&p(.06))k='ally';
     if(k){D.prop={k,d:Math.floor(tDays)};const t=jo(natName(n),'이','가')+' '+PROPN[k]+'을 제안했습니다';log(t,0,1);propWin(n)}
-    else if(r===0&&D.rel<=-70&&!D.nap&&!natOut[n]&&S[n]>1.6*S[PID]+1&&natBorder(n,PID)&&p(.03))botWar(n,PID)}
+    else if(r===0&&D.rel<=-85&&!D.nap&&!natOut[n]&&!warN[PID]&&S[n]>2*S[PID]+1&&natBorder(n,PID)&&p(.015))botWar(n,PID)} // 봇이 먼저 치는 것은 관계가 바닥이고 두 배 넘게 강하며, 내가 다른 전쟁을 치르고 있지 않을 때뿐
   // 참전: 전쟁 중인 나라와 아주 가깝고, 그 나라의 적을 모두 싫어하는 중립국은 편을 들어 참전한다
   if(sub)return;
   for(let b=1;b<RN;b++){if(isP(b)||!live(b)||warN[b]||natOut[b]||S[b]<1)continue;
