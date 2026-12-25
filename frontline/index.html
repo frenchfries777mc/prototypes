@@ -1114,8 +1114,12 @@ function aiOrder(u,live){ // 공세에 나선 AI 군단: 가까운 적 보급 �
     if(tg)order(u,tg.x+(Math.random()-.5)*20,tg.y+(Math.random()-.5)*20,false,true)}}
 function aiCounter(u,live){ // 수세인 AI 군단도 가만있지 않는다: 가까이 온 적이 벅차지 않으면 맞받아치고, 가까운 빼앗긴 거점은 되찾으러 간다
   let best=null,bd=2.4*DEG;const pu=power(u);for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y);if(dd<bd&&power(e)<pu*1.5){bd=dd;best=e}}
-  if(!best){bd=3.5*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}}
-  if(best)aiGo(u,best.x+(Math.random()-.5)*20,best.y+(Math.random()-.5)*20,best)}
+  if(!best){bd=3.5*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0){const hn=cellNat[cellAt(d.x,d.y)];if(hn!==u.nat&&rel(u.nat,hn)<=0)continue;const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}} // 되찾는 것은 제 편 땅의 거점뿐: 수세인 나라가 거점을 따라 적 본토로 밀고 들어가지 않는다
+  if(best){aiGo(u,best.x+(Math.random()-.5)*20,best.y+(Math.random()-.5)*20,best);return}
+  // 전선에서 멀리 떨어져 쉬는 군단은 적과 맞닿은 제 나라 거점으로 옮겨 가 지킨다(동쪽을 끝낸 군이 서쪽 국경으로 돌아온다)
+  const F=frontDep(u.nat);if(!F.length)return;let near=1e9;for(const d of F){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<near)near=dd}if(near<3*DEG)return;
+  const cu=landComp[cellAt(u.x,u.y)],C=F.filter(d=>landComp[cellAt(d.x,d.y)]===cu);if(!C.length)return;const t=C[u.id%C.length];aiGo(u,t.x+(Math.random()-.5)*30,t.y+(Math.random()-.5)*30,t)}
+const frontC={};function frontDep(n){const c=frontC[n];if(c&&tDays-c.t<6&&tDays>=c.t)return c.L;const H=[];for(const d of depots)if(rel(n,d.nat)<0)H.push(d);for(const e of units)if(!e.dead&&!e.sea&&isG(e)&&rel(n,e.nat)<0)H.push(e);const L=[];for(const d of depots){if(d.nat!==n)continue;for(const h of H)if(Math.abs(h.x-d.x)<6*DEG&&Math.hypot(h.x-d.x,h.y-d.y)<6*DEG){L.push(d);break}}frontC[n]={t:tDays,L};return L}
 const canAuto=u=>isG(u)||u.type==='nav';
 // 내 군단을 맡은 봇: 내정에서 고른 성향과 권한을 따른다
 const BOTST={attack:['공격 중심','다른 쪽에 적국이 없다면 대부분의 군단으로 여러 갈래로 공격합니다'],defend:['방어 중심','적국 국경 주위의 군단으로 전선을 지키고, 멀리 있는 군단으로 이중 방어합니다'],army:['군단 중심','적국 국경 주위의 군단으로 적국의 군단을 격파하는 것을 우선합니다'],land:['영토 중심','적국 국경 주위의 군단으로 적국의 영토를 가지는 것을 우선합니다'],
