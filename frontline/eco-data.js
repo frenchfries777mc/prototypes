@@ -4,7 +4,7 @@ const RES=[ // 기본 재화 16종: [키, 이름]
  ['money','돈'],['pop','인구'],['wheat','밀'],['meat','육류'],['wood','나무'],['coal','석탄'],['iron','철'],['copper','구리'],
  ['oil','석유'],['rubber','고무'],['alu','알루미늄'],['powder','화약'],['parts','기계 부품'],['barrel','총신'],['helmet','철모'],['uniform','군복']];
 const GOODS=[ // 2차 가공품: [키, 이름, 만드는 시설, 재료, 산출량]
- ['steel','강철','factory',{iron:2,coal:1},1],['armor','장갑','factory',{steel:2},1],['turbine','터빈','factory',{steel:1,parts:2,copper:1},1],
+ ['steel','강철','factory',{iron:2,coal:1},1],['armor','장갑','arms',{steel:2},1],['turbine','터빈','factory',{steel:1,parts:2,copper:1},1],
  ['engine','엔진','factory',{parts:2,alu:1,copper:1},1],['spade','야전용 삽','factory',{wood:1,iron:1},2],['blade','냉병기','factory',{iron:1,wood:1},2],
  ['cannon','포신','arms',{barrel:1,steel:1},1],['shell','포탄','arms',{powder:2,iron:1},2],['boots','장화','arms',{rubber:1,meat:1},2],['mboots','산악화','arms',{boots:1,iron:1},1],
  ['rifle','볼트액션 소총','arms',{barrel:1,wood:1},1],['semi','반자동 소총','arms',{barrel:1,wood:1,parts:1},1],
@@ -14,6 +14,7 @@ const GOODS=[ // 2차 가공품: [키, 이름, 만드는 시설, 재료, 산출�
  ['atr','대전차소총','arms',{barrel:2,iron:1,parts:1},1],['atr2','대구경 대전차소총','arms',{barrel:3,steel:1,parts:1},1],
  ['fineuni','고급군복','arms',{uniform:2},1,3],['finecap','고급모자','arms',{uniform:1,helmet:1},1,3],['rocketl','로켓포','arms',{barrel:2,steel:1},1],
  ['horse','말','',null,0]];
+const GNAT={fineuni:'GER',finecap:'GER'}; // 그 나라만 만들고 보는 물자
 const RNAME={};for(const r of RES)RNAME[r[0]]=r[1];for(const g of GOODS)RNAME[g[0]]=g[1];RNAME.rp='연구 포인트';
 // 총기 분류("~류"): 같은 분류의 총은 모집 재료로 서로 바꿔 넣을 수 있다. 값은 [총, 공격력 배수, 필요 연구]
 const GUNC={
@@ -111,12 +112,12 @@ for(const k in KIND){const K=KIND[k],L=LV[k];K.id=k;K.type=K.type||'inf';K.draw=
 // cost: 건설 재료, t: 건설 일수
 const FAC={
  port:{n:'항구',cost:{money:120,wood:10,iron:6},t:8,coast:1,d:'함대 모집 · 군단 수송선 출항 · 주둔 함대 회복 (바다에 닿은 도시만)'},
- factory:{n:'공장',cost:{money:150,wood:8,iron:10},t:10,prod:['parts','copper','iron','steel','armor','turbine','engine','spade','blade'],d:'기계 부품·구리·철 가운데 하나를 생산, 2차 가공'},
+ factory:{n:'공장',cost:{money:150,wood:8,iron:10},t:10,prod:['parts','copper','iron','steel','turbine','engine','spade','blade'],d:'기계 부품·구리·철 가운데 하나를 생산, 2차 가공'},
  airfield:{n:'활주로',cost:{money:100,wood:6,iron:4},t:6,d:'항공기 모집 · 주둔 항공기 보급과 회복'},
  academy:{n:'사관학교',cost:{money:110,wood:8},t:8,d:'더 많은 병종 모집 · 주둔 보병 회복'},
  fort:{n:'방어시설',cost:{money:90,wood:6,iron:8},t:6,d:'주둔 군단 공격력·방어력 +10%'},
  market:{n:'시장',cost:{money:80,wood:6},t:5,d:'일정 시간마다 돈 생산'},
- arms:{n:'군수공장',cost:{money:160,wood:8,iron:12},t:10,prod:['barrel','helmet','uniform','cannon','shell','boots','mboots','rifle','semi','carbine','lsemi','smg','lmg','ar','hmg','hmg2','atr','atr2','fineuni','finecap','rocketl'],d:'총신·철모·군복 가운데 하나를 생산, 2차 가공 · 기계 병종 모집과 회복'},
+ arms:{n:'군수공장',cost:{money:160,wood:8,iron:12},t:10,prod:['barrel','helmet','uniform','armor','cannon','shell','boots','mboots','rifle','semi','carbine','lsemi','smg','lmg','ar','hmg','hmg2','atr','atr2','fineuni','finecap','rocketl'],d:'총신·철모·군복 가운데 하나를 생산, 2차 가공 · 기계 병종 모집과 회복'},
  lab:{n:'연구소',cost:{money:140,wood:6,parts:4},t:10,d:'일정 시간마다 연구 포인트 +1'}};
 const SLOTS=[0,1,2,3,5,7];   // 도시 레벨(1~5)별 시설 칸 수
 
