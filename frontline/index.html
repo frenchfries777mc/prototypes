@@ -1078,7 +1078,7 @@ function aiOrder(u,live){ // 공세에 나선 AI 군단: 가까운 적 보급 �
   if(!best)for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y)*wet(e);if(dd<bd){bd=dd;best=e}}
   if(!best){bd=45*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0&&landComp[cellAt(d.x,d.y)]===cu){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}}
   if(best)aiGo(u,best.x+(Math.random()-.5)*30,best.y+(Math.random()-.5)*30,best);
-  else if(u.id%3&&!(u.aiW>tDays)){u.aiW=tDays+2; // 대륙 원정: 제 땅덩이에 적이 없으면, 적과 가까운 동맹 거점으로 바다를 건넌다(셋 중 하나는 본토에 남는다)
+  else if(u.id%3&&!(u.aiW>tDays)){u.aiW=tDays+2*TSC; // 대륙 원정: 제 땅덩이에 적이 없으면, 적과 가까운 동맹 거점으로 바다를 건넌다(셋 중 하나는 본토에 남는다)
     let tg=null,b2=1e9;for(const d of depots){if(rel(u.nat,d.nat)<=0||landComp[cellAt(d.x,d.y)]===cu||Math.hypot(d.x-u.x,d.y-u.y)>22*DEG)continue;let me=1e9;for(const e of depots)if(rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-d.x,e.y-d.y);if(dd<me)me=dd}if(me<10*DEG&&me<b2){b2=me;tg=d}}
     if(tg)order(u,tg.x+(Math.random()-.5)*20,tg.y+(Math.random()-.5)*20,false,true)}}
 function aiCounter(u,live){ // 수세인 AI 군단도 가만있지 않는다: 가까이 온 적이 벅차지 않으면 맞받아치고, 가까운 빼앗긴 거점은 되찾으러 간다
@@ -1110,7 +1110,7 @@ function botUnit(u,live){const B=botCfg(),st=B.st,E=[],go=(x,y,b)=>aiGo(u,x,y,b|
     else{let a=null,ad=1e9;for(const m of live)if(m.nat===PID&&m.type==='arm'&&isG(m)&&!m.dead){const d=far(m,u);if(d<ad){ad=d;a=m}}if(a&&ad>2.5*DEG)go(a.x+(Math.random()-.5)*20,a.y+(Math.random()-.5)*20,a);else aiCounter(u,live)}}
   else aiOrder(u,live)}
 // 모집 권한: 열흘마다 자금과 물자가 넉넉하면 도시 하나에서 군단을 뽑는다
-function botRecruit(){const B=botCfg();if(B.pm!=='recruit'||!warN[PID]||tDays<(B.rn||0))return;B.rn=tDays+10;const kd=B.st==='mobile'&&hasKind('ltank')?'ltank':'rifle',K=KIND[kd];for(const k in K.cost)if((ECO.res[k]||0)<K.cost[k]*2)return;
+function botRecruit(){const B=botCfg();if(B.pm!=='recruit'||!warN[PID]||tDays<(B.rn||0))return;B.rn=tDays+10*TSC;const kd=B.st==='mobile'&&hasKind('ltank')?'ltank':'rifle',K=KIND[kd];for(const k in K.cost)if((ECO.res[k]||0)<K.cost[k]*2)return;
   let c=null;for(const x of cities)if(x.nat===PID&&own[x.k]===PID&&!recruitWhy(x,kd)&&(!c||x.q.length<c.q.length))c=x;if(c)recruit(c,kd)}
 // 함대의 봇: 가까운 적 함대·수송 중인 적을 쫓고, 없으면 모항으로 돌아온다
 function aiFleet(u,live){let best=null,bd=45*DEG;for(const e of live){if(rel(u.nat,e.nat)>=0||!(e.type==='nav'||e.sea))continue;const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;best=e}}
@@ -1131,7 +1131,7 @@ let stepN=0,ctlAcc=0;
 // 넓은 범위 포격: 표적 둘레의 다른 적 지상군도 절반의 피해를 입는다
 function splash(a,b,p,L){for(const e of L){if(e===b||e.dead||e.sea||e.nat===a.nat||REL[a.nat*RN+e.nat]>=0)continue;const dx=e.x-b.x;if(dx>.7*DEG||dx<-.7*DEG||Math.hypot(dx,e.y-b.y)>.7*DEG)continue;const k=kDef(e);e.str-=1/e.size*p*3*k;e.org-=p*8*k;e.combat=true;if(Math.random()<.15)fx.push({k:'f',x:e.x+(Math.random()-.5)*14,y:e.y+(Math.random()-.5)*14,t:0,life:.4})}}
 function step(dt){ // dt: 일
-  tDays+=dt;supplyClock+=dt;fireEvents();ecoStep(dt);
+  tDays+=dt;fireEvents();dt/=TSC;ecoStep(dt);supplyClock+=dt; // 날짜만 빨리 간다: 그 밖의 모든 것(이동·전투·살림·정치)은 날짜 배율만큼 천천히, 일수로 세는 기한은 그만큼 길다
   if(supplyClock>.4){supplyClock=0;updateDepots();computeSupply();checkDefeat();aiStance();markCut();keyTick()}
   const live=units.filter(u=>!u.dead),gnd=live.filter(isG);for(const u of live)if(!u.armed)armU(u);
   // 교전: 서로 교전 중인 나라의 지상군이 가까이 있으면 싸운다
@@ -2072,7 +2072,7 @@ function tap(sx,sy,ctrl){if(TERR){terrTap(sx,sy);return}if(CFon&&CF){confTap(sx,
 let last=0,hudT=0;
 function frame(now){const dtReal=Math.min(.05,(now-last)/1000||0);last=now;
   mpFrame(dtReal);mpTick();
-  if(speed>0&&!pickMode&&!gameEnd&&!(MP.on&&!MP.host)){let dt=dtReal*.46875*speed;const n=Math.min(4,Math.ceil(dt/.032));for(let i=0;i<n;i++)step(dt/n);
+  if(speed>0&&!pickMode&&!gameEnd&&!(MP.on&&!MP.host)){let dt=dtReal*.46875*speed*TSC;const n=Math.min(4,Math.ceil(dt/TSC/.032));for(let i=0;i<n;i++)step(dt/n);
     for(const f of fx)f.t+=dtReal*(f.k==='s'?.6*speed:1);
     for(let i=fx.length-1;i>=0;i--){const f=fx[i];if(f.k==='p'&&f.t>=f.life){const m=f.m||1;fx.push({k:'f',x:f.x2,y:f.y2,t:0,life:.38,r:1.5+m*.7},{k:'d',x:f.x2,y:f.y2,t:0,life:.75,m,q:i%7},{k:'s',x:f.x2,y:f.y2,t:0,life:2.6+m,vx:4,vy:-3});if(scorch.length<900)scorch.push({x:f.x2,y:f.y2,r:.6+m*.5,d:tDays})}}fx=fx.filter(f=>f.t<f.life);if(fx.length>500)fx.splice(0,fx.length-500)}
   render(now);

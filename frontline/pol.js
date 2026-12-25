@@ -95,7 +95,7 @@ function ethHome(c,not,p){let dead=0,best=0,bd=9*DEG;const P=p>=0&&PV?PV.P[p]:nu
     if(P){if(!natCnt[n])continue;for(const ct of cities)if(ct.nat===n){const d=Math.hypot(ct.x-px,ct.y-py);if(d<bd){bd=d;best=n}}continue} // 주가 넘어갈 나라는 가까이 있는 같은 민족의 나라만 (먼 나라로는 붙지 않는다)
     if(natCnt[n])return n;if(!dead)dead=n}return P?best:dead}
 // 민족 정책은 동화 하나뿐: 누르면 석 달 동안 돈을 써서 그 민족이 사는 주들의 안정도를 올린다
-const ETHD=90,ETHK=.12;
+const ETHD=90*TSC,ETHK=.12;
 function ethWhy(c){const E=GOV&&GOV.eth;if(!E)return 'x';return E.as&&E.as[c]>0?'동화 중':ECO.res.money<20?'자금 부족':''}
 function ethPol(c){if(!GOV)return;const E=GOV.eth||(GOV.eth={pol:{},un:{},t:0,sum:{},fc:{},res:{}});if(ethWhy(c))return;(E.as||(E.as={}))[c]=ETHD;govV++;ecoKey=''}
 function ethTick(dd){const G=GOV;if(!G||!WD)return;if(!PV||!PROV){provLoad();return}if(!ETHP)ethInit();const E=G.eth||(G.eth={pol:{},un:{},t:0,sum:{},fc:{},res:{}});E.t+=dd;if(E.t<5)return;const t=E.t;E.t=0;
@@ -107,7 +107,7 @@ function ethTick(dd){const G=GOV;if(!G||!WD)return;if(!PV||!PROV){provLoad();ret
     if(on){u-=.6*t;cost+=ETHK*t}else u+=.25*f*war*st*t;
     u=clamp(u,0,100);E.un[p]=u;const S=sum[fc]||(sum[fc]={n:0,u:0,mx:0});S.n++;S.u+=u;S.mx=Math.max(S.mx,u);if(u>=100)rise.push([p,fc])}
   ECO.res.money=Math.max(0,ECO.res.money-cost);G.sup=clamp(G.sup-supd,0,100);E.sum=sum;E.cost=cost/t;
-  for(const c in AS)if(AS[c]>0){AS[c]-=t;if(AS[c]<=0||!sum[c]){AS[c]=0;govV++}}
+  for(const c in AS)if(AS[c]>0){AS[c]-=t*TSC;if(AS[c]<=0||!sum[c]){AS[c]=0;govV++}}
   if(rise.length)ethRise(rise[0][0],rise[0][1])}
 // 봉기: 그 민족의 나라가 있으면 그 나라로 넘어가고(망한 나라면 되살아나 나와 싸운다), 없으면 독립 정부를 세운다
 function ethRise(p,fc){const G=GOV,E=G.eth,home=ethHome(fc,PID,p),reb=G.reb;let to=0,war=false;
@@ -199,9 +199,9 @@ function focDone(N){const S=focS(),G=GOV,w=N.now||{};S.done[N.id]=1;S.cur=null;i
   if(w.unit){const c=cities.find(x=>x.nat===PID);if(c){const u=addUnit([NAT[PID-1].c,w.unit[0],w.unit[1],LON(c.x),LAT(c.y),null]);u.side=1;buildList()}}
   log('중점 완료 — '+N.n,0,1);govV++;ecoKey=''}
 function ideoWhy(id){const G=GOV;if(!IDEO[id]||id===G.ideo)return '지금의 이념';if(G.idc)return '전환 중';if((G.pc||0)<30)return '정치력 30 필요';return ''}
-function ideoPick(id){const G=GOV,w=ideoWhy(id);if(w){toast(w,1);return}G.pc-=30;G.idc={to:id,left:70};govV++;ecoKey=''}
-function ideoTick(dd){const G=GOV,C=G.idc;if(!C)return;C.left-=dd;if(C.left>0)return;G.idc=null;G.ideo=C.to;G.rul=IDEO[C.to].p;G.elect=C.to==='dem'?730:0;G.pb[G.rul]=(G.pb[G.rul]||0)+25;G.stab=clamp(G.stab-8,0,100);log('정부의 이념이 바뀌었습니다 — '+IDEO[C.to].n,0,2);govV++;ecoKey=''}
-function focTick(dd){ideoTick(dd);const T=focOf();if(!T)return;const S=focS();if(S.cur){S.cur.left-=dd;if(S.cur.left<=0){const N=T.tree.find(x=>x.id===S.cur.id);if(N)focDone(N);else S.cur=null}}}
+function ideoPick(id){const G=GOV,w=ideoWhy(id);if(w){toast(w,1);return}G.pc-=30;G.idc={to:id,left:70*TSC};govV++;ecoKey=''}
+function ideoTick(dd){const G=GOV,C=G.idc;if(!C)return;C.left-=dd*TSC;if(C.left>0)return;G.idc=null;G.ideo=C.to;G.rul=IDEO[C.to].p;G.elect=C.to==='dem'?730:0;G.pb[G.rul]=(G.pb[G.rul]||0)+25;G.stab=clamp(G.stab-8,0,100);log('정부의 이념이 바뀌었습니다 — '+IDEO[C.to].n,0,2);govV++;ecoKey=''}
+function focTick(dd){ideoTick(dd);const T=focOf();if(!T)return;const S=focS();if(S.cur){S.cur.left-=dd*TSC;if(S.cur.left<=0){const N=T.tree.find(x=>x.id===S.cur.id);if(N)focDone(N);else S.cur=null}}}
 function focFx(F){const T=focOf();if(!T)return;const S=focS();for(const k in F)F[k]+=S.perm[k]||0}
 const focTxt=fx=>Object.keys(fx||{}).filter(k=>STN[k]).map(k=>STN[k]+' '+(fx[k]>0?'+':'−')+Math.abs(fx[k])+'%').join(' · ');
 function focNow(w){const o=[];if(!w)return '';if(w.money)o.push('자금 '+(w.money>0?'+':'')+w.money);if(w.rp)o.push('연구 포인트 +'+w.rp);if(w.sup)o.push('지지율 '+(w.sup>0?'+':'')+w.sup);if(w.stab)o.push('안정도 '+(w.stab>0?'+':'')+w.stab);for(const k in w.res||{})o.push(RNAME[k]+' +'+w.res[k]);if(w.tech&&TECH[w.tech])o.push(TECH[w.tech].n+' 완료');for(const c in w.rel||{})if(NID[c])o.push(natName(NID[c])+' 관계 '+(w.rel[c]>0?'+':'')+w.rel[c]);if(w.fac)o.push(w.fac[0]+'에 '+(FAC[w.fac[1]]?FAC[w.fac[1]].n:w.fac[1]));if(w.unit)o.push(w.unit[1]);if(w.un&&KIND[w.un])o.push(KIND[w.un].n+' 모집 해금');return o.join(' · ')}
@@ -370,9 +370,10 @@ focAdd('_',[
 // 봇 나라도 중점을 밟는다: 고를 수 있는 것 가운데 하나를 골라 기한이 차면 효과를 받는다(전투 보정, 군단, 시설, 다른 나라와의 관계)
 // 모든 나라: 군사 중점 아래에 '훈련 실시'
 for(const c in FOCUS){const T=FOCUS[c].tree,m=T.find(f=>f.id==='m1')||T.find(f=>/^m\d/.test(f.id));if(m&&!T.some(f=>f.id==='trn'))T.push({id:'trn',n:'훈련 실시',req:[m.id],t:60,fx:{xp:10},now:{},ex:[],ic:'war'})}
+for(const c in FOCUS)for(const f of FOCUS[c].tree)f.t=(f.t||70)*TSC; // 중점 일수도 날짜 배율만큼
 function botFocus(t){const W=WD;if(!W.bf)W.bf={};for(let n=1;n<RN;n++){if(n===PID||MP.hum[n]||!GOV.cnt[n]||NAT[n-1].c==='REB')continue;const T=FOCUS[NAT[n-1].c]||FOCUS._;if(!T)continue;
     const S=W.bf[n]||(W.bf[n]={done:{},cur:null,F:{...STF0}});
-    if(S.cur){S.cur.left-=t;if(S.cur.left>0)continue;const N=T.tree.find(x=>x.id===S.cur.id);S.cur=null;if(!N)continue;S.done[N.id]=1;for(const k in N.fx||{})if(k in S.F)S.F[k]+=N.fx[k];const w=N.now||{};
+    if(S.cur){S.cur.left-=t*TSC;if(S.cur.left>0)continue;const N=T.tree.find(x=>x.id===S.cur.id);S.cur=null;if(!N)continue;S.done[N.id]=1;for(const k in N.fx||{})if(k in S.F)S.F[k]+=N.fx[k];const w=N.now||{};
       for(const c in w.rel||{}){const m=NID[c];if(m&&m!==n){if(m===PID){const D=GOV.dip[n];if(D)D.rel=clamp(D.rel+w.rel[c],-100,100)}else W.rel[n*RN+m]=W.rel[m*RN+n]=clamp((W.rel[n*RN+m]||0)+w.rel[c],-100,100)}}
       if(w.ev&&typeof evFire==='function')evFire(w.ev);
       const ct=(w.fac&&cities.find(x=>x.name===w.fac[0]&&x.nat===n))||cities.find(x=>x.nat===n&&own[x.k]===n);
