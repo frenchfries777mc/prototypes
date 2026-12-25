@@ -95,7 +95,7 @@ for(const k in KIND){const K=KIND[k];K.cost=Object.assign({money:Math.max(10,Mat
 
 // 분류별 기준점: "높다·낮다"는 같은 분류 안에서의 말이다.
 //  공격력·방어력: 보병 = 기병 < 항공기 = 포병 < 함대 = 기계      기동력: 포병 < 보병 < 함대 < 기병 = 기계 < 항공기(항공기는 따로 난다)
-const BASE_AD={inf:1,cav:1,air:1.3,art:1.3,nav:1.6,mech:1.6}, BASE_M={art:.85,inf:1,nav:1.3,cav:1.7,mech:1.7,air:1};
+const BASE_AD={inf:1,cav:1,air:1.3,art:1.3,nav:1.6,mech:1.6}, BASE_M={art:.85,inf:1,nav:1.3,cav:1.7,mech:1.275,air:1};
 // 단계: 매우 낮음 .5 · 낮음 .65 · 조금 낮음 .85 · 중간 1 · 조금 높음 1.15 · 높음 1.3 · 더 높음 1.45 · 매우 높음 1.6    [공격, 방어, 기동]
 const LV={militia:[.5,.5,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
  mortar:[.65,.65,.65],howitzer:[1.15,.85,1],lightgun:[1,.65,1],field:[1.3,1.3,1],aa:[1,1,1],
