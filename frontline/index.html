@@ -1085,6 +1085,9 @@ function aiOrder(u,live){ // 공세에 나선 AI 군단: 가까운 적 보급 �
   const cu=landComp[cellAt(u.x,u.y)],wet=o=>landComp[cellAt(o.x,o.y)]===cu?1:2.5;let best=null,bd=9*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0){const dd=Math.hypot(d.x-u.x,d.y-u.y)*wet(d);if(dd<bd){bd=dd;best=d}}
   if(!best)for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y)*wet(e);if(dd<bd){bd=dd;best=e}}
   if(!best){bd=45*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0&&landComp[cellAt(d.x,d.y)]===cu){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}}
+  if(!best){ // 거점도 군단도 없는 적의 땅: 가장 가까운 곳으로 가서 차지한다
+    const k0=cellAt(u.x,u.y),x0=k0%GW,y0=(k0/GW)|0,R=Math.round(30*DEG/CW);let bk=-1,b2=1e9;for(let dy=-R;dy<=R;dy+=3)for(let dx=-R;dx<=R;dx+=3){const nx=x0+dx,ny=y0+dy;if(nx<1||ny<1||nx>=GW-1||ny>=GH-1)continue;const m=ny*GW+nx;if(!cellLand[m]||landComp[m]!==cu||rel(u.nat,own[m])>=0)continue;const d=dx*dx+dy*dy;if(d<b2){b2=d;bk=m}}
+    if(bk>=0)best={x:GX0+(bk%GW+.5)*CW,y:GY0+(((bk/GW)|0)+.5)*CH}}
   if(best)aiGo(u,best.x+(Math.random()-.5)*30,best.y+(Math.random()-.5)*30,best);
   else if(u.id%3&&!(u.aiW>tDays)){u.aiW=tDays+2*TSC; // 대륙 원정: 제 땅덩이에 적이 없으면, 적과 가까운 동맹 거점으로 바다를 건넌다(셋 중 하나는 본토에 남는다)
     let tg=null,b2=1e9;for(const d of depots){if(rel(u.nat,d.nat)<=0||landComp[cellAt(d.x,d.y)]===cu||Math.hypot(d.x-u.x,d.y-u.y)>22*DEG)continue;let me=1e9;for(const e of depots)if(rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-d.x,e.y-d.y);if(dd<me)me=dd}if(me<10*DEG&&me<b2){b2=me;tg=d}}
@@ -1130,7 +1133,8 @@ const freed=(n,k)=>rel(n,cellNat[k])>0&&warN[cellNat[k]]?cellNat[k]:n; // 동맹
 const stance={};
 function aiStance(){ // 나라마다: 제 편 전력이 적의 0.8배를 넘으면 공세, 아니면 수세. 시나리오가 정한 나라는 그대로
   const pw=new Float64Array(RN);for(const u of units)if(!u.dead&&isG(u))pw[u.nat]+=u.str*u.q*(u.type==='arm'?1.7:1);
-  for(let n=1;n<RN;n++){if(!warN[n]){stance[n]='defend';continue}const f=SCEN.ai[NAT[n-1].c];if(f){stance[n]=f;continue}if(WD&&WD.rl&&tDays<(WD.rl.phoney||0)&&rel(n,NID.GER)<0&&NAT[n-1].c!=='POL'){stance[n]='defend';continue} // 가짜 전쟁: 서부 공세 전까지 연합국은 국경을 넘지 않는다
+  for(let n=1;n<RN;n++){if(!warN[n]){stance[n]='defend';continue}const ph=WD&&WD.rl&&tDays<(WD.rl.phoney||0),cd=NAT[n-1].c;if(ph&&(cd==='GER'||cd==='SLO')&&!(NID.POL&&natCnt[NID.POL]&&rel(n,NID.POL)<0)){stance[n]='defend';continue} // 폴란드를 끝낸 뒤 서부 공세 날까지는 독일도 서부에서 움직이지 않는다
+    const f=SCEN.ai[cd];if(f){stance[n]=f;continue}if(ph&&rel(n,NID.GER)<0&&cd!=='POL'){stance[n]='defend';continue} // 가짜 전쟁: 서부 공세 전까지 연합국은 국경을 넘지 않는다
     let a=0,b=0;for(let m=1;m<RN;m++){const r=rel(n,m);if(r>0)a+=pw[m];else if(r<0)b+=pw[m]}stance[n]=a>=b*.8?'attack':'defend'}}
 function markCut(){ // 보급이 끊긴 땅이 있는 줄을 통제 갱신 대상으로 올린다
   for(let j=1;j<GH-1;j++){const b=j*GW;for(let i=1;i<GW-1;i++){const k=b+i,o=own[k];if(!warN[o]||blocked[k]||!hadSup[k]||ctl[k]<=.031)continue;const D=supD[o];if(D&&!isFinite(D[k])){rowLow[j]=1;if(i<rowL0[j])rowL0[j]=i;rowL1[j]=GW-2;if(i<lowI0)lowI0=i;lowI1=GW-2;break}}}} // 이미 올라 있는 줄도 다시 본다(왼쪽 끝이 창 밖에 남으면 네모난 얼룩이 생긴다)
@@ -1151,10 +1155,11 @@ function tidyFront(){if(!tdSeen){tdSeen=new Uint8Array(NC);tdUnit=new Uint8Array
     if(n>=4&&h>=n*.75)flip.push(k,hn)}
   for(let q=0;q<flip.length;q+=2){const k=flip[q];own[k]=freed(flip[q+1],k);ctl[k]=Math.max(ctl[k],.6);hadSup[k]=1;dirtyCell(k%GW,(k/GW)|0)}
   // 고립된 조각: 같은 나라 땅 덩어리에 군단도 도시도 없고, 둘레가 모두 적의 땅이면 통째로 넘어간다
-  for(let k0=0;k0<NC;k0++){const o=own[k0];if(tdSeen[k0]===1||!o||!warN[o]||blocked[k0]||!cellLand[k0])continue;let qh=0,qt=0,keep=false,hn=0,hc=0;tdQ[qt++]=k0;if(tdSeen[k0]===2)keep=true;else tdSeen[k0]=1;
-    while(qh<qt){const k=tdQ[qh++],x=k%GW,y=(k/GW)|0;if(tdUnit[k])keep=true;if(qt>260)keep=true;
+  for(let k0=0;k0<NC;k0++){const o=own[k0];if(tdSeen[k0]===1||!o||!warN[o]||blocked[k0]||!cellLand[k0])continue;let qh=0,qt=0,keep=false,hn=0,hc=0;const fall=!!NCAP[o];tdQ[qt++]=k0; // fall: 본토가 무너진 나라의 남은 조각은 크기나 중립국 접경과 상관없이, 군단도 도시도 없으면 넘어간다
+    if(tdSeen[k0]===2)keep=true;else tdSeen[k0]=1;
+    while(qh<qt){const k=tdQ[qh++],x=k%GW,y=(k/GW)|0;if(tdUnit[k])keep=true;if(qt>260&&!fall)keep=true;
       for(let d=0;d<4;d++){const nx=x+(d===0)-(d===1),ny=y+(d===2)-(d===3);if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const m=ny*GW+nx,q=own[m];if(!cellLand[m]||blocked[m]||!q)continue;
-        if(q===o){if(tdSeen[m]===2){keep=true;continue}if(!tdSeen[m]){tdSeen[m]=1;if(qt<NC)tdQ[qt++]=m}}else if(rel(o,q)<0){if(q===hn)hc++;else if(hc<=0){hn=q;hc=1}else hc--}else keep=true}}
+        if(q===o){if(tdSeen[m]===2){keep=true;continue}if(!tdSeen[m]){tdSeen[m]=1;if(qt<NC)tdQ[qt++]=m}}else if(rel(o,q)<0){if(q===hn)hc++;else if(hc<=0){hn=q;hc=1}else hc--}else if(!fall)keep=true}}
     if(!keep&&hn)for(let q=0;q<qt;q++){const k=tdQ[q];own[k]=freed(hn,k);ctl[k]=Math.max(ctl[k],.6);hadSup[k]=1;dirtyCell(k%GW,(k/GW)|0)}}}
 function step(dt){ // dt: 일
   tDays+=dt;fireEvents();dt/=TSC;ecoStep(dt);rlStep(dt);supplyClock+=dt; // 날짜만 빨리 간다: 그 밖의 모든 것(이동·전투·살림·정치)은 날짜 배율만큼 천천히, 일수로 세는 기한은 그만큼 길다
