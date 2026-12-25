@@ -164,7 +164,7 @@ const speedF=()=>ECO.tech.logistics?.75:1;
 // 봇 나라의 연구: 시작 연구에서 출발해 시설 수에 비례해 하나씩 익힌다
 const AI_ORD=['std','manuf','tank','howitzer','fieldart','engine','mtank'];
 function aiTech(n,A){if(!A.tech){A.tech={};const g=t=>{if(A.tech[t])return;A.tech[t]=1;for(const r of TECH[t].req||[])g(r)};for(const t of startTech(NAT[n-1].c))g(t);if(MAJ.includes(NAT[n-1].c)&&A.tech.std)g('howitzer')}return A.tech}
-const aiKd=(n,A,kd)=>{const T=aiTech(n,A),ok=k=>!KIND[k].tech||T[KIND[k].tech];return NAT[n-1].c==='ETH'?'native':NAT[n-1].c==='FIN'?'mountain':ok(kd)?kd:ok('rifle')?'rifle':'militia'};
+const aiKd=(n,A,kd)=>{const T=aiTech(n,A),ok=k=>!KIND[k].tech||T[KIND[k].tech];return NAT[n-1].c==='ETH'?'native':NAT[n-1].c==='FIN'?'mountain':NAT[n-1].c==='SOV'&&warN[n]&&Math.random()<.65?'militia':ok(kd)?kd:ok('rifle')?'rifle':'militia'};
 const AIE={},AI_KD=['rifle','rifle','rifle','light','rifle','field','ltank','rifle','mtank','howitzer'];let aiAcc=0;
 function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},cnt={};
   for(const c of cities){if(c.nat&&c.nat!==PID&&!MP.hum[c.nat]&&!(c.nk>tDays))(by[c.nat]||(by[c.nat]=[])).push(c)}
@@ -178,7 +178,7 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
     // 징집: 전쟁 중이면 공장 수에 비례해 새 군단을 뽑는다(상한은 처음 병력의 1.8배+2)
     const arm=NAT[n-1].c==='GER'&&WD&&WD.bf&&WD.bf[n]&&WD.bf[n].done.a?1:0; // 재군비를 선언한 독일은 평시에도 전시처럼 군을 늘린다
     if(arm&&!A.arm){A.arm=1;rlMp(n);RL().mp0[n]=Math.max(RL().mp0[n],30)}
-    A.rp+=armF*sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)*(arm?3:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
+    A.rp+=(NAT[n-1].c==='SOV'?2.5:1)*armF*sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)*(arm?3:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
     if(A.rp>=1&&rlMp(n)>=1&&(cnt[n]||0)<(war||arm?capC:Math.min(capC,Math.round((A.cap-2)/1.5*1.15)+1))){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
       if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';kd=aiKd(n,A,kd);rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
     else if(A.rp>3)A.rp=3;
