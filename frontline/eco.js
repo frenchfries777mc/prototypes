@@ -189,7 +189,7 @@ function ecoTick(d){
   const R=ECO.res,inc={},use={},add=(k,v)=>{inc[k]=(inc[k]||0)+v},mp=ECO.tech.massprod?1.25:1,ag=ECO.tech.agri?1.25:1;
   const sub=MP.as; // 방장 화면에서 다른 사람의 나라 살림을 돌리는 중이면 세계 전체에 한 번만 할 일은 건너뛴다
   if(d>0&&!sub)siegeTick(d);
-  for(const c of cities){const o=own[c.k];if(o&&ctl[c.k]>=.25&&o!==c.nat){c.nat=o;c.hpMax=cityHpMax(c);c.hp=Math.max(c.hp,c.hpMax*.35);lockCity(c,1)}
+  for(const c of cities){const o=own[c.k];if(o&&ctl[c.k]>=.25&&o!==c.nat){c.nat=o;if(o===PID&&typeof achCity==='function')achCity(c);c.hpMax=cityHpMax(c);c.hp=Math.max(c.hp,c.hpMax*.35);lockCity(c,1)}
     if(c.nat!==PID)continue;const M=NRES[c.on?NAT[c.on-1].c:'_']||NRES._,m=k=>M[k]===undefined?1:M[k],L=c.lvl;
     add('money',L*.25*m('money'));add('pop',L*.008);add('wheat',L*.07*m('wheat')*ag);add('meat',L*.03*m('meat')*ag);add('wood',L*.05*m('wood'));add('coal',L*.04*m('coal'));
     add('iron',L*.03*m('iron'));add('copper',L*.01*m('copper'));add('oil',L*.02*m('oil'));add('rubber',L*.006*m('rubber'));add('alu',L*.01*m('alu'));add('powder',L*.02);add('horse',L*.006*m('wheat'));
@@ -236,7 +236,7 @@ function spawnUnit(c,kd,gm,nat){const K=KIND[kd],code=NAT[nat-1].c;ECO.n[kd+nat]
   const name=(nat===PID?'':natName(nat)+' ')+'제'+ECO.n[kd+nat]+' '+K.n+(K.cls==='nav'?' 전대':K.cls==='air'?' 비행단':' 군단');
   const u=addUnit([code,K.type,name,LON(x),LAT(y),null]);u.x=u.bx=x;u.y=u.by=y;u.kd=kd;u.gm=gm||1;u.org=45;u.lv=Math.max(0,Math.round((typeof stF==='function'&&stF(nat).lv0)||0));u.xp=0;u.side=nat===PID?1:rel(PID,nat)<0?-1:0;u.gar=null;{const L=ECO.rcl||(ECO.rcl={}),A=(L[nat]||(L[nat]=[])).filter(d=>tDays-d<60*TSC);A.push(tDays);L[nat]=A;u.tr=Math.max(20,40+(c.fac&&c.fac.some(f=>f.t==='academy')?15:0)-5*(A.length-1));u.of=Math.max(15,u.of-10);u.q=qOf(u)} // 새로 뽑은 군단은 훈련이 모자라고, 짧은 기간에 많이 뽑을수록 더 떨어진다
   
-  if(nat===PID){log(c.name+'에서 '+name+' 편성 완료',0,1);toast(name+' 편성 완료')}buildList();return u}
+  if(nat===PID){log(c.name+'에서 '+name+' 편성 완료',0,1);toast(name+' 편성 완료');if(typeof achSpawn==='function')achSpawn(u)}buildList();return u}
 
 /* ───── 건설·모집·연구 ───── */
 const fmtCost=(cost,gun)=>Object.keys(cost).map(k=>RNAME[k]+' '+cost[k]).concat(gun?[GUNC[gun[0]].n+' '+gun[1]]:[]).join(' · ');
@@ -338,7 +338,7 @@ function ecoClick(b){const e=b.dataset.e;if(!e)return false;const [a,x,y]=e.spli
   if(a==='open'){ecoPanel=ecoPanel===x?'':x;ecoKey='';ecoRender()}
   else if(a==='close'){ecoPanel='';ecoRender()}
   else if(a==='tech'){research(x);ecoRender()}
-  else if(a==='nuke'){if(selCity&&!nukeWhy(selCity)){nukeDrop(selCity);selCity=null}cardKey2='';renderCard()}
+  else if(a==='nuke'){if(selCity&&!nukeWhy(selCity)){if(typeof achNuke==='function')achNuke(selCity);nukeDrop(selCity);selCity=null}cardKey2='';renderCard()}
   else if(a==='focw'){focOpen()}
   else if(a==='line'){lineSel=lineSel===+x?-1:+x;ecoKey='';ecoRender()}
   else if(a==='set'){const F=myFacs()[+x];if(F)setLine(F[1],y==='none'?null:y);lineSel=-1;ecoKey='';ecoRender()}
