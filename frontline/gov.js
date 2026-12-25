@@ -484,7 +484,7 @@ function govDipRow(n){const D=GOV.dip[n],N=NAT[n-1],r=rel(PID,n),st=(r>0?'동맹
     vasHTML(n)+giveHTML(n)+(typeof lendHTML==='function'?lendHTML(n):'')+plHTML(n)+
     '<div class="cap gcap">전문 보내기</div><div class="ops">'+govOp('gift',n,'원조를 보낸다','자금 30 → 관계 +12')+(warN[n]&&r>=0?govOp('aideq',n,'장비를 지원한다','자금 150 → 30일 동안 전투력 +20%')+govOp('aidvol',n,'의용군을 보낸다','자금 100 · 인력 2 → 군단 하나'):'')+
      (r>0?govOp('unally',n,'동맹을 파기한다','관계 −20, 지지율 −2. 이 나라는 우리 전쟁에서 빠집니다'):
-      govOp('denounce',n,'규탄 성명을 낸다','관계 −20, 이 나라의 적국과 관계 +6, 지지율 +2')+govOp('demand',n,'접경 영토를 요구한다','상대보다 훨씬 강해야 굴복합니다. 거절당하면 관계와 지지율이 떨어집니다')+govOp('pleb',n,'주민투표를 요구한다','내 민족이 다수인 주를 넘겨받습니다')+govOp('annex',n,'합병을 요구한다','전쟁 없이 나라 전체를 넘겨받습니다')+govOp('just',n,'선전포고를 정당화한다','120일')+govOp('war',n,'선전포고','이 나라는 우리 적들과 한편이 됩니다. 불가침을 깨면 신뢰가 크게 떨어집니다'))+'</div>')+spyHTML(n)+'</div>'}
+      govOp('denounce',n,'규탄 성명을 낸다','관계 −20, 이 나라의 적국과 관계 +6, 지지율 +2')+govOp('pleb',n,'주민투표를 요구한다','내 민족이 다수인 주를 넘겨받습니다')+govOp('just',n,'선전포고를 정당화한다','120일')+govOp('war',n,'선전포고','이 나라는 우리 적들과 한편이 됩니다. 불가침을 깨면 신뢰가 크게 떨어집니다'))+'</div>')+spyHTML(n)+'</div>'}
 function govRender(el){const G=GOV;if(!G)return;if(govDrag)return;if(selOpen(el))return;const key=ecoPanel+govV+Math.floor(tDays);if(key===ecoKey)return;ecoKey=key;let h='';
   if(ecoPanel==='gov'){const B=G.bud,mil=-(ECO.use.money||0),inc=Math.max(0,(B.base||0)+(B.tax||0)+(B.exp||0)),ex=[['복지·교육',-(B.wel||0)],['치안·국방',-(B.pol||0)],['외교',-(B.dip||0)],['군 유지',-mil]],exs=ex.reduce((t,e)=>t+e[1],0),net=inc-exs,mx=Math.max(inc,exs,1),cm=Math.max(.5,...G.causes.map(c=>Math.abs(c[1])));
     h='<div class="head gh"><div><h2>내정</h2><div class="sub">국가 운영 일지 · '+Math.floor(tDays)+'일째</div></div><button class="x" data-e="close">×</button></div>'+
