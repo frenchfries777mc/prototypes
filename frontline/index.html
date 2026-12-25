@@ -242,7 +242,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;heigh
 #news footer{display:flex;justify-content:space-between;align-items:center;margin-top:auto;border-top:1px solid #111;padding-top:10px;font-size:11px}#newsOk{all:unset;cursor:pointer;font-family:"Gowun Batang",serif;font-size:14px;letter-spacing:.2em;border-bottom:2px solid #111;padding-bottom:1px}#newsOk:hover{background:#111;color:#ebe7dc}
 .nch{display:flex;gap:22px}.nch button{all:unset;cursor:pointer;font-family:"Gowun Batang",serif;font-size:14px;letter-spacing:.12em;border-bottom:2px solid #111;padding-bottom:1px}.nch button:hover{background:#111;color:#ebe7dc}
 #lobby{display:none;position:fixed;inset:0;z-index:40;background:linear-gradient(90deg,rgba(0,0,0,.95) 0,rgba(0,0,0,.85) 34%,rgba(0,0,0,.3) 66%,rgba(0,0,0,.5) 100%);color:var(--ac)}body.lobby #lobby{display:block}body.lobby #top,body.lobby #mini,body.lobby #pick{display:none!important}
-.lbr{position:absolute;left:76px;top:62px;display:flex;align-items:center;gap:26px}.lbr svg{width:86px;height:62px}.lbr h1{margin:0;font-family:"Gowun Batang",serif;font-size:104px;font-weight:700;letter-spacing:.34em;line-height:1}
+.lbr{position:absolute;left:76px;top:62px;display:flex;align-items:center;gap:26px}.lbr svg{width:86px;height:62px}.lbr h1{margin:0;font-family:"Gowun Batang",serif;font-size:84px;font-weight:700;letter-spacing:.03em;line-height:1}.lbr h1 small{display:block;font-family:var(--font-num);font-size:17px;font-weight:600;letter-spacing:.6em;margin-top:10px;color:#c9c5ba}
 .ltg{position:absolute;left:80px;top:186px;font-size:15px;letter-spacing:.42em;color:var(--muted)}.ltg b{color:var(--ac);font-weight:500}
 .lmn{position:absolute;left:76px;top:268px;width:min(560px,calc(100vw - 110px))}#lobby button.lm{all:unset;box-sizing:border-box;display:grid;grid-template-columns:54px auto 1fr;align-items:baseline;gap:0 14px;width:100%;padding:17px 0 15px;border-top:1px solid var(--line);cursor:pointer}#lobby button.lm:last-child{border-bottom:1px solid var(--line)}
 .lm i{font-style:normal;font-family:var(--font-num);font-size:13px;color:var(--muted)}.lm b{font-family:"Gowun Batang",serif;font-size:31px;font-weight:700;letter-spacing:.16em;transition:letter-spacing .2s}.lm small{font-size:12.5px;color:var(--muted);text-align:right}
@@ -250,7 +250,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;heigh
 #lobby button.lm:not(.off):hover{border-top-color:var(--ac)}.lm:not(.off):hover b{letter-spacing:.26em}.lm:not(.off):hover small,.lm:not(.off):hover i{color:var(--ac)}#lobby button.lm.off{cursor:default}.lm.off b{color:#5b5953}
 .lcr{position:absolute;left:76px;top:736px;width:min(560px,calc(100vw - 110px));font-size:12px;line-height:1.7;color:#c9c5ba}.lcr{max-height:calc(100vh - 816px);min-height:130px;overflow:auto}.lcr p{margin:0;display:block}.lcr a{color:var(--ac)}
 .lft{position:absolute;left:76px;bottom:40px;font-size:11.5px;color:var(--muted);letter-spacing:.08em}.lft b{color:var(--ac);font-weight:500}
-@media (max-width:860px),(max-height:700px){.lbr{left:24px;top:24px;gap:14px}.lbr svg{width:48px;height:35px}.lbr h1{font-size:54px}.ltg{left:26px;top:96px;font-size:11px;letter-spacing:.2em}.lmn{left:24px;top:140px;width:calc(100vw - 48px)}#lobby button.lm{padding:11px 0 10px;grid-template-columns:34px auto 1fr}.lm b{font-size:22px}.lcr{left:24px;top:auto;bottom:64px;width:calc(100vw - 48px)}.lft{left:24px;bottom:16px}}
+@media (max-width:860px),(max-height:700px){.lbr{left:24px;top:24px;gap:14px}.lbr svg{width:48px;height:35px}.lbr h1{font-size:40px}.lbr h1 small{font-size:12px;margin-top:5px}.ltg{left:26px;top:96px;font-size:11px;letter-spacing:.2em}.lmn{left:24px;top:140px;width:calc(100vw - 48px)}#lobby button.lm{padding:11px 0 10px;grid-template-columns:34px auto 1fr}.lm b{font-size:22px}.lcr{left:24px;top:auto;bottom:64px;width:calc(100vw - 48px)}.lft{left:24px;bottom:16px}}
 body.pick #oob,body.pick #res,body.pick #eco,body.pick #card,body.pick #hint,body.pick #speed,body.pick #bal,body.pick #mode,body.pick #reset,body.pick #save,body.pick #opt,body.pick #clock{display:none!important}
 #pick{position:fixed;left:0;right:0;bottom:0;z-index:30;pointer-events:none;display:none}body.pick #pick{display:block}
 .pk0{margin:0 auto 34px;width:max-content;max-width:92vw;background:rgba(0,0,0,.9);border:1px solid var(--ac);padding:16px 30px 14px;text-align:center}.pk0 b{display:block;font-family:"Gowun Batang",serif;font-size:26px;letter-spacing:.24em}.pk0 span{font-size:12px;color:var(--muted);letter-spacing:.06em}
@@ -482,7 +482,7 @@ body.mp #speed [data-s="8"],body.mp #speed [data-s="16"],body.mpc #save,body.mp.
 <div id="top" class="panel">
   <div id="brand">
     <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="6" width="28" height="18" fill="none" stroke="#d6ad55" stroke-width="2"/><path d="M1 6 29 24M29 6 1 24" stroke="#d6ad55" stroke-width="2"/></svg>
-    <div><b>전선</b><small>1935년 1월</small></div>
+    <div><b style="letter-spacing:.02em">FrontRegion</b><small>1935년 1월</small></div>
   </div>
   <div id="clock"><span id="clk">D+0 <i>06:00</i></span></div>
   <div class="seg" id="speed" role="group" aria-label="시간 속도">
@@ -528,7 +528,7 @@ body.mp #speed [data-s="8"],body.mp #speed [data-s="16"],body.mpc #save,body.mp.
 <div id="win"><div class="wb"><div class="wh"><b id="wint"></b><button id="winx" aria-label="닫기">×</button></div><div id="winc"></div></div></div>
 <div id="news"></div>
 <div id="hint" class="panel"><b>부대</b>를 누르거나 <b>오른쪽 끌기·Shift+끌기</b>로 여러 부대 선택 · 지도를 누르면 진격 · <b>도시</b>를 누르면 건설·모집 · 위쪽 <b>연구</b>·<b>재화</b></div>
-<div id="loading"><b>전선</b><div id="prog"><i></i></div><span id="loadT">지형 생성 중</span></div>
+<div id="loading"><b style="letter-spacing:.08em;margin-right:0">FrontRegion</b><em style="font-style:normal;font-size:13px;letter-spacing:.5em;margin:-6px -.5em 6px 0;color:var(--muted)">WW2</em><div id="prog"><i></i></div><span id="loadT">지형 생성 중</span></div>
 
 <script src="eco-data.js"></script>
 <script src="eco.js"></script>
@@ -2199,7 +2199,7 @@ function showNews(){const el=$('news'),n=newsQ[0];if(!n){el.className='';if(news
   $('newsOk').onclick=()=>{newsQ.shift();showNews()}}
 function enterLobby(){propQ=[];propRender();newsQ=[];newsSp=null;$('news').className='';pickMode=true;pickNat=0;setSpeed(0);document.body.classList.add('pick','lobby');view.s=Math.max(minScale(),1.05);focusW(X(16),Y(50));
   const item=(i,k,t,d,on)=>'<button class="lm'+(on?'':' off')+'" data-l="'+k+'"><i>0'+i+'</i><b>'+t+'</b><small>'+d+'</small></button>';
-  $('lobby').innerHTML='<div class="lbr"><svg viewBox="0 0 86 62" fill="none" stroke="#ebe7dc" stroke-width="5"><rect x="3" y="3" width="80" height="56"/><path d="M3 3l80 56M83 3L3 59"/></svg><h1>전선</h1></div>'+
+  $('lobby').innerHTML='<div class="lbr"><svg viewBox="0 0 86 62" fill="none" stroke="#ebe7dc" stroke-width="5"><rect x="3" y="3" width="80" height="56"/><path d="M3 3l80 56M83 3L3 59"/></svg><h1>FrontRegion<small>WW2</small></h1></div>'+
    '<div class="lmn">'+item(1,'new','새 전쟁','1935년 1월 1일 · 지도에서 통치할 나라를 고릅니다',1)+item(2,'load','이어하기','',0)+item(3,'mp','함께 하기','',0)+item(4,'set','설정','',1)+item(5,'ach','도전과제','',1)+item(6,'cred','출처','지도 · 지형 · 장군 사진',1)+'</div>'+
    '<button class="lpf" data-l="acct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="9.5" r="3.6"/><path d="M4.6 20c1.3-3.6 4-5.2 7.4-5.2s6.1 1.6 7.4 5.2"/></svg><b>로그인</b></button>'+
    '<div class="lcr" id="lcr"></div>';svLobby();mpLobAcct()}
