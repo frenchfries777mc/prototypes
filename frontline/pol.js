@@ -215,7 +215,7 @@ function focLayout(T){const by={},kids={},dep={};for(const N of T.tree){by[N.id]
 function focApply(){const w=document.getElementById('focw'),t=w&&w.querySelector('.ft');if(t&&focV)t.style.transform='translate('+focV.x+'px,'+focV.y+'px) scale('+focV.s+')'}
 function focOpen(){if(!focOf())return;let w=document.getElementById('focw');if(!w){w=document.createElement('div');w.id='focw';document.body.appendChild(w);let dr=null,mv=0;
     w.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b||mv>5)return;const [a,x]=b.dataset.f.split(':');if(a==='x'){w.classList.remove('on');return}if(a==='sel')focSel=x;else if(a==='go')focPick(x);else if(a==='ideo')ideoPick(x);focKey='';focDraw()});
-    w.addEventListener('pointerdown',e=>{if(!e.target.closest('.fa'))return;dr=[e.clientX,e.clientY,focV.x,focV.y];mv=0});
+    w.addEventListener('pointerdown',e=>{mv=0;if(!e.target.closest('.fa'))return;dr=[e.clientX,e.clientY,focV.x,focV.y]});
     addEventListener('pointermove',e=>{if(!dr)return;mv=Math.max(mv,Math.hypot(e.clientX-dr[0],e.clientY-dr[1]));focV.x=dr[2]+e.clientX-dr[0];focV.y=dr[3]+e.clientY-dr[1];focApply()});addEventListener('pointerup',()=>{dr=null});
     w.addEventListener('wheel',e=>{const a=w.querySelector('.fa');if(!a||!e.target.closest('.fa'))return;e.preventDefault();const r=a.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,s0=focV.s,s1=clamp(s0*(e.deltaY<0?1.12:1/1.12),.35,1.6);focV.x=mx-(mx-focV.x)*s1/s0;focV.y=my-(my-focV.y)*s1/s0;focV.s=s1;focApply()},{passive:false})}
   w.classList.add('on');focV=null;focKey='';focDraw()}

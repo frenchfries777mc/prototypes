@@ -64,5 +64,6 @@ function svLobby(){svGet('slot').then(x=>{const b=document.querySelector('#lobby
 document.getElementById('save').addEventListener('click',()=>svSave(true));
 document.getElementById('reset').addEventListener('click',()=>{if(SET.auto&&!gameEnd)svSave(false)});
 document.getElementById('opt').addEventListener('click',()=>winOpen('설정',setHTML2(),'set'));
-setInterval(()=>{if(SET.auto&&!pickMode&&speed>0&&performance.now()-svLast>180000)svSave(false)},10000);
+setInterval(()=>{if(SET.auto&&!pickMode&&!gameEnd&&performance.now()-svLast>30000)svSave(false)},5000); // 30초마다 자동 저장
+addEventListener('pagehide',()=>{if(SET.auto&&!pickMode&&!gameEnd)svSave(false)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&SET.auto&&!pickMode)svSave(false)});

@@ -56,7 +56,7 @@ canvas#map.order{cursor:crosshair}
   background:transparent;border:0;border-right:1px solid var(--line);padding:0 11px;height:31px;cursor:pointer;min-width:36px}
 .seg button:last-child{border-right:0}
 .seg button svg{width:13px;height:13px;fill:currentColor}
-.seg button:hover{color:var(--paper);background:rgba(255,255,255,.04)}
+.seg button:not([aria-pressed="true"]):hover{color:var(--paper);background:rgba(255,255,255,.04)}
 .seg button[aria-pressed="true"]{background:linear-gradient(180deg,#e3bd69,#c79a3f);color:#1a1509;font-weight:700}
 button:focus-visible{outline:2px solid var(--paper);outline-offset:-2px}
 #bal{flex:1 1 220px;min-width:180px;max-width:520px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;
@@ -183,7 +183,7 @@ button:focus-visible{outline:2px solid var(--paper);outline-offset:-2px}
 #brand svg rect,#brand svg path{stroke:var(--ac)}
 #clock,.seg,#reset,#save,#opt,#score,.orders button,.glist button,#card .x{border-radius:0;background:#000}
 .seg button[aria-pressed="true"],.orders button[aria-pressed="true"]{background:var(--ac);color:#000}
-.seg button:hover,.row:hover{background:color-mix(in srgb,var(--ac) 10%,#000)}
+.seg button:not([aria-pressed="true"]):hover,.row:hover{background:color-mix(in srgb,var(--ac) 10%,#000)}
 #bal .b,#bal .r{color:var(--ac)}#bal .r{color:var(--muted)}
 #bal .track{height:7px;background:#000;box-shadow:inset 0 0 0 1px var(--line);border-radius:0}
 #bal .track i{background:var(--ac);border-right:0}#bal .track::after{background:var(--muted)}
