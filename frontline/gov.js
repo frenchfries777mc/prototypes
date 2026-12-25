@@ -407,7 +407,7 @@ function govLandTxt(n){const v=govPT(n).land;return v>=100?'무조건 항복 —
 function govBal(n){const T=govPT(n),c=govHold(n);let lv=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u))lv++;
   const sm=govStr(PID),sn=govStr(n),sr=sm>sn?clamp((sm/Math.max(.1,sn)-1)*10,0,20):-clamp((sn/Math.max(.1,sm)-1)*18,0,30); // 내가 더 세면 상대가 강화를 더 바라고, 상대가 더 세면 덜 바란다
   const want=clamp((1-c)*120+(1-Math.min(1,lv/Math.max(1,GOV.u0[n]||1)))*60+Math.min(GOV.warDays,540)*.055+sr,0,200), // 전쟁이 길어질수록 지친다(1년 반이면 +30)
-   ask=Math.max(0,24+(T.land>0?T.land*1.35:T.land*.6)+T.money*.15-T.truce/365*10);return {want,ask,ok:want>=ask}}
+   ask=Math.max(0,24+(T.land>0?T.land*1.35:T.land*.6)+T.money*.15-T.truce/365*10);return {want,ask,ok:want>=ask,p:clamp((want-ask+20)/40,0,1)}} // p: 수락할 확률. 절박함이 요구의 무게와 같으면 반반, 20 넘게 앞서면 확실
 function govBalH(n){const B=govBal(n),m=Math.max(B.want,B.ask,60);return '<div class="bl2"><b>상대의 절박함</b><span><i style="width:'+(B.want/m*100).toFixed(1)+'%"></i></span></div><div class="bl2 ak"><b>내 요구의 무게</b><span><i style="width:'+(B.ask/m*100).toFixed(1)+'%"></i></span></div>'}
 function govShift(from,to,count,orig){if(count<=0)return 0;const seen=new Uint8Array(NC);let fr=[];for(let k=0;k<NC;k++)if(own[k]===to){seen[k]=1;fr.push(k)}
   let got=0;while(fr.length&&got<count){const nx=[];for(const k of fr)for(const j of [k-1,k+1,k-GW,k+GW]){if(j<0||j>=NC||seen[j])continue;seen[j]=1;if(own[j]===from&&(!orig||cellNat[j]===orig)){if(got<count){own[j]=to;ctl[j]=Math.max(ctl[j],.6);got++;nx.push(j)}}}fr=nx}return got}
