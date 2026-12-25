@@ -125,6 +125,7 @@ const SLOTS=[0,1,2,3,5,7];   // 도시 레벨(1~5)별 시설 칸 수
 // era: 0 1차 대전기 · 1 전간기 · 2 대전 초기(1939~) · 3 대전 중기(1941~) · 4 대전 후기(1943~)
 const ERAS=[['1차 대전기',-9999],['전간기',-9999],['대전 초기',-9999],['대전 중기',2192],['대전 후기',2922]];
 const BRANCH=[['inf','보병'],['art','포병'],['mech','기계'],['cav','기병'],['nav','함대'],['air','항공기'],['ind','산업']];
+const TSC=2; // 날짜 배율: 하루가 그만큼 짧다. 군단의 하루 이동·전투량은 그만큼 줄고, 연구·생산·중점 일수는 그만큼 길다
 const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금 병종, 설명
  fieldworks:{n:'야전 축성',b:'inf',rp:2,t:4,era:0,un:['engineer'],d:'공병 해금'},
  mountain:{n:'산악전 교리',b:'inf',rp:3,t:6,era:1,req:['fieldworks'],un:['mountain'],d:'산악병 해금'},
@@ -162,7 +163,7 @@ Object.assign(TECH,{
  blitz:{n:'기동전 교리',b:'mech',rp:5,t:10,era:2,req:['mtank','radio'],ex:'doc',d:'기계화 부대 기동력 +20% · 교리는 하나만 고를 수 있음'},
  deepdef:{n:'종심 방어 교리',b:'inf',rp:5,t:10,era:2,req:['fieldworks','mgdoc','radio'],ex:'doc',d:'보병이 받는 피해 −20% · 교리는 하나만 고를 수 있음'},
  firepower:{n:'화력 집중 교리',b:'art',rp:5,t:10,era:2,req:['fieldart','radio'],ex:'doc',d:'포병 공격력 +20% · 교리는 하나만 고를 수 있음'}});
-for(const k in TECH)TECH[k].id=k;
+for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC}
 const START_KINDS=['militia','rifle','light','mortar','lightgun','lcav','acar','ltank','dd','ca','recon','fighter'];
 const START_TECH={GER:['mtank','divebomb','subwar','fieldworks','howitzer'],SOV:['mtank','fieldworks','howitzer','shockcav'],FRA:['mtank','capital','fieldworks','howitzer'],
  UKG:['capital','carrier','subwar','fieldworks'],USA:['capital','carrier','subwar','stratbomb'],JAP:['capital','carrier','subwar','divebomb'],ITA:['capital','subwar','mountain'],POL:['shockcav','dragoon','fieldworks']};

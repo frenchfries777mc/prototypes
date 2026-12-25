@@ -84,10 +84,10 @@ function planTick(d){const R=ECO.res,need={},mine=cities.filter(c=>c.nat===PID),
   const mp=ECO.tech.massprod?1.25:1;
   for(const [c,f] of myFacs()){
     if(f.line===undefined){const L=DEF_LINE[f.t].filter(techOK);f.line=L[defCnt[f.t]++%L.length];f.eff=.5} // 처음부터 있던 공장은 기본 라인을 받고 시작한다
-    if(f.job){f.job.left-=d*(.35+.65*f.eff)*(ECO.govF||1);f.eff=Math.min(1,f.eff+.012*d*(1+((GOV&&GOV.stF&&GOV.stF.eff)||0)/100));if(f.job.left<=0){R[f.job.g]=(R[f.job.g]||0)+f.job.n;ECO.made[f.job.g]=(ECO.made[f.job.g]||0)+f.job.n;if(pops.length<40)pops.push({c,g:f.job.g,n:f.job.n,t:performance.now()});f.job=null;ecoKey=''}}
+    if(f.job){f.job.left-=d*(.35+.65*f.eff)*(ECO.govF||1);f.eff=Math.min(1,f.eff+.012/TSC*d*(1+((GOV&&GOV.stF&&GOV.stF.eff)||0)/100));if(f.job.left<=0){R[f.job.g]=(R[f.job.g]||0)+f.job.n;ECO.made[f.job.g]=(ECO.made[f.job.g]||0)+f.job.n;if(pops.length<40)pops.push({c,g:f.job.g,n:f.job.n,t:performance.now()});f.job=null;ecoKey=''}}
     if(!f.job){f.idle='';const k=f.line;if(!k||!techOK(k))continue;const r=REC[k];let lack='';if(r.in)for(const i in r.in)if((R[i]||0)<r.in[i]){lack=i;break}
       if(lack){f.idle=lack;continue}
-      if(r.in)for(const i in r.in)R[i]-=r.in[i];const T=2*(r.t||1)*speedF();f.job={g:k,n:(c.lvl>=4?2:1)*mp*r.n,left:T,t0:T}}}
+      if(r.in)for(const i in r.in)R[i]-=r.in[i];const T=2*TSC*(r.t||1)*speedF();f.job={g:k,n:(c.lvl>=4?2:1)*mp*r.n,left:T,t0:T}}}
   ECO.def={};ECO.need=need;ECO.urgent=need}
 function setLine(f,k){if(f.line===k||(k&&!gSee(k)))return;f.line=k;f.eff=Math.max(.1,(f.eff||.5)*.5);f.idle='';ecoKey='';cardKey2=''}
 let lineSel=-1,recSel='',recGun='',recMod='';
@@ -173,7 +173,7 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
     if(A.rp>=1&&(cnt[n]||0)<(war?A.cap:Math.round((A.cap-2)/1.8*1.15)+1)){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
       if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
     else if(A.rp>3)A.rp=3}}
-function ecoStep(dt){aiEco(dt);ecoAcc+=dt;if(ecoAcc>=.25){const d=ecoAcc;ecoAcc=0;ecoTick(d);mpEco(d)}}
+function ecoStep(dt){aiEco(dt/TSC);ecoAcc+=dt;if(ecoAcc>=.25){const d=ecoAcc;ecoAcc=0;ecoTick(d);mpEco(d)}}
 function ecoTick(d){
   const R=ECO.res,inc={},use={},add=(k,v)=>{inc[k]=(inc[k]||0)+v},mp=ECO.tech.massprod?1.25:1,ag=ECO.tech.agri?1.25:1;
   const sub=MP.as; // 방장 화면에서 다른 사람의 나라 살림을 돌리는 중이면 세계 전체에 한 번만 할 일은 건너뛴다
