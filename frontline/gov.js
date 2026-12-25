@@ -267,7 +267,7 @@ function lawHTML(){const G=GOV,F=lawFx();
 // 이념과 정당: 집권 이념이 나라 전체에 효과를 주고, 정당 지지율은 파벌의 형편에 따라 움직인다. 통치자는 바뀌지 않고 정부의 색만 바뀐다
 const IDEO={dem:{n:'민주주의',p:'lib',fx:{sup:.05,prod:.97,int:8}},fas:{n:'파시즘',p:'fas',fx:{prod:1.05,stab:4,mil:10,int:-10}},com:{n:'공산주의',p:'com',fx:{prod:1.04,lab:8,biz:-25,farm:-6}},auth:{n:'권위주의',p:'con',fx:{stab:5,mil:5,int:-5}}};
 const PARTY={com:['공산당','com'],soc:['사회민주당','dem'],lib:['자유당','dem'],con:['보수당','auth'],fas:['국민당','fas']};
-const IDEO0={GER:'fas',ITA:'fas',SOV:'com',JAP:'auth',UKG:'dem',FRA:'dem',USA:'dem',CZE:'dem',SWE:'dem',NOR:'dem',DEN:'dem',NET:'dem',BEL:'dem',SWI:'dem',FIN:'dem',CAN:'dem',AUS:'dem',NZL:'dem',IRE:'dem',SPA:'dem',MON:'com',NSP:'fas'};
+const IDEO0={GER:'fas',ITA:'fas',SOV:'com',JAP:'auth',UKG:'dem',FRA:'dem',USA:'dem',CZE:'dem',SWE:'dem',NOR:'dem',DEN:'dem',NET:'dem',BEL:'dem',SWI:'dem',FIN:'dem',CAN:'dem',AUS:'dem',NZL:'dem',IRE:'dem',SPA:'dem',MON:'com',NSP:'fas',VIC:'auth'};
 function ptyInit(){const G=GOV,id=IDEO0[NAT[PID-1].c]||'auth';G.ideo=id;G.rul=IDEO[id].p;G.pty={};G.pb={};const dem=id==='dem';for(const k in PARTY)G.pty[k]=k===G.rul?(dem?40:62):(dem?15:9.5);G.elect=dem?730:0}
 function ptyTick(dd,C){const G=GOV,f=G.fac,m=x=>Math.max(0,x),w={com:10+m(50-f.lab)*.8+m(50-f.farm)*.4,soc:12+m(f.lab-40)*.2+(G.ideo==='dem'?6:0),lib:12+m(f.int-40)*.3+m(f.biz-45)*.2,con:12+m(f.farm-40)*.2+m(f.biz-40)*.2,fas:8+m(50-f.biz)*.3+m(f.mil-50)*.4+Math.min(G.warDays,300)*.02+m(55-G.sup)*.3};
   w[G.rul]+=m(G.sup-40)*.6+[0,7,15][G.law.press||0]+(G.ideo==='dem'?0:22);let t=0;for(const k in w){w[k]=Math.max(2,w[k]+(G.pb[k]||0));G.pb[k]=(G.pb[k]||0)*Math.pow(.985,dd);t+=w[k]}
