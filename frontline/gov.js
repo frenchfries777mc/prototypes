@@ -237,7 +237,7 @@ function botSet(k,v){const B=botCfg();if((k==='st'&&BOTST[v])||(k==='pm'&&BOTPM[
 function lawFx(){const G=GOV,F={sup:0,stab:0,prod:1,pop:1,rp:0,money:1,mor:0,food:1,fac:{mil:0,biz:0,lab:0,farm:0,int:0}};
   for(const k in LAWS){const e=LAWS[k].o[G.law[k]||0][1];for(const x in e){if(x in F.fac)F.fac[x]+=e[x];else if(x==='prod'||x==='pop'||x==='money'||x==='food')F[x]*=e[x];else F[x]+=e[x]}}
   {const e=IDEO[G.ideo].fx;for(const x in e){if(x in F.fac)F.fac[x]+=e[x];else if(x==='prod'||x==='pop'||x==='money'||x==='food')F[x]*=e[x];else F[x]+=e[x]}}
-  if(G.stF&&G.stF.prod)F.prod*=1+G.stF.prod/100;
+  if(G.stF&&G.stF.prod)F.prod*=1+G.stF.prod/100;if(typeof cabFx==='function')cabFx(F);
   F.fac.mil+=(G.milb-.3)*40;
   // 등 돌린 파벌이 발목을 잡는다
   if(G.fac.lab<25)F.prod*=.85;if(G.fac.biz<25)F.money*=.85;if(G.fac.farm<25)F.food*=.8;if(G.fac.int<25)F.rp-=.06;if(G.fac.mil<25)F.mor-=.5;return F}
@@ -307,7 +307,7 @@ function spyHTML(n){const G=GOV,D=G.dip[n],I=D.sp?spyInfo(n):null;
   return '<div class="cap gcap">첩보 <small>첩보원 '+spyUsed()+' / '+spyMax()+'</small></div><div class="spy"><div class="ops"><button class="op" data-e="dip:'+(D.sp?'sp_sub':'sp_add')+':'+n+'"><b>'+(D.sp?'첩보원을 불러들인다':'첩보원을 보낸다')+'</b>'+(D.sp?'':'<span>자금 30</span>')+'</button></div>'+
    (I?'<div class="si"><span>군단 <b>'+I.c+'</b></span><span>평균 질 <b>×'+I.q.toFixed(2)+'</b></span><span>항공 <b>'+I.a+'</b></span><span>함대 <b>'+I.v+'</b></span><span>시설 <b>'+I.f+'</b></span></div>':'')+'</div>'+
    (D.sp?'<div class="ops">'+Object.keys(SPYOP).map(k=>{const O=SPYOP[k];return '<button class="op" data-e="dip:'+k+':'+n+'"><b>'+O[0]+'</b><span>'+O[3]+' · 자금 '+O[2]+'</span><em>성공률 55%</em></button>'}).join('')+'</div>':'')}
-function govBlank(){return {rep:60,tax:.25,wel:.3,pol:.3,con:.3,mob:.3,edu:.3,sup:62,stab:64,warDays:0,day:0,fallen:false,low:0,dip:{},cnt:null,cnt0:null,cells0:1,lastCells:0,dead:0,u0:{},causes:[],bud:{},reb:NID.REB||0}}
+function govBlank(){return {rep:60,tax:.25,wel:.3,pol:.3,con:.3,mob:.3,edu:.3,milb:.3,sup:62,stab:64,warDays:0,day:0,fallen:false,low:0,dip:{},cnt:null,cnt0:null,cells0:1,lastCells:0,dead:0,u0:{},causes:[],bud:{},reb:NID.REB||0}}
 function govInit(){if(NID.REB)NAT[NID.REB-1].n='반정부 세력'; // 지난 판의 임시정부 이름을 지운다
   GOV=govBlank();
   wdInit();govNew()}
@@ -339,13 +339,13 @@ function govTick(d){const G=GOV;if(!G||!ECO)return;G.day+=d;if(G.day<1)return;co
   ECO.govF=clamp(.55+G.stab/100*.6,.55,1.1)*(.85+.5*G.mob)*LF.prod*(G.armyF=rlArmyF());R.pop=(R.pop||0)+(ECO.inc.pop||0)*((.5+1.7*G.con)*LF.pop-1)*dd;if(LF.food!==1){R.wheat=Math.max(0,(R.wheat||0)+(ECO.inc.wheat||0)*(LF.food-1)*dd);R.meat=Math.max(0,(R.meat||0)+(ECO.inc.meat||0)*(LF.food-1)*dd)}ECO.rp+=(G.edu-.3)*.25*dd;
   if(G.sup<30)for(const u of units)if(!u.dead&&u.nat===PID&&isG(u))u.mor=Math.max(1,u.mor-(30-G.sup)*.03*dd);
   // 나라 살림
-  const inc=ECO.inc.money||0,B={base:inc,tax:inc*((.4+2.4*G.tax)*LF.money-1),wel:-inc*G.wel*.5-inc*G.edu*.3,pol:-inc*G.pol*.35-inc*(G.milb-.3)*.6,dip:0,trade:0,exp:0};
+  const inc=ECO.inc.money||0,B={base:inc,tax:inc*((.4+2.4*G.tax)*LF.money-1),wel:-inc*G.wel*.5-inc*G.edu*.3,pol:-inc*G.pol*.35-inc*(G.milb-.3)*.6-inc*(G.mob-.3)*.4,dip:0,trade:0,exp:0};
   // 외교
   for(const k in G.dip){const n=+k,D=G.dip[k],r=rel(PID,n);
     if(r<0){D.rel=-100;D.trade=false;D.nap=false;D.gua=false;D.acc=false;continue}
     if(r>0)D.rel=Math.max(D.rel,70);
     let tg=D.base+((G.rep===undefined?60:G.rep)-60)*.3;if(warN[PID]||warN[n]){let ce=0,fe=0;for(let m=1;m<RN;m++){const x=rel(PID,m),y=rel(n,m);if(x<0&&y<0)ce=1;else if((x<0&&y>0)||(y<0&&x>0))fe=1}tg+=(ce?20:0)-(fe?25:0)} // 같은 적과 싸우면 가까워지고, 상대의 적 편이면 멀어진다
-    D.rel=clamp(D.rel+(D.eff*.7+(tg-D.rel)*.01+(D.trade?.08:0))*dd,-100,100);B.dip-=D.eff*1;
+    D.rel=clamp(D.rel+(D.eff*.7*(typeof cabDip==='function'?cabDip():1)+(tg-D.rel)*.01+(D.trade?.08:0))*dd,-100,100);B.dip-=D.eff*1;
     if(D.trade&&D.rel<-10&&r===0){D.trade=false;log(natName(n)+'이(가) 무역 협정을 끊었습니다',1)}
     if(D.nap&&D.rel<5&&r===0){D.nap=false;log(natName(n)+'이(가) 불가침 조약을 파기했습니다',1,1)}
     if(D.gua&&r!==0)D.gua=false;if(D.gua&&D.rel<0){D.gua=false;log(natName(n)+'에 대한 독립 보장이 무효가 됐습니다',1)}
@@ -460,7 +460,7 @@ function govAct(kind,n,val){const D=GOV.dip[n];if(!D)return;if(kind==='annex'||k
   else if(kind==='repar'){govPeace(n);govSync();D.rel=-60;ECO.res.money+=150;say('배상금 150을 내고 강화했습니다. 지금 차지한 땅은 그대로 인정합니다.',true)}
   else if(kind==='surrender'){for(let k=0;k<NC;k++)if(own[k]===n){own[k]=PID;ctl[k]=Math.max(ctl[k],.6)}defeat(n);govSync();G.sup=Math.min(100,G.sup+6);D.msg={t:'항복 문서에 서명했습니다. 남은 영토가 모두 넘어왔습니다. 지지율 +6',ok:true,d:Math.floor(tDays)}}
   govV++;ecoKey='';cardKey2=''}
-function govClick(a,x,y){if(a==='dsel'){govSel=+x;govV++;ecoKey=''}else if(x==='ev')govEv(+y);else if(x==='law'){const q=y.split('.');govLaw(q[0],q[1])}else if(x==='pty'){const q=y.split('.');govPty(q[0],q[1])}else if(a==='trd'){if(x==='open'){trN=+y;trPa=0;ecoPanel='trade';govV++;ecoKey=''}else if(x==='ag')govAct('trade',+y);else if(x==='sel'){trN=trN===+y?0:+y;trPa=0;govV++;ecoKey=''}else if(x==='go'||x==='lt'){if(trN)govTrade(trN,trGk,trGa,trPk,trPa||trAsk(trN,trGk,trGa,trPk),x==='lt'?1:0);trPa=0}else if(x==='cut')govTradeCut(+y);else govMarket(x,y)}else govAct(x,+y,MP.on&&polSecret&&MP.hum[+y]?'secret':undefined);if(typeof ecoRender==='function')ecoRender();if(typeof renderCard==='function')renderCard()}
+function govClick(a,x,y){if(a==='dsel'){govSel=+x;govV++;ecoKey=''}else if(x==='ev')govEv(+y);else if(x==='law'){const q=y.split('.');govLaw(q[0],q[1])}else if(x==='cab'){cabOpen=cabOpen===y?'':y;govV++;ecoKey=''}else if(x==='cabset'){const i=y.indexOf('.');cabSet(y.slice(0,i),decodeURIComponent(y.slice(i+1)))}else if(x==='pty'){const q=y.split('.');govPty(q[0],q[1])}else if(a==='trd'){if(x==='open'){trN=+y;trPa=0;ecoPanel='trade';govV++;ecoKey=''}else if(x==='ag')govAct('trade',+y);else if(x==='sel'){trN=trN===+y?0:+y;trPa=0;govV++;ecoKey=''}else if(x==='go'||x==='lt'){if(trN)govTrade(trN,trGk,trGa,trPk,trPa||trAsk(trN,trGk,trGa,trPk),x==='lt'?1:0);trPa=0}else if(x==='cut')govTradeCut(+y);else govMarket(x,y)}else govAct(x,+y,MP.on&&polSecret&&MP.hum[+y]?'secret':undefined);if(typeof ecoRender==='function')ecoRender();if(typeof renderCard==='function')renderCard()}
 /* ───── 화면 ───── */
 const gPct=v=>Math.round(v*100)+'%',gF=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1);
 // 큰 숫자와 가로 막대. 붕괴선은 막대 위 붉은 구간으로
@@ -492,9 +492,9 @@ function govRender(el){const G=GOV;if(!G)return;if(govDrag)return;if(selOpen(el)
      (G.fallen&&G.reb&&G.cnt&&G.cnt[G.reb]?'<div class="wn">내전 중 — '+NAT[G.reb-1].n+'가 영토 일부를 차지하고 있습니다. 모든 땅을 되찾거나 외교 화면에서 강화하면 끝납니다</div>':G.sup<25?'<div class="wn">정권이 흔들립니다'+(G.low>0?' — 붕괴까지 '+Math.max(0,Math.ceil(10-G.low))+'일':'')+'</div>':'')+
      '<div class="gcols"><section><div class="dials">'+govDial('정권 지지율',G.sup,15,'붉은 선 아래로 열흘 → 정권 붕괴')+govDial('안정도',G.stab,0,'공장 가동 ×'+ECO.govF.toFixed(2))+'</div>'+
       '<div class="cap gcap">민심의 흐름 <small>하루당 지지율 변화</small></div><div class="cz">'+(G.causes.length?G.causes.map(c=>'<div><span>'+c[0]+'</span><span class="cb"><i class="'+(c[1]<0?'ng':'ps')+'" style="width:'+(Math.abs(c[1])/cm*50).toFixed(1)+'%"></i></span><em class="'+(c[1]<0?'ng':'ps')+'">'+gF(c[1])+'</em></div>').join(''):'<p>하루가 지나면 나타납니다</p>')+'</div></section>'+
-     '<section><div class="cap">정책</div>'+govSlide('tax','세율',G.tax,.6,'낮음 · 민심↑','높음 · 국고↑')+govSlide('wel','복지 지출',G.wel,1,'아낌','넉넉 · 민심↑')+govSlide('pol','치안 지출',G.pol,1,'느슨','엄격 · 안정↑')+govSlide('con','징병 강도',G.con,1,'지원병만','총동원 · 인구↑ 민심↓')+govSlide('mob','경제 동원',G.mob,1,'민수 위주','군수 총력 · 생산↑ 민심↓')+govSlide('edu','교육·연구 투자',G.edu,1,'아낌','넉넉 · 연구↑ 민심↑')+govSlide('milb','국방 예산',G.milb,1,'아낌','넉넉 · 훈련↑ 장비↑')+
+     '<section><div class="cap">정책</div>'+govSlide('tax','세율',G.tax,.6,'낮음 · 민심↑','높음 · 국고↑')+govSlide('pol','치안 지출',G.pol,1,'느슨','엄격 · 안정↑')+govSlide('con','징병 강도',G.con,1,'지원병만','총동원 · 인구↑ 민심↓')+bgHTML()+
       '<div class="cap gcap">나라 살림 <small>하루당</small></div><div class="bg"><div class="bl"><b>수입</b><span class="bb"><i style="width:'+(inc/mx*100).toFixed(1)+'%"></i></span><em>'+inc.toFixed(1)+'</em></div><div class="bl"><b>지출</b><span class="bb ex">'+ex.filter(e=>e[1]>.05).map((e,i)=>'<i style="width:'+(e[1]/mx*100).toFixed(1)+'%;opacity:'+(1-i*.16)+'" title="'+e[0]+' '+e[1].toFixed(1)+'"></i>').join('')+'</span><em>'+exs.toFixed(1)+'</em></div>'+
-      '<div class="bk">'+ex.filter(e=>e[1]>.05).map((e,i)=>'<span><i style="opacity:'+(1-i*.16)+'"></i>'+e[0]+' '+e[1].toFixed(1)+'</span>').join('')+'</div><div class="bn'+(net<0?' ng':'')+'"><span>남는 돈</span><b>'+gF(net)+'</b></div></div></section></div>'+ptyHTML()+lawHTML()+botHTML()+ethHTML()}
+      '<div class="bk">'+ex.filter(e=>e[1]>.05).map((e,i)=>'<span><i style="opacity:'+(1-i*.16)+'"></i>'+e[0]+' '+e[1].toFixed(1)+'</span>').join('')+'</div><div class="bn'+(net<0?' ng':'')+'"><span>남는 돈</span><b>'+gF(net)+'</b></div></div></section></div>'+(typeof cabHTML==='function'?cabHTML():'')+ptyHTML()+lawHTML()+botHTML()+ethHTML()}
   else if(ecoPanel==='trade')h=tradeHTML();
   else{const L=Object.keys(G.dip).map(Number).filter(n=>!(natOut[n]&&!GOV.cnt[n])&&(GOV.cnt[n]||rel(PID,n)!==0)),w=n=>{const r=rel(PID,n);return (r<0?0:r>0?1:2)*10+(NAT[n-1].r||0)};L.sort((a,b)=>w(a)-w(b)||GOV.dip[b].rel-GOV.dip[a].rel);
     if(!L.includes(govSel))govSel=L[0]||0;const sc=el.querySelector('.dl'),st=sc?sc.scrollTop:0;
@@ -502,7 +502,7 @@ function govRender(el){const G=GOV;if(!G)return;if(govDrag)return;if(selOpen(el)
      L.map(n=>{const D=G.dip[n],r=rel(PID,n);return '<button class="dn'+(n===govSel?' on':'')+(r<0?' en':'')+'" data-e="dsel:'+n+'" style="--nc:rgb('+NAT[n-1].col+')"><b>'+NAT[n-1].n+'</b><small>'+(r>0?'동맹':r<0?'교전':D.pact?'우방':D.nap?'불가침':D.gua?'보장':'')+'</small><em>'+(D.rel>0?'+':'')+Math.round(D.rel)+'</em></button>'}).join('')+'</div><div class="dd">'+(govSel?govDipRow(govSel):'')+'</div></div>';
     el.className='panel on '+ecoPanel;el.innerHTML=h;const s2=el.querySelector('.dl');if(s2)s2.scrollTop=st;return}
   el.className='panel on '+ecoPanel;setHTML(el,h)}
-function govSet(k,v){if(['tax','wel','pol','con','mob','edu','milb'].includes(k))GOV[k]=clamp(+v,0,1)}
+function govSet(k,v){if(k.slice(0,3)==='bg_'){bgSet(k.slice(3),v);return}if(['tax','wel','pol','con','mob','edu','milb'].includes(k))GOV[k]=clamp(+v,0,1)}
 function govPTs(n,k,v){if(GOV.dip[n])govPT(n)[k]=+v}
 function govInput(e,fin){const t=e.target;if(t&&t.dataset&&t.dataset.b&&GOV){if(fin){t.blur();botSet(t.dataset.b,t.value);if(typeof ecoRender==='function')ecoRender()}return}if(t&&t.dataset&&t.dataset.t&&GOV){if(fin||t.dataset.t==='pa'){if(t.tagName==='SELECT')t.blur();trSet(t.dataset.t,t.value)}return}const g=t&&t.dataset&&t.dataset.g;if(!g||!GOV)return;const [k,n]=g.split(':');
   if(t.type==='range'&&k[0]==='p'&&n){const v=+t.value,T=govPT(+n);T[k.slice(1)]=v;govPTs(+n,k.slice(1),v);const em=t.closest('label').querySelector('em');if(em)em.textContent=k==='pland'?govLandTxt(+n):k==='pmoney'?(v>0?'받음 '+v:v<0?'냄 '+(-v):'없음'):(v?v+'일':'없음');

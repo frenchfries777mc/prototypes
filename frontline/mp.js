@@ -214,7 +214,7 @@ function mpCtxSend(now){for(const p of MP.players){if(p.id===MP.id||!p.nat||p.ou
     let s;try{s=JSON.stringify(svPack({E:X.ECO,G:X.GOV,W:{vas:WD.vas||{},scd:WD.scd||{},out:WD.out||{},ethM:WD.ethM||{},pl:WD.pl||[]},C:cities.filter(c=>c.nat===n),gen:generals.map(g=>g.unit?g.unit.id:-1)}))}catch(e){C.busy=0;continue}
     svZip(s).then(r=>{C.busy=0;mpSend({t:'ctx',z:r.z,d:r.d},p.id)},()=>{C.busy=0})}
   for(const k in MP.ctx)MP.ctx[k].dirty=0}
-function mpApplyCtx(S){if(!MP.ready||!S||!S.E||!S.G)return;const drag=typeof govDrag!=='undefined'&&govDrag;ECO=S.E;if(drag){for(const k of ['tax','wel','pol','con','mob','edu','milb'])S.G[k]=GOV[k]}GOV=S.G;MP.cc=S.C;if(S.W&&WD)Object.assign(WD,S.W);
+function mpApplyCtx(S){if(!MP.ready||!S||!S.E||!S.G)return;const drag=typeof govDrag!=='undefined'&&govDrag;ECO=S.E;if(drag){for(const k of ['tax','wel','pol','con','mob','edu','milb','bg'])S.G[k]=GOV[k]}GOV=S.G;MP.cc=S.C;if(S.W&&WD)Object.assign(WD,S.W);
   for(const c of S.C){const o=cities[c.id];if(o)Object.assign(o,c)}
   if(S.gen)S.gen.forEach((ui,i)=>{const gn=generals[i];if(!gn)return;const u=ui>=0?units[ui]:null;if(gn.unit!==u){if(gn.unit&&gn.unit.gen===gn)gn.unit.gen=null;gn.unit=u||null;if(u)u.gen=gn}});
   govV++;if(!drag){ecoKey='';cardKey2=''}propRender()}
