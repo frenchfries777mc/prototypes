@@ -12,7 +12,7 @@ const GOODS=[ // 2차 가공품: [키, 이름, 만드는 시설, 재료, 산출�
  ['smg','기관단총','arms',{barrel:1,parts:1},1],['lmg','경기관총','arms',{barrel:1,parts:2},1],['ar','돌격소총','arms',{barrel:1,parts:2,wood:1},1],
  ['hmg','수랭식 중기관총','arms',{barrel:2,parts:2,iron:1},1],['hmg2','공랭식 중기관총','arms',{barrel:2,parts:3,iron:1},1],
  ['atr','대전차소총','arms',{barrel:2,iron:1,parts:1},1],['atr2','대구경 대전차소총','arms',{barrel:3,steel:1,parts:1},1],
- ['fineuni','고급군복','arms',{uniform:2},1,3],['finecap','고급모자','arms',{uniform:1,helmet:1},1,3],['rocketl','로켓포','arms',{barrel:2,steel:1},1],
+ ['nuke','핵폭탄','arms',{steel:8,parts:8,powder:12,alu:6},1,20],['fineuni','고급군복','arms',{uniform:2},1,3],['finecap','고급모자','arms',{uniform:1,helmet:1},1,3],['rocketl','로켓포','arms',{barrel:2,steel:1},1],
  ['horse','말','',null,0]];
 const GNAT={fineuni:'GER',finecap:'GER',rocketl:'SOV'}; // 그 나라만 만들고 보는 물자
 const RNAME={};for(const r of RES)RNAME[r[0]]=r[1];for(const g of GOODS)RNAME[g[0]]=g[1];RNAME.rp='연구 포인트';
@@ -118,8 +118,10 @@ const FAC={
  academy:{n:'사관학교',cost:{money:110,wood:8},t:8,d:'더 많은 병종 모집 · 주둔 보병 회복'},
  fort:{n:'방어시설',cost:{money:90,wood:6,iron:8},t:6,d:'주둔 군단 공격력·방어력 +10%'},
  market:{n:'시장',cost:{money:80,wood:6},t:5,d:'일정 시간마다 돈 생산'},
- arms:{n:'군수공장',cost:{money:160,wood:8,iron:12},t:10,prod:['barrel','helmet','uniform','armor','cannon','shell','boots','mboots','rifle','semi','carbine','lsemi','smg','lmg','ar','hmg','hmg2','atr','atr2','fineuni','finecap','rocketl'],d:'총신·철모·군복 가운데 하나를 생산, 2차 가공 · 기계 병종 모집과 회복'},
- lab:{n:'연구소',cost:{money:140,wood:6,parts:4},t:10,d:'일정 시간마다 연구 포인트 +1'}};
+ arms:{n:'군수공장',cost:{money:160,wood:8,iron:12},t:10,prod:['barrel','helmet','uniform','armor','cannon','shell','boots','mboots','rifle','semi','carbine','lsemi','smg','lmg','ar','hmg','hmg2','atr','atr2','fineuni','finecap','rocketl','nuke'],d:'총신·철모·군복 가운데 하나를 생산, 2차 가공 · 기계 병종 모집과 회복'},
+ lab:{n:'연구소',cost:{money:140,wood:6,parts:4},t:10,d:'일정 시간마다 연구 포인트 +1'},
+ atomlab:{n:'원자연구소',cost:{money:3000,steel:60,parts:80,alu:40,copper:40,coal:60},t:60,tech:'nuke1',d:'핵폭탄을 만들려면 있어야 한다'},
+ silo:{n:'핵무기 발사 시설',cost:{money:600,steel:20,parts:20,iron:30},t:20,tech:'nuke4',d:'핵폭탄을 투하하려면 있어야 한다'}};
 const SLOTS=[0,1,2,3,5,7];   // 도시 레벨(1~5)별 시설 칸 수
 
 // ───── 연구 ─────
@@ -160,6 +162,7 @@ const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금
  optics:{n:'정밀 광학',b:'ind',rp:3,t:6,era:1,req:['massprod'],d:'방공 포병의 바탕'},
  chem:{n:'화학 공업',b:'ind',rp:4,t:8,era:1,req:['massprod'],d:'합성 연료의 바탕'},
  radio:{n:'무선 통신',b:'ind',rp:3,t:6,era:1,d:'교리 · 함대 항공의 바탕'},
+ nuke1:{n:'핵무기 기초',b:'ind',rp:12,t:40,era:1,foc:'w6',d:'원자연구소 건설 해금'},nuke2:{n:'핵무기 뼈대',b:'ind',rp:14,t:40,era:1,foc:'w7',req:['nuke1'],d:'핵무기 심화의 바탕'},nuke3:{n:'핵무기 심화',b:'ind',rp:16,t:40,era:1,foc:'w8',req:['nuke2'],d:'핵무기 완성의 바탕'},nuke4:{n:'핵무기 완성',b:'ind',rp:18,t:40,era:1,foc:'w9',req:['nuke3'],d:'핵폭탄 생산 · 핵무기 발사 시설 건설 해금'},
  agri:{n:'농업 기계화',b:'ind',rp:3,t:6,era:1,d:'밀·육류 수입 +25%'},
  synth:{n:'합성 연료',b:'ind',rp:6,t:12,era:2,req:['chem'],d:'석탄 4를 석유 1로 바꿔 석유 부족을 메운다'},
  logistics:{n:'철도 수송 계획',b:'ind',rp:5,t:10,era:2,req:['massprod'],d:'시설 건설·부대 모집 기간 −25%'}};

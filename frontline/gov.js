@@ -207,8 +207,8 @@ const GEV=[
 const STD={ // 이름, 아이콘, 유리한가, 효과(sup 민심, prod 생산력, pow 전투력, atk 공격력, def 방어력, dip 외교)
  short:['물자 부족','sup',0,{pow:-5,def:-5,sup:-5}],win:['승전','win',1,{sup:10,prod:5}],milit:['군국주의','war',0,{sup:-3,prod:-10}],
  aggr:['침략자','aggr',0,{sup:-7,pow:-3,dip:-20}],jobs:['일자리 부족','jobs',0,{sup:-3,prod:-10}],split:['내부 분열','stab',0,{atk:-10,def:-5}],
- lib:['해방','lib',1,{sup:15,prod:5,dip:-2.5}],conq:['정복자','conq',1,{sup:10,prod:5,dip:-10}],stale:['교착','stale',0,{sup:-3,prod:-3,atk:-3}],betray:['배신','betray',0,{sup:-5,dip:-30,atk:-2.5}]};
-const STN={sup:'민심',prod:'생산력',pow:'전투력',atk:'공격력',def:'방어력',dip:'외교',eff:'생산 효율 증가 속도',supd:'민심 하락 완화',supu:'민심 증가율',rec:'모집 시간',con:'군단 수 한도',xp:'얻는 경험치'},STF0={sup:0,prod:0,pow:0,atk:0,def:0,eff:0,supd:0,supu:0,rec:0,xp:0,con:0};
+ lib:['해방','lib',1,{sup:15,prod:5,dip:-2.5}],conq:['정복자','conq',1,{sup:10,prod:5,dip:-10}],stale:['교착','stale',0,{sup:-3,prod:-3,atk:-3}],betray:['배신','betray',0,{sup:-5,dip:-30,atk:-2.5}],fear:['공포','stab',0,{atk:-15,rec:100}]};
+const STN={sup:'민심',prod:'생산력',pow:'전투력',atk:'공격력',def:'방어력',dip:'외교',eff:'생산 효율 증가 속도',supd:'민심 하락 완화',supu:'민심 증가율',rec:'모집 시간',con:'군단 수 한도',armsp:'군수공장 생산력',gunp:'총신·포신·장갑 생산 속도',rsch:'연구 시간 단축',xp:'얻는 경험치'},STF0={sup:0,prod:0,pow:0,atk:0,def:0,eff:0,supd:0,supu:0,rec:0,xp:0,con:0,armsp:0,gunp:0,rsch:0};
 function stS(){const G=GOV;return G.st||(G.st={t:{},brk:{},fr:null,foe:{}})}
 function stOn(k,days){const G=GOV,S=stS(),was=S.t[k]>tDays;S.t[k]=tDays+days*TSC;const d=STD[k][3].dip*(S.jf||1);if(d&&!was)for(const n in G.dip)G.dip[n].rel=clamp(G.dip[n].rel+d,-100,100);if(!was)log(STD[k][0],!STD[k][2],1);govV++}
 function stWar(t){const S=stS(),D=GOV.dip[t];S.jf=D&&D.cb>tDays?.5:1;if(!warN[t])stOn('aggr',180);if((D&&(D.nap||D.pact))||(S.brk[t]!==undefined&&tDays-S.brk[t]<=120*TSC))stOn('betray',365);S.jf=1} // 선전포고 직전에 부른다
@@ -223,11 +223,11 @@ function stTick(){const G=GOV,S=stS(),A=[],war=!!warN[PID];let my=0;for(const u 
   for(const n in S.foe)if(!G.cnt[n]){let mine=0,tot=0;for(let k=0;k<NC;k++)if(cellNat[k]===+n){tot++;if(own[k]===PID)mine++}
     if(tot&&mine>=tot*.5){const c=ethCul(+n);let more=false;for(let m=1;m<RN;m++)if(m!==PID&&m!==+n&&G.cnt[m]>0&&NAT[m-1].c!=='REB'&&ethCul(m)===c)more=true;stOn(c===ethCul(PID)&&!more?'lib':'conq',365)}}
   S.foe={};for(let n=1;n<RN;n++)if(n!==PID&&rel(PID,n)<0&&G.cnt[n]>0)S.foe[n]=1;
-  for(const k of ['aggr','lib','conq','betray'])if(S.t[k]>tDays)A.push(k);
+  for(const k of ['aggr','lib','conq','betray','fear'])if(S.t[k]>tDays)A.push(k);
   const F=Object.assign({},STF0);for(const k of A){const e=STD[k][3];for(const x in F)if(e[x])F[x]+=e[x]}if(typeof focFx==='function')focFx(F);
   if(A.join()!==(G.stA||[]).join())govV++;G.stA=A;G.stF=F}
 const stF=n=>{const G=gvOf(n);return G&&G.stF||(!G&&WD&&WD.bf&&WD.bf[n]&&WD.bf[n].F)||STF0};
-const stPow=u=>{const F=stF(u.nat);return F===STF0?1:(1+F.pow/100)*(u.path.length?1+F.atk/100:1)},stDef=n=>{const F=stF(n);return F.def?1/(1+F.def/100):1};
+const stPow=u=>{const F=stF(u.nat);return (u.nat!==PID&&typeof fearOn==='function'&&fearOn(u.nat)?.85:1)*(F===STF0?1:(1+F.pow/100)*(u.path.length?1+F.atk/100:1))},stDef=n=>{const F=stF(n);return F.def?1/(1+F.def/100):1};
 function stList(){const G=GOV,S=G&&G.st;if(!G||!G.stA)return [];return G.stA.map(k=>{const D=STD[k],left=S.t[k]>tDays?Math.ceil(S.t[k]-tDays):0;
   return [D[1],D[2]?'u':'d',D[0],Object.keys(D[3]).map(x=>STN[x]+' '+(D[3][x]>0?'+':'−')+Math.abs(D[3][x])+'%').join(' · '),left||undefined,left?left+'일 남음':'']})}
 // 봇 지휘: 봇에게 맡긴 군단의 성향과 권한

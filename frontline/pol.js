@@ -205,7 +205,7 @@ function ideoTick(dd){const G=GOV,C=G.idc;if(!C)return;C.left-=dd*TSC;if(C.left>
 function focTick(dd){ideoTick(dd);const T=focOf();if(!T)return;const S=focS();if(S.cur){S.cur.left-=dd*TSC;if(S.cur.left<=0){const N=T.tree.find(x=>x.id===S.cur.id);if(N)focDone(N);else S.cur=null}}}
 function focFx(F){const T=focOf();if(!T)return;const S=focS();for(const k in F)F[k]+=S.perm[k]||0}
 const focTxt=fx=>Object.keys(fx||{}).filter(k=>STN[k]).map(k=>STN[k]+' '+(fx[k]>0?'+':'−')+Math.abs(fx[k])+'%').join(' · ');
-function focNow(w){const o=[];if(!w)return '';if(w.money)o.push('자금 '+(w.money>0?'+':'')+w.money);if(w.rp)o.push('연구 포인트 +'+w.rp);if(w.sup)o.push('지지율 '+(w.sup>0?'+':'')+w.sup);if(w.stab)o.push('안정도 '+(w.stab>0?'+':'')+w.stab);for(const k in w.res||{})o.push(RNAME[k]+' +'+w.res[k]);if(w.tech&&TECH[w.tech])o.push(TECH[w.tech].n+' 완료');for(const c in w.rel||{})if(NID[c])o.push(natName(NID[c])+' 관계 '+(w.rel[c]>0?'+':'')+w.rel[c]);if(w.fac)o.push(w.fac[0]+'에 '+(FAC[w.fac[1]]?FAC[w.fac[1]].n:w.fac[1]));if(w.unit)o.push(w.unit[1]);if(w.un&&KIND[w.un])o.push(KIND[w.un].n+' 모집 해금');return o.join(' · ')}
+function focNow(w){const o=[];if(!w)return '';if(w.open&&TECH[w.open])o.push("연구 '"+TECH[w.open].n+"' 해금");if(w.money)o.push('자금 '+(w.money>0?'+':'')+w.money);if(w.rp)o.push('연구 포인트 +'+w.rp);if(w.sup)o.push('지지율 '+(w.sup>0?'+':'')+w.sup);if(w.stab)o.push('안정도 '+(w.stab>0?'+':'')+w.stab);for(const k in w.res||{})o.push(RNAME[k]+' +'+w.res[k]);if(w.tech&&TECH[w.tech])o.push(TECH[w.tech].n+' 완료');for(const c in w.rel||{})if(NID[c])o.push(natName(NID[c])+' 관계 '+(w.rel[c]>0?'+':'')+w.rel[c]);if(w.fac)o.push(w.fac[0]+'에 '+(FAC[w.fac[1]]?FAC[w.fac[1]].n:w.fac[1]));if(w.unit)o.push(w.unit[1]);if(w.un&&KIND[w.un])o.push(KIND[w.un].n+' 모집 해금');return o.join(' · ')}
 // 중점 창: 따로 뜨는 창. 위에서 아래로 갈라지는 나무. 칸은 모두 같은 크기(아이콘 위, 이름 아래)이고 끌어서 옮겨 보고 바퀴로 키운다
 let focSel='',focKey='',focV=null;const FNW=124,FIC=46,FNH=74,FGY=44;
 const FICO={def:'<path d="M12 3l9 9-9 9-9-9z"/>'};
@@ -373,6 +373,8 @@ focAdd('_',[
 // 봇 나라도 중점을 밟는다: 고를 수 있는 것 가운데 하나를 골라 기한이 차면 효과를 받는다(전투 보정, 군단, 시설, 다른 나라와의 관계)
 // 모든 나라: 군사 중점 아래에 '훈련 실시'
 for(const c in FOCUS){const T=FOCUS[c].tree,m=T.find(f=>f.id==='m1')||T.find(f=>/^m\d/.test(f.id));if(m&&!T.some(f=>f.id==='trn'))T.push({id:'trn',n:'훈련 실시',req:[m.id],t:60,fx:{xp:10},now:{},ex:[],ic:'war'})}
+// 모든 나라: 대전쟁에서 핵무기 생산까지 이어지는 줄기
+for(const c in FOCUS){const T=FOCUS[c].tree;if(T.some(f=>f.id==='w1'))continue;[['w1','대전쟁','',{atk:1,def:1,supd:3},{},'war'],['w2','무기제조업','w1',{eff:5,prod:3},{},'jobs'],['w3','전시체제','w2',{armsp:8},{},'war'],['w4','신무기','w3',{gunp:10},{},'aggr'],['w5','과학 발전','w4',{rsch:10},{},'doc'],['w6','원자지식','w5',{},{open:'nuke1'},'doc'],['w7','고급원자지식','w6',{},{open:'nuke2'},'doc'],['w8','핵실험','w7',{},{open:'nuke3'},'aggr'],['w9','핵무기 생산','w8',{},{open:'nuke4'},'war']].forEach(r=>T.push({id:r[0],n:r[1],req:r[2]?[r[2]]:[],t:70,fx:r[3],now:r[4],ex:[],ic:r[5]}))}
 for(const c in FOCUS)for(const f of FOCUS[c].tree)f.t=(f.t||70)*TSC; // 중점 일수도 날짜 배율만큼
 // 봇이 역사의 때에 맞춰 밟는 중점(시작하는 날). 그날 전에는 고르지 않고, 그날이 지나면 그것과 그 선행 중점을 먼저 고른다
 const FAT={GER:{a:0,d0:0,d1:350,d8:1026,d9:1228,d10:1784,m1:300,s5:900},ITA:{a:0,d4:175,d5:1457}};

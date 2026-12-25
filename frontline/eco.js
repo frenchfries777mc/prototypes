@@ -72,9 +72,9 @@ const tierOf=k=>{const r=REC[k];if(!r||!r.in)return 1;let t=1;for(const i in r.i
 const TIERS=[[],[],[],[]];for(const k in MAKER)TIERS[Math.min(3,tierOf(k))].push(k);
 // 늘 쌓아 두려는 양(비축 목표): 이보다 적으면 공장이 채운다
 const BUF={iron:40,copper:16,parts:30,barrel:20,helmet:16,uniform:16,steel:12,spade:3,blade:4,armor:6,engine:3,turbine:2,cannon:6,shell:8,boots:10,rifle:10,carbine:5,smg:3,lmg:2,hmg:3};
-const gSee=k=>!GNAT[k]||GNAT[k]===myC(),techOK=k=>gSee(k)&&(!GUNOF[k]||!GUNOF[k].t||ECO.tech[GUNOF[k].t]);
+const gSee=k=>!GNAT[k]||GNAT[k]===myC(),techOK=k=>gSee(k)&&(!GUNOF[k]||!GUNOF[k].t||ECO.tech[GUNOF[k].t])&&(k!=='nuke'||(!!ECO.tech.nuke4&&cities.some(c=>c.nat===PID&&c.fac.some(f=>f.t==='atomlab'))));
 const DEF_LINE={factory:['steel','parts','iron','engine','copper'],arms:['rifle','shell','uniform','helmet','cannon','barrel','boots','armor','lmg']},defCnt={factory:0,arms:0};
-const myFacs=()=>{const F=[];for(const c of cities)if(c.nat===PID)for(const f of c.fac)if(f.t==='factory'||f.t==='arms')F.push([c,f]);return F};
+const myFacs=()=>{const F=[];for(const c of cities)if(c.nat===PID&&!(c.nk>tDays))for(const f of c.fac)if(f.t==='factory'||f.t==='arms')F.push([c,f]);return F};
 function planTick(d){const R=ECO.res,need={},mine=cities.filter(c=>c.nat===PID),want=(k,n)=>{need[k]=(need[k]||0)+n};
   // ① 모집 대기열이 기다리는 재료를 창고에서 받는다. 다 모이면 편성이 시작된다
   for(const c of mine)for(const q of c.q){if(!q.wait)continue;let left=0;
@@ -86,7 +86,7 @@ function planTick(d){const R=ECO.res,need={},mine=cities.filter(c=>c.nat===PID),
   const mp=ECO.tech.massprod?1.25:1;
   for(const [c,f] of myFacs()){
     if(f.line===undefined){const L=DEF_LINE[f.t].filter(techOK);f.line=L[defCnt[f.t]++%L.length];f.eff=.5} // 처음부터 있던 공장은 기본 라인을 받고 시작한다
-    if(f.job){f.job.left-=d*TSC*(.35+.65*f.eff)*(ECO.govF||1);f.eff=Math.min(1,f.eff+.012*d*(1+((GOV&&GOV.stF&&GOV.stF.eff)||0)/100));if(f.job.left<=0){R[f.job.g]=(R[f.job.g]||0)+f.job.n;ECO.made[f.job.g]=(ECO.made[f.job.g]||0)+f.job.n;if(pops.length<40)pops.push({c,g:f.job.g,n:f.job.n,t:performance.now()});f.job=null;ecoKey=''}}
+    if(f.job){const SF=(GOV&&GOV.stF)||{};f.job.left-=d*TSC*(.35+.65*f.eff)*(ECO.govF||1)*(f.t==='arms'?1+(SF.armsp||0)/100:1)*(['barrel','cannon','armor'].includes(f.job.g)?1+(SF.gunp||0)/100:1);f.eff=Math.min(1,f.eff+.012*d*(1+((GOV&&GOV.stF&&GOV.stF.eff)||0)/100));if(f.job.left<=0){R[f.job.g]=(R[f.job.g]||0)+f.job.n;ECO.made[f.job.g]=(ECO.made[f.job.g]||0)+f.job.n;if(pops.length<40)pops.push({c,g:f.job.g,n:f.job.n,t:performance.now()});f.job=null;ecoKey=''}}
     if(!f.job){f.idle='';const k=f.line;if(!k||!techOK(k))continue;const r=REC[k];let lack='';if(r.in)for(const i in r.in)if((R[i]||0)<r.in[i]){lack=i;break}
       if(lack){f.idle=lack;continue}
       if(r.in)for(const i in r.in)R[i]-=r.in[i];const T=2*TSC*(r.t||1)*speedF();f.job={g:k,n:(c.lvl>=4?2:1)*mp*r.n,left:T,t0:T}}}
@@ -166,12 +166,12 @@ function aiTech(n,A){if(!A.tech){A.tech={};const g=t=>{if(A.tech[t])return;A.tec
 const aiKd=(n,A,kd)=>{const T=aiTech(n,A),ok=k=>!KIND[k].tech||T[KIND[k].tech];return NAT[n-1].c==='ETH'?'native':NAT[n-1].c==='FIN'?'mountain':ok(kd)?kd:ok('rifle')?'rifle':'militia'};
 const AIE={},AI_KD=['rifle','rifle','rifle','light','rifle','field','ltank','rifle','mtank','howitzer'];let aiAcc=0;
 function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},cnt={};
-  for(const c of cities){if(c.nat&&c.nat!==PID&&!MP.hum[c.nat])(by[c.nat]||(by[c.nat]=[])).push(c)}
+  for(const c of cities){if(c.nat&&c.nat!==PID&&!MP.hum[c.nat]&&!(c.nk>tDays))(by[c.nat]||(by[c.nat]=[])).push(c)}
   for(const u of units)if(!u.dead&&isG(u))cnt[u.nat]=(cnt[u.nat]||0)+1;
   for(const k in by){const n=+k,C=by[k],A=AIE[n]||(AIE[n]={bp:0,rp:0,n:0,cap:Math.max(3,Math.round((cnt[n]||0)*1.5)+2)}),war=!!warN[n];
     let fac=0,lvs=0;for(const c of C){fac+=c.fac.length;lvs+=c.lvl}const capC=rlCap(n),armF=1-clamp(((cnt[n]||0)/capC-1)*.5,0,.35); // 도시가 받쳐 주는 군단 수와, 그것을 넘겼을 때의 생산 불이익
     // 건설: 빈 칸이 있는 가장 큰 도시에 공장·군수공장을 번갈아 짓는다
-    const sb=A.sab&&A.sab>tDays?.5:1; // 파업 선동을 당한 나라는 건설·징집이 더디다
+    const sb=(A.sab&&A.sab>tDays?.5:1)*(fearOn(n)?.5:1); // 파업 선동을 당한 나라는 건설·징집이 더디다
     A.bp+=armF*sb*dd*(.012+fac*.0016)*(war?1.4:1)*(1+.05*Math.min(6,wTrades(n))); // 무역 상대가 많을수록 빨리 짓는다
     if(A.bp>=1){let best=null;for(const c of C)if(c.fac.length<SLOTS[c.lvl]&&(!best||c.lvl>best.lvl))best=c;if(best){A.bp-=1;const has=t=>best.fac.some(f=>f.t===t),seq=['factory','arms','fort','factory','market','arms','academy','airfield','lab','port'];let t=seq[A.n++%seq.length];if((t==='port'&&!best.coast)||(['fort','academy','airfield','lab','port','market'].includes(t)&&has(t)))t=(A.n%2)?'arms':'factory';best.fac.push({t,job:null,p:0,idle:'',line:null,eff:.1});if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function'&&Math.random()<.25)wNews(natName(n)+': '+best.name+'에 '+FAC[t].n+' 건설',0)}else A.bp=1}
     // 징집: 전쟁 중이면 공장 수에 비례해 새 군단을 뽑는다(상한은 처음 병력의 1.8배+2)
@@ -211,7 +211,7 @@ function ecoTick(d){
   ECO.short=sh;ECO.inc=inc;ECO.use=use;
   if(sh.wheat||sh.meat)for(const u of units)if(!u.dead&&u.nat===PID&&isG(u))u.mor=Math.max(1,u.mor-4*d);
   // 연구
-  if(ECO.cur){ECO.cur.left-=d*TSC;if(ECO.cur.left<=0){ECO.tech[ECO.cur.id]=1;log('연구 완료: '+TECH[ECO.cur.id].n,0,1);toast('연구 완료: '+TECH[ECO.cur.id].n);ECO.cur=null;ecoKey=''}}
+  if(ECO.cur){ECO.cur.left-=d*TSC/(1-Math.min(.6,((GOV&&GOV.stF&&GOV.stF.rsch)||0)/100));if(ECO.cur.left<=0){ECO.tech[ECO.cur.id]=1;if(ECO.cur.id==='nuke4')nukeNews();log('연구 완료: '+TECH[ECO.cur.id].n,0,1);toast('연구 완료: '+TECH[ECO.cur.id].n);ECO.cur=null;ecoKey=''}}
   // 주둔: 도시 가까이 머무는 부대는 시설에 따라 회복하고 방어시설의 덕을 본다
   for(const u of units){if(sub)break;if(u.dead)continue;let g=null,bd=.45*DEG;const air=u.type==='air',px=air?u.bx:u.x,py=air?u.by:u.y;
     for(const c of cities){const dx=c.x-px;if(dx>bd||dx<-bd)continue;const dd=Math.hypot(dx,c.y-py);if(dd<bd&&rel(u.nat,c.nat)>0){bd=dd;g=c}}
@@ -242,14 +242,14 @@ function pickGun(cls,n){const P=ECO.pref[cls],L=GUNC[cls].g.slice().sort((a,b)=>
 function canPay(cost){for(const k in cost)if((ECO.res[k]||0)<cost[k])return k;return ''}
 function pay(cost){for(const k in cost)ECO.res[k]-=cost[k]}
 const recF=()=>Math.max(.2,1+((GOV&&GOV.stF&&GOV.stF.rec)||0)/100); // 중점으로 줄어든 모집 시간
-function recruitWhy(c,kd){const K=KIND[kd];if(K.afr&&!cityAfr(c))return '아프리카 도시에서만 모집';if(!hasKind(kd))return K.foc?'중점 필요: '+focName(K):'연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';return ''}
+function recruitWhy(c,kd){const K=KIND[kd];if(c.nk>tDays)return '핵 공격으로 마비됨';if(K.afr&&!cityAfr(c))return '아프리카 도시에서만 모집';if(!hasKind(kd))return K.foc?'중점 필요: '+focName(K):'연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';return ''}
 const lacking=K=>{const L=Object.keys(K.cost).filter(k=>(ECO.res[k]||0)<K.cost[k]);if(K.gun&&!pickGun(K.gun[0],K.gun[1]))L.push('gun');return L};
 function recruit(c,kd,pick,mod){if(mod===undefined)mod=recMod;const w=recruitWhy(c,kd);if(w){toast(w,1);return}const K=KIND[kd],wait=Object.assign({},K.cost);if(K.gun)wait.gun=K.gun.slice();
   c.q.push({kd,pick:pick||null,mod:(pick&&GMOF[mod]&&GMOF[mod].g===pick?mod:'')||'',gm:1,left:K.t*speedF()*recF(),t:K.t*speedF()*recF(),wait});planTick(0);ecoKey=''}
-function buildWhy(c,t){const F=FAC[t];if(c.build)return '이미 건설 중';if(c.fac.length>=SLOTS[c.lvl])return '시설 칸이 없음 (도시 레벨 '+c.lvl+')';if(F.coast&&!c.coast)return '바다에 닿은 도시만';
+function buildWhy(c,t){const F=FAC[t];if(c.nk>tDays)return '핵 공격으로 마비됨';if(F.tech&&!ECO.tech[F.tech])return '연구 필요: '+TECH[F.tech].n;if(c.build)return '이미 건설 중';if(c.fac.length>=SLOTS[c.lvl])return '시설 칸이 없음 (도시 레벨 '+c.lvl+')';if(F.coast&&!c.coast)return '바다에 닿은 도시만';
   if(c.fac.some(f=>f.t===t))return '이미 있음';const m=canPay(F.cost);return m?RNAME[m]+' 부족':''}
 function build(c,t){const w=buildWhy(c,t);if(w){toast(w,1);return}pay(FAC[t].cost);c.build={t,left:FAC[t].t*speedF(),t0:FAC[t].t*speedF()};ecoKey=''}
-function techWhy(id){const T=TECH[id];if(T.nat&&T.nat!==myC())return '다른 나라의 연구';if(ECO.tech[id])return '완료';if(ECO.cur)return ECO.cur.id===id?'연구 중':'다른 연구 진행 중';
+function techWhy(id){const T=TECH[id];if(T.nat&&T.nat!==myC())return '다른 나라의 연구';if(ECO.tech[id])return '완료';if(T.foc&&!(GOV&&GOV.foc&&GOV.foc.done[T.foc])){const N=(focOf()||{tree:[]}).tree.find(f=>f.id===T.foc);return '중점 필요: '+(N?N.n:'')}if(ECO.cur)return ECO.cur.id===id?'연구 중':'다른 연구 진행 중';
   if(T.ex)for(const k in TECH)if(k!==id&&TECH[k].ex===T.ex&&(ECO.tech[k]||ECO.cur&&ECO.cur.id===k))return '다른 교리를 골랐음: '+TECH[k].n;
   {const L=(T.req||[]).filter(r=>!ECO.tech[r]);if(L.length)return '선행: '+L.map(r=>TECH[r].n).join(' · ')}if(ECO.rp<T.rp)return '연구 포인트 부족';return ''}
 function research(id){const w=techWhy(id);if(w){toast(w,1);return}ECO.rp-=TECH[id].rp;ECO.cur={id,left:TECH[id].t,t:TECH[id].t};ecoKey=''}
@@ -281,8 +281,10 @@ function cityAt(sx,sy){const s=view.s;let hit=null,bd=15;const nw=performance.no
   for(const c of cities){if(s<(c.lvl>=5?0:c.lvl>=4?.55:c.lvl>=3?1.1:1.6))continue;const d=Math.hypot(c.x*s+view.x-sx,c.y*s+view.y-sy);if(d<bd){bd=d;hit=c}}return hit}
 function cityCard(el){const c=selCity,mine=c.nat===PID,R=ECO.res;
   const key='C'+c.id+c.nat+Math.round(c.hp)+c.fac.map(f=>f.t+(f.line||'')+(f.job?f.job.g+Math.round(f.job.left*4):f.idle)).join()+(c.build?Math.ceil(c.build.left):'')+c.q.map(q=>q.kd+Math.ceil(q.left)+(q.wait?Object.keys(q.wait).join(''):'')).join()+recTab+recSel+recGun+(recSel?Math.floor(tDays*2):'')+Object.keys(ECO.tech).length+(c.nat===PID?Object.keys(FAC).map(t=>buildWhy(c,t)).join()+Object.values(KIND).filter(K=>K.cls===recTab&&(!K.nat||K.nat===myC())&&(!K.afr||cityAfr(c))).map(K=>recruitWhy(c,K.id)+lacking(K).join('')).join():'');
-  if(key===cardKey2)return;cardKey2=key;el.className='panel on';const r=rel(PID,c.nat);
+  if(key+(R.nuke||0)+(c.nk>tDays?'n':'')===cardKey2)return;cardKey2=key+(R.nuke||0)+(c.nk>tDays?'n':'');el.className='panel on';const r=rel(PID,c.nat);
   let h='<div class="head"><div><h2>'+c.name+'</h2><div class="sub">'+(c.nat?natName(c.nat):'주인 없음')+' · 레벨 '+c.lvl+(c.coast?' · 해안':'')+' · '+(mine?'내 도시':r>0?'동맹':r<0?'적':'중립')+'</div></div><button class="x" data-a="close" aria-label="닫기">×</button></div>';
+  if(c.nk>tDays)h+='<span class="tag">핵 공격으로 마비 · '+Math.ceil(c.nk-tDays)+'일 남음</span>';
+  if(r<0&&(R.nuke||0)>=1){const w=nukeWhy(c);h+='<div class="blds"><button data-e="nuke"'+(w?' class="no"':'')+' title="'+(w||'이 도시에 핵폭탄을 떨어뜨린다')+'"><b>핵폭탄 투하</b><small>'+(w||'보유 '+Math.floor(R.nuke)+'발')+'</small></button></div>'}
   if(c.sp)h+='<span class="tag">특산: '+Object.keys(c.sp).map(k=>RNAME[k]+' +'+(c.sp[k]/TSC)+'/일').join(' · ')+'</span>';
   h+='<div class="cap gcap">시설 '+c.fac.length+' / '+SLOTS[c.lvl]+'</div><div class="facs">';
   c.fac.forEach((f,i)=>{const F=FAC[f.t],mk=f.t==='factory'||f.t==='arms';h+='<div class="fac"><b>'+F.n+'</b>'+(mk&&mine?lineH(f):'<small>'+(mk?'가공 시설':F.d.split(' · ')[0])+'</small>')+'</div>'});
@@ -334,6 +336,7 @@ function ecoClick(b){const e=b.dataset.e;if(!e)return false;const [a,x,y]=e.spli
   if(a==='open'){ecoPanel=ecoPanel===x?'':x;ecoKey='';ecoRender()}
   else if(a==='close'){ecoPanel='';ecoRender()}
   else if(a==='tech'){research(x);ecoRender()}
+  else if(a==='nuke'){if(selCity)nukeDrop(selCity);cardKey2='';renderCard()}
   else if(a==='focw'){focOpen()}
   else if(a==='line'){lineSel=lineSel===+x?-1:+x;ecoKey='';ecoRender()}
   else if(a==='set'){const F=myFacs()[+x];if(F)setLine(F[1],y==='none'?null:y);lineSel=-1;ecoKey='';ecoRender()}
@@ -350,7 +353,7 @@ function ecoClick(b){const e=b.dataset.e;if(!e)return false;const [a,x,y]=e.spli
 /* ───── 지도 위 도시 ───── */
 function drawRoads(s){if(statePath&&mode!=='terrain'&&s>.2){g.setLineDash([]);g.lineCap='round';g.strokeStyle='rgba(6,8,10,'+(.5*clamp((s-.2)*4,0,1))+')';g.lineWidth=clamp(1.1/s,.22,4);g.stroke(statePath)} // 주 경계: 가는 어두운 선
   if(!roadPath||s<.75)return;const a=clamp((s-.75)*2,0,1);g.setLineDash([]);g.lineCap='round';g.strokeStyle='rgba(10,12,14,'+(.3*a)+')';g.lineWidth=2.4/s;g.stroke(roadPath);g.strokeStyle='rgba(214,204,176,'+(.26*a)+')';g.lineWidth=1.1/s;g.stroke(roadPath)}
-const FICON={port:'⚓',factory:'⚙',airfield:'✈',academy:'★',fort:'▲',market:'¤',arms:'✚',lab:'⚗'};
+const FICON={atomlab:'☢',silo:'▼',port:'⚓',factory:'⚙',airfield:'✈',academy:'★',fort:'▲',market:'¤',arms:'✚',lab:'⚗'};
 function drawCities(s,sup){const g2=g;if(pops.length&&performance.now()-pops[0].t>1900)pops.shift();
   for(const t of trenches){const x=t.x*s+view.x,y=t.y*s+view.y;if(x<-30||y<-30||x>VW+30||y>VH+30||s<.9)continue;g2.strokeStyle='#1b1410';g2.lineWidth=3.2;g2.beginPath();for(let i=-3;i<=3;i++)g2[i===-3?'moveTo':'lineTo'](x+i*5,y+(i%2?3:-3));g2.stroke();g2.strokeStyle='#8a7350';g2.lineWidth=1.2;g2.stroke()}
   for(const c of cities){const L=c.lvl;if(s<(L>=5?0:L>=4?.55:L>=3?1.1:1.6)&&!(sup&&s>.3&&L>=3))continue;const x=c.x*s+view.x,y=c.y*s+view.y;if(x<-80||y<-30||x>VW+30||y>VH+30)continue;
