@@ -65,7 +65,7 @@ const ICO={
 const ic=(k,n)=>'<span class="ib" title="'+(RNAME[k]||k)+'"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+(ICO[k]||ICO.parts)+'</svg>'+(n!=null?'<b>'+n+'</b>':'')+'</span>';
 
 /* ───── 생산 사슬: 주문이 생기면 공장이 스스로 1차 → 2차 → 3차로 가공한다 ───── */
-const REC={},MAKER={};for(const g of GOODS)if(g[3])REC[g[0]]={in:g[3],n:g[4]};for(const t of ['factory','arms'])for(const k of FAC[t].prod){MAKER[k]=t;if(!REC[k])REC[k]={in:null,n:1}}
+const REC={},MAKER={};for(const g of GOODS)if(g[3])REC[g[0]]={in:g[3],n:g[4],t:g[5]||1};for(const t of ['factory','arms'])for(const k of FAC[t].prod){MAKER[k]=t;if(!REC[k])REC[k]={in:null,n:1}}
 const tierOf=k=>{const r=REC[k];if(!r||!r.in)return 1;let t=1;for(const i in r.in)t=Math.max(t,tierOf(i));return t+1};
 const TIERS=[[],[],[],[]];for(const k in MAKER)TIERS[Math.min(3,tierOf(k))].push(k);
 // 늘 쌓아 두려는 양(비축 목표): 이보다 적으면 공장이 채운다
@@ -87,7 +87,7 @@ function planTick(d){const R=ECO.res,need={},mine=cities.filter(c=>c.nat===PID),
     if(f.job){f.job.left-=d*(.35+.65*f.eff)*(ECO.govF||1);f.eff=Math.min(1,f.eff+.012*d*(1+((GOV&&GOV.stF&&GOV.stF.eff)||0)/100));if(f.job.left<=0){R[f.job.g]=(R[f.job.g]||0)+f.job.n;ECO.made[f.job.g]=(ECO.made[f.job.g]||0)+f.job.n;if(pops.length<40)pops.push({c,g:f.job.g,n:f.job.n,t:performance.now()});f.job=null;ecoKey=''}}
     if(!f.job){f.idle='';const k=f.line;if(!k||!techOK(k))continue;const r=REC[k];let lack='';if(r.in)for(const i in r.in)if((R[i]||0)<r.in[i]){lack=i;break}
       if(lack){f.idle=lack;continue}
-      if(r.in)for(const i in r.in)R[i]-=r.in[i];const T=2*speedF();f.job={g:k,n:(c.lvl>=4?2:1)*mp*r.n,left:T,t0:T}}}
+      if(r.in)for(const i in r.in)R[i]-=r.in[i];const T=2*(r.t||1)*speedF();f.job={g:k,n:(c.lvl>=4?2:1)*mp*r.n,left:T,t0:T}}}
   ECO.def={};ECO.need=need;ECO.urgent=need}
 function setLine(f,k){if(f.line===k)return;f.line=k;f.eff=Math.max(.1,(f.eff||.5)*.5);f.idle='';ecoKey='';cardKey2=''}
 let lineSel=-1,recSel='',recGun='',recMod='';
