@@ -37,10 +37,10 @@ function keyInit(){KEY={};NCAP={};for(const c of cities){c.key=0;c.keyLost=false
     for(const nm of (KEYC[N.c]||'').split(' ')){const c=own.find(x=>x.name===nm);if(c)L.push(c)}
     for(const c of own.slice().sort((a,b)=>b.lvl-a.lvl||a.id-b.id)){if(L.length>=3)break;if(!L.includes(c))L.push(c)}
     if(L.length){KEY[n]=L;for(const c of L)c.key=n}}}
-const keyHeld=(c,n)=>c.nat===n||rel(c.nat,n)>0; // 동맹이 쥐고 있으면 잃은 것으로 치지 않는다
+const keyRaw=(c,n)=>c.nat===n||rel(c.nat,n)>0,keyHeld=(c,n)=>keyRaw(c,n)||(c.kt0!=null&&tDays-c.kt0<20); // 적이 스무 날을 쥐고 있어야 잃은 것으로 친다(잠깐 들어온 습격으로 나라가 무너지지 않게) // 동맹이 쥐고 있으면 잃은 것으로 치지 않는다
 function keyTick(){if(!cities.length)return;
   for(const k in KEY){const n=+k,L=KEY[n];if(NCAP[n])continue;let lost=0;
-    for(const c of L){const h=keyHeld(c,n);if(!h)lost++;
+    for(const c of L){if(keyRaw(c,n))c.kt0=null;else if(c.kt0==null)c.kt0=tDays;const h=keyHeld(c,n);if(!h)lost++;
       if(!h&&!c.keyLost){c.keyLost=true;for(const u of units)if(!u.dead&&u.nat===n)u.mor=clamp(u.mor-25,1,100);if(n===PID&&GOV)GOV.sup=Math.max(0,GOV.sup-10);
         const me=n===PID||rel(PID,n)!==0;log(natName(n)+'의 주요 도시 '+c.name+' 함락 — '+natName(n)+'군 사기 급락',n===PID||rel(PID,n)>0,me||MAJ.includes(NAT[n-1].c))}
       else if(h&&c.keyLost){c.keyLost=false;for(const u of units)if(!u.dead&&u.nat===n)u.mor=clamp(u.mor+10,1,100);if(n===PID)log(c.name+' 탈환 — 사기 회복',0,1)}}
@@ -129,11 +129,12 @@ function terrOpen(n,kind,sure){if(!PV){toast('주 지도를 불러오는 중입�
   ecoPanel='';ecoKey='';if(typeof ecoRender==='function')ecoRender();select(null);selNat=null;selCity=null;renderCard();if(!MP.on)setSpeed(0);document.body.classList.add('terr');terrBar()}
 const terrLand=()=>{const T=TERR;let tot=0;for(let k=0;k<NC;k++)if(own[k]===T.n)tot++;let mine=0;for(let k=0;k<NC;k++)if(T.mask[k]&&own[k]===T.n)mine++;return tot?mine/tot*100:0};
 function terrWill(){const T=TERR;if(T.kind!=='peace')return govStr(PID)/Math.max(.1,govStr(T.n))>=2.2+terrLand()*.08&&terrLand()<=60; // 평시 요구: 승점은 없다. 많이 요구할수록 더 압도적으로 강해야 굴복한다
-  const P=govPT(T.n);P.land=Math.round(terrLand());return T.sure||govBal(T.n).ok}
-function terrBar(){const T=TERR,el=$('terr');if(!T){el.innerHTML='';return}const N=NAT[T.n-1],ok=terrWill();
+  return ((Math.floor(tDays/10)*9301+T.n*49297)%233280)/233280<terrProb()} // 열흘 안에는 같은 조건을 다시 내도 결과가 같다
+function terrProb(){const T=TERR;if(T.sure)return 1;const P=govPT(T.n);P.land=Math.round(terrLand());return govBal(T.n).p}
+function terrBar(){const T=TERR,el=$('terr');if(!T){el.innerHTML='';return}const N=NAT[T.n-1];
   const oth=T.kind==='peace'?T.side.filter(a=>a!==PID).map(a=>[a,terrPts(a,[T.n],T.side)]).concat([[T.n,terrPts(T.n,T.side)]]):[];
   el.innerHTML='<div class="th"><small>'+(T.kind==='peace'?'휴전 협정':'영토 요구')+'</small><b>'+N.n+'</b></div>'+
-   (T.kind==='peace'?'<div class="tp"><b>'+(T.pts-T.used)+'</b><small>남은 승점 / '+T.pts+'</small></div>':'<div class="tp"><b>'+Math.round(terrLand())+'%</b><small>요구하는 영토</small></div>')+
+   (T.kind==='peace'?'<div class="tp"><b>'+(T.pts-T.used)+'</b><small>남은 승점 / '+T.pts+'</small></div><div class="tp"><b>'+Math.round(terrProb()*100)+'%</b><small>상대가 수락할 확률</small></div>':'<div class="tp"><b>'+Math.round(terrLand())+'%</b><small>요구하는 영토</small></div>')+
    (oth.length?'<div class="to">'+oth.map(o=>'<span><i style="background:rgb('+NAT[o[0]-1].col+')"></i>'+NAT[o[0]-1].n+' <b>'+o[1]+'</b></span>').join('')+'</div>':'')+
    '<div class="tv">'+(T.last||'')+'</div>'+
    '<div class="tb"><button data-t="clear">비우기</button><button data-t="cancel">취소</button><button data-t="ok" class="go">서명</button></div>'}

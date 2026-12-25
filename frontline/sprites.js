@@ -197,6 +197,7 @@ function drawKindX(c,id,cx,fy,k,P,side,t,mv,face,F){let si=0;
   const sw=(i,o)=>F?Object.assign(o,{swing:((F.now+F.uid*397+i*470)%1150)/1150}):o,SH=(sc,o)=>{o.F=F;shipX(c,cx,fy-3*k,k*sc,P,face,o)},X=x=>cx+x*k*face,Y=y=>fy+y*k;
   const civ={l:'#b9a488',c:'#8d7860',d:'#5f4f3e',t:'#4a4136',hat:'#5b4d3e',hatL:'#8a7862',trim:P.trim,em:P.em,em2:P.em2};
   switch(id){
+   case 'native':nativeSquad(c,cx,fy,k,F?F.now/1000:t/6,mv,face,!!F,P.trim,1);break;
    case 'militia':trooperX(c,X(-8),fy-2*k,k*.9,civ,side,t,mv,face,fo({hat:'flat',nopack:1,gun:'carbine'}));trooperX(c,X(3),fy+1*k,k*.95,civ,side,t+2,mv,face,fo({hat:'flat',nopack:1}));trooperX(c,X(13),fy-3*k,k*.88,P,side,t+3,mv,face,fo({hat:'side',nopack:1}));break;
    case 'mountain':{c.save();c.translate(cx,fy);c.scale(k,k);c.strokeStyle=OUT;c.lineWidth=.8;c.fillStyle=GR(c,-20,0,16,0,'#b8bcc0','#7d848a');c.beginPath();c.moveTo(-24,2);c.lineTo(-13,-20);c.lineTo(-6,-9);c.lineTo(1,-15);c.lineTo(11,2);c.closePath();c.fill();c.stroke();c.fillStyle='#f2f4f5';c.beginPath();c.moveTo(-16.4,-13.4);c.lineTo(-13,-20);c.lineTo(-9.6,-14.4);c.lineTo(-12.6,-12);c.closePath();c.fill();c.stroke();c.restore();
      T(-2,-3,.9,{hat:'mtn',gun:'carbine'});T(9,1,.95,{hat:'mtn',gun:'carbine'},2);T(19,-2,.9,{hat:'mtn',gun:F?'carbine':'shovel'},3);break}
@@ -272,7 +273,7 @@ function cityX(c,x,y,k,L,seed,facs,now){facs=facs||[];const rnd=i=>{const v=Math
 
 /* ───── 전투 모션: 반동, 포구 화염, 연기 ───── */
 // 병종별 포구 위치(대열 가운데·발밑 기준, 오른쪽을 볼 때)와 화염 크기, 발사 간격(초)
-const MUZ={militia:[[14,-18,1],[9,-22,1],1.1],mountain:[[14,-18,1],[22,-20,1],1.1],light:[[20,-17,1],[9,-21,1],.9],rifle:[[15,-18,1],[19,-23,1],[10,-26,1],.9],assault:[[25,-15,1.1],[14,-20,1.1],[3,-17,1.1],.35],mg:[[19,-10,1.5],.16],engineer:[[18,-18,1],1.4],at:[[12,-22,2],2.2],
+const MUZ={native:[[27,-22,1],[27,-22,1],1.4],militia:[[14,-18,1],[9,-22,1],1.1],mountain:[[14,-18,1],[22,-20,1],1.1],light:[[20,-17,1],[9,-21,1],.9],rifle:[[15,-18,1],[19,-23,1],[10,-26,1],.9],assault:[[25,-15,1.1],[14,-20,1.1],[3,-17,1.1],.35],mg:[[19,-10,1.5],.16],engineer:[[18,-18,1],1.4],at:[[12,-22,2],2.2],
  mortar:[[10,-21,2],2.4],howitzer:[[15,-21,3.4],3],lightgun:[[19,-11,2.4],2],field:[[38,-21,3.8],2.8],aa:[[15,-36,2],[18,-35,2],.5],acar:[[15,-21,1.3],.1],ltank:[[17,-17,2.2],1.8],mtank:[[28,-22,3],2.2],panther:[[41,-26,3.4],2.4],t34:[[17,-15,2.2],[4,-21,2],[25,-20,2],1.2],htank:[[43,-27,4],2.8],
  lcav:[],shock:[],dragoon:[[20,-22,1],[26,-24,1],1.1],sub:[[12,-6,1.4],2.6],dd:[[15,-9,1.8],1.6],ca:[[21,-11,2.4],[17,-13,2.4],2],bb:[[32,-13,3.6],[27,-16,3.6],2.6],cv:[[20,-14,1.6],1.2]};
 const BUR={acar:[1.2,.45]};
@@ -284,7 +285,7 @@ function drawFire(c,u,cx,fy,k,face,now,st){const M=MUZ[u.kd];if(!M||st.idx<0)ret
   if(u._cyc!==st.cyc){u._cyc=st.cyc;if(m[2]>=2)puffX(x,y,m[2],face,u)}}
 
 /* ───── 전투 자세: 조준 사격, 장전→귀 막기→발사, 칼 휘두르기, 함포, 함재기, 폭탄 투하 ───── */
-const FK={ss:{per:1.5},homeguard:{per:2.1},commando:{per:.13,burst:[.7,.6],fr:.9},militia:{per:1.9},mountain:{per:1.7},light:{per:1.4},rifle:{per:1.6},assault:{per:.13,burst:[.7,.6],fr:.9},engineer:{per:1.9},at:{per:3},mg:{per:1.7},dragoon:{per:1.6},sub:{per:3.6},dd:{per:1.8},ca:{per:2.4},bb:{per:3.2},cv:{per:6.5}};
+const FK={ss:{per:1.5},homeguard:{per:2.1},commando:{per:.13,burst:[.7,.6],fr:.9},native:{per:2.2},militia:{per:1.9},mountain:{per:1.7},light:{per:1.4},rifle:{per:1.6},assault:{per:.13,burst:[.7,.6],fr:.9},engineer:{per:1.9},at:{per:3},mg:{per:1.7},dragoon:{per:1.6},sub:{per:3.6},dd:{per:1.8},ca:{per:2.4},bb:{per:3.2},cv:{per:6.5}};
 const ART={mortar:2.8,howitzer:3.6,lightgun:2.4,field:3.2,aa:2.6},MECHX={acar:1,ltank:1,mtank:1,htank:1,panther:1,t34:1};
 function fireC(now,seed,per,burst){const tt=now+seed,PP=per*1000,p=(tt%PP)/PP,cy=Math.floor(tt/PP);if(burst&&tt%((burst[0]+burst[1])*1000)>burst[0]*1000)return {k:0,c:cy,p};const w=burst?.6:Math.min(.5,150/PP);return {k:p<w?1-p/w:0,c:cy,p}}
 function aimOpt(now,uid,i,per,o,F){const B=F&&F.burst,f=fireC(now,uid*397+i*613,per,B),g=(o&&o.gun)||'rifle',ts=f.p*per,bolt=!B&&(g==='rifle'||g==='carbine')&&ts>.22&&ts<.72?(ts-.22)/.5:0; // 쏜 뒤 노리쇠를 당겼다 민다
@@ -346,3 +347,46 @@ function fightX(c,u,id,cx,fy,k,P,side,now,face){if(ART[id])return artX(c,u,id,cx
   if(MECHX[id]){const st=fireState(u,now),M=MUZ[id],dt=st.idx<0?-1:st.ph*M[M.length-1]*1000,e=dt<0?0:dt<40?dt/40:Math.exp(-(dt-40)/230),rc=(id==='acar'?st.kick*.5:e*3.4)*k,rock=id==='acar'?0:e*.035; // 쏘면 차체가 뒤로 밀리며 들썩였다가 천천히 돌아온다
     c.save();c.translate(cx,fy);c.rotate(-face*rock);c.translate(-cx,-fy);drawKindX(c,id,cx-face*rc,fy,k,P,side,now/110,false,face);c.restore();return drawFire(c,u,cx-face*rc,fy,k,face,now,st)}
   drawKindX(c,id,cx,fy,k,P,side,now/110,id==='assault',face,F)}
+
+/* 전선 — 원주민병 모델. 원점: 발밑. 흰 무명옷(샴마)을 두르고 맨발로 선 전사. w: 'spear' 창과 가죽 방패 · 'rifle' 낡은 소총 · 'sword' 굽은 칼 */
+function nativeX(c,x,y,k,ph,mv,face,o){o=o||{};const OUT='#15181b',SK='#7a5238',SKD='#553725',W1='#f1ecdc',W2='#d6cfba',W3='#a9a28d',band=o.band||'#b23a2c',w=o.w||'spear';
+  const sw=mv?Math.sin(ph)*2.4:0,bob=mv?Math.abs(Math.cos(ph))*.9:0,ln=(a,b,d,e)=>{c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()};
+  c.save();c.translate(x,y);c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(2.5*k,.6*k,6.5*k,2.1*k,0,0,7);c.fill();c.scale(k*face,k);c.lineJoin='round';c.lineCap='round';c.strokeStyle=OUT;c.lineWidth=.7;
+  for(const [hx,off] of [[-2.1,sw],[2.1,-sw]]){ // 다리: 무릎까지 오는 흰 바지, 그 아래는 맨다리와 맨발
+    c.fillStyle=W2;c.beginPath();c.moveTo(hx-1.8,-10.5-bob);c.lineTo(hx+1.8,-10.5-bob);c.lineTo(hx+1.6+off*.6,-5.6);c.lineTo(hx-1.6+off*.6,-5.6);c.closePath();c.fill();c.stroke();
+    c.fillStyle=SK;c.beginPath();c.moveTo(hx-1.2+off*.6,-5.6);c.lineTo(hx+1.2+off*.6,-5.6);c.lineTo(hx+1.1+off,-.9);c.lineTo(hx-1.1+off,-.9);c.closePath();c.fill();c.stroke();
+    c.beginPath();c.ellipse(hx+.9+off,-.5,2,.8,0,0,7);c.fill();c.stroke()}
+  c.translate(0,-bob);
+  const sh=()=>{c.save();c.translate(-6.4,-17);c.fillStyle='#6b4a2e';c.beginPath();c.ellipse(0,0,4.6,5.6,0,0,7);c.fill();c.stroke();c.strokeStyle='#3f2b1a';c.lineWidth=.5;c.beginPath();c.ellipse(0,0,3,3.8,0,0,7);c.stroke();c.fillStyle='#c9b46a';c.strokeStyle=OUT;c.lineWidth=.5;c.beginPath();c.arc(0,0,1.1,0,7);c.fill();c.stroke();for(const a of [.6,2.2,3.9,5.4]){c.beginPath();c.arc(Math.cos(a)*3.6,Math.sin(a)*4.4,.45,0,7);c.fill()}c.restore();c.lineWidth=.7;c.strokeStyle=OUT};
+  // 몸: 무릎 위까지 내려오는 흰 옷
+  const gr=c.createLinearGradient(-6,0,6,0);gr.addColorStop(0,W3);gr.addColorStop(.45,W2);gr.addColorStop(.8,W1);gr.addColorStop(1,W2);
+  c.fillStyle=gr;c.beginPath();c.moveTo(-4.4,-22.6);c.quadraticCurveTo(0,-24.6,4.4,-22.6);c.lineTo(5.6,-9.4);c.quadraticCurveTo(0,-8,-5.6,-9.4);c.closePath();c.fill();c.stroke();
+  // 어깨에서 허리로 비껴 두른 천과 붉은 단
+  c.fillStyle=W1;c.beginPath();c.moveTo(-4.6,-22.8);c.lineTo(-1.6,-23.8);c.lineTo(5.8,-13.4);c.lineTo(5.6,-10);c.lineTo(2.4,-10.4);c.closePath();c.fill();c.stroke();
+  c.strokeStyle=band;c.lineWidth=1.1;ln(-3,-23,5.4,-11.8);c.strokeStyle='rgba(0,0,0,.22)';c.lineWidth=.5;ln(-1.2,-20,-2,-10);ln(1.4,-14.4,1,-9.6);c.strokeStyle=OUT;c.lineWidth=.7;
+  c.fillStyle='#3a2a1c';c.fillRect(-5.2,-14.6,10.4,1.3); // 허리띠
+  const arm=(x1,y1,x2,y2,col)=>{const dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy)||.01,l=Math.max(4.2,d/2+.01),h=Math.sqrt(l*l-d*d/4);let px=-dy/d,py=dx/d;if(py<0){px=-px;py=-py}
+    c.strokeStyle=OUT;c.lineWidth=3.3;c.beginPath();c.moveTo(x1,y1);c.lineTo((x1+x2)/2+px*h,(y1+y2)/2+py*h);c.lineTo(x2,y2);c.stroke();c.strokeStyle=col;c.lineWidth=1.9;c.stroke();c.strokeStyle=OUT;c.lineWidth=.7;c.fillStyle=SK;c.beginPath();c.arc(x2,y2,1.3,0,7);c.fill();c.stroke()};
+  const spear=(x1,y1,x2,y2)=>{c.strokeStyle=OUT;c.lineWidth=1.9;ln(x1,y1,x2,y2);c.strokeStyle='#8a6238';c.lineWidth=1;ln(x1,y1,x2,y2);const a=Math.atan2(y2-y1,x2-x1);c.save();c.translate(x2,y2);c.rotate(a);c.fillStyle='#cfd5da';c.strokeStyle=OUT;c.lineWidth=.5;c.beginPath();c.moveTo(0,-1.3);c.lineTo(6.4,0);c.lineTo(0,1.3);c.closePath();c.fill();c.stroke();c.restore();c.lineWidth=.7;c.strokeStyle=OUT};
+  const rifle=(x1,y1,x2,y2)=>{const mx=x1+(x2-x1)*.62,my=y1+(y2-y1)*.62;c.strokeStyle=OUT;c.lineWidth=2.6;ln(x1,y1,x2,y2);c.strokeStyle='#6d4a2c';c.lineWidth=1.5;ln(x1,y1,mx,my);c.strokeStyle='#3a3e44';c.lineWidth=1.1;ln(mx,my,x2,y2);c.strokeStyle=OUT;c.lineWidth=.7};
+  if(w==='spear'){
+    if(o.fight){const t=o.thr||0,r=Math.max(0,Math.sin(t*3.1416))*4;arm(-4.6,-21,-.4+r,-17.8,SKD);spear(-8+r,-16.6,15+r,-19.4);arm(4.6,-21.2,6+r,-18.6,SK);sh()}
+    else{sh();spear(6.2,-1.5,7.2,-38);arm(4.6,-21.2,6.6,-17,SK)}}
+  else if(w==='sword'){
+    arm(-4.6,-21,-5.8,-14,SKD);const a=o.fight?(-1.9+Math.sin((o.thr||0)*6.283)*1.1):-1.25,hx=6.6,hy=-17.6;arm(4.6,-21.2,hx,hy,SK);
+    c.save();c.translate(hx,hy);c.rotate(a);c.strokeStyle=OUT;c.lineWidth=2.1;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(9,-4.5,14,2);c.stroke();c.strokeStyle='#dfe4e8';c.lineWidth=1;c.stroke();c.fillStyle='#c9b46a';c.strokeStyle=OUT;c.lineWidth=.5;c.beginPath();c.arc(0,0,1.1,0,7);c.fill();c.stroke();c.restore();c.lineWidth=.7;c.strokeStyle=OUT}
+  else{ // 소총
+    if(o.fight){const bt=o.bolt?Math.sin(o.bolt*3.1416):0;arm(-4.6,-21,1.4+3*bt,-19.4-2*bt,SKD);rifle(-3.2,-19.6,16,-21.2);arm(4.6,-21.2,8.6,-20.2,SK);
+      if(o.flash>0){c.fillStyle='rgba(255,214,120,'+o.flash+')';c.beginPath();c.moveTo(16,-21.2);c.lineTo(21.5,-23.4);c.lineTo(19.4,-21.2);c.lineTo(22.4,-20.2);c.lineTo(16,-20.6);c.closePath();c.fill();c.fillStyle='rgba(255,255,255,'+o.flash+')';c.beginPath();c.arc(16.8,-21,1.2,0,7);c.fill()}}
+    else{arm(-4.6,-21,-5.8,-14,SKD);rifle(4.2,-11.4,6.4,-35);arm(4.6,-21.2,4.8,-14.6,SK)}}
+  // 얼굴과 머리: 짧고 둥근 머리, 흰 머리띠
+  c.fillStyle=SKD;c.fillRect(-1.2,-24.4,2.6,2);c.fillStyle=SK;c.beginPath();c.ellipse(.3,-27,2.7,3,0,0,7);c.fill();c.stroke();
+  c.fillStyle='rgba(30,16,8,.35)';c.beginPath();c.ellipse(-.9,-26.6,1.3,2.4,0,0,7);c.fill();c.fillStyle=OUT;c.fillRect(1.1,-27.6,.9,.8);
+  c.fillStyle='#1c1612';c.beginPath();c.moveTo(-3.2,-27.4);c.quadraticCurveTo(-4.4,-32.6,.2,-32.8);c.quadraticCurveTo(4.2,-32.8,3.6,-28.8);c.quadraticCurveTo(.6,-30.4,-1.4,-29);c.closePath();c.fill();c.stroke();
+  if(o.head!==0){c.strokeStyle=W1;c.lineWidth=1;ln(-3.3,-29.3,3.5,-29.9);c.strokeStyle=OUT;c.lineWidth=.7}
+  c.restore()}
+// 한 군단의 미니어처: 창과 방패, 소총, 굽은 칼
+function nativeSquad(c,cx,fy,k,t,mv,face,fight,band,nf){const X=d=>cx+d*k*face,cyc=(t*.8)%1,f=cyc<.12?1-cyc/.12:0;
+  nativeX(c,X(-9),fy-2*k,k*.9,t*6,mv,face,{w:'sword',fight,thr:(t*.55)%1,band,head:0});
+  nativeX(c,X(13),fy-3*k,k*.88,t*6+3,mv,face,{w:'rifle',fight,flash:fight&&!nf?f:0,bolt:fight&&cyc>.3&&cyc<.6?(cyc-.3)/.3:0,band});
+  nativeX(c,X(2),fy+1*k,k*.95,t*6+2,mv,face,{w:'spear',fight,thr:(t*.7)%1,band})}

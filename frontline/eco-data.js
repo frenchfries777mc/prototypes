@@ -47,6 +47,7 @@ GUNC.lmgc={n:'경기관총류',g:[['lmg',1,'']]};GUNC.anyg={n:'모든 총류',g:
 // rng: 교전 거리 배수(포병·함포), cost: 재료, gun: 총기 분류와 수, need: 모집에 필요한 시설, tech: 필요 연구, t: 모집 일수
 const CLSN={inf:'보병',art:'포병',mech:'기계',cav:'기병',nav:'함대',air:'항공기'};
 const KIND={
+ native:{cls:'inf',n:'원주민병',atk:.3,def:.3,mob:1,afr:1,cost:{pop:1},gun:['rifle',1],t:1,d:'매우 낮은 공격력·방어력, 중간 기동력 · 아프리카 도시에서만 모집'},
  militia:{cls:'inf',n:'민병',atk:.45,def:.45,mob:.8,cost:{pop:1},gun:['rifle',1],t:1,d:'매우 낮은 공격력·방어력, 낮은 기동력'},
  mountain:{cls:'inf',n:'산악병',atk:.85,def:.85,mob:1,mtn:1.6,cost:{pop:1,uniform:1,helmet:1,mboots:1},gun:['lrifle',1],need:'academy',tech:'mountain',t:5,d:'조금 낮은 능력, 산악에서 공격·방어·기동 크게 증가'},
  light:{cls:'inf',n:'경보병',atk:.85,def:.85,mob:1.4,cost:{pop:1,helmet:1,boots:1},gun:['lrifle',1],t:3,d:'조금 낮은 공격력·방어력, 높은 기동력'},
@@ -57,7 +58,7 @@ const KIND={
  at:{cls:'inf',n:'대전차병',atk:.85,def:.85,mob:.9,vsMech:2.2,cost:{pop:1,uniform:1,helmet:1,boots:1,powder:1},gun:['atr',1],need:'academy',tech:'atweap',t:5,d:'조금 낮은 능력, 기계 병종에게 큰 피해'},
 
  // ── 나라별 특수병종: nat 그 나라만, foc 그 중점을 마쳐야, tech 그 연구를 마쳐야 모집할 수 있다 ──
- ss:{cls:'inf',n:'슈츠슈타펠',nat:'GER',foc:'ss1',cost:{pop:1,fineuni:1,finecap:1},gun:['rifle',1],need:'academy',t:6,d:'조금 높은 기동력, 매우 높은 공격력·방어력. 병력이 30% 이하로 남으면 공격력·방어력 +45%, 내전에서 주는 피해 +25%, 얻는 경험치 +15%'},
+ ss:{cls:'inf',n:'슈츠슈타펠',nat:'GER',foc:'ss1',cost:{pop:1,fineuni:1,finecap:1},gun:['rifle',1],need:'academy. 군단 하나마다 점령지의 독립 움직임 −2.5%',t:6,d:'조금 높은 기동력, 매우 높은 공격력·방어력. 병력이 30% 이하로 남으면 공격력·방어력 +45%, 내전에서 주는 피해 +25%, 얻는 경험치 +15%'},
  homeguard:{cls:'inf',n:'국토방위대',nat:'UKG',foc:'m9',cost:{pop:1},gun:['anyg',1],t:1,d:'아주 낮은 공격력, 아주아주 낮은 방어력, 조금 낮은 기동력. 영국 본토 안에서는 사기가 떨어지지 않고 공격력·방어력 2배'},
  commando:{cls:'inf',n:'코만도',nat:'UKG',tech:'raid',cost:{pop:1,uniform:1,blade:1},gun:['lmgc',1],need:'academy',t:6,d:'높은 기동력·공격력, 낮은 방어력. 수송선에 타면 이동 속도·공격력 +15%, 내린 뒤 14일 동안 공격력·방어력 +25%'},
  katyusha:{cls:'art',draw:'art',n:'카츄샤 로켓포병',nat:'SOV',tech:'rocket',rng:1.9,splash:1,cost:{pop:1,shell:1,uniform:1,boots:1,rocketl:1},need:'academy',t:6,d:'매우 높은 공격력, 매우 낮은 방어력, 조금 높은 기동력, 중간 사거리. 넓은 범위를 포격한다'},
@@ -97,7 +98,7 @@ for(const k in KIND){const K=KIND[k];K.cost=Object.assign({money:Math.max(10,Mat
 //  공격력·방어력: 보병 = 기병 < 항공기 = 포병 < 함대 = 기계      기동력: 포병 < 보병 < 함대 < 기병 = 기계 < 항공기(항공기는 따로 난다)
 const BASE_AD={inf:1,cav:1,air:1.3,art:1.3,nav:1.6,mech:1.6}, BASE_M={art:.85,inf:1,nav:1.3,cav:1.7,mech:1.275,air:1};
 // 단계: 매우 낮음 .5 · 낮음 .65 · 조금 낮음 .85 · 중간 1 · 조금 높음 1.15 · 높음 1.3 · 더 높음 1.45 · 매우 높음 1.6    [공격, 방어, 기동]
-const LV={militia:[.5,.5,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
+const LV={native:[.3,.3,1],militia:[.5,.5,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
  mortar:[.65,.65,.65],howitzer:[1.15,.85,1],lightgun:[1,.65,1],field:[1.3,1.3,1],aa:[1,1,1],
  acar:[1,1,1.6],ltank:[1.3,1.3,1.3],mtank:[1.45,1.45,1.15],htank:[1.6,1.6,1],
  lcav:[1,.5,1.6],shock:[1.3,.65,1.6],dragoon:[1.3,.85,1.3],
@@ -127,6 +128,11 @@ const ERAS=[['1차 대전기',-9999],['전간기',-9999],['대전 초기',-9999]
 const BRANCH=[['inf','보병'],['art','포병'],['mech','기계'],['cav','기병'],['nav','함대'],['air','항공기'],['ind','산업']];
 const TSC=2; // 날짜 배율: 하루가 그만큼 짧다. 군단의 하루 이동·전투량은 그만큼 줄고, 연구·생산·중점 일수는 그만큼 길다
 const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금 병종, 설명
+ std:{n:'표준화',b:'inf',rp:3,t:6,era:0,un:['rifle','light'],d:'소총병 · 경보병 해금'},
+ manuf:{n:'제조술',b:'art',rp:3,t:6,era:0,un:['lightgun'],d:'경형화포 해금'},
+ tank:{n:'전차기술',b:'mech',rp:4,t:8,era:0,un:['ltank'],d:'경전차 해금'},
+ ship:{n:'조선술',b:'nav',rp:4,t:8,era:0,un:['dd','ca'],d:'구축함 · 순양함 해금'},
+ aero:{n:'항공기술',b:'air',rp:4,t:8,era:0,un:['recon','fighter'],d:'정찰기 · 전투기 해금'},
  fieldworks:{n:'야전 축성',b:'inf',rp:2,t:4,era:0,un:['engineer'],d:'공병 해금'},
  mountain:{n:'산악전 교리',b:'inf',rp:3,t:6,era:1,req:['fieldworks'],un:['mountain'],d:'산악병 해금'},
  assault:{n:'침투 전술',b:'inf',rp:4,t:8,era:1,un:['assault'],d:'돌격병 해금'},
@@ -137,21 +143,20 @@ const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금
  howitzer:{n:'곡사 화력',b:'art',rp:2,t:5,era:0,un:['howitzer'],d:'구포 해금'},
  fieldart:{n:'야전 포병 교리',b:'art',rp:5,t:10,era:1,req:['howitzer'],un:['field'],d:'야포 해금'},
  aadoc:{n:'방공 포병',b:'art',rp:5,t:10,era:2,req:['fieldart','optics'],un:['aa'],d:'대공포 해금'},
- mtank:{n:'중형전차 설계',b:'mech',rp:6,t:12,era:2,req:['engine'],un:['mtank'],d:'중형전차 해금'},
+ mtank:{n:'심화전차기술',b:'mech',rp:6,t:12,era:2,req:['tank','engine'],un:['mtank'],d:'중형전차 해금'},
  mbt:{n:'현대적 주력전차',b:'mech',rp:10,t:18,era:3,req:['mtank','htank'],un:['panther'],nat:'GER',d:'판터 해금'},
  rocket:{n:'로켓포',b:'art',rp:6,t:12,era:2,req:['fieldart'],un:['katyusha'],nat:'SOV',d:'카츄샤 로켓포병 해금'},
  raid:{n:'기습 부대',b:'inf',rp:5,t:10,era:2,req:['machining'],un:['commando'],nat:'UKG',d:'코만도 해금'},
  htank:{n:'중전차 설계',b:'mech',rp:10,t:20,era:3,req:['mtank','logistics'],un:['htank'],d:'중전차 해금'},
  shockcav:{n:'충격 기병',b:'cav',rp:2,t:4,era:0,un:['shock'],d:'돌격기병 해금'},
  dragoon:{n:'승마 보병',b:'cav',rp:3,t:6,era:0,req:['shockcav'],un:['dragoon'],d:'용기병 해금'},
- subwar:{n:'잠수함전',b:'nav',rp:4,t:8,era:1,un:['sub'],d:'잠수함 해금'},
- capital:{n:'주력함 건조',b:'nav',rp:6,t:12,era:1,un:['bb'],d:'전함 해금'},
+ subwar:{n:'바닷속 전함',b:'nav',rp:4,t:8,era:1,req:['ship'],un:['sub'],d:'잠수함 해금'},
+ capital:{n:'주력함 건조',b:'nav',rp:6,t:12,era:1,req:['ship'],un:['bb'],d:'전함 해금'},
  carrier:{n:'함대 항공',b:'nav',rp:10,t:20,era:2,req:['capital','divebomb','radio'],un:['cv'],d:'항공모함 해금'},
- divebomb:{n:'급강하 폭격',b:'air',rp:5,t:10,era:2,req:['engine'],un:['dive'],d:'급강하 폭격기 해금'},
- stratbomb:{n:'전략 폭격',b:'air',rp:8,t:16,era:3,req:['divebomb','synth'],un:['strat'],d:'전략폭격기 해금'},
+ divebomb:{n:'폭격',b:'air',rp:6,t:12,era:2,req:['aero','engine'],un:['dive','strat'],d:'급강하 폭격기 · 전략폭격기 해금'},
  massprod:{n:'대량 생산',b:'ind',rp:4,t:8,era:1,d:'공장·군수공장 산출 +25% · 공랭식 중기관총 해금'},
  machining:{n:'정밀 가공',b:'ind',rp:3,t:6,era:1,req:['massprod'],d:'대전차 화기 · 반자동 소총의 바탕'},
- engine:{n:'고출력 엔진',b:'ind',rp:4,t:8,era:1,req:['massprod'],d:'중형전차 · 급강하 폭격의 바탕'},
+ engine:{n:'고출력 엔진',b:'ind',rp:4,t:8,era:1,req:['massprod'],d:'심화전차기술 · 폭격의 바탕'},
  optics:{n:'정밀 광학',b:'ind',rp:3,t:6,era:1,req:['massprod'],d:'방공 포병의 바탕'},
  chem:{n:'화학 공업',b:'ind',rp:4,t:8,era:1,req:['massprod'],d:'합성 연료의 바탕'},
  radio:{n:'무선 통신',b:'ind',rp:3,t:6,era:1,d:'교리 · 함대 항공의 바탕'},
@@ -163,10 +168,14 @@ Object.assign(TECH,{
  blitz:{n:'기동전 교리',b:'mech',rp:5,t:10,era:2,req:['mtank','radio'],ex:'doc',d:'기계화 부대 기동력 +20% · 교리는 하나만 고를 수 있음'},
  deepdef:{n:'종심 방어 교리',b:'inf',rp:5,t:10,era:2,req:['fieldworks','mgdoc','radio'],ex:'doc',d:'보병이 받는 피해 −20% · 교리는 하나만 고를 수 있음'},
  firepower:{n:'화력 집중 교리',b:'art',rp:5,t:10,era:2,req:['fieldart','radio'],ex:'doc',d:'포병 공격력 +20% · 교리는 하나만 고를 수 있음'}});
-for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC}
-const START_KINDS=['militia','rifle','light','mortar','lightgun','lcav','acar','ltank','dd','ca','recon','fighter'];
-const START_TECH={GER:['mtank','divebomb','subwar','fieldworks','howitzer'],SOV:['mtank','fieldworks','howitzer','shockcav'],FRA:['mtank','capital','fieldworks','howitzer'],
- UKG:['capital','carrier','subwar','fieldworks'],USA:['capital','carrier','subwar','stratbomb'],JAP:['capital','carrier','subwar','divebomb'],ITA:['capital','subwar','mountain'],POL:['shockcav','dragoon','fieldworks']};
+for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC;for(const u of TECH[k].un||[])KIND[u].tech=k}
+// 아프리카 도시인가(원주민병을 모집할 수 있는 곳)
+const cityAfr=c=>{const lo=LON(c.x),la=LAT(c.y);return la<37.5&&la>-36&&lo>-18.5&&(lo<34.5||(la<12&&lo<52))};
+const START_KINDS=['native','militia','mortar','lcav','acar'];
+// 시작할 때 끝나 있는 연구: 유럽·아메리카(와 영연방 자치령)는 표준화·조선술·제조술, 그 밖의 나라는 없음
+const TECH_NONE=['CHI','MAN','SIA','MON','TIB','AFG','NEP','BHU','IRN','IRQ','SAU','YEM','OMA','EGY','ETH','LIB'];
+const START_TECH={GER:['tank','aero','divebomb','subwar','mtank'],FRA:['tank','aero'],UKG:['tank','aero'],ITA:['tank','aero'],JAP:['tank','aero'],SOV:['tank']};
+const startTech=c=>TECH_NONE.includes(c)?[]:['std','ship','manuf',...(START_TECH[c]||[])];
 
 // ───── 나라별 자원 사정(본토 도시의 산출 배수) ─────
 const NRES={ // 적지 않은 값은 1. 1939년 무렵 실제 생산 사정을 거칠게 옮김
@@ -250,4 +259,5 @@ const CITY_X={
  '산타크루즈':[-63.18,-17.78,4],'캄포그란데':[-54.62,-20.45,4],'안토파가스타':[-70.4,-23.65,4,{copper:2}],'쿠스코':[-71.97,-13.53,4],'아레키파':[-71.54,-16.41,4],'푸에르토몬트':[-72.94,-41.47,4],'메데인':[-75.57,6.25,3],
 };
 
+for(const k in KIND){const K=KIND[k];if(K.cls==='mech'){K.t*=2.5;for(const g in K.cost)if(g!=='pop')K.cost[g]=Math.ceil(K.cost[g]*1.4)}} // 기갑은 재료 1.4배, 모집 기간 2.5배
 for(const k in KIND)if(KIND[k].t)KIND[k].t*=TSC;for(const k in FAC)if(FAC[k].t)FAC[k].t*=TSC; // 모집·건설 일수도 날짜 배율만큼
