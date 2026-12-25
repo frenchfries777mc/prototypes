@@ -585,3 +585,6 @@ body.touch #slotSwap .nm { font-size: 11px; } body.touch #slotSwap .sv svg { wid
   #csName { font-size: 28px; } #csGrid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; } .cc svg { width: 40px; height: 40px; } .cc b { font-size: 11px; } .cc small { font-size: 9px; }
   #csWear { min-height: 42px; font-size: 18px; } #csGa { font-size: 12px; } #csBack { font-size: 13px; padding: 2px; } #csRight { gap: 6px; }
 }
+
+/* 터치: HUD 정보창을 누르면 그 창이 받는다 (밑의 게임 화면에 이동 스틱이 생기지 않게) */
+body.touch #kit .ks, body.touch #me, body.touch #ammo { pointer-events: auto; touch-action: none; }
