@@ -197,7 +197,7 @@ function drawKindX(c,id,cx,fy,k,P,side,t,mv,face,F){let si=0;
   const sw=(i,o)=>F?Object.assign(o,{swing:((F.now+F.uid*397+i*470)%1150)/1150}):o,SH=(sc,o)=>{o.F=F;shipX(c,cx,fy-3*k,k*sc,P,face,o)},X=x=>cx+x*k*face,Y=y=>fy+y*k;
   const civ={l:'#b9a488',c:'#8d7860',d:'#5f4f3e',t:'#4a4136',hat:'#5b4d3e',hatL:'#8a7862',trim:P.trim,em:P.em,em2:P.em2};
   switch(id){
-   case 'militia':trooperX(c,X(-8),fy-2*k,k*.9,civ,side,t,mv,face,fo({hat:'flat',nopack:1,gun:'carbine'}));trooperX(c,X(3),fy+1*k,k*.95,civ,side,t+2,mv,face,fo({hat:'flat',nopack:1}));trooperX(c,X(13),fy-3*k,k*.88,P,side,t+3,mv,face,fo({hat:'side',nopack:1}));break;
+   case 'native':case 'militia':trooperX(c,X(-8),fy-2*k,k*.9,civ,side,t,mv,face,fo({hat:'flat',nopack:1,gun:'carbine'}));trooperX(c,X(3),fy+1*k,k*.95,civ,side,t+2,mv,face,fo({hat:'flat',nopack:1}));trooperX(c,X(13),fy-3*k,k*.88,P,side,t+3,mv,face,fo({hat:'side',nopack:1}));break;
    case 'mountain':{c.save();c.translate(cx,fy);c.scale(k,k);c.strokeStyle=OUT;c.lineWidth=.8;c.fillStyle=GR(c,-20,0,16,0,'#b8bcc0','#7d848a');c.beginPath();c.moveTo(-24,2);c.lineTo(-13,-20);c.lineTo(-6,-9);c.lineTo(1,-15);c.lineTo(11,2);c.closePath();c.fill();c.stroke();c.fillStyle='#f2f4f5';c.beginPath();c.moveTo(-16.4,-13.4);c.lineTo(-13,-20);c.lineTo(-9.6,-14.4);c.lineTo(-12.6,-12);c.closePath();c.fill();c.stroke();c.restore();
      T(-2,-3,.9,{hat:'mtn',gun:'carbine'});T(9,1,.95,{hat:'mtn',gun:'carbine'},2);T(19,-2,.9,{hat:'mtn',gun:F?'carbine':'shovel'},3);break}
    case 'light':for(let i=0;i<4;i++)T(-18+i*12,(i%2?-3:1),.9,{hat:'beret',gun:'carbine',nopack:1},i*1.9);break;
@@ -272,7 +272,7 @@ function cityX(c,x,y,k,L,seed,facs,now){facs=facs||[];const rnd=i=>{const v=Math
 
 /* ───── 전투 모션: 반동, 포구 화염, 연기 ───── */
 // 병종별 포구 위치(대열 가운데·발밑 기준, 오른쪽을 볼 때)와 화염 크기, 발사 간격(초)
-const MUZ={militia:[[14,-18,1],[9,-22,1],1.1],mountain:[[14,-18,1],[22,-20,1],1.1],light:[[20,-17,1],[9,-21,1],.9],rifle:[[15,-18,1],[19,-23,1],[10,-26,1],.9],assault:[[25,-15,1.1],[14,-20,1.1],[3,-17,1.1],.35],mg:[[19,-10,1.5],.16],engineer:[[18,-18,1],1.4],at:[[12,-22,2],2.2],
+const MUZ={native:[[14,-18,1],[9,-22,1],1.1],militia:[[14,-18,1],[9,-22,1],1.1],mountain:[[14,-18,1],[22,-20,1],1.1],light:[[20,-17,1],[9,-21,1],.9],rifle:[[15,-18,1],[19,-23,1],[10,-26,1],.9],assault:[[25,-15,1.1],[14,-20,1.1],[3,-17,1.1],.35],mg:[[19,-10,1.5],.16],engineer:[[18,-18,1],1.4],at:[[12,-22,2],2.2],
  mortar:[[10,-21,2],2.4],howitzer:[[15,-21,3.4],3],lightgun:[[19,-11,2.4],2],field:[[38,-21,3.8],2.8],aa:[[15,-36,2],[18,-35,2],.5],acar:[[15,-21,1.3],.1],ltank:[[17,-17,2.2],1.8],mtank:[[28,-22,3],2.2],panther:[[41,-26,3.4],2.4],t34:[[17,-15,2.2],[4,-21,2],[25,-20,2],1.2],htank:[[43,-27,4],2.8],
  lcav:[],shock:[],dragoon:[[20,-22,1],[26,-24,1],1.1],sub:[[12,-6,1.4],2.6],dd:[[15,-9,1.8],1.6],ca:[[21,-11,2.4],[17,-13,2.4],2],bb:[[32,-13,3.6],[27,-16,3.6],2.6],cv:[[20,-14,1.6],1.2]};
 const BUR={acar:[1.2,.45]};
@@ -284,7 +284,7 @@ function drawFire(c,u,cx,fy,k,face,now,st){const M=MUZ[u.kd];if(!M||st.idx<0)ret
   if(u._cyc!==st.cyc){u._cyc=st.cyc;if(m[2]>=2)puffX(x,y,m[2],face,u)}}
 
 /* ───── 전투 자세: 조준 사격, 장전→귀 막기→발사, 칼 휘두르기, 함포, 함재기, 폭탄 투하 ───── */
-const FK={ss:{per:1.5},homeguard:{per:2.1},commando:{per:.13,burst:[.7,.6],fr:.9},militia:{per:1.9},mountain:{per:1.7},light:{per:1.4},rifle:{per:1.6},assault:{per:.13,burst:[.7,.6],fr:.9},engineer:{per:1.9},at:{per:3},mg:{per:1.7},dragoon:{per:1.6},sub:{per:3.6},dd:{per:1.8},ca:{per:2.4},bb:{per:3.2},cv:{per:6.5}};
+const FK={ss:{per:1.5},homeguard:{per:2.1},commando:{per:.13,burst:[.7,.6],fr:.9},native:{per:2.2},militia:{per:1.9},mountain:{per:1.7},light:{per:1.4},rifle:{per:1.6},assault:{per:.13,burst:[.7,.6],fr:.9},engineer:{per:1.9},at:{per:3},mg:{per:1.7},dragoon:{per:1.6},sub:{per:3.6},dd:{per:1.8},ca:{per:2.4},bb:{per:3.2},cv:{per:6.5}};
 const ART={mortar:2.8,howitzer:3.6,lightgun:2.4,field:3.2,aa:2.6},MECHX={acar:1,ltank:1,mtank:1,htank:1,panther:1,t34:1};
 function fireC(now,seed,per,burst){const tt=now+seed,PP=per*1000,p=(tt%PP)/PP,cy=Math.floor(tt/PP);if(burst&&tt%((burst[0]+burst[1])*1000)>burst[0]*1000)return {k:0,c:cy,p};const w=burst?.6:Math.min(.5,150/PP);return {k:p<w?1-p/w:0,c:cy,p}}
 function aimOpt(now,uid,i,per,o,F){const B=F&&F.burst,f=fireC(now,uid*397+i*613,per,B),g=(o&&o.gun)||'rifle',ts=f.p*per,bolt=!B&&(g==='rifle'||g==='carbine')&&ts>.22&&ts<.72?(ts-.22)/.5:0; // 쏜 뒤 노리쇠를 당겼다 민다

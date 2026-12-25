@@ -161,7 +161,7 @@ const speedF=()=>ECO.tech.logistics?.75:1;
 // 봇 나라의 연구: 시작 연구에서 출발해 시설 수에 비례해 하나씩 익힌다
 const AI_ORD=['std','manuf','tank','howitzer','fieldart','engine','mtank'];
 function aiTech(n,A){if(!A.tech){A.tech={};const g=t=>{if(A.tech[t])return;A.tech[t]=1;for(const r of TECH[t].req||[])g(r)};for(const t of startTech(NAT[n-1].c))g(t);if(MAJ.includes(NAT[n-1].c)&&A.tech.std)g('howitzer')}return A.tech}
-const aiKd=(n,A,kd)=>{const T=aiTech(n,A),ok=k=>!KIND[k].tech||T[KIND[k].tech];return ok(kd)?kd:ok('rifle')?'rifle':'militia'};
+const aiKd=(n,A,kd)=>{const T=aiTech(n,A),ok=k=>!KIND[k].tech||T[KIND[k].tech];return NAT[n-1].c==='ETH'?'native':ok(kd)?kd:ok('rifle')?'rifle':'militia'};
 const AIE={},AI_KD=['rifle','rifle','rifle','light','rifle','field','ltank','rifle','mtank','howitzer'];let aiAcc=0;
 function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},cnt={};
   for(const c of cities){if(c.nat&&c.nat!==PID&&!MP.hum[c.nat])(by[c.nat]||(by[c.nat]=[])).push(c)}
@@ -239,7 +239,7 @@ function pickGun(cls,n){const P=ECO.pref[cls],L=GUNC[cls].g.slice().sort((a,b)=>
 function canPay(cost){for(const k in cost)if((ECO.res[k]||0)<cost[k])return k;return ''}
 function pay(cost){for(const k in cost)ECO.res[k]-=cost[k]}
 const recF=()=>Math.max(.2,1+((GOV&&GOV.stF&&GOV.stF.rec)||0)/100); // 중점으로 줄어든 모집 시간
-function recruitWhy(c,kd){const K=KIND[kd];if(!hasKind(kd))return K.foc?'중점 필요: '+focName(K):'연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';return ''}
+function recruitWhy(c,kd){const K=KIND[kd];if(K.afr&&!cityAfr(c))return '아프리카 도시에서만 모집';if(!hasKind(kd))return K.foc?'중점 필요: '+focName(K):'연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';return ''}
 const lacking=K=>{const L=Object.keys(K.cost).filter(k=>(ECO.res[k]||0)<K.cost[k]);if(K.gun&&!pickGun(K.gun[0],K.gun[1]))L.push('gun');return L};
 function recruit(c,kd,pick,mod){if(mod===undefined)mod=recMod;const w=recruitWhy(c,kd);if(w){toast(w,1);return}const K=KIND[kd],wait=Object.assign({},K.cost);if(K.gun)wait.gun=K.gun.slice();
   c.q.push({kd,pick:pick||null,mod:(pick&&GMOF[mod]&&GMOF[mod].g===pick?mod:'')||'',gm:1,left:K.t*speedF()*recF(),t:K.t*speedF()*recF(),wait});planTick(0);ecoKey=''}
@@ -277,7 +277,7 @@ function lineH(f){const ef='<small>효율 '+Math.round((f.eff||0)*100)+'%</small
 function cityAt(sx,sy){const s=view.s;let hit=null,bd=15;const nw=performance.now();for(const c of cities)if(c.lb&&nw-c.lb[4]<1500&&sx>=c.lb[0]-3&&sx<=c.lb[0]+c.lb[2]+3&&sy>=c.lb[1]-3&&sy<=c.lb[1]+c.lb[3]+8)return c; // 이름표를 눌러도 그 도시
   for(const c of cities){if(s<(c.lvl>=5?0:c.lvl>=4?.55:c.lvl>=3?1.1:1.6))continue;const d=Math.hypot(c.x*s+view.x-sx,c.y*s+view.y-sy);if(d<bd){bd=d;hit=c}}return hit}
 function cityCard(el){const c=selCity,mine=c.nat===PID,R=ECO.res;
-  const key='C'+c.id+c.nat+Math.round(c.hp)+c.fac.map(f=>f.t+(f.line||'')+(f.job?f.job.g+Math.round(f.job.left*4):f.idle)).join()+(c.build?Math.ceil(c.build.left):'')+c.q.map(q=>q.kd+Math.ceil(q.left)+(q.wait?Object.keys(q.wait).join(''):'')).join()+recTab+recSel+recGun+(recSel?Math.floor(tDays*2):'')+Object.keys(ECO.tech).length+(c.nat===PID?Object.keys(FAC).map(t=>buildWhy(c,t)).join()+Object.values(KIND).filter(K=>K.cls===recTab&&(!K.nat||K.nat===myC())).map(K=>recruitWhy(c,K.id)+lacking(K).join('')).join():'');
+  const key='C'+c.id+c.nat+Math.round(c.hp)+c.fac.map(f=>f.t+(f.line||'')+(f.job?f.job.g+Math.round(f.job.left*4):f.idle)).join()+(c.build?Math.ceil(c.build.left):'')+c.q.map(q=>q.kd+Math.ceil(q.left)+(q.wait?Object.keys(q.wait).join(''):'')).join()+recTab+recSel+recGun+(recSel?Math.floor(tDays*2):'')+Object.keys(ECO.tech).length+(c.nat===PID?Object.keys(FAC).map(t=>buildWhy(c,t)).join()+Object.values(KIND).filter(K=>K.cls===recTab&&(!K.nat||K.nat===myC())&&(!K.afr||cityAfr(c))).map(K=>recruitWhy(c,K.id)+lacking(K).join('')).join():'');
   if(key===cardKey2)return;cardKey2=key;el.className='panel on';const r=rel(PID,c.nat);
   let h='<div class="head"><div><h2>'+c.name+'</h2><div class="sub">'+(c.nat?natName(c.nat):'주인 없음')+' · 레벨 '+c.lvl+(c.coast?' · 해안':'')+' · '+(mine?'내 도시':r>0?'동맹':r<0?'적':'중립')+'</div></div><button class="x" data-a="close" aria-label="닫기">×</button></div>';
   if(c.sp)h+='<span class="tag">특산: '+Object.keys(c.sp).map(k=>RNAME[k]+' +'+(c.sp[k]/TSC)+'/일').join(' · ')+'</span>';
@@ -299,7 +299,7 @@ function cityCard(el){const c=selCity,mine=c.nat===PID,R=ECO.res;
         '<div class="gob"><button data-e="go" class="pri">'+(lack?'주문하고 기다리기':'편성 시작')+'</button><button data-e="cancel">취소</button></div></div>'}
     else
     h+='<div class="tabs">'+Object.keys(CLSN).map(k=>'<button data-e="tab:'+k+'" aria-pressed="'+(recTab===k)+'">'+CLSN[k]+'</button>').join('')+'</div><div class="blds rec">'+
-      Object.values(KIND).filter(K=>K.cls===recTab&&(!K.nat||K.nat===myC())).map(K=>{const w=recruitWhy(c,K.id);return '<button data-e="rec:'+K.id+'"'+(w?' class="no"':'')+' title="'+K.d+'"><b>'+K.n+' <i>공'+K.atk+' 방'+K.def+' 기'+K.mob+'</i></b><small>'+(w?'<em>'+w+'</em> · ':'')+K.t+'일</small><span class="cs">'+Object.keys(K.cost).map(k=>'<span class="'+((ECO.res[k]||0)<K.cost[k]?'lk':'')+'">'+ic(k,K.cost[k])+'</span>').join('')+(K.gun?'<span class="'+(pickGun(K.gun[0],K.gun[1])?'':'lk')+'" title="'+GUNC[K.gun[0]].n+'">'+ic(GUNC[K.gun[0]].g[0][0],K.gun[1])+'</span>':'')+'</span></button>'}).join('')+'</div>'}
+      Object.values(KIND).filter(K=>K.cls===recTab&&(!K.nat||K.nat===myC())&&(!K.afr||cityAfr(c))).map(K=>{const w=recruitWhy(c,K.id);return '<button data-e="rec:'+K.id+'"'+(w?' class="no"':'')+' title="'+K.d+'"><b>'+K.n+' <i>공'+K.atk+' 방'+K.def+' 기'+K.mob+'</i></b><small>'+(w?'<em>'+w+'</em> · ':'')+K.t+'일</small><span class="cs">'+Object.keys(K.cost).map(k=>'<span class="'+((ECO.res[k]||0)<K.cost[k]?'lk':'')+'">'+ic(k,K.cost[k])+'</span>').join('')+(K.gun?'<span class="'+(pickGun(K.gun[0],K.gun[1])?'':'lk')+'" title="'+GUNC[K.gun[0]].n+'">'+ic(GUNC[K.gun[0]].g[0][0],K.gun[1])+'</span>':'')+'</span></button>'}).join('')+'</div>'}
   else h+='<p style="display:block">'+(r<0?'이 도시를 점령하면 시설과 산출을 넘겨받습니다.':'내 도시에서만 건설하고 모집할 수 있습니다.')+'</p>';
   const st=el.scrollTop;el.innerHTML=h;el.scrollTop=st}
 let ecoLastT=0;

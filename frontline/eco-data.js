@@ -47,6 +47,7 @@ GUNC.lmgc={n:'경기관총류',g:[['lmg',1,'']]};GUNC.anyg={n:'모든 총류',g:
 // rng: 교전 거리 배수(포병·함포), cost: 재료, gun: 총기 분류와 수, need: 모집에 필요한 시설, tech: 필요 연구, t: 모집 일수
 const CLSN={inf:'보병',art:'포병',mech:'기계',cav:'기병',nav:'함대',air:'항공기'};
 const KIND={
+ native:{cls:'inf',n:'원주민병',atk:.3,def:.3,mob:1,afr:1,cost:{pop:1},gun:['rifle',1],t:1,d:'매우 낮은 공격력·방어력, 중간 기동력 · 아프리카 도시에서만 모집'},
  militia:{cls:'inf',n:'민병',atk:.45,def:.45,mob:.8,cost:{pop:1},gun:['rifle',1],t:1,d:'매우 낮은 공격력·방어력, 낮은 기동력'},
  mountain:{cls:'inf',n:'산악병',atk:.85,def:.85,mob:1,mtn:1.6,cost:{pop:1,uniform:1,helmet:1,mboots:1},gun:['lrifle',1],need:'academy',tech:'mountain',t:5,d:'조금 낮은 능력, 산악에서 공격·방어·기동 크게 증가'},
  light:{cls:'inf',n:'경보병',atk:.85,def:.85,mob:1.4,cost:{pop:1,helmet:1,boots:1},gun:['lrifle',1],t:3,d:'조금 낮은 공격력·방어력, 높은 기동력'},
@@ -97,7 +98,7 @@ for(const k in KIND){const K=KIND[k];K.cost=Object.assign({money:Math.max(10,Mat
 //  공격력·방어력: 보병 = 기병 < 항공기 = 포병 < 함대 = 기계      기동력: 포병 < 보병 < 함대 < 기병 = 기계 < 항공기(항공기는 따로 난다)
 const BASE_AD={inf:1,cav:1,air:1.3,art:1.3,nav:1.6,mech:1.6}, BASE_M={art:.85,inf:1,nav:1.3,cav:1.7,mech:1.275,air:1};
 // 단계: 매우 낮음 .5 · 낮음 .65 · 조금 낮음 .85 · 중간 1 · 조금 높음 1.15 · 높음 1.3 · 더 높음 1.45 · 매우 높음 1.6    [공격, 방어, 기동]
-const LV={militia:[.5,.5,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
+const LV={native:[.3,.3,1],militia:[.5,.5,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
  mortar:[.65,.65,.65],howitzer:[1.15,.85,1],lightgun:[1,.65,1],field:[1.3,1.3,1],aa:[1,1,1],
  acar:[1,1,1.6],ltank:[1.3,1.3,1.3],mtank:[1.45,1.45,1.15],htank:[1.6,1.6,1],
  lcav:[1,.5,1.6],shock:[1.3,.65,1.6],dragoon:[1.3,.85,1.3],
@@ -168,7 +169,9 @@ Object.assign(TECH,{
  deepdef:{n:'종심 방어 교리',b:'inf',rp:5,t:10,era:2,req:['fieldworks','mgdoc','radio'],ex:'doc',d:'보병이 받는 피해 −20% · 교리는 하나만 고를 수 있음'},
  firepower:{n:'화력 집중 교리',b:'art',rp:5,t:10,era:2,req:['fieldart','radio'],ex:'doc',d:'포병 공격력 +20% · 교리는 하나만 고를 수 있음'}});
 for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC;for(const u of TECH[k].un||[])KIND[u].tech=k}
-const START_KINDS=['militia','mortar','lcav','acar'];
+// 아프리카 도시인가(원주민병을 모집할 수 있는 곳)
+const cityAfr=c=>{const lo=LON(c.x),la=LAT(c.y);return la<37.5&&la>-36&&lo>-18.5&&(lo<34.5||(la<12&&lo<52))};
+const START_KINDS=['native','militia','mortar','lcav','acar'];
 // 시작할 때 끝나 있는 연구: 유럽·아메리카(와 영연방 자치령)는 표준화·조선술·제조술, 그 밖의 나라는 없음
 const TECH_NONE=['CHI','MAN','SIA','MON','TIB','AFG','NEP','BHU','IRN','IRQ','SAU','YEM','OMA','EGY','ETH','LIB'];
 const START_TECH={GER:['tank','aero','divebomb','subwar','mtank'],FRA:['tank','aero'],UKG:['tank','aero'],ITA:['tank','aero'],JAP:['tank','aero'],SOV:['tank']};
