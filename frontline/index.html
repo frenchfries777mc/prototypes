@@ -988,7 +988,8 @@ function fireEvents(){vichyChk();while(evQ.length||(evI<SCEN.events.length&&tDay
     if(f===PID){setRel(f,t,-1);for(let m=1;m<RN;m++)if(m!==f&&m!==t&&rel(t,m)>0&&rel(m,f)===0)setRel(m,f,-1);txt=natName(t)+'의 병합 요구를 '+natName(f)+' 정부가 거부 — 전쟁이 시작됨';body=[natName(t)+' 정부가 병합을 받아들이라는 최후통첩을 보냈으나 '+natName(f)+' 정부는 이를 거부하고 총동원령을 내렸다.','국경에서는 이미 포성이 울리고 있다. 역사는 여기서 다른 길로 접어들었다.'];did++;continue}
     if(natCede(f,()=>t))did++}
   for(const [a,b,md] of e.to39||[]){tried++;const f=NID[a],t=b?NID[b]:0;if(!f||!natCnt[f]||(f===PID&&!b))continue;if(t&&rel(f,t)<0)continue;
-    const fn=k=>{const o=cellNat39[k];if(!o||(t&&o!==t)||!natCnt[o]&&!(SCEN.fixed.includes(NAT[o-1].c)))return 0;if(md==='edge'){const x=k%GW,y=(k/GW)|0;let ok=false;for(let dy=-3;dy<=3&&!ok;dy++)for(let dx=-3;dx<=3;dx++){const m=(y+dy)*GW+x+dx;if(m>=0&&m<NC&&cellLand[m]&&cellNat[m]!==f&&cellNat[m]){ok=true;break}}if(!ok)return 0}return o};
+    let EM=null;if(md==='edge'){EM=new Uint8Array(NC);for(let k=0;k<NC;k++){if(own[k]!==f)continue;const x=k%GW,y=(k/GW)|0;for(let dy=-1;dy<=1&&!EM[k];dy++)for(let dx=-1;dx<=1;dx++){const m=(y+dy)*GW+x+dx;if(m>=0&&m<NC&&cellLand[m]&&cellNat[m]&&cellNat[m]!==f&&own[m]!==f){EM[k]=1;break}}}}
+    const fn=k=>{const o=cellNat39[k];if(!o||(t&&o!==t)||!natCnt[o]&&!(SCEN.fixed.includes(NAT[o-1].c)))return 0;if(md==='edge'&&!EM[k])return 0;return o};
     fn.keep=md==='edge'||!!b;if(f===PID&&b){const tn=NID[b];if(rel(f,tn)===0){setRel(f,tn,-1);txt=natName(tn)+'의 영토 요구를 '+natName(f)+' 정부가 거부 — 전쟁이 시작됨';body=[natName(tn)+' 정부가 영토를 넘기라는 최후통첩을 보냈으나 '+natName(f)+' 정부는 이를 거부했다.','양국 국경에서 교전이 시작됐다.'];did++}continue}
     if(natCede(f,fn))did++}
   if(e.split){tried++;const f=NID[e.split[0]],t=NID[e.split[1]],Z=ZONE[e.split[2]];if(f&&t&&natCnt[f]&&!natCnt[t]){const fn=k=>Z(LON(GX0+(k%GW+.5)*CW),LAT(GY0+(((k/GW)|0)+.5)*CH))?t:0;
