@@ -123,7 +123,7 @@ function ecoNew(){
         steel:14,armor:8,turbine:2,engine:4,cannon:8,shell:6,boots:10,mboots:0,spade:4,blade:6,rifle:10,semi:0,carbine:6,lsemi:0,smg:3,lmg:3,ar:0,hmg:4,hmg2:0,atr:0,atr2:0,horse:8},
        rp:3,tech:{},cur:null,pref:{},inc:{},use:{},short:{},n:{},aiT:15,def:{},need:{},urgent:{},made:{}};
   {const M=NRES[code]||NRES._,R=ECO.res;for(const k of ['oil','coal','iron','copper','alu','wheat','meat']){const m=M[k]===undefined?1:M[k];R[k]=Math.round(R[k]*clamp(.4+.6*m,.4,1.8))}if(['UKG','FRA','NET','USA'].includes(code))R.rubber*=2;for(const k in R)if(k!=='money'&&k!=='pop')R[k]=Math.round(R[k]*.9)} // 나라마다 비축이 다르다: 독일·영국·이탈리아는 석유가 적다
-  {const g=t=>{if(ECO.tech[t])return;ECO.tech[t]=1;for(const r of TECH[t].req||[])g(r)};for(const t of START_TECH[code]||[])g(t)} // 처음부터 가진 연구는 그 선행 연구도 함께 가진다
+  {const g=t=>{if(ECO.tech[t])return;ECO.tech[t]=1;for(const r of TECH[t].req||[])g(r)};for(const t of startTech(code))g(t);ECO.tv=1} // 처음부터 가진 연구는 그 선행 연구도 함께 가진다
   return ECO}
 function ecoInit(){
   cities=[];trenches=[];selCity=null;ecoPanel='';ecoAcc=0;
@@ -158,6 +158,10 @@ const speedF=()=>ECO.tech.logistics?.75:1;
 
 /* ───── 하루 흐름 ───── */
 /* ───── 봇 나라의 경제: 공장을 짓고, 공장 수만큼 징집한다 ───── */
+// 봇 나라의 연구: 시작 연구에서 출발해 시설 수에 비례해 하나씩 익힌다
+const AI_ORD=['std','manuf','tank','howitzer','fieldart','engine','mtank'];
+function aiTech(n,A){if(!A.tech){A.tech={};const g=t=>{if(A.tech[t])return;A.tech[t]=1;for(const r of TECH[t].req||[])g(r)};for(const t of startTech(NAT[n-1].c))g(t);if(MAJ.includes(NAT[n-1].c)&&A.tech.std)g('howitzer')}return A.tech}
+const aiKd=(n,A,kd)=>{const T=aiTech(n,A),ok=k=>!KIND[k].tech||T[KIND[k].tech];return ok(kd)?kd:ok('rifle')?'rifle':'militia'};
 const AIE={},AI_KD=['rifle','rifle','rifle','light','rifle','field','ltank','rifle','mtank','howitzer'];let aiAcc=0;
 function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},cnt={};
   for(const c of cities){if(c.nat&&c.nat!==PID&&!MP.hum[c.nat])(by[c.nat]||(by[c.nat]=[])).push(c)}
@@ -171,8 +175,9 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
     // 징집: 전쟁 중이면 공장 수에 비례해 새 군단을 뽑는다(상한은 처음 병력의 1.8배+2)
     A.rp+=sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
     if(A.rp>=1&&rlMp(n)>=1&&(cnt[n]||0)<(war?A.cap:Math.round((A.cap-2)/1.5*1.15)+1)){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
-      if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
-    else if(A.rp>3)A.rp=3}}
+      if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';kd=aiKd(n,A,kd);rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
+    else if(A.rp>3)A.rp=3;
+    aiTech(n,A);A.tp=(A.tp||0)+dd*(.001+Math.min(fac,40)*.00015);if(A.tp>=1){A.tp=0;const t=AI_ORD.find(t=>!A.tech[t]&&(TECH[t].req||[]).every(r=>A.tech[r]||!AI_ORD.includes(r)));if(t){A.tech[t]=1;for(const r of TECH[t].req||[])A.tech[r]=1;if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+TECH[t].n+' 연구 완료',0)}}}}
 function ecoStep(dt){aiEco(dt);ecoAcc+=dt;if(ecoAcc>=.25){const d=ecoAcc;ecoAcc=0;ecoTick(d);mpEco(d)}}
 function ecoTick(d){
   const R=ECO.res,inc={},use={},add=(k,v)=>{inc[k]=(inc[k]||0)+v},mp=ECO.tech.massprod?1.25:1,ag=ECO.tech.agri?1.25:1;
@@ -215,7 +220,7 @@ function ecoTick(d){
   // 다른 나라: 전쟁 중이면 수도권 도시에서 소총병을 조금씩 보충한다
   if(d>0&&!sub){ECO.aiT-=d;if(ECO.aiT<=0){ECO.aiT=15;const cnt={};for(const u of units)if(!u.dead)cnt[u.nat]=(cnt[u.nat]||0)+1;
     for(let n=1;n<RN;n++){if(n===PID||MP.hum[n]||!warN[n]||natOut[n])continue;const cs=cities.filter(c=>c.nat===n&&c.on===n&&c.lvl>=3);if(!cs.length||(cnt[n]||0)>=cs.length*2+2||rlMp(n)<1)continue;rlMpUse(n);
-      spawnUnit(cs.sort((a,b)=>b.lvl-a.lvl)[Math.floor(Math.random()*Math.min(3,cs.length))],'rifle',1,n)}}}
+      spawnUnit(cs.sort((a,b)=>b.lvl-a.lvl)[Math.floor(Math.random()*Math.min(3,cs.length))],aiKd(n,AIE[n]||(AIE[n]={bp:0,rp:0,n:0,cap:3}),'rifle'),1,n)}}}
 }
 function spawnUnit(c,kd,gm,nat){const K=KIND[kd],code=NAT[nat-1].c;ECO.n[kd+nat]=(ECO.n[kd+nat]||0)+1;
   let x=c.x+(Math.random()-.5)*14,y=c.y+(Math.random()-.5)*14;

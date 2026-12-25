@@ -194,7 +194,7 @@ const focOf=()=>FOCUS[NAT[PID-1].c]||FOCUS._||null,focS=()=>GOV.foc||(GOV.foc={d
 function focWhy(id){const T=focOf(),S=focS(),N=T&&T.tree.find(x=>x.id===id);if(!N)return '없음';if(S.done[id])return '완료';for(const x of N.ex||[])if(S.done[x]||(S.cur&&S.cur.id===x))return '다른 길을 골랐음';for(const M of T.tree)if((M.ex||[]).includes(id)&&(S.done[M.id]||(S.cur&&S.cur.id===M.id)))return '다른 길을 골랐음';if(S.cur)return S.cur.id===id?'진행 중':'다른 중점 진행 중';const m=(N.req||[]).filter(r=>!S.done[r]);return m.length?'선행: '+m.map(r=>T.tree.find(x=>x.id===r).n).join(' · '):''}
 function focPick(id){if(focWhy(id))return;const N=focOf().tree.find(x=>x.id===id);focS().cur={id,left:N.t||70};govV++;ecoKey=''}
 function focDone(N){const S=focS(),G=GOV,w=N.now||{};S.done[N.id]=1;S.cur=null;if(w.ev&&typeof evFire==='function')evFire(w.ev);for(const k in N.fx||{})S.perm[k]=(S.perm[k]||0)+N.fx[k];
-  if(w.money)ECO.res.money+=w.money;if(w.rp)ECO.rp+=w.rp;if(w.sup)G.sup=clamp(G.sup+w.sup,0,100);if(w.stab)G.stab=clamp(G.stab+w.stab,0,100);for(const k in w.res||{})ECO.res[k]=(ECO.res[k]||0)+w.res[k];if(w.tech&&TECH[w.tech])ECO.tech[w.tech]=1;
+  if(w.money)ECO.res.money+=w.money;if(w.rp)ECO.rp+=w.rp;if(w.sup)G.sup=clamp(G.sup+w.sup,0,100);if(w.stab)G.stab=clamp(G.stab+w.stab,0,100);for(const k in w.res||{})ECO.res[k]=(ECO.res[k]||0)+w.res[k];if(w.tech&&TECH[w.tech]){const g=t=>{if(ECO.tech[t])return;ECO.tech[t]=1;for(const r of TECH[t].req||[])g(r)};g(w.tech)}
   for(const c in w.rel||{}){const D=G.dip[NID[c]];if(D)D.rel=clamp(D.rel+w.rel[c],-100,100)}
   if(w.fac){const c=cities.find(x=>x.name===w.fac[0]&&x.nat===PID)||cities.find(x=>x.nat===PID);if(c)c.fac.push({t:w.fac[1]})}
   if(w.unit){const c=cities.find(x=>x.nat===PID);if(c){const u=addUnit([NAT[PID-1].c,w.unit[0],w.unit[1],LON(c.x),LAT(c.y),null]);u.side=1;buildList()}}
@@ -258,7 +258,7 @@ focDef('JAP',[
 focDef('UKG',[
  ['a','제국 방위 검토','',50,{},{rp:3,stab:3},'','stab'],
  ['i1','그림자 공장 계획','a',70,{prod:6},{fac:['버밍엄','factory']},'','jobs'],['i2','제국 특혜 관세','i1',60,{},{money:200,rel:{CAN:10,AUS:10}},'','money'],['i3','레이더 개발','i1',70,{def:3},{tech:'radio',rp:4},'','stale'],
- ['m1','본국 함대 증강','a',70,{},{fac:['포츠머스','port'],tech:'carrier'},'','aid'],['m2','공군 재무장','a',70,{def:3},{unit:['air','신편 전투기 군단'],fac:['런던','airfield']},'','win'],['m3','폭격기 사령부','m2',70,{},{tech:'stratbomb'},'','win'],['m4','원정군 편성','a',60,{},{unit:['inf','신편 원정군']},'','war'],
+ ['m1','본국 함대 증강','a',70,{},{fac:['포츠머스','port'],tech:'carrier'},'','aid'],['m2','공군 재무장','a',70,{def:3},{unit:['air','신편 전투기 군단'],fac:['런던','airfield']},'','win'],['m3','폭격기 사령부','m2',70,{},{tech:'divebomb'},'','win'],['m4','원정군 편성','a',60,{},{unit:['inf','신편 원정군']},'','war'],
  ['d1','유화 정책','a',50,{sup:4},{rel:{GER:15,ITA:10}},'d2','lib'],['d2','재무장과 억지','a',50,{pow:3},{rel:{GER:-15,FRA:10}},'d1','war'],['d3','폴란드 독립 보장','d2',50,{},{rel:{POL:30,FRA:10,GER:-15}},'','conq'],['d4','미국과의 협력','d2',60,{},{rel:{USA:25},money:150},'','aid']]);
 focDef('FRA',[
  ['a','국방 최고 회의','',50,{},{stab:3,rp:2},'','stab'],
@@ -273,7 +273,7 @@ focDef('SOV',[
 focDef('USA',[
  ['a','뉴딜','',60,{sup:5},{stab:5},'','lib'],
  ['i1','공공사업 진흥국','a',60,{prod:5},{money:150},'','jobs'],['i2','테네시강 개발','i1',70,{prod:4},{res:{alu:40}},'','jobs'],['i3','민주주의의 병기창','i2',80,{prod:8},{fac:['디트로이트','arms']},'','war'],
- ['m1','양대양 해군법','a',70,{},{fac:['노퍽','port'],tech:'carrier'},'','aid'],['m2','육군 항공대 확장','a',70,{},{unit:['air','신편 항공군'],tech:'stratbomb'},'','win'],['m3','선발 징병제','a',60,{},{unit:['inf','신편 제1군'],sup:-2},'','war'],['m4','기갑군 창설','m3',70,{atk:3},{unit:['arm','신편 기갑군단'],tech:'engine'},'','aggr'],
+ ['m1','양대양 해군법','a',70,{},{fac:['노퍽','port'],tech:'carrier'},'','aid'],['m2','육군 항공대 확장','a',70,{},{unit:['air','신편 항공군'],tech:'divebomb'},'','win'],['m3','선발 징병제','a',60,{},{unit:['inf','신편 제1군'],sup:-2},'','war'],['m4','기갑군 창설','m3',70,{atk:3},{unit:['arm','신편 기갑군단'],tech:'engine'},'','aggr'],
  ['d1','중립법','a',50,{sup:4,pow:-3},{},'d2','stab'],['d2','무기 대여법','a',60,{},{rel:{UKG:30,FRA:15,CHI:15,GER:-20,JAP:-15}},'d1','aid'],['d3','선린 외교','a',50,{},{rel:{MEX:20,BRA:20,ARG:15},money:100},'','lib']]);
 focDef('CHI',[
  ['a','안내양외','',50,{stab:3},{stab:5},'a2','stab'],['a2','항일 통일 전선','',50,{sup:6},{rel:{SOV:20,JAP:-15}},'a','lib'],

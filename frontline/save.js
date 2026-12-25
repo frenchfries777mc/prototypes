@@ -41,7 +41,8 @@ function svState(){const c8=new Uint8Array(NC);for(let k=0;k<NC;k++)c8[k]=Math.r
     view:{s:view.s,x:view.x,y:view.y},mp:typeof mpSaveState==='function'?mpSaveState():null}}
 function svApply(S){SCEN.player=S.player;resetSim();NAT.forEach((n,i)=>{if(S.names[i])n.n=S.names[i]});
   tDays=S.tDays;evI=S.evI;supplyClock=S.supplyClock||0;ecoAcc=S.ecoAcc||0;preT=S.preT;own.set(S.own);for(let k=0;k<NC;k++)ctl[k]=S.c8[k]/255;hadSup.set(S.hadSup);
-  REL=S.REL;warN=S.warN;natCnt=S.natCnt;hadCity=S.hadCity;units=S.units;depots=S.depots;generals=S.generals;logItems=S.logItems||[];cities=S.cities;ECO=S.ECO;trenches=S.trenches||[];cityLock=new Uint8Array(NC);
+  REL=S.REL;warN=S.warN;natCnt=S.natCnt;hadCity=S.hadCity;units=S.units;depots=S.depots;generals=S.generals;logItems=S.logItems||[];cities=S.cities;ECO=S.ECO;if(!ECO.tv){ECO.tv=1;const g=t=>{if(ECO.tech[t])return;ECO.tech[t]=1;for(const r of TECH[t].req||[])g(r)};for(const t of startTech(S.player))g(t)} // 연구 개편 전에 저장한 판
+  trenches=S.trenches||[];cityLock=new Uint8Array(NC);
   GOV=S.GOV;BST=S.BST||{};BSH=S.BSH||{};WD=S.WD;KEY=S.KEY||{};NCAP=S.NCAP||{};CAS=S.CAS||[];PRE=S.PRE;
   for(const k in stance)delete stance[k];Object.assign(stance,S.stance);for(const k in AIE)delete AIE[k];Object.assign(AIE,S.AIE);
   casTick.t=tDays;selected=null;group=[];selCity=null;selNat=null;ecoPanel='';ecoKey='';govV++;cardKey2='';fogT=-1;

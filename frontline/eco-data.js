@@ -127,6 +127,11 @@ const ERAS=[['1차 대전기',-9999],['전간기',-9999],['대전 초기',-9999]
 const BRANCH=[['inf','보병'],['art','포병'],['mech','기계'],['cav','기병'],['nav','함대'],['air','항공기'],['ind','산업']];
 const TSC=2; // 날짜 배율: 하루가 그만큼 짧다. 군단의 하루 이동·전투량은 그만큼 줄고, 연구·생산·중점 일수는 그만큼 길다
 const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금 병종, 설명
+ std:{n:'표준화',b:'inf',rp:3,t:6,era:0,un:['rifle','light'],d:'소총병 · 경보병 해금'},
+ manuf:{n:'제조술',b:'art',rp:3,t:6,era:0,un:['lightgun'],d:'경형화포 해금'},
+ tank:{n:'전차기술',b:'mech',rp:4,t:8,era:0,un:['ltank'],d:'경전차 해금'},
+ ship:{n:'조선술',b:'nav',rp:4,t:8,era:0,un:['dd','ca'],d:'구축함 · 순양함 해금'},
+ aero:{n:'항공기술',b:'air',rp:4,t:8,era:0,un:['recon','fighter'],d:'정찰기 · 전투기 해금'},
  fieldworks:{n:'야전 축성',b:'inf',rp:2,t:4,era:0,un:['engineer'],d:'공병 해금'},
  mountain:{n:'산악전 교리',b:'inf',rp:3,t:6,era:1,req:['fieldworks'],un:['mountain'],d:'산악병 해금'},
  assault:{n:'침투 전술',b:'inf',rp:4,t:8,era:1,un:['assault'],d:'돌격병 해금'},
@@ -137,21 +142,20 @@ const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금
  howitzer:{n:'곡사 화력',b:'art',rp:2,t:5,era:0,un:['howitzer'],d:'구포 해금'},
  fieldart:{n:'야전 포병 교리',b:'art',rp:5,t:10,era:1,req:['howitzer'],un:['field'],d:'야포 해금'},
  aadoc:{n:'방공 포병',b:'art',rp:5,t:10,era:2,req:['fieldart','optics'],un:['aa'],d:'대공포 해금'},
- mtank:{n:'중형전차 설계',b:'mech',rp:6,t:12,era:2,req:['engine'],un:['mtank'],d:'중형전차 해금'},
+ mtank:{n:'심화전차기술',b:'mech',rp:6,t:12,era:2,req:['tank','engine'],un:['mtank'],d:'중형전차 해금'},
  mbt:{n:'현대적 주력전차',b:'mech',rp:10,t:18,era:3,req:['mtank','htank'],un:['panther'],nat:'GER',d:'판터 해금'},
  rocket:{n:'로켓포',b:'art',rp:6,t:12,era:2,req:['fieldart'],un:['katyusha'],nat:'SOV',d:'카츄샤 로켓포병 해금'},
  raid:{n:'기습 부대',b:'inf',rp:5,t:10,era:2,req:['machining'],un:['commando'],nat:'UKG',d:'코만도 해금'},
  htank:{n:'중전차 설계',b:'mech',rp:10,t:20,era:3,req:['mtank','logistics'],un:['htank'],d:'중전차 해금'},
  shockcav:{n:'충격 기병',b:'cav',rp:2,t:4,era:0,un:['shock'],d:'돌격기병 해금'},
  dragoon:{n:'승마 보병',b:'cav',rp:3,t:6,era:0,req:['shockcav'],un:['dragoon'],d:'용기병 해금'},
- subwar:{n:'잠수함전',b:'nav',rp:4,t:8,era:1,un:['sub'],d:'잠수함 해금'},
- capital:{n:'주력함 건조',b:'nav',rp:6,t:12,era:1,un:['bb'],d:'전함 해금'},
+ subwar:{n:'바닷속 전함',b:'nav',rp:4,t:8,era:1,req:['ship'],un:['sub'],d:'잠수함 해금'},
+ capital:{n:'주력함 건조',b:'nav',rp:6,t:12,era:1,req:['ship'],un:['bb'],d:'전함 해금'},
  carrier:{n:'함대 항공',b:'nav',rp:10,t:20,era:2,req:['capital','divebomb','radio'],un:['cv'],d:'항공모함 해금'},
- divebomb:{n:'급강하 폭격',b:'air',rp:5,t:10,era:2,req:['engine'],un:['dive'],d:'급강하 폭격기 해금'},
- stratbomb:{n:'전략 폭격',b:'air',rp:8,t:16,era:3,req:['divebomb','synth'],un:['strat'],d:'전략폭격기 해금'},
+ divebomb:{n:'폭격',b:'air',rp:6,t:12,era:2,req:['aero','engine'],un:['dive','strat'],d:'급강하 폭격기 · 전략폭격기 해금'},
  massprod:{n:'대량 생산',b:'ind',rp:4,t:8,era:1,d:'공장·군수공장 산출 +25% · 공랭식 중기관총 해금'},
  machining:{n:'정밀 가공',b:'ind',rp:3,t:6,era:1,req:['massprod'],d:'대전차 화기 · 반자동 소총의 바탕'},
- engine:{n:'고출력 엔진',b:'ind',rp:4,t:8,era:1,req:['massprod'],d:'중형전차 · 급강하 폭격의 바탕'},
+ engine:{n:'고출력 엔진',b:'ind',rp:4,t:8,era:1,req:['massprod'],d:'심화전차기술 · 폭격의 바탕'},
  optics:{n:'정밀 광학',b:'ind',rp:3,t:6,era:1,req:['massprod'],d:'방공 포병의 바탕'},
  chem:{n:'화학 공업',b:'ind',rp:4,t:8,era:1,req:['massprod'],d:'합성 연료의 바탕'},
  radio:{n:'무선 통신',b:'ind',rp:3,t:6,era:1,d:'교리 · 함대 항공의 바탕'},
@@ -163,10 +167,12 @@ Object.assign(TECH,{
  blitz:{n:'기동전 교리',b:'mech',rp:5,t:10,era:2,req:['mtank','radio'],ex:'doc',d:'기계화 부대 기동력 +20% · 교리는 하나만 고를 수 있음'},
  deepdef:{n:'종심 방어 교리',b:'inf',rp:5,t:10,era:2,req:['fieldworks','mgdoc','radio'],ex:'doc',d:'보병이 받는 피해 −20% · 교리는 하나만 고를 수 있음'},
  firepower:{n:'화력 집중 교리',b:'art',rp:5,t:10,era:2,req:['fieldart','radio'],ex:'doc',d:'포병 공격력 +20% · 교리는 하나만 고를 수 있음'}});
-for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC}
-const START_KINDS=['militia','rifle','light','mortar','lightgun','lcav','acar','ltank','dd','ca','recon','fighter'];
-const START_TECH={GER:['mtank','divebomb','subwar','fieldworks','howitzer'],SOV:['mtank','fieldworks','howitzer','shockcav'],FRA:['mtank','capital','fieldworks','howitzer'],
- UKG:['capital','carrier','subwar','fieldworks'],USA:['capital','carrier','subwar','stratbomb'],JAP:['capital','carrier','subwar','divebomb'],ITA:['capital','subwar','mountain'],POL:['shockcav','dragoon','fieldworks']};
+for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC;for(const u of TECH[k].un||[])KIND[u].tech=k}
+const START_KINDS=['militia','mortar','lcav','acar'];
+// 시작할 때 끝나 있는 연구: 유럽·아메리카(와 영연방 자치령)는 표준화·조선술·제조술, 그 밖의 나라는 없음
+const TECH_NONE=['CHI','MAN','SIA','MON','TIB','AFG','NEP','BHU','IRN','IRQ','SAU','YEM','OMA','EGY','ETH','LIB'];
+const START_TECH={GER:['tank','aero','divebomb','subwar','mtank'],FRA:['tank','aero'],UKG:['tank','aero'],ITA:['tank','aero'],JAP:['tank','aero'],SOV:['tank']};
+const startTech=c=>TECH_NONE.includes(c)?[]:['std','ship','manuf',...(START_TECH[c]||[])];
 
 // ───── 나라별 자원 사정(본토 도시의 산출 배수) ─────
 const NRES={ // 적지 않은 값은 1. 1939년 무렵 실제 생산 사정을 거칠게 옮김
