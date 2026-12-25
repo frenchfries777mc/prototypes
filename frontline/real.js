@@ -55,6 +55,8 @@ function rlDay(dd){const R=RL();R.tens=Math.max(0,R.tens-.004*dd); // 긴장은 
       if(lost>=1&&rlWill(n)<=20){const me=n===PID||rel(PID,n)!==0;log(natName(n)+' — 싸울 의지를 잃고 본토가 무너집니다',n===PID||rel(PID,n)>0,me||rlMaj(n)?2:0);keyFall(n)}}}}
 function rlStep(dt){if(!WD||!GOV||(MP.on&&!MP.host&&!MP.net))return;rlEncA+=dt;rlDayA+=dt;if(rlEncA>=.25){rlEnc(rlEncA);rlEncA=0}if(rlDayA>=1){rlDay(rlDayA);rlDayA=0}}
 // 병력 부담: 도시 규모로 먹여 살릴 수 있는 군단 수를 넘으면 생산이 줄어든다
-function rlArmyF(){let c=0,lv=0;for(const u of units)if(!u.dead&&u.nat===PID&&isG(u))c++;for(const x of cities)if(x.nat===PID)lv+=x.lvl;const cap=lv*.5+4;return 1-clamp((c/cap-1)*.5,0,.35)}
+// 군단 수의 기준은 도시다: 가진 도시 등급의 합 ×0.5 + 4. 이를 넘기면 넘긴 만큼 생산이 더뎌진다(플레이어와 봇 모두)
+function rlCap(n){let lv=0;for(const x of cities)if(x.nat===n)lv+=x.lvl;return lv*.5+4}
+function rlArmyF(n){n=n||PID;let c=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u))c++;return 1-clamp((c/rlCap(n)-1)*.5,0,.35)}
 // 화면에 쓰는 글
 const rlTensH=()=>{const t=Math.round(rlTens());return '<div class="tn"><b>세계 긴장도</b><span class="tb"><i style="width:'+t+'%"></i><u style="left:'+TENS_JOIN+'%"></u><u style="left:'+TENS_WAR+'%"></u></span><em>'+t+'%</em></div>'};
