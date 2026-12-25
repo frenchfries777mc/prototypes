@@ -165,7 +165,7 @@ const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금
  logistics:{n:'철도 수송 계획',b:'ind',rp:5,t:10,era:2,req:['massprod'],d:'시설 건설·부대 모집 기간 −25%'}};
 // 교리: 셋 가운데 하나만 고를 수 있다
 Object.assign(TECH,{
- blitz:{n:'기동전 교리',b:'mech',rp:5,t:10,era:2,req:['mtank','radio'],ex:'doc',d:'기계화 부대 기동력 +20% · 교리는 하나만 고를 수 있음'},
+ blitz:{n:'기동전 교리',b:'mech',rp:5,t:10,era:2,req:['mtank','radio'],ex:'doc',d:'기계화 부대 기동력 +20%, 측면을 잡은 적에게 주는 피해 +25% · 교리는 하나만 고를 수 있음'},
  deepdef:{n:'종심 방어 교리',b:'inf',rp:5,t:10,era:2,req:['fieldworks','mgdoc','radio'],ex:'doc',d:'보병이 받는 피해 −20% · 교리는 하나만 고를 수 있음'},
  firepower:{n:'화력 집중 교리',b:'art',rp:5,t:10,era:2,req:['fieldart','radio'],ex:'doc',d:'포병 공격력 +20% · 교리는 하나만 고를 수 있음'}});
 for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC*3;for(const u of TECH[k].un||[])KIND[u].tech=k}
@@ -174,7 +174,7 @@ const cityAfr=c=>{const lo=LON(c.x),la=LAT(c.y);return la<37.5&&la>-36&&lo>-18.5
 const START_KINDS=['native','militia','mortar','lcav','acar'];
 // 시작할 때 끝나 있는 연구: 유럽·아메리카(와 영연방 자치령)는 표준화·조선술·제조술, 그 밖의 나라는 없음
 const TECH_NONE=['CHI','MAN','SIA','MON','TIB','AFG','NEP','BHU','IRN','IRQ','SAU','YEM','OMA','EGY','ETH','LIB'];
-const START_TECH={GER:['tank','aero','divebomb','subwar','mtank'],FRA:['tank','aero'],UKG:['tank','aero'],ITA:['tank','aero'],JAP:['tank','aero'],SOV:['tank']};
+const START_TECH={GER:['tank','aero','divebomb','subwar','mtank','blitz'],FRA:['tank','aero'],UKG:['tank','aero'],ITA:['tank','aero'],JAP:['tank','aero'],SOV:['tank']};
 const startTech=c=>TECH_NONE.includes(c)?[]:['std','ship','manuf',...(START_TECH[c]||[])];
 
 // ───── 나라별 자원 사정(본토 도시의 산출 배수) ─────

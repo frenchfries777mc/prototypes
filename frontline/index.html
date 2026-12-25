@@ -1121,6 +1121,11 @@ function aiCounter(u,live){ // 수세인 AI 군단도 가만있지 않는다: �
   // 전선에서 멀리 떨어져 쉬는 군단은 적과 맞닿은 제 나라 거점으로 옮겨 가 지킨다(동쪽을 끝낸 군이 서쪽 국경으로 돌아온다)
   const F=frontDep(u.nat);if(!F.length)return;let near=1e9;for(const d of F){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<near)near=dd}if(near<3*DEG)return;
   const cu=landComp[cellAt(u.x,u.y)],C=F.filter(d=>landComp[cellAt(d.x,d.y)]===cu);if(!C.length)return;const t=C[u.id%C.length];aiGo(u,t.x+(Math.random()-.5)*30,t.y+(Math.random()-.5)*30,t)}
+// 낫질 작전: 공세에 나선 봇의 기갑은 흩어지지 않고 한데 모여, 적 주력 뒤쪽에서 가장 허술한 거점으로 파고든다(닷새마다 다시 고른다)
+const sickC={};function sickle(n,live){const c=sickC[n];if(c&&tDays-c.t<5&&tDays>=c.t&&(!c.g||rel(n,c.g.nat)<0))return c.g;let sx=0,sy=0,m=0;for(const u of live)if(u.nat===n&&u.type==='arm'&&!u.sea&&!u.dead){sx+=u.x;sy+=u.y;m++}let g=null;
+  if(m>=2){sx/=m;sy/=m;const E=[];let ne=1e9;for(const e of live){if(!isG(e)||e.sea||e.dead||rel(n,e.nat)>=0)continue;const d=Math.hypot(e.x-sx,e.y-sy);if(d<16*DEG){E.push(e);if(d<ne)ne=d}}
+    const cu=landComp[cellAt(sx,sy)];let bs=1e9;for(const d of depots){if(rel(n,d.nat)>=0||landComp[cellAt(d.x,d.y)]!==cu)continue;const dd=Math.hypot(d.x-sx,d.y-sy);if(dd>14*DEG||(E.length&&dd<ne+2*DEG))continue;let p=0;for(const e of E)if(Math.hypot(e.x-d.x,e.y-d.y)<1.5*DEG)p+=power(e);const s=p*6+dd/DEG;if(s<bs){bs=s;g=d}}}
+  sickC[n]={t:tDays,g};return g}
 const frontC={};function frontDep(n){const c=frontC[n];if(c&&tDays-c.t<6&&tDays>=c.t)return c.L;const H=[];for(const d of depots)if(rel(n,d.nat)<0)H.push(d);for(const e of units)if(!e.dead&&!e.sea&&isG(e)&&rel(n,e.nat)<0)H.push(e);const L=[];for(const d of depots){if(d.nat!==n)continue;for(const h of H)if(Math.abs(h.x-d.x)<6*DEG&&Math.hypot(h.x-d.x,h.y-d.y)<6*DEG){L.push(d);break}}frontC[n]={t:tDays,L};return L}
 const canAuto=u=>isG(u)||u.type==='nav';
 // 내 군단을 맡은 봇: 내정에서 고른 성향과 권한을 따른다
@@ -1199,7 +1204,7 @@ function step(dt){ // dt: 일
     const pa=d>RC*KD(a).rng?0:power(a)*kVs(a,b)*(a.amb>tDays?1.3:1),pb=d>RC*KD(b).rng?0:power(b)*kVs(b,a)*(b.amb>tDays?1.3:1);battles.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,pa,pb}); // 사거리가 닿는 쪽만 때린다(포병은 멀리서 쏜다)
     const defA=(!a.path.length?.7:1)*(cellTF[cellAt(a.x,a.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(a.x,a.y)]), defB=(!b.path.length?.7:1)*(cellTF[cellAt(b.x,b.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(b.x,b.y)]); // 숲에 든 부대는 피해를 덜 받는다
     const armA=kDef(a),armB=kDef(b);
-    const hitA=(1+.6*gS(a,'atk'))*(1-.45*gS(b,'def'))*lvM(a)/lvM(b)*rlFlank(b),hitB=(1+.6*gS(b,'atk'))*(1-.45*gS(a,'def'))*lvM(b)/lvM(a)*rlFlank(a); // 공격력은 주는 피해, 방어력은 받는 피해
+    const hitA=(1+.6*gS(a,'atk'))*(1-.45*gS(b,'def'))*lvM(a)/lvM(b)*rlFlank(b)*blitzF(a,b),hitB=(1+.6*gS(b,'atk'))*(1-.45*gS(a,'def'))*lvM(b)/lvM(a)*rlFlank(a)*blitzF(b,a); // 공격력은 주는 피해, 방어력은 받는 피해
     const ldA=1-.3*gS(a,'lead'),ldB=1-.3*gS(b,'lead');                                              // 통솔력은 조직력·사기 손실을 줄인다
     const igB=KD(b).id==='panther'&&Math.random()<.2?0:1,igA=KD(a).id==='panther'&&Math.random()<.2?0:1; // 판터: 다섯 번에 한 번은 피해를 흘린다
     b.str-=igB/b.size*pa*6*defB*armB*hitA*dt;b.org-=igB*pa*16*defB*armB*hitA*ldB*dt;a.str-=igA/a.size*pb*6*defA*armA*hitB*dt;a.org-=igA*pb*13*defA*armA*hitB*ldA*dt;if(KD(a).splash&&pa>0)splash(a,b,pa*hitA*dt,wg);if(KD(b).splash&&pb>0)splash(b,a,pb*hitB*dt,wg);
@@ -1226,7 +1231,7 @@ function step(dt){ // dt: 일
     if(u.str<9){lost(u,u.cut?' 항복, 포로 발생':' 전투력 상실');continue}
     if(u.org<14||u.mor<15)u.rout=true;else if(u.org>42&&u.mor>30)u.rout=false;if(u.gar&&!u.path.length)u.rout=false; // 도시에 주둔한 군단은 명령 없이는 물러서지 않는다
     if(u.nat===PID){if(u.auto&&warN[PID]&&isG(u)&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){botUnit(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}}
-    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]==='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){aiOrder(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
+    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]==='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){const sg=u.type==='arm'?sickle(u.nat,live):null;if(sg)aiGo(u,sg.x+(Math.random()-.5)*20,sg.y+(Math.random()-.5)*20,sg);else aiOrder(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
     else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]!=='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&u.org>55&&Math.random()<dt*1.2){aiCounter(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
     const here=relAt(u.nat,u.x,u.y);let dx=0,dy=0,retreat=false;const tg=u.path[0];
     const obey=u.nat===PID&&!!tg; // 내 부대는 사기가 무너져도 명령은 따른다(느리게)

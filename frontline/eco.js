@@ -4,6 +4,8 @@ const KD=u=>KIND[u.kd]||KIND.rifle;
 for(const k in KIND){const K=KIND[k];if(K.rng===undefined)K.rng=1;if(K.cls==='inf')K.rng*=.3125;else if(K.cls==='cav')K.rng*=.25;else if(K.cls==='mech')K.rng*=.3125;else if(K.cls==='art')K.rng*=.6} // 보병·기계·기병은 교전 거리가 절반
 const defKind=(type,nat)=>type==='arm'?(['GER','SOV','FRA','UKG','USA'].includes(nat)?'mtank':'ltank'):type==='air'?(nat==='GER'?'dive':'fighter'):type==='nav'?(['UKG','USA','JAP','FRA','ITA'].includes(nat)?'bb':'ca'):'rifle';
 const unitTitle=u=>{const K=KD(u);return K.n+(K.cls==='nav'?' 함대':K.cls==='air'?' 비행단':' 군단')};
+const natTech=(n,t)=>n===PID?!!(ECO&&ECO.tech[t]):!!(typeof AIE!=='undefined'&&AIE[n]&&AIE[n].tech&&AIE[n].tech[t]); // 교리는 봇에게도 똑같이 적용된다
+const blitzF=(a,b)=>KD(a).cls==='mech'&&(b.flk||0)>=2&&natTech(a.nat,'blitz')?1.25:1;
 // 전투 보정 ─ 주둔(방어시설)·산악·참호·총기
 const fortB=u=>u.gar&&u.gar.fort?1.1:1;
 const mtnB=u=>{const K=KD(u);return cellTF[cellAt(u.x,u.y)]<.6?(K.mtn||(K.cls==='mech'?.55:K.cls==='inf'||K.cls==='cav'?.8:1)):1}; // 산지: 산악병은 강해지고, 기계 병종은 크게, 다른 보병·기병은 조금 약해진다
@@ -13,9 +15,9 @@ const landed=u=>!u.sea&&u.landT!==undefined&&tDays-u.landT<7*TSC;
 function spA(u){const id=KD(u).id;return id==='ss'?(u.str<=30?1.45:1):id==='homeguard'?(homeIsle(u)?2:1):id==='commando'?(u.sea?1.15:1)*(landed(u)?1.25:1):1}
 function spD(u){const id=KD(u).id;return id==='ss'?(u.str<=30?1.45:1):id==='homeguard'?(homeIsle(u)?2:1):id==='commando'?(landed(u)?1.25:1):1}
 const civilFoe=n=>NAT[n-1].c==='REB'||!!(GOV&&GOV.reb===n);
-function kAtk(u){const K=KD(u);return spA(u)*(K.cls==='art'&&u.nat===PID&&ECO&&ECO.tech.firepower?1.2:1)*K.atk*(u.gm||1)*fortB(u)*mtnB(u)*(K.cls==='mech'&&shortOf(u.nat,'oil')?.7:1)*((K.cls==='air')&&shortOf(u.nat,'rubber')?.85:1)}
-function kDef(u){const K=KD(u);return (K.cls==='inf'&&u.nat===PID&&ECO&&ECO.tech.deepdef?.8:1)/(K.def*spD(u)*fortB(u)*mtnB(u)*(u.trench?1.25:1))} // 받는 피해 배수
-function kMob(u){const K=KD(u);return (K.cls==='mech'&&u.nat===PID&&ECO&&ECO.tech.blitz?1.2:1)*K.mob*(cellTF[cellAt(u.x,u.y)]<.6?(K.mtn?1.6:K.cls==='mech'?.75:1):1)*((K.cls==='mech')&&shortOf(u.nat,'oil')?.4:1)*(K.cls==='mech'&&shortOf(u.nat,'rubber')?.75:1)}
+function kAtk(u){const K=KD(u);return spA(u)*(K.cls==='art'&&natTech(u.nat,'firepower')?1.2:1)*K.atk*(u.gm||1)*fortB(u)*mtnB(u)*(K.cls==='mech'&&shortOf(u.nat,'oil')?.7:1)*((K.cls==='air')&&shortOf(u.nat,'rubber')?.85:1)}
+function kDef(u){const K=KD(u);return (K.cls==='inf'&&natTech(u.nat,'deepdef')?.8:1)/(K.def*spD(u)*fortB(u)*mtnB(u)*(u.trench?1.25:1))} // 받는 피해 배수
+function kMob(u){const K=KD(u);return (K.cls==='mech'&&natTech(u.nat,'blitz')?1.2:1)*K.mob*(cellTF[cellAt(u.x,u.y)]<.6?(K.mtn?1.6:K.cls==='mech'?.75:1):1)*((K.cls==='mech')&&shortOf(u.nat,'oil')?.4:1)*(K.cls==='mech'&&shortOf(u.nat,'rubber')?.75:1)}
 const kVs=(a,b)=>(KD(a).id==='ss'&&civilFoe(b.nat)?1.25:1)*(KD(a).vsMech&&KD(b).cls==='mech'?KD(a).vsMech:1)*(a.gmod&&GMOF[a.gmod]&&GMOF[a.gmod].vs[KD(b).cls]||1); // 총기 모델의 상대별 추가 데미지
 // 무장: 총 모델이 없는 부대(봇 부대, 시작 부대)에 그 나라가 실제로 쓰던 모델을 준다. 자국 모델이 없으면 주로 들여오던 나라의 것
 const GSRC={POL:'FRA',FIN:'SOV',HUN:'GER',ROM:'FRA',BUL:'GER',SLO:'GER',YUG:'FRA',GRE:'FRA',TUR:'GER',SPA:'GER',POR:'UKG',CHI:'GER',MAN:'JAP',SIA:'JAP',MON:'SOV',TIB:'UKG',NEP:'UKG',BHU:'UKG',CAN:'UKG',AUS:'UKG',NZL:'UKG',SAF:'UKG',IRE:'UKG',EGY:'UKG',IRQ:'UKG',ICE:'UKG',OMA:'UKG',
@@ -215,6 +217,7 @@ function ecoTick(d){
     for(const c of cities){const dx=c.x-px;if(dx>bd||dx<-bd)continue;const dd=Math.hypot(dx,c.y-py);if(dd<bd&&rel(u.nat,c.nat)>0){bd=dd;g=c}}
     if(!g&&u.type==='nav')for(const c of cities){if(!c.coast)continue;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<1.1*DEG&&rel(u.nat,c.nat)>0&&c.fac.some(f=>f.t==='port')){g=c;break}}
     u.gar=g;if(g&&!u.combat&&d>0&&(!air||u.atBase)){const K=KD(u),need={inf:'academy',art:'academy',cav:'academy',mech:'arms',nav:'port',air:'airfield'}[K.cls];if(g.fac.some(f=>f.t===need))u.str=Math.min(100,u.str+5*d)}
+    if(u.nat!==PID&&!MP.hum[u.nat]&&isG(u)&&!u.sea&&!u.combat&&!u.cut&&d>0&&u.str<100&&!u.path.length){const o=own[cellAt(u.x,u.y)];if(o===u.nat||rel(u.nat,o)>0)u.str=Math.min(100,u.str+1.2*d)} // 봇 군단은 제 편 땅에서 싸우지 않고 쉬면 병력을 조금씩 되채운다
     // 공병: 하루 넘게 머물면 참호를 판다
     if(KD(u).dig&&isG(u)&&!u.sea){if(u.path.length){u.digT=0}else{u.digT=(u.digT||0)+d;if(u.digT>1&&!trenches.some(t=>Math.hypot(t.x-u.x,t.y-u.y)<.3*DEG)){trenches.push({x:u.x,y:u.y,nat:u.nat});if(trenches.length>80)trenches.shift();if(u.nat===PID)log(u.name+'이(가) 참호를 구축',0)}}}
     if(isG(u))u.trench=!u.path.length&&trenches.some(t=>rel(u.nat,t.nat)>0&&Math.hypot(t.x-u.x,t.y-u.y)<.5*DEG)}
