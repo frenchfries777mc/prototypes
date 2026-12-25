@@ -1130,9 +1130,26 @@ function seaBetween(a,b){let w=0;for(let i=1;i<12;i++){const t=i/12;if(!cellLand
 let stepN=0,ctlAcc=0;
 // 넓은 범위 포격: 표적 둘레의 다른 적 지상군도 절반의 피해를 입는다
 function splash(a,b,p,L){for(const e of L){if(e===b||e.dead||e.sea||e.nat===a.nat||REL[a.nat*RN+e.nat]>=0)continue;const dx=e.x-b.x;if(dx>.7*DEG||dx<-.7*DEG||Math.hypot(dx,e.y-b.y)>.7*DEG)continue;const k=kDef(e);e.str-=1/e.size*p*3*k;e.org-=p*8*k;e.combat=true;if(Math.random()<.15)fx.push({k:'f',x:e.x+(Math.random()-.5)*14,y:e.y+(Math.random()-.5)*14,t:0,life:.4})}}
+// 전선 다듬기: 군단도 도시도 없이 적에게 둘러싸인 조각 땅과, 가늘게 삐져나온 땅은 둘러싼 쪽으로 넘어간다
+let tidyN=0,tdSeen=null,tdUnit=null,tdQ=null;
+function tidyFront(){if(!tdSeen){tdSeen=new Uint8Array(NC);tdUnit=new Uint8Array(NC);tdQ=new Int32Array(NC)}tdSeen.fill(0);tdUnit.fill(0);
+  for(const c of cities)tdSeen[c.k]=2; // 도시 칸은 건드리지 않는다
+  for(const u of units){if(u.dead||u.sea||!isG(u))continue;const k=cellAt(u.x,u.y),x=k%GW,y=(k/GW)|0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const m=ny*GW+nx;if(rel(u.nat,own[m])>0)tdUnit[m]=1}}
+  const flip=[];
+  // 가는 줄기: 둘레 땅의 네 중 셋 넘게 적의 땅인 칸
+  for(let j=1;j<GH-1;j++)for(let i=1;i<GW-1;i++){const k=j*GW+i,o=own[k];if(!o||!warN[o]||blocked[k]||!cellLand[k]||tdSeen[k]===2||tdUnit[k])continue;let n=0,h=0,hn=0,hc=0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const m=k+dy*GW+dx,q=own[m];if(!cellLand[m]||blocked[m]||!q)continue;n++;if(rel(o,q)<0){h++;if(q===hn)hc++;else if(hc<=0){hn=q;hc=1}else hc--}}
+    if(n>=4&&h>=n*.75)flip.push(k,hn)}
+  for(let q=0;q<flip.length;q+=2){const k=flip[q];own[k]=freed(flip[q+1],k);ctl[k]=Math.max(ctl[k],.6);hadSup[k]=1;dirtyCell(k%GW,(k/GW)|0)}
+  // 고립된 조각: 같은 나라 땅 덩어리에 군단도 도시도 없고, 둘레가 모두 적의 땅이면 통째로 넘어간다
+  for(let k0=0;k0<NC;k0++){const o=own[k0];if(tdSeen[k0]===1||!o||!warN[o]||blocked[k0]||!cellLand[k0])continue;let qh=0,qt=0,keep=false,hn=0,hc=0;tdQ[qt++]=k0;if(tdSeen[k0]===2)keep=true;else tdSeen[k0]=1;
+    while(qh<qt){const k=tdQ[qh++],x=k%GW,y=(k/GW)|0;if(tdUnit[k])keep=true;if(qt>260)keep=true;
+      for(let d=0;d<4;d++){const nx=x+(d===0)-(d===1),ny=y+(d===2)-(d===3);if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const m=ny*GW+nx,q=own[m];if(!cellLand[m]||blocked[m]||!q)continue;
+        if(q===o){if(tdSeen[m]===2){keep=true;continue}if(!tdSeen[m]){tdSeen[m]=1;if(qt<NC)tdQ[qt++]=m}}else if(rel(o,q)<0){if(q===hn)hc++;else if(hc<=0){hn=q;hc=1}else hc--}else keep=true}}
+    if(!keep&&hn)for(let q=0;q<qt;q++){const k=tdQ[q];own[k]=freed(hn,k);ctl[k]=Math.max(ctl[k],.6);hadSup[k]=1;dirtyCell(k%GW,(k/GW)|0)}}}
 function step(dt){ // dt: 일
   tDays+=dt;fireEvents();dt/=TSC;ecoStep(dt);supplyClock+=dt; // 날짜만 빨리 간다: 그 밖의 모든 것(이동·전투·살림·정치)은 날짜 배율만큼 천천히, 일수로 세는 기한은 그만큼 길다
-  if(supplyClock>.4){supplyClock=0;updateDepots();computeSupply();checkDefeat();aiStance();markCut();keyTick()}
+  if(supplyClock>.4){supplyClock=0;if(++tidyN%4===0)tidyFront();updateDepots();computeSupply();checkDefeat();aiStance();markCut();keyTick()}
   const live=units.filter(u=>!u.dead),gnd=live.filter(isG);for(const u of live)if(!u.armed)armU(u);
   // 교전: 서로 교전 중인 나라의 지상군이 가까이 있으면 싸운다
   fogTick(live);for(const u of live){u.combat0=u.combat;u.combat=false;u.eng=false}
