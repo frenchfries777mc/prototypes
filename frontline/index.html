@@ -5,7 +5,7 @@
 <title>전선 그래픽 시연</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <style>
 /* 배치: 지도가 화면 전체. 위에 지휘소 상황판 — 위: 시계·속도·전황 저울·지도 모드 / 왼쪽: 전투 서열과 기록, 그 아래 축소 지도 / 오른쪽: 부대 카드 */
 :root{
@@ -264,6 +264,7 @@ body.pick #oob,body.pick #res,body.pick #eco,body.pick #card,body.pick #hint,bod
 .dr .de{margin-top:8px}@media (max-width:860px){#eco .dp{grid-template-columns:1fr}#eco .dl{max-height:150px}}
 .cz>div{display:grid;grid-template-columns:150px 1fr 42px;gap:0 8px;align-items:center;font-size:11.5px;padding:3px 0}.cz .cb{position:relative;height:9px;border-left:1px solid var(--line);border-right:1px solid var(--line);background:linear-gradient(90deg,transparent calc(50% - .5px),var(--muted) calc(50% - .5px),var(--muted) calc(50% + .5px),transparent calc(50% + .5px))}.cz .cb i{position:absolute;top:1px;bottom:1px}.cz .cb i.ng{right:50%;background:#e8715c}.cz .cb i.ps{left:50%;background:var(--ac)}.cz em{font-style:normal;font-family:var(--font-num);text-align:right}.cz em.ng{color:#e8715c}
 .gs{display:block;margin-bottom:12px}.gs .gl{display:flex;justify-content:space-between;align-items:baseline}.gs .gl b{font-size:13px;font-weight:600}.gs .gl em{font-style:normal;font-family:var(--font-num);font-size:15px;font-weight:600}.gs .gx{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:-2px}.gs .gx i{font-style:normal}.gs.sm{margin:0}
+.lbr h1.lgA{font-size:0;letter-spacing:0}.lbr h1.lgA svg{width:min(620px,calc(100vw - 110px));height:auto;display:block;color:#ebe7dc}
 .gsp{display:grid;gap:3px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.gsp span{font-size:11px;line-height:1.4;padding-left:10px;position:relative}.gsp span::before{content:'';position:absolute;left:0;top:.55em;width:4px;height:4px;background:var(--ac)}
 .toast.ach{border-color:#ebe7dc;background:#ebe7dc;color:#000;display:grid;gap:2px}.toast.ach small{font-size:10px;letter-spacing:.2em;color:#333}.toast.ach b{font-family:"Gowun Batang",serif;font-size:15px}
 .acs{display:flex;align-items:baseline;gap:8px;padding:2px 0 10px}.acs b{font-family:var(--font-num);font-size:34px;font-weight:600;color:var(--ac)}.acs span{font-family:var(--font-num);font-size:15px;color:var(--muted)}
@@ -481,7 +482,7 @@ body.mp #speed [data-s="8"],body.mp #speed [data-s="16"],body.mpc #save,body.mp.
 
 <div id="top" class="panel">
   <div id="brand">
-    <div><b style="letter-spacing:.02em">FrontRegion</b><small>1935년 1월</small></div>
+    <div><b style="letter-spacing:.03em;font-family:Oswald,sans-serif;font-weight:700;white-space:nowrap;font-size:15px">FRONT<svg viewBox="0 0 12 30" width="7" height="17" style="margin:0 3px -3px" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 1l5 6-6 6 6 6-6 6 4 5"/></svg><span style="font-weight:500">REGION</span></b><small>1935년 1월</small></div>
   </div>
   <div id="clock"><span id="clk">D+0 <i>06:00</i></span></div>
   <div class="seg" id="speed" role="group" aria-label="시간 속도">
@@ -527,7 +528,7 @@ body.mp #speed [data-s="8"],body.mp #speed [data-s="16"],body.mpc #save,body.mp.
 <div id="win"><div class="wb"><div class="wh"><b id="wint"></b><button id="winx" aria-label="닫기">×</button></div><div id="winc"></div></div></div>
 <div id="news"></div>
 <div id="hint" class="panel"><b>부대</b>를 누르거나 <b>오른쪽 끌기·Shift+끌기</b>로 여러 부대 선택 · 지도를 누르면 진격 · <b>도시</b>를 누르면 건설·모집 · 위쪽 <b>연구</b>·<b>재화</b></div>
-<div id="loading"><b style="letter-spacing:.08em;margin-right:0">FrontRegion</b><em style="font-style:normal;font-size:13px;letter-spacing:.5em;margin:-6px -.5em 6px 0;color:var(--muted)">WW2</em><div id="prog"><i></i></div><span id="loadT">지형 생성 중</span></div>
+<div id="loading"><b style="letter-spacing:.06em;margin-right:0;font-family:Oswald,sans-serif;font-weight:700">FRONT<span style="font-weight:500;margin-left:.35em">REGION</span></b><em style="font-style:normal;font-size:13px;letter-spacing:.5em;margin:-6px -.5em 6px 0;color:var(--muted)">WW2</em><div id="prog"><i></i></div><span id="loadT">지형 생성 중</span></div>
 
 <script src="eco-data.js"></script>
 <script src="eco.js"></script>
@@ -1861,6 +1862,7 @@ function drawUnit(u,now){const s=view.s,sx=u.x*s+view.x,sy=u.y*s+view.y;if(sx<-1
   g.fillStyle=u.mor>40?'#e6c35c':u.mor>20?'#e0913a':'#e0533c';g.fillRect(bx-br+.8,by+br+6.1,(br*2-1.6)*u.mor/100,2); // 사기
   if(u.gen&&lod){const px=sx+15*k,py=fy-(kind==='inf'?47:40)*k,r=5.5*k;g.save();g.translate(px,py);g.beginPath();g.moveTo(0,-r);g.lineTo(r,0);g.lineTo(0,r);g.lineTo(-r,0);g.closePath();g.fillStyle='#14181c';g.fill();g.lineWidth=1.6*k;g.strokeStyle='#d6ad55';g.stroke();g.beginPath();g.moveTo(0,-r*.42);g.lineTo(r*.42,0);g.lineTo(0,r*.42);g.lineTo(-r*.42,0);g.closePath();g.fillStyle='#d6ad55';g.fill();g.restore()} // 축소 화면: 사진 대신 작은 마름모 표식
   else if(u.gen)portrait(g,sx+22*k,fy-(kind==='inf'?52:47)*k,14*k,u); // 장군이 배치된 군단에만 초상
+  if(u.gen&&GSP[u.gen.name]){if(lod)gspDraw(g,u,sx,fy,k,now,sx+15*k,fy-(kind==='inf'?47:40)*k,5.5*k);else gspDraw(g,u,sx,fy,k,now,sx+22*k,fy-(kind==='inf'?52:47)*k,14*k)}
   g.save();g.textAlign='center';
   if(u.cut){g.fillStyle='#e0533c';g.strokeStyle=OUT;g.lineWidth=1;g.beginPath();g.arc(bx+br*.9,by-br*.9,5.6*k,0,7);g.fill();g.stroke();g.fillStyle='#fff';g.font='700 '+Math.round(9*k)+'px sans-serif';g.fillText('!',bx+br*.9,by-br*.9+3.2*k)}
   if(s>(SET.names?.75:1.9)||sel){g.font='600 '+Math.round(11.5*Math.min(k,1.3))+'px "IBM Plex Sans KR",sans-serif';g.lineWidth=3;g.strokeStyle='rgba(8,12,14,.85)';g.strokeText(u.name,sx+3*k,fy+17*k);g.fillStyle='#f1ead6';g.fillText(u.name,sx+3*k,fy+17*k)}
@@ -2198,7 +2200,7 @@ function showNews(){const el=$('news'),n=newsQ[0];if(!n){el.className='';if(news
   $('newsOk').onclick=()=>{newsQ.shift();showNews()}}
 function enterLobby(){propQ=[];propRender();newsQ=[];newsSp=null;$('news').className='';pickMode=true;pickNat=0;setSpeed(0);document.body.classList.add('pick','lobby');view.s=Math.max(minScale(),1.05);focusW(X(16),Y(50));
   const item=(i,k,t,d,on)=>'<button class="lm'+(on?'':' off')+'" data-l="'+k+'"><i>0'+i+'</i><b>'+t+'</b><small>'+d+'</small></button>';
-  $('lobby').innerHTML='<div class="lbr"><h1>FrontRegion<small>WW2</small></h1></div>'+
+  $('lobby').innerHTML='<div class="lbr"><h1 class="lgA"><svg viewBox="0 0 640 158" fill="currentColor" aria-label="FrontRegion WW2"><text x="20" y="104" font-family="Oswald,sans-serif" font-weight="700" font-size="96" letter-spacing="2">FRONT</text><text x="350" y="104" font-family="Oswald,sans-serif" font-weight="500" font-size="96" letter-spacing="2">REGION</text><path d="M318 6l18 30-22 26 22 28-22 26 18 30" fill="none" stroke="currentColor" stroke-width="7"/><text x="22" y="150" font-family="Oswald,sans-serif" font-weight="500" font-size="24" letter-spacing="14">WW2</text><rect x="110" y="139" width="508" height="3"/></svg></h1></div>'+
    '<div class="lmn">'+item(1,'new','새 전쟁','1935년 1월 1일 · 지도에서 통치할 나라를 고릅니다',1)+item(2,'load','이어하기','',0)+item(3,'mp','함께 하기','',0)+item(4,'set','설정','',1)+item(5,'ach','도전과제','',1)+item(6,'cred','출처','지도 · 지형 · 장군 사진',1)+'</div>'+
    '<button class="lpf" data-l="acct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="9.5" r="3.6"/><path d="M4.6 20c1.3-3.6 4-5.2 7.4-5.2s6.1 1.6 7.4 5.2"/></svg><b>로그인</b></button>'+
    '<div class="lcr" id="lcr"></div>';svLobby();mpLobAcct()}

@@ -20,8 +20,8 @@ const gspDes=u=>{const lo=LON(u.x),la=LAT(u.y);let s=0;for(const b of DESERTS){c
 function gspSide(a,b){const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1,h=Math.hypot(b.hx,b.hy)||1,c=(dx*b.hx+dy*b.hy)/(d*h);return c>.5?1:c<-.5?-1:0}
 // 공격력 배수(a가 b를 칠 때)와 방어력 배수(u가 맞을 때)
 function gspAtk(a,b){switch(gsp(a)){
-  case 'rommel':return (gspDes(a)?1.15:1)*(gspSide(a,b)<0?1.1:1);
-  case 'manstein':return gspSide(a,b)===0?1.2:1;
+  case 'rommel':{const r=gspSide(a,b)<0;if(r)gspMark(a,'fl',b,1);return (gspDes(a)?1.15:1)*(r?1.1:1)}
+  case 'manstein':{const s=gspSide(a,b)===0;if(s)gspMark(a,'fl',b,0);return s?1.2:1}
   case 'guderian':return (gspFor(a)?1.15:1)*(a.cut?1.15:1);
   case 'petain':return 1+(a.pet||0);
   case 'patton':return a.patT>tDays?1.2:1;
@@ -49,13 +49,60 @@ function gspStep(u,dt){const g=gsp(u);if(!g)return;
   else if(g==='patton'){if(u.combat0&&!u.combat)u.patT=tDays+5}}
 // 아타튀르크: 곁(1.3도 안)에 아군 군단 둘이 있으면 셋 다 물러서지 않는다. 하나가 무너지면 둘만 남아 풀린다
 function gspHold(live){for(const u of live){if(u.dead||gsp(u)!=='ataturk'||!isG(u)||u.sea)continue;const N=[];for(const e of live)if(e!==u&&!e.dead&&isG(e)&&!e.sea&&(e.nat===u.nat||rel(u.nat,e.nat)>0)&&Math.hypot(e.x-u.x,e.y-u.y)<1.3*DEG)N.push(e);
-    if(N.length<2){u.atk3=null;continue}N.sort((p,q)=>Math.hypot(p.x-u.x,p.y-u.y)-Math.hypot(q.x-u.x,q.y-u.y));for(const e of [u,N[0],N[1]]){e.rout=false;if(e.org<16)e.org=16;if(e.mor<18)e.mor=18}}}
+    if(N.length<2){gspX(u).trio=null;continue}N.sort((p,q)=>Math.hypot(p.x-u.x,p.y-u.y)-Math.hypot(q.x-u.x,q.y-u.y));gspX(u).trio=[N[0],N[1]];for(const e of [u,N[0],N[1]]){e.rout=false;if(e.org<16)e.org=16;if(e.mor<18)e.mor=18}}}
 // 하루에 한 번: 아이젠하워의 능력치 가산, 이소로쿠의 결사 공격
 function gspDay(){for(const u of units){if(u.dead||!u.gen)continue;const g=gsp(u);
-    if(g==='ike'){const B={};for(const e of units){if(e.dead||e===u||!e.gen||!(e.nat===u.nat||rel(u.nat,e.nat)>0)||Math.hypot(e.x-u.x,e.y-u.y)>2*DEG)continue;for(const [k] of GSTATS)B[k]=Math.max(B[k]||0,e.gen[k]*.2)}u.gen.bon=B}
+    if(g==='ike'){const B={};let nb=null,nd=1e9;for(const e of units){if(e.dead||e===u||!e.gen||!(e.nat===u.nat||rel(u.nat,e.nat)>0))continue;const d=Math.hypot(e.x-u.x,e.y-u.y);if(d>2*DEG)continue;if(d<nd){nd=d;nb=e}for(const [k] of GSTATS)B[k]=Math.max(B[k]||0,e.gen[k]*.2)}u.gen.bon=B;gspX(u).link=nb}
     else if(g==='yamamoto'&&(u.combat||u.combat0)&&u.str>25&&Math.random()<.15){let b=null,bd=2.2*DEG;for(const e of units){if(e.dead||rel(u.nat,e.nat)>=0)continue;const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;b=e}}
-      if(b){const hit=(1+.6*gS(u,'atk'))*(u.str/100)*u.q*KD(u).atk*(u.gm||1),dmg=Math.min(60,5*7*hit/b.size);u.str*=.9;b.str-=dmg;b.hb=u.id;if(typeof fx!=='undefined')fx.push({k:'f',x:b.x,y:b.y,t:0,life:.6});
+      if(b){const hit=(1+.6*gS(u,'atk'))*(u.str/100)*u.q*KD(u).atk*(u.gm||1),dmg=Math.min(60,5*7*hit/b.size);u.str*=.9;b.str-=dmg;b.hb=u.id;gspMark(u,'st',b,0);if(typeof fx!=='undefined')fx.push({k:'f',x:b.x,y:b.y,t:0,life:.6});
         if(u.nat===PID||b.nat===PID)log(u.gen.name+'의 결사 공격 — '+b.name+' 큰 피해',b.nat===PID,1)}}}
   for(const g of generals)if(!g.unit&&g.bon)g.bon=null}
 function gspCity(c,o){for(const u of units)if(!u.dead&&u.nat===o&&gsp(u)==='macarthur'&&Math.hypot(u.x-c.x,u.y-c.y)<1.3*DEG)u.macT=tDays+7}
 const gspHTML=gn=>GSP[gn.name]?'<div class="gsp">'+GSP[gn.name].slice(1).map(t=>'<span>'+t+'</span>').join('')+'</div>':'';
+
+/* ───── 능력이 발동될 때의 연출 ─────
+   글자 없이 무늬로만 보여준다. 발동하는 순간 장군 초상 둘레로 고리가 퍼지고, 듣는 동안 갈래별 무늬가 군단 곁에 돈다:
+   공격(솟는 갈매기 무늬) · 방어(앞을 막는 호) · 기동(뒤로 흐르는 줄) · 회복(떠오르는 십자) · 누적(차오르는 눈금) · 전선 유지(셋을 잇는 줄) · 능력 가산(장군 사이의 점선) · 뒤/옆 치기(휘어 드는 화살표) · 결사 공격(일격과 폭발) */
+const GSPX=new WeakMap(),gspX=u=>{let o=GSPX.get(u);if(!o){o={};GSPX.set(u,o)}return o};
+function gspMark(u,k,e,rear){const o=gspX(u);o[k]={t:performance.now(),e,rear}}
+const GFC={atk:'#e0604a',def:'#7fb0e0',mob:'#e6c35c',heal:'#86c98a',ac:'#ebe7dc'},gpl=(t,p)=>(t%p)/p;
+function gspRing(c,x,y,r,a,w,col){if(a<=0||r<=0)return;c.save();c.globalAlpha=Math.min(1,a);c.strokeStyle=col||GFC.ac;c.lineWidth=w;c.beginPath();c.arc(x,y,r,0,7);c.stroke();c.restore()}
+// 지금 듣고 있는 능력의 갈래들
+function gspActive(u){const g=gsp(u),A=[];if(!g)return A;const X=gspX(u),now=performance.now(),mv=(u.mvA||0)>.02*DEG,fight=u.combat||u.combat0,fl=X.fl&&now-X.fl.t<900&&!X.fl.e.dead?X.fl:null;
+  switch(g){
+   case 'rommel':if(gspDes(u)&&(mv||fight))A.push('mob','atk');if(u.stock<.15&&fight)A.push('def');if(fl)A.push('flank');break;
+   case 'manstein':if(u.rout&&mv)A.push('mobB');if(fl)A.push('flank');break;
+   case 'guderian':if(gspFor(u)&&(mv||fight))A.push('mob','atk');else if(mv&&kTF(u)<.95)A.push('mob');if(u.cut)A.push('def','atk');break;
+   case 'model':if(u.gar&&fight)A.push('def');if(!fight&&u.str<99.5)A.push('heal');break;
+   case 'petain':if((u.pet||0)>0)A.push('stack');break;
+   case 'degaulle':{const k=cellAt(u.x,u.y),o=own[k],home=cellNat[k]===NID.FRA;if(fight&&(home||(o&&(o===u.nat||rel(u.nat,o)>0))))A.push('hold1');if(home&&u.str<99.5)A.push('heal');break}
+   case 'ataturk':if(X.trio&&fight&&!X.trio[0].dead&&!X.trio[1].dead)A.push('hold3');break;
+   case 'patton':if(u.patT>tDays)A.push('mob','atk');break;
+   case 'ike':if(X.link&&!X.link.dead&&X.link.gen&&Math.hypot(X.link.x-u.x,X.link.y-u.y)<2.2*DEG)A.push('link');break;
+   case 'monty':if(fight)A.push('atk');break;
+   case 'macarthur':if(u.sea)A.push('defS');if(u.macT>tDays)A.push('atk');break;
+   case 'yamamoto':if(X.st&&now-X.st.t<1300)A.push('strike');break}
+  return A}
+// px,py,pr: 초상(또는 마름모 표식)의 자리와 반지름
+function gspDraw(c,u,x,y,k,now,px,py,pr){const A=gspActive(u),X=gspX(u),key=A.join();if(key&&key!==X.key)X.pop=now;X.key=key;if(!key)return;const t=now/1000,face=u.hx<0?-1:1,S=view.s,sx=e=>e.x*S+view.x,sy=e=>e.y*S+view.y;
+  {const p=(now-(X.pop||0))/1000;if(p<.9){gspRing(c,px,py,pr+p*70*k,.85-p,2.2);gspRing(c,px,py,pr+p*40*k,.6-p*.9,1.2)}}
+  for(const f of A)switch(f){
+   case 'atk':{const xx=x+face*30*k;for(let i=0;i<3;i++){const p=gpl(t+i*.33,1),yy=y-(8+p*26)*k;c.save();c.globalAlpha=Math.sin(p*Math.PI);c.strokeStyle=GFC.atk;c.lineWidth=1.3+k*.6;c.beginPath();c.moveTo(xx-7*k,yy+4*k);c.lineTo(xx,yy-2.5*k);c.lineTo(xx+7*k,yy+4*k);c.stroke();c.restore()}break}
+   case 'def':case 'defS':{c.save();c.strokeStyle=GFC.def;c.lineWidth=1.4+k*.7;c.globalAlpha=.6+.3*Math.sin(t*5)**2;c.beginPath();if(f==='def')c.arc(x+face*2*k,y-12*k,30*k,face>0?-1.05:Math.PI-1.05,face>0?1.05:Math.PI+1.05);else c.arc(x,y-8*k,30*k,Math.PI*1.1,Math.PI*1.9);c.stroke();c.restore();break}
+   case 'mob':case 'mobB':{const d=-face;c.save();c.strokeStyle=GFC.mob;c.lineCap='round';for(let i=0;i<5;i++){const p=gpl(t*1.6+i*.2,1),yy=y-(4+i*5.5)*k,x0=x+d*(18+p*34)*k,len=(8+((i*37)%7))*k*(1-p*.4);c.globalAlpha=(1-p)*.9;c.lineWidth=1.2+(i%2)*.8;c.beginPath();c.moveTo(x0,yy);c.lineTo(x0+d*len,yy);c.stroke()}c.restore();break}
+   case 'heal':{c.save();c.strokeStyle=GFC.heal;c.lineWidth=1.6+k*.3;for(let i=0;i<4;i++){const p=gpl(t*.8+i*.25,1),xx=x+(-18+i*12)*k,yy=y-(6+p*34)*k,s=2.2*k;c.globalAlpha=Math.sin(p*Math.PI);c.beginPath();c.moveTo(xx-s,yy);c.lineTo(xx+s,yy);c.moveTo(xx,yy-s);c.lineTo(xx,yy+s);c.stroke()}c.restore();break}
+   case 'stack':{const n=Math.round((u.pet||0)/.025),w=4.6*k,x0=x-5*w;c.save();c.strokeStyle=GFC.ac;c.fillStyle=GFC.ac;c.lineWidth=1;for(let i=0;i<10;i++){c.globalAlpha=i<n?1:.35;if(i<n)c.fillRect(x0+i*w,y+15*k,w*.7,2.6*k);else c.strokeRect(x0+i*w,y+15*k,w*.7,2.6*k)}c.restore();break}
+   case 'hold1':{const p=gpl(t,1.6);gspRing(c,x,y-12*k,26*k,.8,1.6+k*.3);gspRing(c,x,y-12*k,(26+p*9)*k,.5*(1-p),1.2);break}
+   case 'hold3':{const P=[X.trio[0],u,X.trio[1]].map(e=>[sx(e),sy(e)+18*k]);c.save();c.strokeStyle=GFC.ac;c.fillStyle=GFC.ac;c.lineWidth=1.6+k*.4;c.globalAlpha=.9;c.beginPath();P.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.stroke();for(const q of P)c.fillRect(q[0]-1.4*k,q[1]-3*k,2.8*k,6*k);
+     const p=gpl(t,1.2),a=p<.5?P[0]:P[1],b=p<.5?P[1]:P[2],q=p<.5?p*2:p*2-1;c.fillStyle='#000';c.beginPath();c.arc(lerp(a[0],b[0],q),lerp(a[1],b[1],q),2.4*k,0,7);c.fill();c.stroke();c.restore();break}
+   case 'link':{const e=X.link,ex=sx(e)+22*k,ey=sy(e)+13*k-50*k,mx=(px+ex)/2,my=Math.min(py,ey)-22*k;c.save();c.strokeStyle=GFC.ac;c.lineWidth=1.4+k*.3;c.setLineDash([6,5]);c.lineDashOffset=t*36;c.beginPath();c.moveTo(ex,ey);c.quadraticCurveTo(mx,my,px,py-pr);c.stroke();c.setLineDash([]);
+     const p=gpl(t*.7,1),m=1-p,qx=m*m*ex+2*m*p*mx+p*p*px,qy=m*m*ey+2*m*p*my+p*p*(py-pr);c.fillStyle=GFC.ac;c.globalAlpha=Math.sin(p*Math.PI);c.beginPath();c.arc(qx,qy,2.2*k,0,7);c.fill();c.restore();break}
+   case 'flank':{const F=X.fl,e=F.e,fx=sx(e),fy=sy(e)+2*k,p=Math.min(1,(now-F.t)/450),rear=F.rear,dx=fx-x,dy=fy-(y-12*k),dl=Math.hypot(dx,dy)||1,nx=-dy/dl,ny=dx/dl,sg=ny<0?1:-1;
+     const P0=[x,y-12*k],P1=[x+dx*.5+nx*sg*40*k,y-12*k+dy*.5+ny*sg*40*k],P2=rear?[fx+dx/dl*22*k+nx*sg*20*k,fy+dy/dl*22*k+ny*sg*20*k]:[fx+nx*sg*30*k,fy+ny*sg*30*k],P3=rear?[fx+dx/dl*12*k,fy+dy/dl*12*k]:[fx+nx*sg*8*k,fy+ny*sg*8*k];
+     const B=q=>{const m=1-q;return [m*m*m*P0[0]+3*m*m*q*P1[0]+3*m*q*q*P2[0]+q*q*q*P3[0],m*m*m*P0[1]+3*m*m*q*P1[1]+3*m*q*q*P2[1]+q*q*q*P3[1]]};
+     c.save();c.strokeStyle=GFC.atk;c.fillStyle=GFC.atk;c.lineWidth=1.8+k*.6;c.lineCap='round';c.globalAlpha=1-Math.max(0,(now-F.t-600)/300);c.beginPath();for(let i=0;i<=24;i++){const q=B(p*i/24);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])}c.stroke();
+     const q1=B(p),q0=B(Math.max(0,p-.05));c.translate(q1[0],q1[1]);c.rotate(Math.atan2(q1[1]-q0[1],q1[0]-q0[0]));c.beginPath();c.moveTo(4.5*k,0);c.lineTo(-3.5*k,-3.5*k);c.lineTo(-3.5*k,3.5*k);c.closePath();c.fill();c.restore();
+     if(p>=1){const h=(now-F.t-450)/300;if(h<1)flashX(c,P3[0],P3[1],(4+h*3)*k,1-h)}break}
+   case 'strike':{const F=X.st,e=F.e,fx=sx(e),fy=sy(e)+4*k,p=(now-F.t)/1300;
+     if(p<.25){const q=p/.25,x0=x+face*14*k,y0=y-60*k,xx=lerp(x0,fx,q*q),yy=lerp(y0,fy,q*q);c.save();c.strokeStyle=GFC.ac;c.lineWidth=2;c.beginPath();c.moveTo(lerp(x0,xx,.6),lerp(y0,yy,.6));c.lineTo(xx,yy);c.stroke();c.fillStyle=GFC.ac;c.beginPath();c.arc(xx,yy,2*k,0,7);c.fill();c.restore()}
+     else{const q=(p-.25)/.75;flashX(c,fx,fy,(8+q*14)*k,1-q);gspRing(c,fx,fy,q*52*k,1-q,2.4,GFC.atk);gspRing(c,fx,fy,q*32*k,.8-q,1.6)}break}}}
