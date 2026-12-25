@@ -48,7 +48,7 @@ function rlWill(n){const L=KEY[n];if(!L||!L.length)return 100;let lost=0;for(con
   return Math.round(clamp(100-(b?35:60)*lost/L.length-(cap?(b?8:15):0)-35*w-(fearOn(n)?30:0),0,100))}
 function rlMp(n){const R=RL();if(R.mp[n]===undefined){let c=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u))c++;R.mp0[n]=c*.6+2;R.mp[n]=Math.max(2,c*.3)}return R.mp[n]}
 function rlMpUse(n){rlMp(n);RL().mp[n]-=1}
-function rlDay(dd){const R=RL();nukeTick(dd);if(typeof achDay==='function')achDay();if(typeof gspDay==='function')gspDay();
+function rlDay(dd){const R=RL();nukeTick(dd);if(typeof achDay==='function')achDay();if(typeof gspDay==='function')gspDay();if(typeof acadDay==='function')acadDay();
   for(const u of units){if(u.dead||u.sea||!isG(u))continue;const o=own[cellAt(u.x,u.y)];if(o&&o!==u.nat&&rel(u.nat,o)===0&&!accOK(u.nat,o)){u.nz=(u.nz||0)+1;if(u.nz<2)continue;const t=u.nat===PID&&u.path.length?u.path[u.path.length-1]:null;unitHome(u);if(t&&typeof order==='function')order(u,t.x,t.y,false,true)}else u.nz=0} // 땅 주인이 바뀌어 중립국 안에 갇힌 군단은 가장 가까운 제 편 땅으로 물러난다(폴란드 분할 뒤 소련 몫에 남은 독일군 등)
  R.tens=Math.max(0,R.tens-.004*dd); // 긴장은 한 해에 0.7%쯤 가라앉는다
   const lv={},cnt={};for(const c of cities)if(c.nat)lv[c.nat]=(lv[c.nat]||0)+c.lvl;for(const u of units)if(u.dead&&isG(u)&&!u.rlD){u.rlD=1;cnt[u.nat]=(cnt[u.nat]||0)+1}
