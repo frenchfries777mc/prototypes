@@ -167,7 +167,7 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
   for(const c of cities){if(c.nat&&c.nat!==PID&&!MP.hum[c.nat])(by[c.nat]||(by[c.nat]=[])).push(c)}
   for(const u of units)if(!u.dead&&isG(u))cnt[u.nat]=(cnt[u.nat]||0)+1;
   for(const k in by){const n=+k,C=by[k],A=AIE[n]||(AIE[n]={bp:0,rp:0,n:0,cap:Math.max(3,Math.round((cnt[n]||0)*1.5)+2)}),war=!!warN[n];
-    let fac=0,lvs=0;for(const c of C){fac+=c.fac.length;lvs+=c.lvl}const capC=lvs*.5+4,armF=1-clamp(((cnt[n]||0)/capC-1)*.5,0,.35); // 도시가 받쳐 주는 군단 수와, 그것을 넘겼을 때의 생산 불이익
+    let fac=0,lvs=0;for(const c of C){fac+=c.fac.length;lvs+=cityW(c.lvl)}const capC=lvs+4,armF=1-clamp(((cnt[n]||0)/capC-1)*.5,0,.35); // 도시가 받쳐 주는 군단 수와, 그것을 넘겼을 때의 생산 불이익
     // 건설: 빈 칸이 있는 가장 큰 도시에 공장·군수공장을 번갈아 짓는다
     const sb=A.sab&&A.sab>tDays?.5:1; // 파업 선동을 당한 나라는 건설·징집이 더디다
     A.bp+=armF*sb*dd*(.012+fac*.0016)*(war?1.4:1)*(1+.05*Math.min(6,wTrades(n))); // 무역 상대가 많을수록 빨리 짓는다
