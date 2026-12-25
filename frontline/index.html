@@ -499,6 +499,7 @@ body.mp #speed [data-s="8"],body.mp #speed [data-s="16"],body.mpc #save,body.mp.
 <script src="eco-data.js"></script>
 <script src="eco.js"></script>
 <script src="gov.js"></script>
+<script src="regions.js"></script>
 <script src="world.js"></script>
 <script src="sprites.js"></script>
 <script src="save.js"></script>
@@ -906,6 +907,7 @@ function resetSim(){
   if(NID.NSP)NAT[NID.NSP-1].n='스페인 국민파';if(NID.FRA)NAT[NID.FRA-1].n='프랑스';if(NID.SPA)NAT[NID.SPA-1].n='스페인';units=[];{const sc={},gu=new Set(GENERALS0.map(g=>g[7]+g[6])),L=SCEN.units.filter(u=>!SCEN.later(u)),ok=new Set(); // 역사상 군단 수를 넘는 시나리오 군단은 두지 않는다(장군이 맡은 군단부터 남긴다)
    for(const pass of [1,0])for(const u of L){if(u[1]!=='inf'&&u[1]!=='arm'){ok.add(u);continue}if(gu.has(u[0]+u[2])!==!!pass)continue;sc[u[0]]=(sc[u[0]]||0)+1;if(sc[u[0]]<=NHN(u[0]))ok.add(u)}
    for(const u of L)if(ok.has(u))addUnit([u[0],u[1],u[2],u[3],u[4],null])}autoForces();natCnt=new Int32Array(RN);for(let k=0;k<NC;k++)natCnt[own[k]]++;hadCity=null;
+  if(typeof provLoad==='function')provLoad(); // 지방 묶음에 주 지도가 필요하다
   generals=GENERALS0.map((a,i)=>({id:i,side:a[7]===SCEN.player?1:0,name:a[0],lead:a[1],atk:a[2],def:a[3],mob:a[4],sup:a[5],unit:null,nat:a[7],br:a[8]}));selNat=null;
   GENERALS0.forEach((a,i)=>{const u=a[6]&&units.find(x=>x.name===a[6]);if(u){generals[i].unit=u;u.gen=generals[i]}});for(const u of units)u.mor=clamp(morBase(u)+10,1,100);picking=false;
   gameEnd=false;tDays=0;supplyClock=0;fx=[];scorch=[];battles=[];logItems=[];selected=null;group=[];box=null;addMode=false;cv.classList.remove('order');$('toasts').innerHTML='';

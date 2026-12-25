@@ -62,7 +62,10 @@ function rlCon(n){if(n===PID&&GOV){const X={con:0};if(typeof focFx==='function')
 function rlMob(n){return (.7+rlCon(n))*(warN[n]?(rlDem(n)?.75:1):rlDem(n)?.6:.85)}
 // 군단 수의 기준은 영토다: 칸마다 땅의 값(사막·열대우림·한대·산지는 낮다)을 더한 넓이. 넓이가 커질수록 덜 늘어난다
 let rlWA=null,rlWT=-1e9;function rlArea(n){if(!rlWA||rlWA.length!==RN||Math.abs(tDays-rlWT)>5){rlWA=new Float64Array(RN);for(let k=0;k<NC;k++)rlWA[own[k]]+=cellW[k];rlWT=tDays}return rlWA[n]}
-function rlCap(n){return 3*Math.pow(Math.max(1,rlArea(n)),.3)*rlMob(n)+4}
+// 지방 기준 한도: 지방마다 최대 3(도시가 없으면 1, 하나면 2, 둘 이상이면 3)에 그 지방에서 가진 땅의 비율을 곱해 더한다. 넓은 식민지도 지방 수만큼만 친다
+let rlRB=null,rlRT=-1e9;function rlRegBase(n){if(!rlRB||rlRB.length!==RN||Math.abs(tDays-rlRT)>5){const R=REGS.length,O=new Float32Array(RN*R),Ct=new Uint8Array(RN*R);for(let k=0;k<NC;k++){const o=own[k];if(o&&cellLand[k])O[o*R+cellReg[k]]++}for(const c of cities)if(c.nat){const i=c.nat*R+cellReg[c.k];if(Ct[i]<9)Ct[i]++}
+    rlRB=new Float32Array(RN);for(let m=1;m<RN;m++){let s=0;for(let r=0;r<R;r++){const o=O[m*R+r];if(o)s+=o/regTot[r]*(Ct[m*R+r]>=2?3:Ct[m*R+r]?2:1)}rlRB[m]=s}rlRT=tDays}return rlRB[n]}
+function rlCap(n){if(typeof cellReg==='undefined'||!cellReg)return 3*Math.pow(Math.max(1,rlArea(n)),.3)*rlMob(n)+4;return rlRegBase(n)*rlMob(n)+4}
 function rlArmyF(n){n=n||PID;let c=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u))c++;return 1-clamp((c/rlCap(n)-1)*.5,0,.35)}
 // 화면에 쓰는 글
 const rlTensH=()=>{const t=Math.round(rlTens());return '<div class="tn"><b>세계 긴장도</b><span class="tb"><i style="width:'+t+'%"></i><u style="left:'+TENS_JOIN+'%"></u><u style="left:'+TENS_WAR+'%"></u></span><em>'+t+'%</em></div>'};
