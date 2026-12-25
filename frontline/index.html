@@ -1106,7 +1106,9 @@ function aiGo(u,x,y,b){ // 곧장 갈 수 없으면(바다·중립국) 길을 �
   if(!blockedLine(u,u.x,u.y,x,y)){u.path=[{x,y}];return}
   if(!order(u,x,y,false,true))u.aiN=tDays+4+Math.random()*3}
 function aiOrder(u,live){ // 공세에 나선 AI 군단: 가까운 적 보급 거점, 없으면 가까운 적 부대. 멀리 있으면 같은 땅덩이의 적을 찾아간다
-  const cu=landComp[cellAt(u.x,u.y)],wet=o=>landComp[cellAt(o.x,o.y)]===cu?1:2.5;let best=null,bd=9*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0){const dd=Math.hypot(d.x-u.x,d.y-u.y)*wet(d);if(dd<bd){bd=dd;best=d}}
+  const cu=landComp[cellAt(u.x,u.y)],wet=o=>landComp[cellAt(o.x,o.y)]===cu?1:2.5;let best=null,bd=9*DEG;
+  if(u.id%4===0){let b2=5*DEG;const pu=power(u);for(const d of depots){if(rel(u.nat,d.nat)>=0||landComp[cellAt(d.x,d.y)]===cu)continue;const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd>=b2)continue;let p=0;for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0&&Math.hypot(e.x-d.x,e.y-d.y)<1.5*DEG)p+=power(e);if(p<pu*1.5){b2=dd;best=d}}if(best){aiGo(u,best.x+(Math.random()-.5)*20,best.y+(Math.random()-.5)*20,best);return}} // 넷 중 하나는 상륙 부대: 좁은 바다 건너의 허술한 적 거점으로 건너간다(섬나라·해협 너머)
+  for(const d of depots)if(rel(u.nat,d.nat)<0){const dd=Math.hypot(d.x-u.x,d.y-u.y)*wet(d);if(dd<bd){bd=dd;best=d}}
   if(!best)for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y)*wet(e);if(dd<bd){bd=dd;best=e}}
   if(!best){bd=45*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0&&landComp[cellAt(d.x,d.y)]===cu){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}}
   if(!best){ // 거점도 군단도 없는 적의 땅: 가장 가까운 곳으로 가서 차지한다
@@ -1125,8 +1127,10 @@ function aiCounter(u,live){ // 수세인 AI 군단도 가만있지 않는다: �
   const cu=landComp[cellAt(u.x,u.y)],C=F.filter(d=>landComp[cellAt(d.x,d.y)]===cu);if(!C.length)return;const t=C[u.id%C.length];aiGo(u,t.x+(Math.random()-.5)*30,t.y+(Math.random()-.5)*30,t)}
 // 낫질 작전: 공세에 나선 봇의 기갑은 흩어지지 않고 한데 모여, 적 주력 뒤쪽에서 가장 허술한 거점으로 파고든다(닷새마다 다시 고른다)
 const sickC={};function sickle(n,live){const c=sickC[n];if(c&&tDays-c.t<5&&tDays>=c.t&&(!c.g||rel(n,c.g.nat)<0))return c.g;let sx=0,sy=0,m=0;for(const u of live)if(u.nat===n&&u.type==='arm'&&!u.sea&&!u.dead){sx+=u.x;sy+=u.y;m++}let g=null;
-  if(m>=2){sx/=m;sy/=m;const E=[];let ne=1e9;for(const e of live){if(!isG(e)||e.sea||e.dead||rel(n,e.nat)>=0)continue;const d=Math.hypot(e.x-sx,e.y-sy);if(d<16*DEG){E.push(e);if(d<ne)ne=d}}
-    const cu=landComp[cellAt(sx,sy)];let bs=1e9;for(const d of depots){if(rel(n,d.nat)>=0||landComp[cellAt(d.x,d.y)]!==cu)continue;const dd=Math.hypot(d.x-sx,d.y-sy);if(dd>14*DEG||(E.length&&dd<ne+2*DEG))continue;let p=0;for(const e of E)if(Math.hypot(e.x-d.x,e.y-d.y)<1.5*DEG)p+=power(e);const s=p*6+dd/DEG;if(s<bs){bs=s;g=d}}}
+  if(m>=2){sx/=m;sy/=m;const E=[];let ne=1e9;const cu0=landComp[cellAt(sx,sy)],uc={};for(const e of live)if(isG(e)&&!e.dead)uc[e.nat]=(uc[e.nat]||0)+1;
+    {let bd=10*DEG;for(const k in KEY){const e=+k;if(rel(n,e)>=0||(uc[e]||0)>12)continue;for(const c of KEY[e]){if(c.nat!==e||landComp[c.k]!==cu0)continue;const d=Math.hypot(c.x-sx,c.y-sy);if(d<bd){bd=d;g=c}}}} // 작은 적국이 곁에 있으면 그 주요 도시부터 끝낸다
+    if(!g){for(const e of live){if(!isG(e)||e.sea||e.dead||rel(n,e.nat)>=0)continue;const d=Math.hypot(e.x-sx,e.y-sy);if(d<16*DEG){E.push(e);if(d<ne)ne=d}}
+    const cu=landComp[cellAt(sx,sy)];let bs=1e9;for(const d of depots){if(rel(n,d.nat)>=0||landComp[cellAt(d.x,d.y)]!==cu)continue;const dd=Math.hypot(d.x-sx,d.y-sy);if(dd>14*DEG||(E.length&&dd<ne+2*DEG))continue;let p=0;for(const e of E)if(Math.hypot(e.x-d.x,e.y-d.y)<1.5*DEG)p+=power(e);const s=p*6+dd/DEG;if(s<bs){bs=s;g=d}}}}
   sickC[n]={t:tDays,g};return g}
 const frontC={};function frontDep(n){const c=frontC[n];if(c&&tDays-c.t<6&&tDays>=c.t)return c.L;const H=[];for(const d of depots)if(rel(n,d.nat)<0)H.push(d);for(const e of units)if(!e.dead&&!e.sea&&isG(e)&&rel(n,e.nat)<0)H.push(e);const L=[];for(const d of depots){if(d.nat!==n)continue;for(const h of H)if(Math.abs(h.x-d.x)<6*DEG&&Math.hypot(h.x-d.x,h.y-d.y)<6*DEG){L.push(d);break}}frontC[n]={t:tDays,L};return L}
 const canAuto=u=>isG(u)||u.type==='nav';
