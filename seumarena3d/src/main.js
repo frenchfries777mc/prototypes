@@ -250,6 +250,20 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
   if (sticks.F && sticks.F.id === e.pointerId) { sticks.F = null; touchFire = false; $('slotFire').classList.remove('press'); }
 });
 
+/* 모바일 브라우저 기본 동작 막기: 두 손가락 확대, 두 번 톡 확대, 길게 눌러 돋보기. 게임 화면에서만 (로비 목록 스크롤은 그대로) */
+const onGame = t => mode === 'play' && t && t.closest && (t === canvas || t.closest('#hud'));
+for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchstart', e => { if (onGame(e.target) || e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (onGame(e.target) || e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+/* HUD 의 무기 3칸: 누르면 그 무기로 바꾼다 (이동 스틱이 생기지 않게 여기서 받는다) */
+$('kit').addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  const ks = e.target.closest('.ks'), p = player(); if (!ks || !p || mode !== 'play' || paused) return;
+  const i = [...$('kit').children].indexOf(ks); if (i >= 0 && i !== p.ws) { p.input.swap = i; press(ks); }
+});
+for (const id of ['me', 'ammo']) $(id).addEventListener('pointerdown', e => { if (e.pointerType === 'touch') e.preventDefault(); });
+
 /* 조준 보조 (터치): 조준선 근처의 보이는 적 쪽으로 시선을 살짝 끌어 주고, 자동 공격이면 겨눠졌을 때 쏜다 */
 let assistT = null;
 function updateAssist(p, dt) {
@@ -440,7 +454,7 @@ function dmgDir(by) {
 }
 let miniBase = null;
 function setupMinimap() {
-  const W = S.cols, R = S.rows, k = Math.floor(200 / Math.max(W, R)) || 2, c = $('mini'); c.width = W * k; c.height = R * k; c.style.height = (200 * R / W) + 'px'; c.dataset.k = k;
+  const W = S.cols, R = S.rows, k = Math.floor(200 / Math.max(W, R)) || 2, c = $('mini'); c.width = W * k; c.height = R * k; c.style.height = ''; c.dataset.k = k;
   const g = c.getContext('2d'), th = S.map.th;
   const col = { '#': th.wt, 'g': th.b1, 'w': th.wa, 'i': '#cfe6f5', 'h': '#5dff8a', 'p': '#7fe9ff', 'v': '#ff6a1a' };
   for (let r = 0; r < R; r++) for (let x = 0; x < W; x++) { g.fillStyle = col[S.grid[r][x]] || ((x + r) % 2 ? th.f1 : th.f2); g.fillRect(x * k, r * k, k, k); }
