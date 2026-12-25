@@ -882,6 +882,10 @@ function setRel(a,b,v){a=NID[a]||a;b=NID[b]||b;REL[a*RN+b]=REL[b*RN+a]=v}
 function refreshRel(){if(MP.as)MP.rr=1;warN.fill(0);for(let a=1;a<RN;a++)for(let b=1;b<RN;b++)if(REL[a*RN+b]<0)warN[a]=1;
   for(const u of units)u.side=u.nat===PID?1:rel(PID,u.nat)<0?-1:0;rowLow.fill(1);rowL0.fill(1);rowL1.fill(GW-2);lowI0=1;lowI1=GW-2;dirtyAll()}
 const cellAt=(x,y)=>{const i=clamp(Math.floor((x-GX0)/CW),0,GW-1),j=clamp(Math.floor((y-GY0)/CH),0,GH-1);return j*GW+i};
+// 통행 협약을 맺은 나라의 땅인가(보급도 지나간다)
+const accOK=(nat,o)=>nat===PID&&!!(GOV&&GOV.dip[o]&&GOV.dip[o].acc);
+// 통행권이 사라진 나라 안에 남은 내 군단은 가장 가까운 내 땅이나 동맹 땅으로 물러난다
+function accOut(n){let c=0;for(const u of units){if(u.dead||u.sea||u.nat!==PID||!isG(u))continue;const k=cellAt(u.x,u.y);if(own[k]!==n)continue;let best=-1,bd=1e9;for(let m=0;m<NC;m+=2)if(!blocked[m]&&own[m]&&rel(PID,own[m])>0){const d=Math.hypot(m%GW-k%GW,((m/GW)|0)-((k/GW)|0));if(d<bd){bd=d;best=m}}if(best<0)continue;u.x=u.bx=GX0+(best%GW+.5)*CW;u.y=u.by=GY0+(((best/GW)|0)+.5)*CH;u.path=[];u.gar=null;c++}if(c)log(natName(n)+'에 있던 군단 '+c+'개가 국경 안으로 물러났습니다',0,1);return c}
 const canEnter=(u,k)=>!blocked[k]&&(!own[k]||rel(u.nat,own[k])!==0||u.nat===PID&&GOV&&GOV.dip[own[k]]&&GOV.dip[own[k]].acc);
 function relAt(n,x,y){ // 그 나라가 본 통제도: 제 편 땅은 +, 교전국 땅은 −
   const fx_=clamp((x-GX0)/CW-.5,0,GW-1.001),fy=clamp((y-GY0)/CH-.5,0,GH-1.001),i=fx_|0,j=fy|0,u=fx_-i,v=fy-j,o=j*GW+i,f=k=>{const r=rel(n,own[k]);return r>0?ctl[k]:r<0?-ctl[k]:0};
@@ -934,7 +938,7 @@ const NQ={GER:[85,90,90],JAP:[85,65,75],UKG:[80,85,75],FRA:[70,80,60],USA:[65,90
 function natQ(c){return {tr:70,eq:70,of:70}} // 같은 병종이면 어느 나라든 능력이 같다
 const qOf=u=>1.18*(.45+.55*u.tr/100)*(.55+.45*u.eq/100)*(.7+.3*Math.min(100,u.of+(u.gen?10:0))/100);
 // 군단 경험: 싸우는 동안 경험치가 쌓이고(장군의 통솔력만큼 더 빨리), 100이 차면 0으로 돌아가며 레벨이 오른다. 레벨 하나에 공격력·방어력 +5%
-const XPMAX=100,LVMAX=10,LV0={GER:[4,60],ITA:[0,10],SOV:[0,10],CHI:[0,10]},lvM=u=>1+.05*(u.lv||0);
+const XPMAX=100,LVMAX=10,LV0={GER:[6,60],ITA:[0,10],SOV:[0,10],CHI:[0,10]},lvM=u=>1+.05*(u.lv||0);
 for(const c of ['FRA','UKG','USA','CAN','AUS','NZL','SAF','BEL','NET','LUX','IRE','DEN','NOR','SWE','SWI'])LV0[c]=[2,40];
 const natLv=c=>LV0[c]||[1,20];
 function xpGain(u,dt){u.xp=(u.xp||0)+3*dt*(1+gS(u,'lead'))*(KD(u).id==='ss'?1.15:1)*(1+((typeof stF==='function'&&stF(u.nat).xp)||0)/100);if(u.xp>=XPMAX){if((u.lv||0)<LVMAX){u.xp=0;u.lv=(u.lv||0)+1;if(u.nat===PID)log(u.name+' 레벨 '+u.lv,0)}else u.xp=XPMAX}}
@@ -1025,7 +1029,7 @@ function dijkstra(nat,dist){dist.fill(Infinity);let n=0;
   {const bd=Math.fround(SUP_RANGE*.45);for(const u of units){if(u.dead||u.sea||u.nat!==nat||!isG(u))continue;const c=cellAt(u.x,u.y);if(rel(nat,own[c])<=0||dist[c]<=bd)continue;const x=c%GW,y=(c/GW)|0;let sea=0;for(let dy=-3;dy<=3&&!sea;dy++)for(let dx=-3;dx<=3;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=GW||ny>=GH)continue;if(!cellLand[ny*GW+nx]){sea=1;break}}if(sea){dist[c]=bd;push(c,bd)}}} // 교두보: 바다 가까이 선 군단은 바닷길로 보급을 받아 그 둘레 땅을 먹여 살린다
   while(n>0){const dTop=heapD[0],i=pop();if(dTop>dist[i])continue;const x=i%GW,y=(i/GW)|0;
     for(let q=0;q<4;q++){const nx=x+(q===0)-(q===1),ny=y+(q===2)-(q===3);if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const j=ny*GW+nx;
-      if(blocked[j]||ctl[j]<.12||rel(nat,own[j])<=0)continue;const nd=Math.fround(dTop+(railCell[j]?.22:1)/cellTF[j]/KC); // 32비트로 맞춰 둬야 같은 값이 '더 작다'고 다시 들어가는 폭주가 없다
+      if(blocked[j]||(rel(nat,own[j])>0?ctl[j]<.12:!accOK(nat,own[j])))continue;const nd=Math.fround(dTop+(railCell[j]?.22:1)/cellTF[j]/KC); // 32비트로 맞춰 둬야 같은 값이 '더 작다'고 다시 들어가는 폭주가 없다
       if(nd<dist[j]){dist[j]=nd;push(j,nd)}}}}
 function computeSupply(){if(mode==='supply')dirtyAll();const need={};for(const u of units)if(!u.dead&&isG(u)&&warN[u.nat])need[u.nat]=1;
   for(const n in supD)if(!need[n])delete supD[n];for(const n in need)dijkstra(+n,supD[n]||(supD[n]=new Float32Array(NC)));

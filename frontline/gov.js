@@ -349,7 +349,7 @@ function govTick(d){const G=GOV;if(!G||!ECO)return;G.day+=d;if(G.day<1)return;co
     if(D.trade&&D.rel<-10&&r===0){D.trade=false;log(natName(n)+'이(가) 무역 협정을 끊었습니다',1)}
     if(D.nap&&D.rel<5&&r===0){D.nap=false;log(natName(n)+'이(가) 불가침 조약을 파기했습니다',1,1)}
     if(D.gua&&r!==0)D.gua=false;if(D.gua&&D.rel<0){D.gua=false;log(natName(n)+'에 대한 독립 보장이 무효가 됐습니다',1)}
-    if(D.acc&&r===0&&D.rel<20){D.acc=false;log(natName(n)+'이(가) 군사 통행권을 거둬들였습니다',1,1)}
+    if(D.acc&&r===0&&D.rel<20){D.acc=false;log(natName(n)+'이(가) 군사 통행권을 거둬들였습니다',1,1);accOut(n)}
     if(D.gua&&r===0)for(let m=1;m<RN;m++)if(m!==PID&&m!==n&&rel(n,m)<0&&rel(PID,m)===0&&!natOut[m]){log('독립 보장 이행 — '+natName(n)+'을(를) 침공한 '+natName(m)+'과(와) 전쟁에 들어갑니다',1,1);declareWar(m);break}
     }
   trLong();
