@@ -374,7 +374,7 @@ focAdd('_',[
 // 모든 나라: 군사 중점 아래에 '훈련 실시'
 for(const c in FOCUS){const T=FOCUS[c].tree,m=T.find(f=>f.id==='m1')||T.find(f=>/^m\d/.test(f.id));if(m&&!T.some(f=>f.id==='trn'))T.push({id:'trn',n:'훈련 실시',req:[m.id],t:60,fx:{xp:10},now:{},ex:[],ic:'war'})}
 // 모든 나라: 대전쟁에서 핵무기 생산까지 이어지는 줄기
-for(const c in FOCUS){const T=FOCUS[c].tree;if(T.some(f=>f.id==='w1'))continue;[['w1','대전쟁','',{atk:1,def:1,supd:3},{},'war'],['w2','무기제조업','w1',{eff:5,prod:3},{},'jobs'],['w3','전시체제','w2',{armsp:8},{},'war'],['w4','신무기','w3',{gunp:10},{},'aggr'],['w5','과학 발전','w4',{rsch:10},{},'doc'],['w6','원자지식','w5',{},{open:'nuke1'},'doc'],['w7','고급원자지식','w6',{},{open:'nuke2'},'doc'],['w8','핵실험','w7',{},{open:'nuke3'},'aggr'],['w9','핵무기 생산','w8',{},{open:'nuke4'},'war']].forEach(r=>T.push({id:r[0],n:r[1],req:r[2]?[r[2]]:[],t:70,fx:r[3],now:r[4],ex:[],ic:r[5]}))}
+for(const c in FOCUS){const T=FOCUS[c].tree;if(T.some(f=>f.id==='w1'))continue;const top=(T.find(f=>!f.req.length)||{}).id||'';[['w1','대전쟁',top,{atk:1,def:1,supd:3},{},'war'],['w2','무기제조업','w1',{eff:5,prod:3},{},'jobs'],['w3','전시체제','w2',{armsp:8},{},'war'],['w4','신무기','w3',{gunp:10},{},'aggr'],['w5','과학 발전','w4',{rsch:10},{},'doc'],['w6','원자지식','w5',{},{open:'nuke1'},'doc'],['w7','고급원자지식','w6',{},{open:'nuke2'},'doc'],['w8','핵실험','w7',{},{open:'nuke3'},'aggr'],['w9','핵무기 생산','w8',{},{open:'nuke4'},'war']].forEach(r=>T.push({id:r[0],n:r[1],req:r[2]?[r[2]]:[],t:70,fx:r[3],now:r[4],ex:[],ic:r[5]}))}
 for(const c in FOCUS)for(const f of FOCUS[c].tree)f.t=(f.t||70)*TSC; // 중점 일수도 날짜 배율만큼
 // 봇이 역사의 때에 맞춰 밟는 중점(시작하는 날). 그날 전에는 고르지 않고, 그날이 지나면 그것과 그 선행 중점을 먼저 고른다
 const FAT={GER:{a:0,d0:0,d1:350,d8:1026,d9:1228,d10:1784,m1:300,s5:900,mb1:1500,mb2:420},ITA:{a:0,d4:175,d5:1457}};
