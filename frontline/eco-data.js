@@ -14,7 +14,7 @@ const GOODS=[ // 2차 가공품: [키, 이름, 만드는 시설, 재료, 산출�
  ['atr','대전차소총','arms',{barrel:2,iron:1,parts:1},1],['atr2','대구경 대전차소총','arms',{barrel:3,steel:1,parts:1},1],
  ['fineuni','고급군복','arms',{uniform:2},1,3],['finecap','고급모자','arms',{uniform:1,helmet:1},1,3],['rocketl','로켓포','arms',{barrel:2,steel:1},1],
  ['horse','말','',null,0]];
-const GNAT={fineuni:'GER',finecap:'GER'}; // 그 나라만 만들고 보는 물자
+const GNAT={fineuni:'GER',finecap:'GER',rocketl:'SOV'}; // 그 나라만 만들고 보는 물자
 const RNAME={};for(const r of RES)RNAME[r[0]]=r[1];for(const g of GOODS)RNAME[g[0]]=g[1];RNAME.rp='연구 포인트';
 // 총기 분류("~류"): 같은 분류의 총은 모집 재료로 서로 바꿔 넣을 수 있다. 값은 [총, 공격력 배수, 필요 연구]
 const GUNC={
