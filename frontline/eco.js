@@ -162,15 +162,15 @@ const AIE={},AI_KD=['rifle','rifle','rifle','light','rifle','field','ltank','rif
 function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},cnt={};
   for(const c of cities){if(c.nat&&c.nat!==PID&&!MP.hum[c.nat])(by[c.nat]||(by[c.nat]=[])).push(c)}
   for(const u of units)if(!u.dead&&isG(u))cnt[u.nat]=(cnt[u.nat]||0)+1;
-  for(const k in by){const n=+k,C=by[k],A=AIE[n]||(AIE[n]={bp:0,rp:0,n:0,cap:Math.max(3,Math.round((cnt[n]||0)*1.8)+2)}),war=!!warN[n];
+  for(const k in by){const n=+k,C=by[k],A=AIE[n]||(AIE[n]={bp:0,rp:0,n:0,cap:Math.max(3,Math.round((cnt[n]||0)*1.5)+2)}),war=!!warN[n];
     let fac=0;for(const c of C)fac+=c.fac.length;
     // 건설: 빈 칸이 있는 가장 큰 도시에 공장·군수공장을 번갈아 짓는다
     const sb=A.sab&&A.sab>tDays?.5:1; // 파업 선동을 당한 나라는 건설·징집이 더디다
     A.bp+=sb*dd*(.012+fac*.0016)*(war?1.4:1)*(1+.05*Math.min(6,wTrades(n))); // 무역 상대가 많을수록 빨리 짓는다
     if(A.bp>=1){let best=null;for(const c of C)if(c.fac.length<SLOTS[c.lvl]&&(!best||c.lvl>best.lvl))best=c;if(best){A.bp-=1;const has=t=>best.fac.some(f=>f.t===t),seq=['factory','arms','fort','factory','market','arms','academy','airfield','lab','port'];let t=seq[A.n++%seq.length];if((t==='port'&&!best.coast)||(['fort','academy','airfield','lab','port','market'].includes(t)&&has(t)))t=(A.n%2)?'arms':'factory';best.fac.push({t,job:null,p:0,idle:'',line:null,eff:.1});if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function'&&Math.random()<.25)wNews(natName(n)+': '+best.name+'에 '+FAC[t].n+' 건설',0)}else A.bp=1}
     // 징집: 전쟁 중이면 공장 수에 비례해 새 군단을 뽑는다(상한은 처음 병력의 1.8배+2)
-    A.rp+=sb*dd*(war?.02+fac*.003:(.003+fac*.0004)*(A.thr?2.2:1));
-    if(A.rp>=1&&(cnt[n]||0)<(war?A.cap:Math.round((A.cap-2)/1.8*1.15)+1)){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
+    A.rp+=sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
+    if(A.rp>=1&&(cnt[n]||0)<(war?A.cap:Math.round((A.cap-2)/1.5*1.15)+1)){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
       if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
     else if(A.rp>3)A.rp=3}}
 function ecoStep(dt){aiEco(dt);ecoAcc+=dt;if(ecoAcc>=.25){const d=ecoAcc;ecoAcc=0;ecoTick(d);mpEco(d)}}
@@ -222,7 +222,7 @@ function spawnUnit(c,kd,gm,nat){const K=KIND[kd],code=NAT[nat-1].c;ECO.n[kd+nat]
   if(K.type==='nav'){let best=null,bd=1e9;for(let dy=-7;dy<=7;dy++)for(let dx=-7;dx<=7;dx++){const m=c.k+dy*GW+dx;if(m>0&&m<NC&&!cellLand[m]){const d=dx*dx+dy*dy;if(d<bd){bd=d;best=m}}}if(best===null)return;x=GX0+(best%GW+.5)*CW;y=GY0+(((best/GW)|0)+.5)*CH}
   else if(K.type!=='air'&&!cellLand[cellAt(x,y)]){x=GX0+(c.k%GW+.5)*CW;y=GY0+(((c.k/GW)|0)+.5)*CH}
   const name=(nat===PID?'':natName(nat)+' ')+'제'+ECO.n[kd+nat]+' '+K.n+(K.cls==='nav'?' 전대':K.cls==='air'?' 비행단':' 군단');
-  const u=addUnit([code,K.type,name,LON(x),LAT(y),null]);u.x=u.bx=x;u.y=u.by=y;u.kd=kd;u.gm=gm||1;u.org=45;u.lv=kd==='militia'?0:Math.max(0,u.lv-1);u.xp=0;u.side=nat===PID?1:rel(PID,nat)<0?-1:0;u.gar=null;{const L=ECO.rcl||(ECO.rcl={}),A=(L[nat]||(L[nat]=[])).filter(d=>tDays-d<60*TSC);A.push(tDays);L[nat]=A;u.tr=Math.max(20,40+(c.fac&&c.fac.some(f=>f.t==='academy')?15:0)-5*(A.length-1));u.of=Math.max(15,u.of-10);u.q=qOf(u)} // 새로 뽑은 군단은 훈련이 모자라고, 짧은 기간에 많이 뽑을수록 더 떨어진다
+  const u=addUnit([code,K.type,name,LON(x),LAT(y),null]);u.x=u.bx=x;u.y=u.by=y;u.kd=kd;u.gm=gm||1;u.org=45;u.lv=0;u.xp=0;u.side=nat===PID?1:rel(PID,nat)<0?-1:0;u.gar=null;{const L=ECO.rcl||(ECO.rcl={}),A=(L[nat]||(L[nat]=[])).filter(d=>tDays-d<60*TSC);A.push(tDays);L[nat]=A;u.tr=Math.max(20,40+(c.fac&&c.fac.some(f=>f.t==='academy')?15:0)-5*(A.length-1));u.of=Math.max(15,u.of-10);u.q=qOf(u)} // 새로 뽑은 군단은 훈련이 모자라고, 짧은 기간에 많이 뽑을수록 더 떨어진다
   
   if(nat===PID){log(c.name+'에서 '+name+' 편성 완료',0,1);toast(name+' 편성 완료')}buildList();return u}
 

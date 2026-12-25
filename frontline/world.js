@@ -8,7 +8,7 @@ function tempAt(x,y,t){ // 위도·대륙도·고도·계절로 낸 기온(°C)�
   const la=LAT(y),lo=LON(x),al=Math.abs(la),doy=doyOf(t),Tm=Math.min(27,34-.48*al),
    cont=lo<-30?(lo<-60&&lo>-125?1:.6):.55+.75*clamp(lo/45,0,1),A=(2+.17*al)*cont,ph=Math.cos(2*Math.PI*(doy-15)/365)*(la<0?-1:1),
    k=cellAt(x,y),el=cellLand[k]?(1-cellTF[k])*11:0,w=Math.sin(t*.9+lo*.13)*2+Math.sin(t*.37+la*.21)*2.5;
-  return Tm-A*ph-el+w}
+  return Tm-A*ph-el+w+4*clamp(al/40,0,1)*Math.max(0,-ph)} // 따뜻한 철에는 한낮 더위만큼 더한다(중위도 한여름 +4°C)
 function mudAt(x,y,t,T){ // 라스푸티차: 러시아·동유럽 평원의 봄 해빙기와 가을 장마철. 얼면 굳는다
   const lo=LON(x),la=LAT(y);if(la<44||la>63||lo<22||lo>62||T<-3)return 0;
   const n=cellNat[cellAt(x,y)],z=n===NID.SOV||lo>=27?1:.6,d=doyOf(t),win=(a,b)=>d>a&&d<b?Math.sin(Math.PI*(d-a)/(b-a)):0;
