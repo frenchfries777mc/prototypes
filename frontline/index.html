@@ -1194,9 +1194,9 @@ function aiFleet(u,live){let best=null,bd=45*DEG;for(const e of live){if(rel(u.n
   if(!seaAt(x,y))return;const r=seaRoute(u,x,y);if(r){u.route=r;u.path=[{x,y}]}}
 // 1935년 초의 야전 군단 수. 군단 하나가 대략 세 사단(식민지 주둔군은 따로 센다). 적지 않은 나라는 하나
 const NHIST={SOV:30,CHI:30,FRA:13,POL:11,ITA:10,GER:8,ETH:8,TUR:7,ROM:7,UKG:6,YUG:6,JAP:5,CZE:5,SPA:4,GRE:4,USA:9,CAN:5,BEL:3,BUL:3,IRN:3,MAN:3,HUN:2,AUT:2,NET:2,LUX:1,SWE:2,SWI:2,POR:2,FIN:2,BRA:4,ARG:3,MEX:5,CHL:3,COL:3,PER:3,VEN:3,CUB:2,SIA:2,AFG:2,BOL:2,PAR:2},NMIL={CHI:1,ETH:1};const NHN=c=>c==='LUX'||c==='NET'||c==='BEL'?NHIST[c]:NHIST[c]?Math.ceil(NHIST[c]*1.1):(NAT[NID[c]-1]&&NAT[NID[c]-1].r<3?3:2); // NMIL: 군단의 여섯 할이 민병인 나라
-const freed=(n,k)=>{if(rel(n,cellNat[k])>0&&warN[cellNat[k]])return cellNat[k];if(n!==PID&&!MP.hum[n]&&cellNat[k]!==n){const L=(typeof vasOf==='function'&&vasOf(n))||(NAT[n-1].c==='MAN'?NID.JAP:0);if(L&&natCnt[L]&&rel(n,L)>0)return L}{const h=cellNat[k];if(h&&h!==n&&rel(n,h)<0)return occWho(n,h)}return n};
+const freed=(n,k)=>{if(rel(n,cellNat[k])>0&&natCnt[cellNat[k]])return cellNat[k];if(n!==PID&&!MP.hum[n]&&cellNat[k]!==n){const L=(typeof vasOf==='function'&&vasOf(n))||(NAT[n-1].c==='MAN'?NID.JAP:0);if(L&&natCnt[L]&&rel(n,L)>0)return L}{const h=cellNat[k];if(h&&h!==n&&rel(n,h)<0)return occWho(n,h)}return n};
 // 점령지의 주인: 한 나라의 본래 땅을 치는 데 한 나라 군대만 가담했으면 그 나라 것. 둘 이상이 가담했으면 제 땅이 그 점령지와 닿아 있는 나라가 하나뿐일 때 그 나라 것,
-// 둘 이상이 닿아 있거나 아무도 안 닿아 있으면 가담한 나라 가운데 독일 > 이탈리아 > 군단이 많은 나라 순. 닷새마다 다시 따지고, 이미 얼룩진 점령지도 그때 한 나라 몫으로 모은다
+// 둘 이상이 닿아 있거나 아무도 안 닿아 있으면 가담한 나라 가운데 추축은 독일 > 이탈리아, 연합은 영국 > 프랑스, 그다음은 군단이 많은 나라 순. 닷새마다 다시 따지고, 이미 얼룩진 점령지도 그때 한 나라 몫으로 모은다
 let occC=null;function occMap(){if(occC&&tDays-occC.t<=5&&tDays>=occC.t)return occC;const M={},T={},U={},N={};
   for(let k=0;k<NC;k++){const c=cellNat[k],o=own[k];if(!c||!o)continue;if(o!==c){(M[c]||(M[c]={}))[o]=1}
     const x=k%GW;for(const m of [x>0?k-1:-1,x<GW-1?k+1:-1,k-GW,k+GW]){if(m<0||m>=NC)continue;const o2=own[m];if(o2&&o2!==c&&cellNat[m]!==c)(T[c]||(T[c]={}))[o2]=1}}
@@ -1207,7 +1207,7 @@ let occC=null;function occMap(){if(occC&&tDays-occC.t<=5&&tDays>=occC.t)return o
   return occC}
 function occWho(n,h){const C=occC&&tDays-occC.t<=5&&tDays>=occC.t?occC:occMap(),key=n*RN+h;if(C.W[key])return C.W[key];const ok=m=>(m===n||rel(m,n)>0)&&rel(m,h)<0&&natCnt[m],P=[n];
   for(const S of [C.M[h]||{},C.U[h]||{}])for(const m in S){const mm=+m;if(mm!==n&&ok(mm)&&!P.includes(mm))P.push(mm)}
-  let r=n;if(P.length>1){const T=P.filter(m=>C.T[h]&&C.T[h][m]);if(T.length===1)r=T[0];else{const g=NID.GER,i=NID.ITA;r=P.includes(g)?g:P.includes(i)?i:P.slice().sort((a,b)=>(C.N[b]||0)-(C.N[a]||0))[0]}}
+  let r=n;if(P.length>1){const T=P.filter(m=>C.T[h]&&C.T[h][m]);if(T.length===1)r=T[0];else{const L=['GER','ITA','UKG','FRA'].map(c=>NID[c]).find(m=>m&&P.includes(m));r=L||P.slice().sort((a,b)=>(C.N[b]||0)-(C.N[a]||0))[0]}}
   return C.W[key]=r}
 const stance={};
 function aiStance(){ // 나라마다: 제 편 전력이 적의 0.8배를 넘으면 공세, 아니면 수세. 시나리오가 정한 나라는 그대로
