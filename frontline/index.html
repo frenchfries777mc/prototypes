@@ -1338,7 +1338,10 @@ function step(dt){ // dt: 일
       if(!retreat){u.hx=lerp(u.hx,dx,.1);u.hy=lerp(u.hy,dy,.1)}
       const nk=cellAt(nx,ny),ck=cellAt(u.x,u.y);if(cellLand[nk]?(canEnter(u,nk)||(cellLand[ck]&&!canEnter(u,ck))||(!cellLand[ck]&&!u.sea&&!(tg&&tg.via))):(u.sea||!!(tg&&tg.via)||!cellLand[ck])){u.x=nx;u.y=ny} // 서 있는 자리가 물가 좌표거나 못 들어가는 땅이면 일단 빠져나오게 둔다
       else{const kx=cellAt(nx,u.y),ky=cellAt(u.x,ny);let sl=0;const sok=k=>cellLand[k]?canEnter(u,k):(u.sea||!!(tg&&tg.via));if(Math.abs(dx)>.08&&sok(kx)){u.x=nx;sl=1}else if(Math.abs(dy)>.08&&sok(ky)){u.y=ny;sl=1} // 국경 모서리에 걸리면 벽을 타고 미끄러진다
-        if(tg){if(retreat){if(!sl)u.path.shift()}else if(!(tg.rrT>tDays)){tg.rrT=tDays+.4;tg.rr=(tg.rr||0)+1;const r=tg.rr<=14?amphRoute(u,u.x,u.y,tg.x,tg.y):null;if(r)tg.via=r;else if(!sl||tg.rr>14)u.path.shift()}}}} // 곧은 길이 모서리에서 막히면 명령을 버리지 않고 돌아가는 길을 한 번 찾는다 // 바다로는 길(via)을 받았을 때만 나간다
+        if(tg){if(retreat){if(!sl)u.path.shift()}else if(!(tg.rrT>tDays)){tg.rrT=tDays+.4;
+            if(tg.px!==undefined&&Math.hypot(u.x-tg.px,u.y-tg.py)<CW*.3)tg.rr=(tg.rr||0)+1;else tg.rr=0;tg.px=u.x;tg.py=u.y; // 나아가는 동안에는 몇 번이든 길을 다시 찾고, 한자리에 묶였을 때만 센다
+            {const k=cellAt(tg.x,tg.y);if(cellLand[k]&&!canEnter(u,k)){const q=snapEnter(u,tg.x,tg.y,8);if(q){tg.x=q.x;tg.y=q.y}}} // 가는 사이 목적지가 남의 땅이 됐으면 그 앞 국경까지만 간다
+            const r=tg.rr<=8?amphRoute(u,u.x,u.y,tg.x,tg.y):null;if(r)tg.via=r;else if(!sl||tg.rr>8)u.path.shift()}}}} // 곧은 길이 모서리에서 막히면 명령을 버리지 않고 돌아가는 길을 한 번 찾는다 // 바다로는 길(via)을 받았을 때만 나간다
     u.mvA=lerp(u.mvA||0,Math.hypot(u.x-ox,u.y-oy)/Math.max(dt,1e-6),.25); // 실제로 움직인 속도(걷는 모습은 이 값으로 정한다)
   }
   for(const k of holdL)cityLock[k]=0;holdL.length=0;for(const u of gnd){if(u.dead||u.sea)continue;const k=cellAt(u.x,u.y),o=own[k];if(o&&(o===u.nat||rel(u.nat,o)>0)&&!cityLock[k]){cityLock[k]=1;holdL.push(k)}} // 군단이 서 있는 칸은 점령되지 않는다
@@ -2142,8 +2145,8 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Ma
 function order(u,wx,wy,ctrl,quiet){if(MP.on&&MP.share&&!quiet&&!MP.rem&&!MP.net&&u.nat===PID&&!mpMineU(u)){toast('다른 사람이 지휘하는 군단입니다',1);return false}mpOrder(u,wx,wy,ctrl||addMode);const p={x:wx,y:wy},no=m=>{if(!quiet)toast(m,1);return false};
   if(u.type==='air'){if(Math.hypot(wx-u.bx,wy-u.by)>AIR_RANGE*KD(u).range)return no('작전 반경 밖입니다');if(u.stock<.15)return no('연료를 채우는 중입니다');u.path=[p];return true}
   if(u.type==='nav'){if(!seaAt(wx,wy))return no('함대는 작전 구역의 바다로만 갈 수 있습니다');const r=seaRoute(u,wx,wy);if(!r)return no('그곳까지 가는 바닷길이 없습니다');u.route=r;u.path=[p];return true}
-  const tk=cellAt(wx,wy),tsea=!cellLand[tk];
-  if(!tsea&&!canEnter(u,tk))return no('교전하지 않는 나라의 땅으로는 갈 수 없습니다');
+  let tk=cellAt(wx,wy);const tsea=!cellLand[tk];
+  if(!tsea&&!canEnter(u,tk)){const q=snapEnter(u,wx,wy,5);if(!q)return no('교전하지 않는 나라의 땅으로는 갈 수 없습니다');wx=p.x=q.x;wy=p.y=q.y;tk=cellAt(wx,wy)} // 국경 너머를 살짝 눌렀으면 국경 앞까지 간다
   const chain=(ctrl||addMode)&&u.path.length;if(chain&&u.path.length>=6)return no('경유지는 다섯 곳까지 둘 수 있습니다');   // Ctrl: 기존 목적지를 경유지로 두고 이어서 진격
   const from=chain?u.path[u.path.length-1]:u;
   if(tsea||u.sea||blockedLine(u,from.x,from.y,wx,wy)){const r=amphRoute(u,from.x,from.y,wx,wy);if(!r)return no(tsea||!cellLand[cellAt(u.x,u.y)]?'바다로 나가려면 가까운 해안 도시에 항구가 있어야 합니다':'그곳까지 갈 수 있는 길이 없습니다');p.via=r} // 바다를 건너거나 막힌 땅을 돌아가는 길
@@ -2151,6 +2154,7 @@ function order(u,wx,wy,ctrl,quiet){if(MP.on&&MP.share&&!quiet&&!MP.rem&&!MP.net&
   u.rout=false;return true}
 const holdL=[];
 function blockedLine(u,ax,ay,bx,by){const n=Math.ceil(Math.hypot(bx-ax,by-ay)/(CW*.5));for(let i=1;i<n;i++){const k=cellAt(lerp(ax,bx,i/n),lerp(ay,by,i/n));if(!cellLand[k]||!canEnter(u,k))return true}return false}
+function snapEnter(u,wx,wy,R){const k0=cellAt(wx,wy),x0=k0%GW,y0=(k0/GW)|0;let b=-1,bd=1e9;for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const x=x0+dx,y=y0+dy;if(x<1||y<1||x>=GW-1||y>=GH-1)continue;const m=y*GW+x,d=dx*dx+dy*dy;if(d<bd&&d<=R*R&&cellLand[m]&&!blocked[m]&&canEnter(u,m)){bd=d;b=m}}return b<0?null:{x:GX0+(b%GW+.5)*CW,y:GY0+(((b/GW)|0)+.5)*CH}} // 누른 곳에서 가장 가까운, 들어갈 수 있는 땅
 function blockedFat(u,ax,ay,bx,by){const n=Math.ceil(Math.hypot(bx-ax,by-ay)/(CW*.4)),o=CW*.45;for(let i=1;i<n;i++){const x=lerp(ax,bx,i/n),y=lerp(ay,by,i/n);for(const [ox,oy] of [[0,0],[o,0],[-o,0],[0,o],[0,-o]]){const k=cellAt(x+ox,y+oy);if(ox||oy?cellLand[k]&&!canEnter(u,k):!cellLand[k]||!canEnter(u,k))return true}}return false}
 let rD=null,rP=null;
 function amphRoute(u,sx,sy,tx,ty){ // 땅(드나들 수 있는 나라)과 바다를 함께 지나는 가장 싼 길. 바다는 조금 비싸고 배에 오를 때 값을 더 치러, 가능하면 육로를 고른다
