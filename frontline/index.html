@@ -975,10 +975,15 @@ FEV.albania={d:0,nd:1557,text:"이탈리아, 알바니아 침공",body:["이탈�
 ZONE.metro=(lo,la)=>(lo>-5.5&&lo<8.3&&la>42.2&&la<51.3)||(lo>=8.3&&lo<9.8&&la>41.2&&la<43.2);ZONE.occ=(lo,la)=>la>46.9||lo<.4-(46.9-la)*.4; // 프랑스 본토, 그 가운데 독일 점령 지역(북부와 대서양 연안)
 ZONE.ffr=(lo,la)=>(la<13&&la>-6&&lo>8.3&&lo<28)||(la>=13&&la<24&&lo>15&&lo<25)||lo>150||lo<-130; // 자유 프랑스에 남는 땅(적도 아프리카·태평양)
 FEV.vichy={d:0,nd:1999,text:"프랑스 항복 — 비시 프랑스 설립",body:["독일군이 파리에 들어온 지 며칠 만에 프랑스 정부가 휴전을 청했다. 콩피에뉴 숲의 객차에서 휴전 협정이 조인됐고, 프랑스 북부와 대서양 연안은 독일군의 점령 아래 놓인다.","남쪽의 온천 도시 비시에는 페탱 원수가 이끄는 새 정부가 들어섰다. 의회는 원수에게 전권을 넘겼고 제3공화국은 막을 내렸다.","런던으로 건너간 드골 장군은 방송으로 항전을 호소했다. 적도 아프리카의 식민지들이 그의 자유 프랑스에 가담하고 있다."],vichy:1,ch:[['저항한다','FRA'],['순응한다','VIC']]};
-function vichyChk(){const d=Math.floor(tDays);if(vichyChk.d===d)return;vichyChk.d=d;const G=NID.GER,F=NID.FRA,V=NID.VIC;if(!WD||WD.vichy||!G||!F||!V||!natCnt[F]||natCnt[V]||rel(G,F)>=0||(MP.on&&MP.hum[F]))return;const p=cities.find(c=>c.name==='파리');if(p&&own[p.k]===G&&p.nat===G){WD.vichy=tDays;evFire('vichy')}}
+function vichyChk(){const d=Math.floor(tDays);if(vichyChk.d===d)return;vichyChk.d=d;const G=NID.GER,F=NID.FRA,V=NID.VIC;if(WD&&WD.vichy&&V&&natCnt[V]&&!(MP.on&&MP.hum[V])){const pp=cities.find(c=>c.name==='파리'); // 비시의 끝: 1942년 11월 독일이 남부까지 점령하거나, 파리가 해방되면 프랑스로 돌아간다
+    if(pp&&G&&own[pp.k]!==G&&rel(own[pp.k],G)<0&&F&&natCnt[F]&&rel(V,F)===0){evFire('vichyEnd');return}
+    if(!WD.anton&&tDays>=2830&&G&&natCnt[G]&&warN[G]&&rel(G,V)===0){WD.anton=1;evFire('anton');return}}
+  if(!WD||WD.vichy||!G||!F||!V||!natCnt[F]||natCnt[V]||rel(G,F)>=0||(MP.on&&MP.hum[F]))return;const p=cities.find(c=>c.name==='파리');if(p&&own[p.k]===G&&p.nat===G){WD.vichy=tDays;evFire('vichy')}}
 function unitHome(u){const k=cellAt(u.x,u.y);let best=-1,bd=1e9;for(let m=0;m<NC;m+=2)if(!blocked[m]&&own[m]&&(own[m]===u.nat||rel(u.nat,own[m])>0)){const d=Math.hypot(m%GW-k%GW,((m/GW)|0)-((k/GW)|0));if(d<bd){bd=d;best=m}}if(best<0)return;u.x=u.bx=GX0+(best%GW+.5)*CW;u.y=u.by=GY0+(((best/GW)|0)+.5)*CH;u.path=[];u.gar=null}
 // 신문 아래 선택으로 다른 정부를 맡는다: 살림과 정부 장부는 새 나라 것으로 새로 연다
 function playAs(n){if(!n||n===PID||!natCnt[n]||MP.on)return;PID=n;SCEN.player=NAT[n-1].c;ECO=ecoNew();pops=[];GOV=govBlank();govNew();for(const g of generals)g.side=g.nat===SCEN.player?1:0;if(typeof selected!=='undefined'&&selected&&selected.clear)selected.clear();refreshRel();updateDepots(true);computeSupply();buildList();if(typeof govSync==='function')govSync();ecoTick(0);ecoBar();const N=NAT[n-1];focusW(X(N.lon),Y(N.lat))}
+FEV.anton={d:0,nd:2830,text:'독일, 비시 프랑스 전역을 점령',body:['독일군이 휴전선을 넘어 프랑스 남부의 자유 지대로 진주했다. 연합군이 북아프리카에 발을 디딘 뒤, 베를린은 지중해 연안을 더는 비워 둘 수 없다고 판단했다.','비시 정부는 저항하지 않았다. 툴롱의 프랑스 함대는 독일 손에 넘어가기 전에 스스로 배를 가라앉혔다.','이로써 프랑스 본토 전체가 독일의 점령 아래 놓였다.'],annex:[['VIC','GER']]};
+FEV.vichyEnd={d:0,nd:2831,text:'파리 해방 — 비시 정부 붕괴',body:['연합군이 파리에 들어서자 비시 정부는 하루아침에 무너졌다. 남부의 관청마다 삼색기가 다시 걸렸다.','비시가 다스리던 땅은 프랑스 임시정부의 손으로 넘어갔다.'],annex:[['VIC','FRA']]};
 FEV.norway={d:0,nd:1924,text:'독일, 덴마크와 노르웨이를 침공',body:['독일군이 새벽에 덴마크 국경을 넘고, 같은 시각 노르웨이의 주요 항구에 상륙했다. 덴마크 정부는 몇 시간 만에 저항을 멈췄다.','노르웨이는 항전을 선언하고 영국과 프랑스에 도움을 청했다. 북해와 스웨덴 철광석 수송로를 누가 쥐느냐가 걸린 싸움이다.'],ally:[['NOR','UKG'],['NOR','FRA']],war:[['GER','DEN'],['GER','NOR']]};
 let evQ=[];function evFire(id){if(FEV[id]){evQ.push(FEV[id]);if(id==='rearm')tensAdd(10)}}
 function fireEvents(){vichyChk();while(evQ.length||(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d)){const e=evQ.length?evQ.shift():SCEN.events[evI++];let txt=e.text,body=e.body,did=0,tried=0;
@@ -1022,7 +1027,7 @@ function declareWar(t){ // 플레이어가 중립국에 선전포고: 내 동맹
   if(t===PID||rel(PID,t)!==0||natOut[t])return;if(vasOf(PID)){toast('속국은 스스로 전쟁을 벌일 수 없습니다',1);return}const en=[],al=[PID];for(let m=1;m<RN;m++){if(m===PID||m===t)continue;const r=rel(PID,m);if(r<0)en.push(m);else if(r>0&&!rlStay(m))al.push(m)}
   const jf=GOV&&GOV.dip[t]&&GOV.dip[t].cb>tDays?.5:1;if(GOV&&typeof stWar==='function')stWar(t);if(jf<1)GOV.dip[t].cb=0;
   for(const m of al)setRel(m,t,-1);for(const m of en)setRel(m,t,1);
-  for(let m=1;m<RN;m++)if(m!==PID&&m!==t&&!en.includes(m)&&rel(t,m)>0&&rel(PID,m)===0&&!rlStay(m,1))for(const x of al)setRel(x,m,-1); // 침공당한 나라의 동맹도 참전한다(긴장도가 낮으면 민주주의 나라는 빠진다)
+  for(let m=1;m<RN;m++)if(m!==PID&&m!==t&&!en.includes(m)&&rel(t,m)>0&&rel(PID,m)===0&&(!rlStay(m,1)||rlBound(m,t)))for(const x of al)setRel(x,m,-1); // 침공당한 나라의 동맹도 참전한다(긴장도가 낮으면 민주주의 나라는 빠진다)
   tensAdd(10*jf+(rlMaj(t)?8:0));
   if(GOV&&WD)for(let m=1;m<RN;m++){const D=GOV.dip[m];if(m===PID||m===t||!D||rel(PID,m)!==0)continue;const w=WD.rel[t*RN+m];if(!(w>=0))continue;D.rel=clamp(D.rel-(8+w*.12)*(D.rel<=20?2.5:1)*jf,-100,100)} // 그 나라와 사이가 나쁘지 않던 나라들도 등을 돌린다. 나와 관계가 20 이하였으면 훨씬 크게
   refreshRel();updateDepots(true);computeSupply();buildList();govOnWar(t);log(natName(PID)+'이(가) '+natName(t)+'에 선전포고'+(en.length?' — '+natName(t)+'은(는) 연합 측으로 참전':''),0,2)}
@@ -1108,10 +1113,12 @@ function aiGo(u,x,y,b){ // 곧장 갈 수 없으면(바다·중립국) 길을 �
     if(u.stk>=5){u.stk=0;let h=null,hd=1e9;for(const c of cities)if(c.nat===u.nat&&cellNat[c.k]===u.nat){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<hd){hd=d;h=c}}if(h){u.x=u.bx=h.x;u.y=u.by=h.y;u.path=[];u.gar=null;u.lx=undefined;return}}}
   if(u.aiN>tDays)return;if(!cellLand[cellAt(x,y)]||!canEnter(u,cellAt(x,y))){x=b.x;y=b.y}
   if(!blockedLine(u,u.x,u.y,x,y)){u.path=[{x,y}];return}
-  if(!order(u,x,y,false,true))u.aiN=tDays+4+Math.random()*3}
+  if(!order(u,x,y,false,true)){u.aiN=tDays+4+Math.random()*3;return}
+  {const p=u.path[u.path.length-1],V=p&&p.via;if(V&&V.some(q=>!cellLand[cellAt(q.x,q.y)])&&rel(u.nat,own[cellAt(x,y)])<0&&!(navSup(u.nat)&&ldC[u.nat]&&ldC[u.nat].g===b)){u.path=[];u.aiN=tDays+6+Math.random()*4}}} // 적 해안으로 바다를 건너는 길은 제해권이 있고, 상륙 부대가 함께 고른 상륙지일 때만 쓴다(독일이 영국 함대를 두고 해협을 건너지 않고, 군단 하나가 혼자 건너가지도 않는다)
+const nvC={};function navSup(n){const c=nvC[n];if(c&&tDays-c.t<10&&tDays>=c.t)return c.v;const nv={};for(const e of units)if(!e.dead&&e.type==='nav')nv[e.nat]=(nv[e.nat]||0)+1;let mine=0,foe=0;for(let m=1;m<RN;m++){const r=m===n?1:rel(n,m);if(r>0)mine+=nv[m]||0;else if(r<0)foe+=nv[m]||0}const v=mine>foe;nvC[n]={t:tDays,v};return v}
 function aiOrder(u,live){ // 공세에 나선 AI 군단: 가까운 적 보급 거점, 없으면 가까운 적 부대. 멀리 있으면 같은 땅덩이의 적을 찾아간다
   const cu=landComp[cellAt(u.x,u.y)],wet=o=>landComp[cellAt(o.x,o.y)]===cu?1:2.5;let best=null,bd=9*DEG;
-  if(u.id%4===0){let b2=5*DEG;const pu=power(u);for(const d of depots){if(rel(u.nat,d.nat)>=0||landComp[cellAt(d.x,d.y)]===cu)continue;const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd>=b2)continue;let p=0;for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0&&Math.hypot(e.x-d.x,e.y-d.y)<1.5*DEG)p+=power(e);if(p<pu*1.5){b2=dd;best=d}}if(best){aiGo(u,best.x+(Math.random()-.5)*20,best.y+(Math.random()-.5)*20,best);return}} // 넷 중 하나는 상륙 부대: 좁은 바다 건너의 허술한 적 거점으로 건너간다(섬나라·해협 너머)
+  if(u.id%4===0){const L=landTg(u.nat,live);if(L&&landComp[cellAt(L.x,L.y)]!==cu&&Math.hypot(L.x-u.x,L.y-u.y)<9*DEG){aiGo(u,L.x+(Math.random()-.5)*20,L.y+(Math.random()-.5)*20,L);return}} // 넷 중 하나는 상륙 부대: 제해권이 있을 때, 셋 이상이 좁은 바다 건너의 허술한 적 거점 한곳으로 함께 건너간다
   for(const d of depots)if(rel(u.nat,d.nat)<0){const dd=Math.hypot(d.x-u.x,d.y-u.y)*wet(d);if(dd<bd){bd=dd;best=d}}
   if(!best)for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y)*wet(e);if(dd<bd){bd=dd;best=e}}
   if(!best){bd=45*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0&&landComp[cellAt(d.x,d.y)]===cu){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}}
@@ -1123,12 +1130,24 @@ function aiOrder(u,live){ // 공세에 나선 AI 군단: 가까운 적 보급 �
     let tg=null,b2=1e9;for(const d of depots){if(rel(u.nat,d.nat)<=0||landComp[cellAt(d.x,d.y)]===cu||Math.hypot(d.x-u.x,d.y-u.y)>22*DEG)continue;let me=1e9;for(const e of depots)if(rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-d.x,e.y-d.y);if(dd<me)me=dd}if(me<10*DEG&&me<b2){b2=me;tg=d}}
     if(tg)order(u,tg.x+(Math.random()-.5)*20,tg.y+(Math.random()-.5)*20,false,true)}}
 function aiCounter(u,live){ // 수세인 AI 군단도 가만있지 않는다: 가까이 온 적이 벅차지 않으면 맞받아치고, 가까운 빼앗긴 거점은 되찾으러 간다
-  let best=null,bd=2.4*DEG;const pu=power(u);for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y);if(dd<bd&&power(e)<pu*1.5){bd=dd;best=e}}
+  let best=null,bd=2.4*DEG;const pu=power(u);for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const ek=cellAt(e.x,e.y);if(rel(u.nat,own[ek])<0&&rel(u.nat,cellNat[ek])<0)continue;const dd=Math.hypot(e.x-u.x,e.y-u.y);if(dd<bd&&power(e)<pu*1.5){bd=dd;best=e}} // 수세일 때는 제 편 땅에 들어온 적만 친다: 국경 너머 적 땅에 서 있는 군단을 쫓아 들어가지 않는다
   if(!best){bd=3.5*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0){const hn=cellNat[cellAt(d.x,d.y)];if(hn!==u.nat&&rel(u.nat,hn)<=0)continue;const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}} // 되찾는 것은 제 편 땅의 거점뿐: 수세인 나라가 거점을 따라 적 본토로 밀고 들어가지 않는다
   if(best){aiGo(u,best.x+(Math.random()-.5)*20,best.y+(Math.random()-.5)*20,best);return}
   // 전선에서 멀리 떨어져 쉬는 군단은 적과 맞닿은 제 나라 거점으로 옮겨 가 지킨다(동쪽을 끝낸 군이 서쪽 국경으로 돌아온다)
   const F=frontDep(u.nat);if(!F.length)return;let near=1e9;for(const d of F){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<near)near=dd}if(near<3*DEG)return;
   const cu=landComp[cellAt(u.x,u.y)],C=F.filter(d=>landComp[cellAt(d.x,d.y)]===cu);if(!C.length)return;const t=C[u.id%C.length];aiGo(u,t.x+(Math.random()-.5)*30,t.y+(Math.random()-.5)*30,t)}
+// 여러 전선: 같은 땅덩이에서 맞닿은 적국마다 전선 하나. 군단은 번호에 따라 전선을 고르게 나눠 맡는다(한쪽에 다 몰려갔다가 돌아오지 않는다)
+const frC={};function aiFronts(n,live){const c=frC[n];if(c&&tDays-c.t<8&&tDays>=c.t)return c.F;const uc={},mine=[];for(const e of live)if(isG(e)&&!e.sea)uc[e.nat]=(uc[e.nat]||0)+1;for(const d of depots)if(d.nat===n)mine.push(d);const F=[];
+  for(let e=1;e<RN;e++){if(rel(n,e)>=0||(uc[e]||0)<4)continue;let ok=false;for(const d of depots){if(d.nat!==e||cellNat[cellAt(d.x,d.y)]!==e)continue;const cu=landComp[cellAt(d.x,d.y)];for(const m of mine)if(landComp[cellAt(m.x,m.y)]===cu&&Math.hypot(m.x-d.x,m.y-d.y)<7*DEG){ok=true;break}if(ok)break}if(ok)F.push(e)}
+  frC[n]={t:tDays,F};return F}
+function aiFront(u,live){const F=aiFronts(u.nat,live);if(F.length<2)return false;const e=F[u.id%F.length],cu=landComp[cellAt(u.x,u.y)];let t=null,td=1e9;for(const d of depots){if(d.nat!==e||landComp[cellAt(d.x,d.y)]!==cu)continue;const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<td){td=dd;t=d}}if(!t)return false;
+  const ph=WD&&WD.rl&&tDays<(WD.rl.phoney||0)&&NAT[e-1].c!=='POL'&&(NAT[u.nat-1].c==='GER'||NAT[u.nat-1].c==='SLO'); // 서부 공세 날 전에는 서쪽을 맡은 군단은 국경에서 지키기만 한다
+  if(td<(ph?1e9:7*DEG)&&!ph)return false;let b=null,bd=1e9;for(const d of depots){if(d.nat!==u.nat||landComp[cellAt(d.x,d.y)]!==cu||rel(u.nat,cellNat[cellAt(d.x,d.y)]||u.nat)<0&&0)continue;const dd=Math.hypot(d.x-t.x,d.y-t.y);if(dd<bd){bd=dd;b=d}}if(!b)return false;
+  if(Math.hypot(b.x-u.x,b.y-u.y)<2*DEG){if(ph){u.aiT=tDays+2;return true}return false}aiGo(u,b.x+(Math.random()-.5)*40,b.y+(Math.random()-.5)*40,b);return true}
+const ldC={};function landTg(n,live){const c=ldC[n];if(c&&tDays-c.t<10&&tDays>=c.t&&(!c.g||rel(n,c.g.nat)<0))return c.g;let g=null;const nv={},R=[];for(const e of live){if(e.type==='nav')nv[e.nat]=(nv[e.nat]||0)+1;if(e.nat===n&&isG(e)&&!e.sea&&e.id%4===0&&!e.rout)R.push(e)}
+  let mine=0,foe=0;for(let m=1;m<RN;m++){const r=m===n?1:rel(n,m);if(r>0)mine+=nv[m]||0;else if(r<0)foe+=nv[m]||0}
+  if(R.length>=3&&mine>foe){let sx=0,sy=0;for(const u of R){sx+=u.x;sy+=u.y}sx/=R.length;sy/=R.length;let bs=1e9;for(const d of depots){if(rel(n,d.nat)>=0)continue;const cd=landComp[cellAt(d.x,d.y)];let near=0;for(const u of R)if(landComp[cellAt(u.x,u.y)]!==cd&&Math.hypot(d.x-u.x,d.y-u.y)<6*DEG)near++;if(near<3)continue;let p=0;for(const e of live)if(isG(e)&&!e.sea&&rel(n,e.nat)<0&&Math.hypot(e.x-d.x,e.y-d.y)<1.5*DEG)p+=power(e);const sc=p+Math.hypot(d.x-sx,d.y-sy)/DEG;if(p<1.5&&sc<bs){bs=sc;g=d}}}
+  ldC[n]={t:tDays,g};return g}
 const dryLine=(x0,y0,x1,y1)=>{let w=0;for(let i=1;i<24;i++){const k=cellAt(x0+(x1-x0)*i/24,y0+(y1-y0)*i/24);if(!cellLand[k]&&++w>2)return false}return true}; // 바다를 건너지 않고 곧장 닿는 곳인가
 // 본토가 밀릴 때: 제 나라 땅에 들어온 적 군단들(사흘마다 다시 센다). 전선에서 떨어져 있는 군단은 공세 중이라도 이들을 막으러 돌아온다
 const invC={};function homeInv(n,live){const c=invC[n];if(c&&tDays-c.t<3&&tDays>=c.t)return c.L;const L=[];for(const e of live)if(isG(e)&&!e.sea&&!e.dead&&rel(n,e.nat)<0&&cellNat[cellAt(e.x,e.y)]===n)L.push(e);invC[n]={t:tDays,L};return L}
@@ -1141,7 +1160,7 @@ const sickC={};function sickle(n,live){const c=sickC[n];if(c&&tDays-c.t<5&&tDays
     if(!g){for(const e of live){if(!isG(e)||e.sea||e.dead||rel(n,e.nat)>=0)continue;const d=Math.hypot(e.x-sx,e.y-sy);if(d<16*DEG){E.push(e);if(d<ne)ne=d}}
     const cu=landComp[cellAt(sx,sy)];let bs=1e9;for(const d of depots){if(rel(n,d.nat)>=0||landComp[cellAt(d.x,d.y)]!==cu)continue;const dd=Math.hypot(d.x-sx,d.y-sy);if(dd>14*DEG||(E.length&&dd<ne+2*DEG))continue;let p=0;for(const e of E)if(Math.hypot(e.x-d.x,e.y-d.y)<1.5*DEG)p+=power(e);const s=p*6+dd/DEG;if(s<bs){bs=s;g=d}}}}
   sickC[n]={t:tDays,g};return g}
-const frontC={};function frontDep(n){const c=frontC[n];if(c&&tDays-c.t<6&&tDays>=c.t)return c.L;const H=[];for(const d of depots)if(rel(n,d.nat)<0)H.push(d);for(const e of units)if(!e.dead&&!e.sea&&isG(e)&&rel(n,e.nat)<0)H.push(e);const L=[];for(const d of depots){if(d.nat!==n)continue;for(const h of H)if(Math.abs(h.x-d.x)<6*DEG&&Math.hypot(h.x-d.x,h.y-d.y)<6*DEG){L.push(d);break}}frontC[n]={t:tDays,L};return L}
+const frontC={};function frontDep(n){const c=frontC[n];if(c&&tDays-c.t<6&&tDays>=c.t)return c.L;const H=[];for(const d of depots)if(rel(n,d.nat)<0)H.push(d);for(const e of units)if(!e.dead&&!e.sea&&isG(e)&&rel(n,e.nat)<0)H.push(e);const L=[];for(const d of depots){if(d.nat!==n||rel(n,cellNat[cellAt(d.x,d.y)]||n)<0)continue;for(const h of H)if(Math.abs(h.x-d.x)<6*DEG&&Math.hypot(h.x-d.x,h.y-d.y)<6*DEG){L.push(d);break}}frontC[n]={t:tDays,L};return L}
 const canAuto=u=>isG(u)||u.type==='nav';
 // 내 군단을 맡은 봇: 내정에서 고른 성향과 권한을 따른다
 const BOTST={attack:['공격 중심','다른 쪽에 적국이 없다면 대부분의 군단으로 여러 갈래로 공격합니다'],defend:['방어 중심','적국 국경 주위의 군단으로 전선을 지키고, 멀리 있는 군단으로 이중 방어합니다'],army:['군단 중심','적국 국경 주위의 군단으로 적국의 군단을 격파하는 것을 우선합니다'],land:['영토 중심','적국 국경 주위의 군단으로 적국의 영토를 가지는 것을 우선합니다'],
@@ -1174,8 +1193,22 @@ function aiFleet(u,live){let best=null,bd=45*DEG;for(const e of live){if(rel(u.n
   let x,y;if(best){if(bd<.5*DEG)return;x=best.x;y=best.y}else{if(Math.hypot(u.bx-u.x,u.by-u.y)<1*DEG||!seaAt(u.bx,u.by))return;x=u.bx;y=u.by}
   if(!seaAt(x,y))return;const r=seaRoute(u,x,y);if(r){u.route=r;u.path=[{x,y}]}}
 // 1935년 초의 야전 군단 수. 군단 하나가 대략 세 사단(식민지 주둔군은 따로 센다). 적지 않은 나라는 하나
-const NHIST={SOV:30,CHI:30,FRA:13,POL:11,ITA:10,GER:8,ETH:8,TUR:7,ROM:7,UKG:6,YUG:6,JAP:5,CZE:5,SPA:4,GRE:4,USA:3,BEL:3,BUL:3,IRN:3,MAN:3,HUN:2,AUT:2,NET:2,LUX:1,SWE:2,SWI:2,POR:2,FIN:2,BRA:2,ARG:2,MEX:2,SIA:2,AFG:2,BOL:2,PAR:2},NMIL={CHI:1,ETH:1};const NHN=c=>c==='LUX'||c==='NET'||c==='BEL'?NHIST[c]:NHIST[c]?Math.ceil(NHIST[c]*1.1):(NAT[NID[c]-1]&&NAT[NID[c]-1].r<3?3:2); // NMIL: 군단의 여섯 할이 민병인 나라
-const freed=(n,k)=>rel(n,cellNat[k])>0&&warN[cellNat[k]]?cellNat[k]:n; // 동맹국의 본래 땅을 되찾으면 그 나라에 돌려준다
+const NHIST={SOV:30,CHI:30,FRA:13,POL:11,ITA:10,GER:8,ETH:8,TUR:7,ROM:7,UKG:6,YUG:6,JAP:5,CZE:5,SPA:4,GRE:4,USA:9,CAN:5,BEL:3,BUL:3,IRN:3,MAN:3,HUN:2,AUT:2,NET:2,LUX:1,SWE:2,SWI:2,POR:2,FIN:2,BRA:4,ARG:3,MEX:5,CHL:3,COL:3,PER:3,VEN:3,CUB:2,SIA:2,AFG:2,BOL:2,PAR:2},NMIL={CHI:1,ETH:1};const NHN=c=>c==='LUX'||c==='NET'||c==='BEL'?NHIST[c]:NHIST[c]?Math.ceil(NHIST[c]*1.1):(NAT[NID[c]-1]&&NAT[NID[c]-1].r<3?3:2); // NMIL: 군단의 여섯 할이 민병인 나라
+const freed=(n,k)=>{if(rel(n,cellNat[k])>0&&natCnt[cellNat[k]])return cellNat[k];if(n!==PID&&!MP.hum[n]&&cellNat[k]!==n){const L=(typeof vasOf==='function'&&vasOf(n))||(NAT[n-1].c==='MAN'?NID.JAP:0);if(L&&natCnt[L]&&rel(n,L)>0)return L}{const h=cellNat[k];if(h&&h!==n&&rel(n,h)<0)return occWho(n,h)}return n};
+// 점령지의 주인: 한 나라의 본래 땅을 치는 데 한 나라 군대만 가담했으면 그 나라 것. 둘 이상이 가담했으면 제 땅이 그 점령지와 닿아 있는 나라가 하나뿐일 때 그 나라 것,
+// 둘 이상이 닿아 있거나 아무도 안 닿아 있으면 가담한 나라 가운데 추축은 독일 > 이탈리아, 연합은 영국 > 프랑스, 그다음은 군단이 많은 나라 순. 닷새마다 다시 따지고, 이미 얼룩진 점령지도 그때 한 나라 몫으로 모은다
+let occC=null;function occMap(){if(occC&&tDays-occC.t<=5&&tDays>=occC.t)return occC;const M={},T={},U={},N={};
+  for(let k=0;k<NC;k++){const c=cellNat[k],o=own[k];if(!c||!o)continue;if(o!==c){(M[c]||(M[c]={}))[o]=1}
+    const x=k%GW;for(const m of [x>0?k-1:-1,x<GW-1?k+1:-1,k-GW,k+GW]){if(m<0||m>=NC)continue;const o2=own[m];if(o2&&o2!==c&&cellNat[m]!==c)(T[c]||(T[c]={}))[o2]=1}}
+  for(const u of units){if(u.dead||!isG(u))continue;N[u.nat]=(N[u.nat]||0)+1;if(u.sea)continue;const c=cellNat[cellAt(u.x,u.y)];if(c&&c!==u.nat)(U[c]||(U[c]={}))[u.nat]=1}
+  occC={t:tDays,M,T,U,N,W:{}};
+  let ch=0;for(let k=0;k<NC;k++){const c=cellNat[k],o=own[k];if(!c||!o||o===c||rel(o,c)>=0||blocked[k])continue;const r=occWho(o,c);if(r!==o&&rel(r,o)>0){own[k]=r;ch++;if(typeof dirtyCell==='function')dirtyCell(k%GW,(k/GW)|0)}}
+  if(ch){for(const c of cities)if(own[c.k]!==c.nat&&rel(own[c.k],c.nat)>0&&cellNat[c.k]!==c.nat&&cellNat[c.k]!==own[c.k]){c.nat=own[c.k];if(typeof cityHpMax==='function'){c.hpMax=cityHpMax(c);c.hp=Math.min(c.hp,c.hpMax)}}if(typeof updateDepots==='function')updateDepots(true)}
+  return occC}
+function occWho(n,h){const C=occC&&tDays-occC.t<=5&&tDays>=occC.t?occC:occMap(),key=n*RN+h;if(C.W[key])return C.W[key];const ok=m=>(m===n||rel(m,n)>0)&&rel(m,h)<0&&natCnt[m],P=[n];
+  for(const S of [C.M[h]||{},C.U[h]||{}])for(const m in S){const mm=+m;if(mm!==n&&ok(mm)&&!P.includes(mm))P.push(mm)}
+  let r=n;if(P.length>1){const T=P.filter(m=>C.T[h]&&C.T[h][m]);if(T.length===1)r=T[0];else{const L=['GER','ITA','UKG','FRA'].map(c=>NID[c]).find(m=>m&&P.includes(m));r=L||P.slice().sort((a,b)=>(C.N[b]||0)-(C.N[a]||0))[0]}}
+  return C.W[key]=r}
 const stance={};
 function aiStance(){ // 나라마다: 제 편 전력이 적의 0.8배를 넘으면 공세, 아니면 수세. 시나리오가 정한 나라는 그대로
   const pw=new Float64Array(RN);for(const u of units)if(!u.dead&&isG(u))pw[u.nat]+=u.str*u.q*(u.type==='arm'?1.7:1);
@@ -1246,7 +1279,7 @@ function step(dt){ // dt: 일
     if(u.str<9){lost(u,u.cut?' 항복, 포로 발생':' 전투력 상실');continue}
     if(u.org<14||u.mor<15)u.rout=true;else if(u.org>42&&u.mor>30)u.rout=false;if(u.gar&&!u.path.length)u.rout=false; // 도시에 주둔한 군단은 명령 없이는 물러서지 않는다
     if(u.nat===PID){if(u.auto&&warN[PID]&&isG(u)&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){botUnit(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}}
-    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]==='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){const sg=aiRescue(u,live)?null:u.type==='arm'?sickle(u.nat,live):null;if(u.path.length);else if(sg)aiGo(u,sg.x+(Math.random()-.5)*20,sg.y+(Math.random()-.5)*20,sg);else aiOrder(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
+    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]==='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){const fr=aiRescue(u,live)||aiFront(u,live),sg=fr?null:u.type==='arm'?sickle(u.nat,live):null;if(fr||u.path.length);else if(sg)aiGo(u,sg.x+(Math.random()-.5)*20,sg.y+(Math.random()-.5)*20,sg);else aiOrder(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
     else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]!=='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&u.org>55&&Math.random()<dt*1.2){if(!aiRescue(u,live))aiCounter(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
     const here=relAt(u.nat,u.x,u.y);let dx=0,dy=0,retreat=false;const tg=u.path[0];
     const obey=u.nat===PID&&!!tg; // 내 부대는 사기가 무너져도 명령은 따른다(느리게)
