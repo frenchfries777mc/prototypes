@@ -136,7 +136,7 @@ const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금
  fieldart:{n:'야전 포병 교리',b:'art',rp:5,t:10,era:1,req:['howitzer'],un:['field'],d:'야포 해금'},
  aadoc:{n:'방공 포병',b:'art',rp:5,t:10,era:2,req:['fieldart','optics'],un:['aa'],d:'대공포 해금'},
  mtank:{n:'중형전차 설계',b:'mech',rp:6,t:12,era:2,req:['engine'],un:['mtank'],d:'중형전차 해금'},
- mbt:{n:'현대적 주력전차',b:'mech',rp:10,t:18,era:2,req:['mtank'],un:['panther'],nat:'GER',d:'판터 해금'},
+ mbt:{n:'현대적 주력전차',b:'mech',rp:10,t:18,era:3,req:['mtank','htank'],un:['panther'],nat:'GER',d:'판터 해금'},
  rocket:{n:'로켓포',b:'art',rp:6,t:12,era:2,req:['fieldart'],un:['katyusha'],nat:'SOV',d:'카츄샤 로켓포병 해금'},
  raid:{n:'기습 부대',b:'inf',rp:5,t:10,era:2,req:['machining'],un:['commando'],nat:'UKG',d:'코만도 해금'},
  htank:{n:'중전차 설계',b:'mech',rp:10,t:20,era:3,req:['mtank','logistics'],un:['htank'],d:'중전차 해금'},
