@@ -899,7 +899,7 @@ function resetSim(){
     for(let s=0;s<=st;s++){const x=lerp(ax,bx,s/st),y=lerp(ay,by,s/st);if(x>GX0&&y>GY0&&x<GX0+GWW&&y<GY0+GHH)railCell[cellAt(x,y)]=1}}
   depots=Object.entries(CITY).map(([n,c])=>({name:n,x:X(c[0]),y:Y(c[1]),nat:0})).filter(d=>d.x>GX0&&d.y>GY0&&d.x<GX0+GWW&&d.y<GY0+GHH);
   if(NID.NSP)NAT[NID.NSP-1].n='스페인 국민파';if(NID.SPA)NAT[NID.SPA-1].n='스페인';units=[];{const sc={},gu=new Set(GENERALS0.map(g=>g[7]+g[6])),L=SCEN.units.filter(u=>!SCEN.later(u)),ok=new Set(); // 역사상 군단 수를 넘는 시나리오 군단은 두지 않는다(장군이 맡은 군단부터 남긴다)
-   for(const pass of [1,0])for(const u of L){if(u[1]!=='inf'&&u[1]!=='arm'){ok.add(u);continue}if(gu.has(u[0]+u[2])!==!!pass)continue;sc[u[0]]=(sc[u[0]]||0)+1;if(sc[u[0]]<=(NHIST[u[0]]||1))ok.add(u)}
+   for(const pass of [1,0])for(const u of L){if(u[1]!=='inf'&&u[1]!=='arm'){ok.add(u);continue}if(gu.has(u[0]+u[2])!==!!pass)continue;sc[u[0]]=(sc[u[0]]||0)+1;if(sc[u[0]]<=NHN(u[0]))ok.add(u)}
    for(const u of L)if(ok.has(u))addUnit([u[0],u[1],u[2],u[3],u[4],null])}autoForces();natCnt=new Int32Array(RN);for(let k=0;k<NC;k++)natCnt[own[k]]++;hadCity=null;
   generals=GENERALS0.map((a,i)=>({id:i,side:a[7]===SCEN.player?1:0,name:a[0],lead:a[1],atk:a[2],def:a[3],mob:a[4],sup:a[5],unit:null,nat:a[7],br:a[8]}));selNat=null;
   GENERALS0.forEach((a,i)=>{const u=a[6]&&units.find(x=>x.name===a[6]);if(u){generals[i].unit=u;u.gen=generals[i]}});for(const u of units)u.mor=clamp(morBase(u)+10,1,100);picking=false;
@@ -916,11 +916,12 @@ function autoForces(){ // 시나리오가 정하지 않은 나라는 본토 넓�
   const AIRN={USA:1,JAP:1,ITA:1,SPA:1,TUR:1,CHI:1,CAN:1,AUS:1,ROM:1,YUG:1,SWE:1,NET:1,BEL:1,FIN:1,HUN:1,BRA:1,ARG:1,GRE:1},
    NAVB={USA:[-73,37.5],JAP:[138.6,33.6],ITA:[17.6,39.4],SPA:[.4,38.6],TUR:[31,35.9],NET:[3.6,53.4],SWE:[19.2,58.4],BRA:[-41,-24],ARG:[-56,-37.5],NOR:[4.2,60.4],GRE:[24.2,38.2],DEN:[11,56.6],POR:[-9.9,38.6],AUS:[152.3,-33.5],CAN:[-62.5,44]};
   for(const u of units)if(isG(u)){const k=cellAt(u.x,u.y);if(blocked[k]||rel(u.nat,cellNat[k])<=0){const m=near(LON(u.x),LAT(u.y),u.nat);if(m>=0){u.x=u.bx=GX0+(m%GW+.5)*CW;u.y=u.by=GY0+(((m/GW)|0)+.5)*CH}}} // 칸이 굵어져 국경 밖에 놓인 부대는 제 땅으로
-  NAT.forEach((nt,ix)=>{const n=ix+1,c0=near(nt.lon,nt.lat,n);if(c0<0)return;depAt(c0,nt.n);const fx=SCEN.fixed.includes(nt.c),NH=NHIST[nt.c]||1,rsv=fx?NH-units.filter(u=>u.nat===n&&isG(u)).length:0;if(fx&&rsv<=0)return;
-    const ci=c0%GW,cj=(c0/GW)|0,rj=Math.round(14*DEG/CH),ri=Math.round(20*DEG*KX/CW),cand=[];let H=0;
-    for(let j=Math.max(1,cj-rj);j<=Math.min(GH-2,cj+rj);j++)for(let i=Math.max(1,ci-ri);i<=Math.min(GW-2,ci+ri);i++){const k=j*GW+i;if(blocked[k]||cellNat[k]!==n)continue;H++;if((i+j*3)%4===0&&landComp[k]===landComp[c0])cand.push(k)}
+  NAT.forEach((nt,ix)=>{const n=ix+1,c0=near(nt.lon,nt.lat,n);if(c0<0)return;depAt(c0,nt.n);const fx=SCEN.fixed.includes(nt.c),NH=NHN(nt.c),rsv=fx?NH-units.filter(u=>u.nat===n&&isG(u)).length:0;if(fx&&rsv<=0)return;
+    const ci=c0%GW,cj=(c0/GW)|0,rj=Math.round(14*DEG/CH),ri=Math.round(20*DEG*KX/CW),cand=[],all=[];let H=0;
+    for(let j=Math.max(1,cj-rj);j<=Math.min(GH-2,cj+rj);j++)for(let i=Math.max(1,ci-ri);i<=Math.min(GW-2,ci+ri);i++){const k=j*GW+i;if(blocked[k]||cellNat[k]!==n)continue;H++;if(landComp[k]===landComp[c0]){all.push(k);if((i+j*3)%4===0)cand.push(k)}}
     const N=fx?rsv+1:NH,pick=[c0]; // 군단 수는 국력에 맞춘다: 강대국은 많고, 땅만 넓은 나라는 적다 // 나라 크기에 맞춘 군단 수: 작은 나라도 셋, 큰 나라는 스물까지
     while(pick.length<N&&cand.length){let bk=-1,bd=-1;for(const k of cand){let md=1e9;for(const p of pick){const d=Math.hypot(k%GW-p%GW,((k/GW)|0)-((p/GW)|0));if(d<md)md=d}if(md>bd){bd=md;bk=k}}if(bd<1.6)break;pick.push(bk)}
+    while(pick.length<N){let bk=-1,bd=0;for(const k of all){let md=1e9;for(const p of pick){const d=Math.hypot(k%GW-p%GW,((k/GW)|0)-((p/GW)|0));if(d<md)md=d}if(md>bd){bd=md;bk=k}}if(bk<0)break;pick.push(bk)} // 땅이 좁은 나라도 군단 수를 채운다
     if(fx){pick.slice(1).forEach((k,i)=>{const p=ll(k);addUnit([nt.c,i%6===2?'arm':'inf',(nt.c===SCEN.player?'':nt.n+' ')+'예비 제'+(i+1)+(i%6===2?'기갑군단':'군단'),p[0],p[1],null])});return} // 시나리오가 정한 나라도 후방에 예비 군단을 더 둔다
     let ar=0,ml=0;const nm=NMIL[nt.c]?Math.round(pick.length*.6):0;pick.forEach((k,i)=>{const arm=pick.length>=4&&i%5===1&&!(nm&&i>=10),mil=!arm&&nm&&i>0&&(i%5===2||i%5===3||i%5===4||i>=10)&&ml<nm,p=ll(k);
       const o=addUnit([nt.c,arm?'arm':'inf',arm?nt.n+' 제'+(++ar)+'기갑군단':mil?nt.n+' 민병 제'+(++ml)+'군':nt.n+' 제'+(i+1-ar-ml)+'군',p[0],p[1],null]);if(mil)o.kd='militia'}); // 민병이 많은 나라: 군단의 여섯 할이 민병
@@ -1115,7 +1116,7 @@ function aiFleet(u,live){let best=null,bd=45*DEG;for(const e of live){if(rel(u.n
   let x,y;if(best){if(bd<.5*DEG)return;x=best.x;y=best.y}else{if(Math.hypot(u.bx-u.x,u.by-u.y)<1*DEG||!seaAt(u.bx,u.by))return;x=u.bx;y=u.by}
   if(!seaAt(x,y))return;const r=seaRoute(u,x,y);if(r){u.route=r;u.path=[{x,y}]}}
 // 1935년 초의 야전 군단 수. 군단 하나가 대략 세 사단(식민지 주둔군은 따로 센다). 적지 않은 나라는 하나
-const NHIST={SOV:30,CHI:30,FRA:13,POL:11,ITA:10,GER:8,ETH:8,TUR:7,ROM:7,UKG:6,YUG:6,JAP:5,CZE:5,SPA:4,GRE:4,USA:3,BEL:3,BUL:3,IRN:3,MAN:3,HUN:2,AUT:2,NET:2,SWE:2,SWI:2,POR:2,FIN:2,BRA:2,ARG:2,MEX:2,SIA:2,AFG:2,BOL:2,PAR:2},NMIL={CHI:1,ETH:1}; // NMIL: 군단의 여섯 할이 민병인 나라
+const NHIST={SOV:30,CHI:30,FRA:13,POL:11,ITA:10,GER:8,ETH:8,TUR:7,ROM:7,UKG:6,YUG:6,JAP:5,CZE:5,SPA:4,GRE:4,USA:3,BEL:3,BUL:3,IRN:3,MAN:3,HUN:2,AUT:2,NET:2,SWE:2,SWI:2,POR:2,FIN:2,BRA:2,ARG:2,MEX:2,SIA:2,AFG:2,BOL:2,PAR:2},NMIL={CHI:1,ETH:1};const NHN=c=>NHIST[c]?Math.ceil(NHIST[c]*1.1):(NAT[NID[c]-1]&&NAT[NID[c]-1].r<3?3:2); // NMIL: 군단의 여섯 할이 민병인 나라
 const freed=(n,k)=>rel(n,cellNat[k])>0&&warN[cellNat[k]]?cellNat[k]:n; // 동맹국의 본래 땅을 되찾으면 그 나라에 돌려준다
 const stance={};
 function aiStance(){ // 나라마다: 제 편 전력이 적의 0.8배를 넘으면 공세, 아니면 수세. 시나리오가 정한 나라는 그대로
