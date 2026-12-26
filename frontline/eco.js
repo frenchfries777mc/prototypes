@@ -245,8 +245,8 @@ function pay(cost){for(const k in cost)ECO.res[k]-=cost[k]}
 const recF=()=>Math.max(.2,1+((GOV&&GOV.stF&&GOV.stF.rec)||0)/100); // 중점으로 줄어든 모집 시간
 function recruitWhy(c,kd){const K=KIND[kd];if(c.nk>tDays)return '핵 공격으로 마비됨';if(K.afr&&!cityAfr(c))return '아프리카 도시에서만 모집';if(!hasKind(kd))return K.foc?'중점 필요: '+focName(K):'연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';return ''}
 const lacking=K=>{const L=Object.keys(K.cost).filter(k=>(ECO.res[k]||0)<K.cost[k]);if(K.gun&&!pickGun(K.gun[0],K.gun[1]))L.push('gun');return L};
-function recruit(c,kd,pick,mod){if(mod===undefined)mod=recMod;const w=recruitWhy(c,kd);if(w){toast(w,1);return}const K=KIND[kd],wait=Object.assign({},K.cost);if(K.gun)wait.gun=K.gun.slice();
-  c.q.push({kd,pick:pick||null,mod:(pick&&GMOF[mod]&&GMOF[mod].g===pick?mod:'')||'',gm:1,left:K.t*speedF()*recF(),t:K.t*speedF()*recF(),wait});planTick(0);ecoKey=''}
+function recruit(c,kd,pick,mod){if(mod===undefined)mod=recMod;const w=recruitWhy(c,kd);if(w){toast(w,1);return}const K=KIND[kd],wait=Object.assign({},K.cost),oz=K.cls==='nav'&&typeof gspOzawa==='function'&&gspOzawa(c),tm=K.t*speedF()*recF()*(oz?.5:1);if(oz)for(const k in wait)wait[k]*=.75;if(K.gun)wait.gun=K.gun.slice();
+  c.q.push({kd,pick:pick||null,mod:(pick&&GMOF[mod]&&GMOF[mod].g===pick?mod:'')||'',gm:1,left:tm,t:tm,wait});planTick(0);ecoKey=''}
 function buildWhy(c,t){const F=FAC[t];if(c.nk>tDays)return '핵 공격으로 마비됨';if(F.tech&&!ECO.tech[F.tech])return '연구 필요: '+TECH[F.tech].n;if(c.build)return '이미 건설 중';if(c.fac.length>=SLOTS[c.lvl])return '시설 칸이 없음 (도시 레벨 '+c.lvl+')';if(F.coast&&!c.coast)return '바다에 닿은 도시만';
   if(c.fac.some(f=>f.t===t))return '이미 있음';const m=canPay(F.cost);return m?RNAME[m]+' 부족':''}
 function build(c,t){const w=buildWhy(c,t);if(w){toast(w,1);return}pay(FAC[t].cost);c.build={t,left:FAC[t].t*speedF(),t0:FAC[t].t*speedF()};ecoKey=''}

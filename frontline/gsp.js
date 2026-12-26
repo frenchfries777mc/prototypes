@@ -39,11 +39,15 @@ const GSP={
  '아메데오 디 사보이아아오스타':['aosta','평지에서 공격력 +10%','산지에서 방어력 +15%'],
  '이니고 캄피오니':['campioni','물러나는 동안 받는 피해 −45%'],
  '프란시스코 프랑코':['franco','도시를 점령하면 두 주 동안 공격력·방어력·기동력 +15%'],
- '에밀리오 몰라':['mola','적 군단을 무너뜨릴 때마다 나라의 안정도와 민심이 20% 오름'],
+ '에밀리오 몰라':['mola','적 군단을 무너뜨릴 때마다 나라의 안정도와 민심이 10% 오름'],
  '호세 엔리케 바렐라':['varela','가까이에 포위된 아군 군단이 있으면 기동력·방어력 +15%'],
  '엔리케 리스테르':['lister','곁의 아군 군단이 받는 피해를 10% 확률로 절반으로 줄이고 그 절반을 대신 받음'],
  '비센테 로호':['rojo','전선이 길수록 공격력·방어력 증가 (최대 +25%)'],
  '호세 미아하':['miaja','수도에 주둔하면 공격력·방어력 +25%'],
+ '무타구치 렌야':['mutaguchi','적 군단을 무너뜨릴 때마다 보급 0.000001% 회복'],
+ '야마시타 도모유키':['yamashita','지형이 속도에 주는 영향 30% 감소','보병을 맡으면 기동력 +10%'],
+ '나구모 주이치':['nagumo','항공모함을 지휘하면 공격력 +30%'],
+ '오자와 지사부로':['ozawa','주둔한 도시에서 함대를 모집하면 기간 −50%, 비용 −25%'],
  '야마모토 이소로쿠':['yamamoto','교전 중 하루 15% 확률로 병력 10%를 바쳐 적에게 공격력의 500% 피해']};
 const gsp=u=>u.gen&&GSP[u.gen.name]?GSP[u.gen.name][0]:'';
 const gspDes=u=>{const lo=LON(u.x),la=LAT(u.y);let s=0;for(const b of DESERTS){const dx=(lo-b[0])/b[2],dy=(la-b[1])/b[3];s+=b[4]*Math.exp(-(dx*dx+dy*dy))}return s>.4},gspFor=u=>cellFor[cellAt(u.x,u.y)]>.3;
@@ -66,6 +70,7 @@ function gspAtk(a,b){switch(gsp(a)){
   case 'raeder':return b.sea&&isG(b)?1.4:1;
   case 'weygand':return a.wgOn?1.2:1;
   case 'gamelin':return gspSide(a,b)>0?1.15:1;
+  case 'nagumo':return KD(a).id==='cv'?1.3:1;
   case 'franco':return a.frT>tDays?1.15:1;
   case 'rojo':return 1+.25*(GSPF[a.nat]||0);
   case 'miaja':return gspCap(a)?1.25:1;
@@ -103,13 +108,14 @@ function gspMob(u,back){const m=typeof acadMob==='function'?acadMob(u):1;switch(
   case 'patton':return m*(u.patT>tDays?1.2:1);
   case 'rundstedt':return m*(1+.05*Math.min(5,u.rsN||0));
   case 'bock':return m*(u.bkOn?1.2:1);
+  case 'yamashita':return m*(KD(u).cls==='inf'?1.1:1);
   case 'franco':return m*(u.frT>tDays?1.15:1);
   case 'varela':return m*(u.vrOn?1.15:1);
   case 'leclerc':return m*(gspDes(u)?1.2:1);
   case 'oconnor':return m*(u.bkOn?1.3:1);
   case 'vasilevsky':return m*(GSPB[u.nat]?1.2:1);
   case 'konev':return m*(u.knT>tDays?1.15:1)}return m}
-const gspTF=u=>{const t=kTF(u);return gsp(u)==='guderian'?(1+t)/2:t};
+const gspTF=u=>{const t=kTF(u),g=gsp(u);return g==='guderian'?(1+t)/2:g==='yamashita'?1-(1-t)*.7:t};
 // 걸음마다: 회복·사기·제자리 누적·전투 직후 판정
 function gspStep(u,dt){const g=gsp(u);if(!g)return;
   if(g==='model'){if(!u.combat)u.str=Math.min(100,u.str+.6*dt)}
@@ -132,13 +138,15 @@ function gspStep(u,dt){const g=gsp(u);if(!g)return;
 function gspHold(live){for(const u of live){if(u.dead||gsp(u)!=='ataturk'||!isG(u)||u.sea)continue;const N=[];for(const e of live)if(e!==u&&!e.dead&&isG(e)&&!e.sea&&(e.nat===u.nat||rel(u.nat,e.nat)>0)&&Math.hypot(e.x-u.x,e.y-u.y)<1.3*DEG)N.push(e);
     if(N.length<2){gspX(u).trio=null;continue}N.sort((p,q)=>Math.hypot(p.x-u.x,p.y-u.y)-Math.hypot(q.x-u.x,q.y-u.y));gspX(u).trio=[N[0],N[1]];for(const e of [u,N[0],N[1]]){e.rout=false;if(e.org<16)e.org=16;if(e.mor<18)e.mor=18}}}
 // 하루에 한 번: 아이젠하워의 능력치 가산, 이소로쿠의 결사 공격
+// 오자와: 이 도시에 오자와의 부대가 주둔해 있는가
+const gspOzawa=c=>units.some(u=>!u.dead&&u.gar===c&&u.nat===PID&&gsp(u)==='ozawa');
 // 미아하: 그 나라의 첫째 핵심 도시(수도)에 주둔했는가
 const gspCap=u=>!!u.gar&&typeof KEY!=='undefined'&&KEY[u.nat]&&KEY[u.nat][0]===u.gar;
 // 로호: 적과 맞닿은 우리 땅의 길이를 0~1로 (2000km에서 가득 찬다)
 const GSPF={};
 function gspFront(n){let c=0;for(let k=0;k<NC;k++){if(own[k]!==n)continue;const i=k%GW,L=i>0?own[k-1]:0,R=i<GW-1?own[k+1]:0,U=k>=GW?own[k-GW]:0,D=k+GW<NC?own[k+GW]:0;if((L&&L!==n&&rel(n,L)<0)||(R&&R!==n&&rel(n,R)<0)||(U&&U!==n&&rel(n,U)<0)||(D&&D!==n&&rel(n,D)<0))c++}return clamp(c*CW/DEG*111/2000,0,1)}
 // 몰라: 진 쪽(loser)을 마지막으로 때린 군단이 몰라의 군단이면 그 나라의 안정도와 민심이 오른다
-function gspWin(loser){const k=units[loser.hb];if(!k||k.dead||gsp(k)!=='mola'||rel(k.nat,loser.nat)>=0)return;const ap=()=>{if(!GOV)return;GOV.sup=Math.min(100,GOV.sup*1.2);GOV.stab=Math.min(100,GOV.stab*1.2);govV++};
+function gspWin(loser){const k=units[loser.hb];if(k&&!k.dead&&gsp(k)==='mutaguchi'&&rel(k.nat,loser.nat)<0){k.stock=Math.min(1,k.stock+1e-8);return}if(!k||k.dead||gsp(k)!=='mola'||rel(k.nat,loser.nat)>=0)return;const ap=()=>{if(!GOV)return;GOV.sup=Math.min(100,GOV.sup*1.1);GOV.stab=Math.min(100,GOV.stab*1.1);govV++};
   if(k.nat===PID){ap();log(k.gen.name+'의 승전 — 안정도와 민심이 오름',0,0)}else if(MP.on&&MP.host&&MP.ctx&&MP.ctx[k.nat]){mpAs(k.nat,ap);MP.ctx[k.nat].dirty=1}}
 // 리스테르: 곁에서 받쳐 주는 군단이 피해의 절반을 대신 받는다
 function gspGuard(u,d){if(!(u.lsT>tDays)||d<=0||Math.random()>=.1)return d;const L=units[u.lsU];if(!L||L.dead||L===u)return d;L.str-=d*.5*u.size/L.size;gspMark(L,'fl',u,0);return d*.5}
@@ -190,6 +198,8 @@ function gspActive(u){const g=gsp(u),A=[];if(!g)return A;const X=gspX(u),now=per
    case 'konev':if(u.knT>tDays)A.push('mob','atk','def');break;
    case 'timoshenko':if((u.tmN||0)>0)A.push('atk','def');break;
    case 'auchinleck':case 'gamelin':case 'messe':if(fight)A.push('atk');break;
+   case 'nagumo':if(fight&&KD(u).id==='cv')A.push('atk');break;
+   case 'yamashita':if(mv&&(kTF(u)<.95||KD(u).cls==='inf'))A.push('mob');break;
    case 'franco':if(u.frT>tDays)A.push('mob','atk','def');break;
    case 'varela':if(u.vrOn)A.push('mob','def');break;
    case 'rojo':if(fight&&(GSPF[u.nat]||0)>.1)A.push('atk','def');break;
