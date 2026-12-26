@@ -54,6 +54,9 @@ const GSP={
  '오마 브래들리':['bradley','사기가 떨어지지 않음'],
  '조지 마셜':['marshall','부대를 맡는 동안 모든 도시의 모집 속도 +20%'],
  '체스터 니미츠':['nimitz','함대로 공격할 때 주는 피해 +20%'],
+ '바이충시':['bai','바다에서 멀수록 공격력·방어력 증가 (최대 +25%)'],
+ '쉐웨':['xueyue','나라가 땅을 잃고 밀리는 동안 기동력·공격력 +15%'],
+ '장쉐량':['zhang','일본군과 싸우는 동안 사기가 떨어지지 않음'],
  '야마모토 이소로쿠':['yamamoto','교전 중 하루 15% 확률로 병력 10%를 바쳐 적에게 공격력의 500% 피해']};
 const gsp=u=>u.gen&&GSP[u.gen.name]?GSP[u.gen.name][0]:'';
 const gspDes=u=>{const lo=LON(u.x),la=LAT(u.y);let s=0;for(const b of DESERTS){const dx=(lo-b[0])/b[2],dy=(la-b[1])/b[3];s+=b[4]*Math.exp(-(dx*dx+dy*dy))}return s>.4},gspFor=u=>cellFor[cellAt(u.x,u.y)]>.3;
@@ -76,6 +79,8 @@ function gspAtk(a,b){switch(gsp(a)){
   case 'raeder':return b.sea&&isG(b)?1.4:1;
   case 'weygand':return a.wgOn?1.2:1;
   case 'gamelin':return gspSide(a,b)>0?1.15:1;
+  case 'bai':return 1+.25*(a.biF||0);
+  case 'xueyue':return GSPB[a.nat]?1.15:1;
   case 'nimitz':return a.type==='nav'?1.2:1;
   case 'kutrzeba':return a.kuT>tDays?1.15:1;
   case 'nagumo':return KD(a).id==='cv'?1.3:1;
@@ -99,6 +104,7 @@ function gspDef(u,a){switch(gsp(u)){
   case 'macarthur':return u.sea?1.3:1;
   case 'donitz':return KD(u).sub?1.1:1;
   case 'kleist':return u.klT>tDays?1e9:1;
+  case 'bai':return 1+.25*(u.biF||0);
   case 'kutrzeba':return u.kuT>tDays?1.15:1;
   case 'maczek':return a?1/(1-.15*Math.min(2,KD(a).def*(1+gS(a,'def')))):1;
   case 'franco':return u.frT>tDays?1.15:1;
@@ -118,6 +124,7 @@ function gspMob(u,back){const m=typeof acadMob==='function'?acadMob(u):1;switch(
   case 'patton':return m*(u.patT>tDays?1.2:1);
   case 'rundstedt':return m*(1+.05*Math.min(5,u.rsN||0));
   case 'bock':return m*(u.bkOn?1.2:1);
+  case 'xueyue':return m*(GSPB[u.nat]?1.15:1);
   case 'yamashita':return m*(KD(u).cls==='inf'?1.1:1);
   case 'franco':return m*(u.frT>tDays?1.15:1);
   case 'varela':return m*(u.vrOn?1.15:1);
@@ -142,6 +149,8 @@ function gspStep(u,dt){const g=gsp(u);if(!g)return;
   else if(g==='lister'){if(!(u.lsC>tDays)){u.lsC=tDays+.2;for(const e of units)if(e!==u&&!e.dead&&isG(e)&&(e.nat===u.nat||rel(u.nat,e.nat)>0)&&Math.abs(e.x-u.x)<1.5*DEG&&Math.hypot(e.x-u.x,e.y-u.y)<1.5*DEG){e.lsT=tDays+.5;e.lsU=u.id}}}
   else if(g==='kutrzeba'){if(u.combat&&!u.combat0&&!u.path.length)u.kuT=tDays+5}
   else if(g==='bradley'){if(u.brM!==undefined&&u.mor<u.brM)u.mor=u.brM;u.brM=u.mor}
+  else if(g==='bai'){if(!(u.biC>tDays)){u.biC=tDays+.5;u.biF=u.sea?0:gspInland(u)}}
+  else if(g==='zhang'){const e=u.combat?units[u.hb]:null,jp=e&&!e.dead&&e.nat===NID.JAP;if(jp&&u.zhM!==undefined&&u.mor<u.zhM)u.mor=u.zhM;u.zhM=jp?u.mor:undefined}
   else if(g==='konev'){const k=cellAt(u.x,u.y);if(!u.sea&&cellNat[k]===u.nat&&(own[k]!==u.nat||ctl[k]<.98))u.knT=tDays+2}
   else if(g==='timoshenko'){if(!(u.tmC>tDays)){u.tmC=tDays+.2;let n=0;for(const e of units)if(!e.dead&&isG(e)&&rel(u.nat,e.nat)<0&&Math.abs(e.x-u.x)<2*DEG&&Math.hypot(e.x-u.x,e.y-u.y)<2*DEG&&++n>=4)break;u.tmN=n}}
   else if(g==='auchinleck'){if(u.combat&&u.eng){const e=units[u.hb];if(e&&!e.dead&&rel(u.nat,e.nat)<0&&Math.hypot(e.x-u.x,e.y-u.y)<2*DEG){e.str-=.15*power(e)*6/e.size*dt;e.hb=u.id}}}
@@ -162,10 +171,13 @@ function gspWin(loser){const k=units[loser.hb];if(k&&!k.dead&&gsp(k)==='mutaguch
   if(k.nat===PID){ap();log(k.gen.name+'의 승전 — 안정도와 민심이 오름',0,0)}else if(MP.on&&MP.host&&MP.ctx&&MP.ctx[k.nat]){mpAs(k.nat,ap);MP.ctx[k.nat].dirty=1}}
 // 리스테르: 곁에서 받쳐 주는 군단이 피해의 절반을 대신 받는다
 function gspGuard(u,d){if(!(u.lsT>tDays)||d<=0||Math.random()>=.1)return d;const L=units[u.lsU];if(!L||L.dead||L===u)return d;L.str-=d*.5*u.size/L.size;gspMark(L,'fl',u,0);return d*.5}
+// 바이충시: 가장 가까운 바다까지의 거리를 0~1로 (800km에서 가득 찬다)
+function gspInland(u){const i0=clamp(Math.floor((u.x-GX0)/CW),0,GW-1),j0=clamp(Math.floor((u.y-GY0)/CH),0,GH-1),N=Math.ceil(800/111*DEG/CW);
+  for(let r=1;r<=N;r+=Math.max(1,N>>5))for(let a=0;a<16;a++){const i=i0+Math.round(Math.cos(a*Math.PI/8)*r),j=j0+Math.round(Math.sin(a*Math.PI/8)*r);if(i<0||j<0||i>=GW||j>=GH)continue;if(!cellLand[j*GW+i])return clamp(r/N,0,1)}return 1}
 // 베이강: 강줄기에서 0.5도(약 55km) 안인가
 function gspRiver(u){const lo=LON(u.x),la=LAT(u.y),R=.5;for(const r of RIVERS)for(let i=0;i+3<r.length;i+=2){const ax=r[i],ay=r[i+1],bx=r[i+2],by=r[i+3];if(Math.min(ax,bx)-R>lo||Math.max(ax,bx)+R<lo||Math.min(ay,by)-R>la||Math.max(ay,by)+R<la)continue;
     const dx=bx-ax,dy=by-ay,t=clamp(((lo-ax)*dx+(la-ay)*dy)/(dx*dx+dy*dy||1),0,1);if(Math.hypot(lo-ax-t*dx,la-ay-t*dy)<R)return true}return false}
-function gspDay(){{const d=Math.floor(tDays);for(const g of generals)if(g.unit&&GSP[g.name]&&GSP[g.name][0]==='vasilevsky'){const n=g.unit.nat,H=GSPH[n]||(GSPH[n]=[]);if(!H.length||H[H.length-1][0]!==d)H.push([d,natCnt[n]||0]);while(H.length>15)H.shift();GSPB[n]=H.length>1&&H[H.length-1][1]<H[0][1]*.995}}
+function gspDay(){{const d=Math.floor(tDays);for(const g of generals)if(g.unit&&GSP[g.name]&&(GSP[g.name][0]==='vasilevsky'||GSP[g.name][0]==='xueyue')){const n=g.unit.nat,H=GSPH[n]||(GSPH[n]=[]);if(!H.length||H[H.length-1][0]!==d)H.push([d,natCnt[n]||0]);while(H.length>15)H.shift();GSPB[n]=H.length>1&&H[H.length-1][1]<H[0][1]*.995}}
   for(const u of units){if(u.dead||!u.gen)continue;const g=gsp(u);
     if(g==='rojo'){GSPF[u.nat]=gspFront(u.nat)}
     else if(g==='darlan'){if(u.type==='nav'&&!u.combat&&u.str<100)u.str=Math.min(100,u.str+3)}
@@ -210,6 +222,9 @@ function gspActive(u){const g=gsp(u),A=[];if(!g)return A;const X=gspX(u),now=per
    case 'konev':if(u.knT>tDays)A.push('mob','atk','def');break;
    case 'timoshenko':if((u.tmN||0)>0)A.push('atk','def');break;
    case 'auchinleck':case 'gamelin':case 'messe':if(fight)A.push('atk');break;
+   case 'bai':if(fight&&(u.biF||0)>.2)A.push('atk','def');break;
+   case 'xueyue':if(GSPB[u.nat]&&(mv||fight))A.push('mob','atk');break;
+   case 'zhang':if(u.zhM!==undefined)A.push('hold1');break;
    case 'nimitz':if(fight&&u.type==='nav')A.push('atk');break;
    case 'bradley':if(fight)A.push('hold1');break;
    case 'kutrzeba':if(u.kuT>tDays)A.push('atk','def');break;
