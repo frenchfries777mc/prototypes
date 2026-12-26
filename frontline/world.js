@@ -111,6 +111,8 @@ function casTick(live){const dq=Math.max(0,Math.min(1,tDays-(casTick.t||tDays)))
 const terrSide=n=>{const a=[PID];for(let m=1;m<RN;m++)if(m!==PID&&rel(PID,m)>0&&rel(m,n)<0)a.push(m);return a};
 // 승점 = 적에게 입힌 손실 + 내가 소모한 병력(0.4배). 점령한 넓이는 세지 않는다. 한편이 여럿이면 입힌 손실은 각자 소모한 병력의 비율로 나눈다
 function terrPts(a,foes,mates){let inf=0;for(const f of foes)inf+=CAS[f]||0;if(mates&&mates.length>1){let t=0;for(const m of mates)t+=CAS[m]||0;inf*=t>0?(CAS[a]||0)/t:1/mates.length}return Math.round((inf+.4*(CAS[a]||0))*.25)}
+// 주 하나의 값: 스물네 칸까지는 넓이 그대로, 그보다 넓으면 넓이의 제곱근에 비례한다(시베리아 같은 넓고 빈 땅이 터무니없이 비싸지 않게)
+const provCost=c=>c<=24?c:Math.round(24*Math.sqrt(c/24));
 const terrOk=k=>cellLand[k]&&(TERR.kind==='peace'?(own[k]===TERR.n||(PRE[k]===TERR.n&&TERR.side.includes(own[k]))):own[k]===TERR.n);
 // 주: 땅을 가장 가까운 도시에 딸린 구역으로 나눈다(같은 나라 안에서만 번진다)
 // 주: 실제 행정구역(Natural Earth 1급 행정구역, 오늘날 경계). provs.json에서 읽어 지도 칸마다 어느 주인지 매긴다
@@ -132,7 +134,7 @@ function regInit(){const R=REGS.length,near=(lo,la)=>{let b=0,bd=1e9;const c=Mat
   cellReg=C;regTot=T;if(typeof rlRT!=='undefined')rlRT=-1e9}
 const provName=p=>PV&&PV.n[p]||'외곽 지대';
 function terrOpen(n,kind,sure){if(!PV){toast('주 지도를 불러오는 중입니다');provLoad().then(()=>{if(PV)terrOpen(n,kind,sure);else toast('주 지도를 불러오지 못했습니다',1)});return}if(!PRE)casTick([]);const side=kind==='peace'?terrSide(n):[PID];
-  TERR={n,kind,side,sure:!!sure,pts:kind==='peace'?terrPts(PID,[n],side):Infinity,mask:new Uint8Array(NC),sel:new Set(),key:'',used:0,last:'',sp:speed};
+  TERR={n,kind,side,sure:!!sure,pts:kind==='peace'?terrPts(PID,[n],side):Infinity,mask:new Uint8Array(NC),sel:new Set(),key:'',used:0,cost:0,pc:{},last:'',sp:speed};
   {const T=TERR,cv=document.createElement('canvas');cv.width=GW;cv.height=GH;const c=cv.getContext('2d'),im=c.createImageData(GW,GH);T.pids=new Set();for(let k=0;k<NC;k++)if(terrOk(k)){im.data[k*4+3]=255;if(PROV[k]>=0)T.pids.add(PROV[k])}c.putImageData(im,0,0);T.mcv=cv}
   ecoPanel='';ecoKey='';if(typeof ecoRender==='function')ecoRender();select(null);selNat=null;selCity=null;renderCard();if(!MP.on)setSpeed(0);document.body.classList.add('terr');terrBar()}
 const terrLand=()=>{const T=TERR;let tot=0;for(let k=0;k<NC;k++)if(own[k]===T.n)tot++;let mine=0;for(let k=0;k<NC;k++)if(T.mask[k]&&own[k]===T.n)mine++;return tot?mine/tot*100:0};
@@ -142,15 +144,15 @@ function terrProb(){const T=TERR;if(T.sure)return 1;const P=govPT(T.n);P.land=Ma
 function terrBar(){const T=TERR,el=$('terr');if(!T){el.innerHTML='';return}const N=NAT[T.n-1];
   const oth=T.kind==='peace'?T.side.filter(a=>a!==PID).map(a=>[a,terrPts(a,[T.n],T.side)]).concat([[T.n,terrPts(T.n,T.side)]]):[];
   el.innerHTML='<div class="th"><small>'+(T.kind==='peace'?'휴전 협정':'영토 요구')+'</small><b>'+N.n+'</b></div>'+
-   (T.kind==='peace'?'<div class="tp"><b>'+(T.pts-T.used)+'</b><small>남은 승점 / '+T.pts+'</small></div><div class="tp"><b>'+Math.round(terrProb()*100)+'%</b><small>상대가 수락할 확률</small></div>':'<div class="tp"><b>'+Math.round(terrLand())+'%</b><small>요구하는 영토</small></div>')+
+   (T.kind==='peace'?'<div class="tp"><b>'+(T.pts-T.cost)+'</b><small>남은 승점 / '+T.pts+'</small></div><div class="tp"><b>'+Math.round(terrProb()*100)+'%</b><small>상대가 수락할 확률</small></div>':'<div class="tp"><b>'+Math.round(terrLand())+'%</b><small>요구하는 영토</small></div>')+
    (oth.length?'<div class="to">'+oth.map(o=>'<span><i style="background:rgb('+NAT[o[0]-1].col+')"></i>'+NAT[o[0]-1].n+' <b>'+o[1]+'</b></span>').join('')+'</div>':'')+
    '<div class="tv">'+(T.last||'')+'</div>'+
    '<div class="tb"><button data-t="clear">비우기</button><button data-t="cancel">취소</button><button data-t="ok" class="go">서명</button></div>'}
 function terrTap(sx,sy){const T=TERR,[wx,wy]=toWorld(sx,sy),k=cellAt(wx,wy);if(!terrOk(k))return;let p=PROV[k];if(p<0)return;const L=[];
   for(let j=0;j<NC;j++)if(PROV[j]===p&&cellLand[j]&&terrOk(j))L.push(j);if(!L.length)return;
-  if(T.sel.has(p)){T.sel.delete(p);for(const j of L)if(T.mask[j]){T.mask[j]=0;T.used--}T.last=''}
-  else if(T.used+L.length>T.pts){T.last=provName(p)+' '+L.length;toast('승점이 모자랍니다 — '+provName(p)+': '+L.length+' 필요',1)}
-  else{T.sel.add(p);for(const j of L){T.mask[j]=1;T.used++}T.last=provName(p)+' '+L.length}
+  if(T.sel.has(p)){T.sel.delete(p);for(const j of L)if(T.mask[j]){T.mask[j]=0;T.used--}T.cost-=T.pc[p]||0;delete T.pc[p];T.last=''}
+  else if(T.cost+provCost(L.length)>T.pts){T.last=provName(p)+' '+provCost(L.length);toast('승점이 모자랍니다 — '+provName(p)+': '+provCost(L.length)+' 필요',1)}
+  else{T.sel.add(p);for(const j of L){T.mask[j]=1;T.used++}T.cost+=T.pc[p]=provCost(L.length);T.last=provName(p)+' '+T.pc[p]}
   T.key='';terrBar()}
 let terrCv=null;
 // 주 경계는 지도 칸에서 다시 그린다: 나라 국경·해안과 어긋나지 않고, 고른 땅과 넘어가는 땅이 정확히 같다
@@ -181,8 +183,8 @@ function terrClose(){const sp=TERR?TERR.sp:1;TERR=null;document.body.classList.r
 function provTake(a,n,pts,taken){if(!PROV||pts<=0)return 0;const M=new Map();
   for(let k=0;k<NC;k++){if(taken[k]||!cellLand[k])continue;const o=own[k];if(o!==n&&!(o===a&&PRE[k]===n))continue;const p=PROV[k];if(p<0)continue;let e=M.get(p);if(!e)M.set(p,e={c:[],occ:0});e.c.push(k);if(o===a)e.occ++}
   let got=0;const mine=k=>k>=0&&k<NC&&own[k]===a&&(PRE[k]!==n||taken[k]),slack=Math.max(4,pts*.15);
-  for(let it=0;it<80&&M.size;it++){let bp=-1,bs=0;for(const [p,e] of M){const L=e.c.length;if(L>pts-got+slack)continue;let adj=0;for(const k of e.c)if(mine(k-1)||mine(k+1)||mine(k-GW)||mine(k+GW))adj++;const sc=e.occ/L*2+(adj?1+Math.min(1,adj/Math.sqrt(L)/2):0);if(sc>bs){bs=sc;bp=p}}
-    if(bp<0)break;for(const k of M.get(bp).c){own[k]=a;taken[k]=1;ctl[k]=Math.max(ctl[k],.6);got++}M.delete(bp);if(got>=pts)break}
+  for(let it=0;it<80&&M.size;it++){let bp=-1,bs=0;for(const [p,e] of M){const L=e.c.length;if(provCost(L)>pts-got+slack)continue;let adj=0;for(const k of e.c)if(mine(k-1)||mine(k+1)||mine(k-GW)||mine(k+GW))adj++;const sc=e.occ/L*2+(adj?1+Math.min(1,adj/Math.sqrt(L)/2):0);if(sc>bs){bs=sc;bp=p}}
+    if(bp<0)break;for(const k of M.get(bp).c){own[k]=a;taken[k]=1;ctl[k]=Math.max(ctl[k],.6)}got+=provCost(M.get(bp).c.length);M.delete(bp);if(got>=pts)break}
   return got}
 // 넘어간 땅을 다듬는다: 안쪽에 갇혀 잘려 나간 조각은 함께 넘기고, 삐져나온 칸은 둘레에 맞춘다
 function terrTidy(n,taken){const q=new Int32Array(NC),nb=k=>[k-1,k+1,k-GW,k+GW];
@@ -209,15 +211,16 @@ function terrApply(){const T=TERR,n=T.n,res={me:0,oth:[]};const taken=new Uint8A
 // 서명: 고른 주를 들고 상대의 뜻을 묻는다 (멀티플레이에서는 방장 쪽에서 그 나라 자리로 처리한다)
 function terrSign(n,kind,ids,sure){if(!PV||!PROV||!GOV||!GOV.dip[n])return;if(!PRE)casTick([]);const sv=TERR,D=GOV.dip[n];
   if(kind==='peace'){if(rel(PID,n)>=0)return;if(MP.as)sure=!!(D.prop&&D.prop.k==='peace'&&!D.prop.h);if(sure)D.prop=null}else if(kind!=='demand'||govWhy('demand',n))return;
-  const side=kind==='peace'?terrSide(n):[PID];TERR={n,kind,side,sure:!!sure,pts:kind==='peace'?terrPts(PID,[n],side):Infinity,mask:new Uint8Array(NC),sel:new Set(ids),key:'',used:0,last:'',sp:1};
-  try{const T=TERR;for(let k=0;k<NC;k++)if(T.sel.has(PROV[k])&&terrOk(k)){T.mask[k]=1;T.used++}
-    if(T.used>T.pts){toast('승점이 모자랍니다',1);return}
+  const side=kind==='peace'?terrSide(n):[PID];TERR={n,kind,side,sure:!!sure,pts:kind==='peace'?terrPts(PID,[n],side):Infinity,mask:new Uint8Array(NC),sel:new Set(ids),key:'',used:0,cost:0,pc:{},last:'',sp:1};
+  try{const T=TERR;for(let k=0;k<NC;k++)if(T.sel.has(PROV[k])&&terrOk(k)){T.mask[k]=1;T.used++;T.pc[PROV[k]]=(T.pc[PROV[k]]||0)+1}
+    for(const p in T.pc)T.cost+=T.pc[p]=provCost(T.pc[p]);
+    if(T.cost>T.pts){toast('승점이 모자랍니다',1);return}
     if(kind==='peace'){if(!terrWill()){D.msg={t:'휴전 조건을 거절했습니다. 요구가 지나치다고 봅니다.',ok:false,d:Math.floor(tDays)};log(natName(n)+': 휴전 조건 거절',1,1);return}govOffer(n,true)}
     else if(!T.used)return;
     else if(!terrWill()){D.rel=clamp(D.rel-35,-100,100);GOV.sup=Math.max(0,GOV.sup-3);D.msg={t:'영토 요구를 거절했습니다.',ok:false,d:Math.floor(tDays)};log(natName(n)+': 영토 요구 거절',1,1)}else govAct('demand',n,1)}
   finally{TERR=sv;govV++;ecoKey='';cardKey2=''}}
 function terrGo(t){const T=TERR;if(!T)return;
-  if(t==='clear'){T.mask.fill(0);T.sel.clear();T.key='';T.used=0;T.last='';terrBar()}
+  if(t==='clear'){T.mask.fill(0);T.sel.clear();T.key='';T.used=0;T.cost=0;T.pc={};T.last='';terrBar()}
   else if(t==='cancel')terrClose();
   else if(t==='ok'){terrClose();terrSign(T.n,T.kind,[...T.sel],T.sure);govV++;ecoKey='';cardKey2='';renderCard()}}
 addEventListener('DOMContentLoaded',()=>{});

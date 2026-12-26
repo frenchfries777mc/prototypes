@@ -146,7 +146,7 @@ function confAct(m,a,p){const C=MP.conf;if(!C||!confSide(C,m)||!MP.hum[m])return
   if(a==='unsign'){delete C.sign[m];confSend();return}
   if(a!=='pick')return;p|=0;const P=C.picks[m]||(C.picks[m]={});
   if(P[p])delete P[p];else{for(const o in C.picks)if(+o!==m&&C.picks[o][p]){mpToast(m,'이미 다른 나라가 고른 주입니다',1);return}
-    let c=0;for(let k=0;k<NC;k++)if(PROV[k]===p&&confOk(C,m,k))c++;if(!c)return;if(confUsed(C,m)+c>confPts(C,m)){mpToast(m,'승점이 모자랍니다 — '+provName(p)+': '+c+' 필요',1);return}P[p]=c}
+    let c=0;for(let k=0;k<NC;k++)if(PROV[k]===p&&confOk(C,m,k))c++;if(!c)return;c=provCost(c);if(confUsed(C,m)+c>confPts(C,m)){mpToast(m,'승점이 모자랍니다 — '+provName(p)+': '+c+' 필요',1);return}P[p]=c}
   C.sign={};confSend()}
 function confApply(){const C=MP.conf;MP.conf=null;const taken=new Uint8Array(NC),to=new Int16Array(NC),all=C.A.concat(C.B);
   for(const m of confHum(C)){const S=C.picks[m]||{};for(let k=0;k<NC;k++)if(S[PROV[k]]&&!to[k]&&confOk(C,m,k))to[k]=m}
