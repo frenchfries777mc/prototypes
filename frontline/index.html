@@ -1242,7 +1242,7 @@ function botUnit(u,live){const B=botCfg(),st=B.st,E=[],go=(x,y,b)=>aiGo(u,x,y,b|
   else aiOrder(u,live)}
 // 모집 권한: 열흘마다 자금과 물자가 넉넉하면 도시 하나에서 군단을 뽑는다
 function botRecruit(){const B=botCfg();if(B.pm!=='recruit'||!warN[PID]||tDays<(B.rn||0))return;B.rn=tDays+10*TSC;const kd=B.st==='mobile'&&hasKind('ltank')?'ltank':'rifle',K=KIND[kd];for(const k in K.cost)if((ECO.res[k]||0)<K.cost[k]*2)return;
-  let c=null;for(const x of cities)if(x.nat===PID&&own[x.k]===PID&&!recruitWhy(x,kd)&&(!c||x.q.length<c.q.length))c=x;if(c){const n0=c.q.length;recruit(c,kd);if(c.q.length>n0)c.q[c.q.length-1].bot=1}} // 봇이 모집한 군단은 나오자마자 봇이 맡는다
+  let c=null;for(const x of cities)if(x.nat===PID&&own[x.k]===PID&&!recruitWhy(x,kd)&&cityGar(x,PID)+x.q.length<2&&(!c||x.q.length<c.q.length))c=x;if(c){const n0=c.q.length;recruit(c,kd);if(c.q.length>n0)c.q[c.q.length-1].bot=1}} // 봇이 모집한 군단은 나오자마자 봇이 맡는다
 // 함대의 봇: 가까운 적 함대·수송 중인 적을 쫓고, 없으면 모항으로 돌아온다
 function aiFleet(u,live){let best=null,bd=45*DEG;for(const e of live){if(rel(u.nat,e.nat)>=0||!(e.type==='nav'||e.sea))continue;const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;best=e}}
   let x,y;if(!best){let cb=null,cd=15*DEG;for(const c of cities)if(c.coast&&c.sg>tDays-2&&rel(u.nat,c.nat)<0){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<cd){cd=d;cb=c}}if(cb){if(cd<1.2*DEG)return;const x0=cb.k%GW,y0=(cb.k/GW)|0;let s2=1e9;for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const nx=x0+dx,ny=y0+dy;if(nx<1||ny<1||nx>=GW-1||ny>=GH-1||cellLand[ny*GW+nx])continue;const q=dx*dx+dy*dy;if(q<s2){s2=q;x=GX0+(nx+.5)*CW;y=GY0+(ny+.5)*CH}}if(s2<1e9){const r=seaRoute(u,x,y);if(r){u.route=r;u.path=[{x,y}]}return}}}
