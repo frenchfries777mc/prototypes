@@ -26,7 +26,7 @@ const GSP={
  '이반 코네프':['konev','빼앗긴 본토를 되찾는 동안 기동력·공격력·방어력 +15%'],
  '세묜 티모셴코':['timoshenko','가까이 있는 적 군단 하나마다 공격력·방어력 +8% (최대 32%)'],
  '클로드 오킨렉':['auchinleck','맞붙은 적에게 그 적 공격력의 15%만큼 피해를 더 줌'],
- '앨런 브룩':['brooke','항구가 없는 해안에서도 바로 수송선에 올라 바다로 나감'],
+ '앨런 브룩':['brooke','수송선일 때 받는 피해 −30%'],
  '휴 다우딩':['dowding','부대를 맡는 동안 우리 나라의 모든 부대가 적 항공기를 50% 더 먼 곳에서 발견'],
  '리처드 오코너':['oconnor','가까이에 적 군단이 있으면 기동력 +30%'],
  '막심 베이강':['weygand','강을 끼고 있으면 공격력·방어력 +20%'],
@@ -102,6 +102,7 @@ function gspDef(u,a){switch(gsp(u)){
   case 'model':return u.gar?1.5:1;
   case 'petain':return 1+(u.pet||0);
   case 'macarthur':return u.sea?1.3:1;
+  case 'brooke':return u.sea?1/.7:1; // 수송선일 때 받는 피해 −30%
   case 'donitz':return KD(u).sub?1.1:1;
   case 'kleist':return u.klT>tDays?1e9:1;
   case 'bai':return 1+.25*(u.biF||0);
