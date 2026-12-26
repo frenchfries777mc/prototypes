@@ -245,8 +245,8 @@ function pay(cost){for(const k in cost)ECO.res[k]-=cost[k]}
 const recF=()=>Math.max(.2,1+((GOV&&GOV.stF&&GOV.stF.rec)||0)/100); // 중점으로 줄어든 모집 시간
 function recruitWhy(c,kd){const K=KIND[kd];if(c.nk>tDays)return '핵 공격으로 마비됨';if(K.afr&&!cityAfr(c))return '아프리카 도시에서만 모집';if(!hasKind(kd))return K.foc?'중점 필요: '+focName(K):'연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';return ''}
 const lacking=K=>{const L=Object.keys(K.cost).filter(k=>(ECO.res[k]||0)<K.cost[k]);if(K.gun&&!pickGun(K.gun[0],K.gun[1]))L.push('gun');return L};
-// 도시에 주둔한 장군에 따른 모집 재료·기간 배수: 오자와(함대 기간 −50%, 재료 −25%), 시코르스키(속도 +30%, 재료 −10%)
-const recMul=(c,K)=>{let cm=1,tm=1;if(typeof gspOzawa==='function'){if(K.cls==='nav'&&gspOzawa(c)){cm*=.75;tm*=.5}if(gspSikorski(c)){cm*=.9;tm/=1.3}}return [cm,tm]};
+// 도시에 주둔한 장군에 따른 모집 재료·기간 배수: 오자와(함대 기간 −50%, 재료 −25%), 시코르스키(속도 +30%, 재료 −10%), 마셜(부대를 맡으면 모든 도시 속도 +20%)
+const recMul=(c,K)=>{let cm=1,tm=1;if(typeof gspOzawa==='function'){if(K.cls==='nav'&&gspOzawa(c)){cm*=.75;tm*=.5}if(gspSikorski(c)){cm*=.9;tm/=1.3}if(gspMarshall())tm/=1.2}return [cm,tm]};
 const recCost=(c,K)=>{const m=recMul(c,K)[0];if(m===1)return K.cost;const o={};for(const k in K.cost)o[k]=+(K.cost[k]*m).toFixed(2);return o};
 const recDays=(c,K)=>recMul(c,K)[1];
 function recruit(c,kd,pick,mod){if(mod===undefined)mod=recMod;const w=recruitWhy(c,kd);if(w){toast(w,1);return}const K=KIND[kd],wait=Object.assign({},recCost(c,K)),tm=K.t*speedF()*recF()*recDays(c,K);if(K.gun)wait.gun=K.gun.slice();

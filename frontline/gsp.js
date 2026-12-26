@@ -51,6 +51,9 @@ const GSP={
  '타데우시 쿠트셰바':['kutrzeba','서 있다가 공격받으면 닷새 동안 공격력·방어력 +15%'],
  '브와디스와프 시코르스키':['sikorski','주둔한 도시의 모집 속도 +30%, 비용 −10%'],
  '스타니스와프 마체크':['maczek','받는 피해에서 상대 방어력의 15%만큼을 덜어 냄'],
+ '오마 브래들리':['bradley','사기가 떨어지지 않음'],
+ '조지 마셜':['marshall','부대를 맡는 동안 모든 도시의 모집 속도 +20%'],
+ '체스터 니미츠':['nimitz','함대로 공격할 때 주는 피해 +20%'],
  '야마모토 이소로쿠':['yamamoto','교전 중 하루 15% 확률로 병력 10%를 바쳐 적에게 공격력의 500% 피해']};
 const gsp=u=>u.gen&&GSP[u.gen.name]?GSP[u.gen.name][0]:'';
 const gspDes=u=>{const lo=LON(u.x),la=LAT(u.y);let s=0;for(const b of DESERTS){const dx=(lo-b[0])/b[2],dy=(la-b[1])/b[3];s+=b[4]*Math.exp(-(dx*dx+dy*dy))}return s>.4},gspFor=u=>cellFor[cellAt(u.x,u.y)]>.3;
@@ -73,6 +76,7 @@ function gspAtk(a,b){switch(gsp(a)){
   case 'raeder':return b.sea&&isG(b)?1.4:1;
   case 'weygand':return a.wgOn?1.2:1;
   case 'gamelin':return gspSide(a,b)>0?1.15:1;
+  case 'nimitz':return a.type==='nav'?1.2:1;
   case 'kutrzeba':return a.kuT>tDays?1.15:1;
   case 'nagumo':return KD(a).id==='cv'?1.3:1;
   case 'franco':return a.frT>tDays?1.15:1;
@@ -137,6 +141,7 @@ function gspStep(u,dt){const g=gsp(u);if(!g)return;
   else if(g==='varela'){if(!(u.vrC>tDays)){u.vrC=tDays+.2;u.vrOn=false;for(const e of units)if(e!==u&&!e.dead&&e.cut&&isG(e)&&(e.nat===u.nat||rel(u.nat,e.nat)>0)&&Math.abs(e.x-u.x)<2*DEG&&Math.hypot(e.x-u.x,e.y-u.y)<2*DEG){u.vrOn=true;break}}}
   else if(g==='lister'){if(!(u.lsC>tDays)){u.lsC=tDays+.2;for(const e of units)if(e!==u&&!e.dead&&isG(e)&&(e.nat===u.nat||rel(u.nat,e.nat)>0)&&Math.abs(e.x-u.x)<1.5*DEG&&Math.hypot(e.x-u.x,e.y-u.y)<1.5*DEG){e.lsT=tDays+.5;e.lsU=u.id}}}
   else if(g==='kutrzeba'){if(u.combat&&!u.combat0&&!u.path.length)u.kuT=tDays+5}
+  else if(g==='bradley'){if(u.brM!==undefined&&u.mor<u.brM)u.mor=u.brM;u.brM=u.mor}
   else if(g==='konev'){const k=cellAt(u.x,u.y);if(!u.sea&&cellNat[k]===u.nat&&(own[k]!==u.nat||ctl[k]<.98))u.knT=tDays+2}
   else if(g==='timoshenko'){if(!(u.tmC>tDays)){u.tmC=tDays+.2;let n=0;for(const e of units)if(!e.dead&&isG(e)&&rel(u.nat,e.nat)<0&&Math.abs(e.x-u.x)<2*DEG&&Math.hypot(e.x-u.x,e.y-u.y)<2*DEG&&++n>=4)break;u.tmN=n}}
   else if(g==='auchinleck'){if(u.combat&&u.eng){const e=units[u.hb];if(e&&!e.dead&&rel(u.nat,e.nat)<0&&Math.hypot(e.x-u.x,e.y-u.y)<2*DEG){e.str-=.15*power(e)*6/e.size*dt;e.hb=u.id}}}
@@ -146,7 +151,7 @@ function gspHold(live){for(const u of live){if(u.dead||gsp(u)!=='ataturk'||!isG(
     if(N.length<2){gspX(u).trio=null;continue}N.sort((p,q)=>Math.hypot(p.x-u.x,p.y-u.y)-Math.hypot(q.x-u.x,q.y-u.y));gspX(u).trio=[N[0],N[1]];for(const e of [u,N[0],N[1]]){e.rout=false;if(e.org<16)e.org=16;if(e.mor<18)e.mor=18}}}
 // 하루에 한 번: 아이젠하워의 능력치 가산, 이소로쿠의 결사 공격
 // 오자와: 이 도시에 오자와의 부대가 주둔해 있는가
-const gspOzawa=c=>units.some(u=>!u.dead&&u.gar===c&&u.nat===PID&&gsp(u)==='ozawa'),gspSikorski=c=>units.some(u=>!u.dead&&u.gar===c&&u.nat===PID&&gsp(u)==='sikorski');
+const gspOzawa=c=>units.some(u=>!u.dead&&u.gar===c&&u.nat===PID&&gsp(u)==='ozawa'),gspSikorski=c=>units.some(u=>!u.dead&&u.gar===c&&u.nat===PID&&gsp(u)==='sikorski'),gspMarshall=()=>generals.some(g=>g.unit&&!g.unit.dead&&g.unit.nat===PID&&GSP[g.name]&&GSP[g.name][0]==='marshall');
 // 미아하: 그 나라의 첫째 핵심 도시(수도)에 주둔했는가
 const gspCap=u=>!!u.gar&&typeof KEY!=='undefined'&&KEY[u.nat]&&KEY[u.nat][0]===u.gar;
 // 로호: 적과 맞닿은 우리 땅의 길이를 0~1로 (2000km에서 가득 찬다)
@@ -205,6 +210,8 @@ function gspActive(u){const g=gsp(u),A=[];if(!g)return A;const X=gspX(u),now=per
    case 'konev':if(u.knT>tDays)A.push('mob','atk','def');break;
    case 'timoshenko':if((u.tmN||0)>0)A.push('atk','def');break;
    case 'auchinleck':case 'gamelin':case 'messe':if(fight)A.push('atk');break;
+   case 'nimitz':if(fight&&u.type==='nav')A.push('atk');break;
+   case 'bradley':if(fight)A.push('hold1');break;
    case 'kutrzeba':if(u.kuT>tDays)A.push('atk','def');break;
    case 'maczek':if(fight)A.push('def');break;
    case 'nagumo':if(fight&&KD(u).id==='cv')A.push('atk');break;
