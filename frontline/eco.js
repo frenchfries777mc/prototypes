@@ -102,7 +102,7 @@ let pops=[];
 // 도시 내구도: 다 깎이기 전에는 도시 둘레가 넘어가지 않고, 그 도시를 떨어뜨려야 뒤쪽 주(州)로 전선이 넘어간다. 포병·폭격기·함포가 잘 깎고, 지키는 쪽 전투기는 폭격기를 막는다
 const cityHpMax=c=>(60+c.lvl*40)*(c.fort?1.5:1);
 let sgReg=null,sgLock=null,sgDirty=1,sgT=-1e9,sgArr=null;
-const SG_K=22,SG_AIR={strat:5,dive:2.5,luft:2.5},SG_FTR={fighter:1,luft:.5};
+const SG_K=26,SG_AIR={strat:5,dive:2.5,luft:2.5},SG_FTR={fighter:1,luft:.5};
 function lockCity(c,v){sgDirty=1}
 function sgBuild(){ // 주: 땅으로 이어진 가장 가까운 도시. 이웃한 주, 도시 둘레 칸, 도시를 빨리 찾는 바둑판
   const reg=new Int16Array(NC).fill(-1),q=new Int32Array(NC);let qh=0,qt=0;
@@ -123,16 +123,17 @@ function sgLocks(){ // 잠금: 3 도시 둘레(내구도가 남은 동안), 2 �
     const v=open?0:2;for(const k of C){const o=own[k];put(k,o===c.nat||o&&rel(c.nat,o)>0?v:0)}c.lk=1});
   cities.forEach((c,i)=>{if(st[i])for(const k of S.core[i]){const o=own[k];if(o===c.nat||o&&rel(c.nat,o)>0)put(k,3)}})}
 function siegeTick(d){if(!cities.length||typeof units==='undefined')return;if(sgDirty||cityLock!==sgArr||tDays-sgT>=1||tDays<sgT)sgLocks();
-  const S=sgReg,n=cities.length,gd=new Float32Array(n),ad=new Float32Array(n),ab=new Float32Array(n),nd=new Float32Array(n),near=new Uint8Array(n),df=new Float32Array(n),by={},A=[],F=[];
+  const S=sgReg,n=cities.length,gd=new Float32Array(n),ad=new Float32Array(n),ab=new Float32Array(n),nd=new Float32Array(n),near=new Uint8Array(n),df=new Float32Array(n),by={},A=[],F=[],N=[];
   for(const c of cities){const m=cityHpMax(c);if(c.hp===undefined||!c.hpMax){c.hp=c.hpMax=m}else if(c.hpMax!==m){c.hp=c.hp/c.hpMax*m;c.hpMax=m}}
   for(const u of units){if(u.dead||!warN[u.nat])continue;const K=KD(u);
     if(u.type==='air'){if(SG_AIR[K.id])A.push(u);if(SG_FTR[K.id])F.push(u);continue}
-    if(u.type==='nav'){if(K.sub)continue;let b=-1,bd=1.6*DEG;sgNear(u.x,u.y,i=>{const c=cities[i];if(!c.coast||!sgUp(c)||rel(u.nat,c.nat)>=0)return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=i}});if(b>=0)nd[b]+=K.atk*(u.str/100)*u.q*(u.size||1)*2*SG_K*d;continue}
+    if(u.type==='nav'){if(!K.sub)N.push(u);continue}
     if(u.sea||u.rout)continue;const pw=Math.min(1.5,power(u)),p=(.12+.88*pw)*(K.cls==='art'?3:K.cls==='mech'?1.3:1)*SG_K*d;
-    sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c))return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(rel(u.nat,c.nat)<0){if(dd<2*DEG)near[i]=1}else if(dd<DEG&&(u.nat===c.nat||rel(u.nat,c.nat)>0))df[i]+=.6*pw*SG_K*d}); // 지키는 군단의 힘만큼은 깎이지 않는다
-    {let b=-1,bd=DEG;sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0)return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=i}});if(b>=0){gd[b]+=p;const M=by[b]||(by[b]={});M[u.nat]=(M[u.nat]||0)+p}}} // 가장 가까운 적 도시 하나만 친다
+    sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c))return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(rel(u.nat,c.nat)<0){if(dd<2*DEG)near[i]=1}else if(dd<DEG&&(u.nat===c.nat||rel(u.nat,c.nat)>0))df[i]+=.5*pw*SG_K*d}); // 지키는 군단의 힘만큼은 깎이지 않는다
+    {const L=u.path.length?u.path[u.path.length-1]:u;let b=-1,bd=.5*DEG;sgNear(L.x,L.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0||Math.hypot(c.x-u.x,c.y-u.y)>DEG)return;const dd=Math.hypot(c.x-L.x,c.y-L.y);if(dd<bd){bd=dd;b=i}});if(b<0&&u.combat){bd=.7*DEG;sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0)return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=i}})}if(b>=0){gd[b]+=p;const M=by[b]||(by[b]={});M[u.nat]=(M[u.nat]||0)+p}}} // 도시로 가라는 명령을 받은 군단만 친다: 지나가거나 근처에 서 있기만 해서는 깎이지 않는다
+  for(const u of N){let b=-1,bd=1.6*DEG;for(const i in by){const c=cities[i];if(!c.coast)continue;let ok=0;for(const m in by[i])if(+m===u.nat||rel(u.nat,+m)>0)ok=1;if(!ok)continue;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=+i}}if(b>=0)nd[b]+=KD(u).atk*(u.str/100)*u.q*(u.size||1)*2*SG_K*d} // 함포: 아군 지상군이 치고 있는 해안 도시만
   for(const u of A){const K=KD(u);let b=-1,bd=1e9; // 폭격기: 떠 있으면 발밑의 적 도시, 기지에 있으면 작전 반경 안에서 아군이 치고 있는 가장 가까운 도시
-    if(!u.atBase){bd=1.2*DEG;sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0)return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=i}})}
+    if(!u.atBase){const L=u.path.length?u.path[u.path.length-1]:u;bd=.6*DEG;sgNear(L.x,L.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0||Math.hypot(c.x-u.x,c.y-u.y)>1.2*DEG)return;const dd=Math.hypot(c.x-L.x,c.y-L.y);if(dd<bd){bd=dd;b=i}})}
     else if(u.stock>.5){bd=AIR_RANGE*K.range;for(const i in by){const c=cities[i];let ok=0;for(const m in by[i])if(+m===u.nat||rel(u.nat,+m)>0)ok=1;if(!ok)continue;const dd=Math.hypot(c.x-u.bx,c.y-u.by);if(dd<bd){bd=dd;b=+i}}}
     if(b>=0){const w=(u.str/100)*(u.size||1);ad[b]+=w*u.q*SG_AIR[K.id]*(1+.6*gS(u,'atk'))*SG_K*d;ab[b]+=w;u.sgC=tDays}}
   for(let i=0;i<n;i++){const c=cities[i];if(!sgUp(c)){continue}

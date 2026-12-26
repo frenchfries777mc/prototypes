@@ -1174,7 +1174,7 @@ function aiOrder(u,live){ // 공세에 나선 AI 군단: 가까운 적 보급 �
   const cu=landComp[cellAt(u.x,u.y)],wet=o=>landComp[cellAt(o.x,o.y)]===cu?1:2.5;let best=null,bd=9*DEG;
   if(u.id%4===0){const L=landTg(u.nat,live);if(L&&landComp[cellAt(L.x,L.y)]!==cu&&Math.hypot(L.x-u.x,L.y-u.y)<9*DEG){aiGo(u,L.x+(Math.random()-.5)*20,L.y+(Math.random()-.5)*20,L);return}} // 넷 중 하나는 상륙 부대: 제해권이 있을 때, 셋 이상이 좁은 바다 건너의 허술한 적 거점 한곳으로 함께 건너간다
   for(const d of depots)if(rel(u.nat,d.nat)<0){const dd=Math.hypot(d.x-u.x,d.y-u.y)*wet(d);if(dd<bd){bd=dd;best=d}}
-  for(const c of cities)if(c.hp>0&&c.nat&&own[c.k]===c.nat&&rel(u.nat,c.nat)<0){const dd=Math.hypot(c.x-u.x,c.y-u.y)*wet(c)*.9;if(dd<bd){bd=dd;best=c}} // 도시를 떨어뜨려야 전선이 넘어간다
+  for(const c of cities)if(c.hp>0&&c.nat&&own[c.k]===c.nat&&rel(u.nat,c.nat)<0){const dd=Math.hypot(c.x-u.x,c.y-u.y)*wet(c)*.5;if(dd<bd){bd=dd;best=c}} // 도시를 떨어뜨려야 전선이 넘어간다
   if(!best)for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const dd=Math.hypot(e.x-u.x,e.y-u.y)*wet(e);if(dd<bd){bd=dd;best=e}}
   if(!best){bd=45*DEG;for(const d of depots)if(rel(u.nat,d.nat)<0&&landComp[cellAt(d.x,d.y)]===cu){const dd=Math.hypot(d.x-u.x,d.y-u.y);if(dd<bd){bd=dd;best=d}}}
   if(!best){ // 거점도 군단도 없는 적의 땅: 가장 가까운 곳으로 가서 차지한다
