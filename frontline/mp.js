@@ -211,7 +211,7 @@ function mpAs(n,fn){const c=MP.ctx[n];if(!c||n===PID||MP.as)return fn();const p=
 function mpEco(d){if(!MP.on||!MP.host||!MP.started)return;for(const k in MP.ctx){const n=+k;if(n===PID||!natCnt[n])continue;mpAs(n,()=>{try{ecoTick(d)}catch(e){console.warn(e)}})}}
 function mpCtxSend(now){for(const p of MP.players){if(p.id===MP.id||!p.nat||p.out||!MP.conns[p.id])continue;const n=p.nat,X=n===PID?{ECO,GOV}:MP.ctx[n];if(!X)continue;const C=MP.cs[p.id]||(MP.cs[p.id]={t:0});
     if(MP.ctx[n]&&MP.ctx[n].dirty){C.dirty=1}if(!C.dirty&&now-C.t<1000)continue;if(C.busy)continue;C.dirty=0;C.t=now;C.busy=1;
-    let s;try{s=JSON.stringify(svPack({E:X.ECO,G:X.GOV,W:{vas:WD.vas||{},scd:WD.scd||{},out:WD.out||{},ethM:WD.ethM||{},pl:WD.pl||[]},C:cities.filter(c=>c.nat===n),gen:generals.map(g=>g.unit?g.unit.id:-1)}))}catch(e){C.busy=0;continue}
+    let s;try{s=JSON.stringify(svPack({E:X.ECO,G:X.GOV,W:{vas:WD.vas||{},scd:WD.scd||{},out:WD.out||{},ethM:WD.ethM||{},pl:WD.pl||[],agg:WD.agg||{}},C:cities.filter(c=>c.nat===n),gen:generals.map(g=>g.unit?g.unit.id:-1)}))}catch(e){C.busy=0;continue}
     svZip(s).then(r=>{C.busy=0;mpSend({t:'ctx',z:r.z,d:r.d},p.id)},()=>{C.busy=0})}
   for(const k in MP.ctx)MP.ctx[k].dirty=0}
 function mpApplyCtx(S){if(!MP.ready||!S||!S.E||!S.G)return;const drag=typeof govDrag!=='undefined'&&govDrag;ECO=S.E;if(drag){for(const k of ['tax','wel','pol','con','mob','edu','milb','bg'])S.G[k]=GOV[k]}GOV=S.G;MP.cc=S.C;if(S.W&&WD)Object.assign(WD,S.W);

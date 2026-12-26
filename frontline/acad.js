@@ -13,7 +13,8 @@ const AB_SC={str:['병력이 많을수록',u=>u.str/100],lv:['레벨이 높을�
  rof:['총의 연사력이 높을수록',u=>{const m=u.gmod&&GMOF[u.gmod];return m?Math.min(1,Math.log(1+m.rof)/Math.log(10)):.3}],
  move:['움직이는 동안 쌓여',u=>Math.min(1,(u.acMv||0)/5)],hit:['피해를 받을수록 쌓여',u=>Math.min(1,(u.acHt||0)/5)]};
 const abR=(a,b)=>Math.round(a+Math.random()*(b-a)),abK=o=>acadPick(Object.keys(o));
-const AB_ROLL={ter:()=>({t:'ter',c:abK(AB_TER),st:abK(AB_ST),v:abR(10,45)}),sit:()=>({t:'sit',c:abK(AB_SIT),st:abK(AB_ST),v:abR(15,30)}),
+const AB_ROLL={ter:()=>({t:'ter',c:abK(AB_TER),st:abK(AB_ST),v:abR(10,45)}),sit:()=>{const c=abK(AB_SIT);return {t:'sit',c,st:c==='halt'||c==='gar'?acadPick(['def','atk','lead']):abK(AB_ST),v:abR(15,30)}}, // 멈춰 있거나 주둔한 동안의 기동력은 뜻이 없어 뽑지 않는다
+ 
  vs:()=>({t:'vs',c:acadPick(['inf','mech','nav','art']),v:abR(10,40)}),sc:()=>({t:'sc',c:abK(AB_SC),v:abR(15,40)}),ig:()=>({t:'ig',v:abR(5,20)}),
  rd:()=>({t:'rd',c:acadPick(['sup','inf','mech','art','nav','air']),v:abR(10,40)})};
 function abRoll(){const T=Object.keys(AB_ROLL),n=1+Math.floor(Math.random()*3),o=[];while(o.length<n)o.push(AB_ROLL[T.splice(Math.floor(Math.random()*T.length),1)[0]]());return o}
@@ -24,7 +25,38 @@ function abText(s){switch(s.t){
   case 'sc':return AB_SC[s.c][0]+' 주는 피해 증가 (최대 +'+s.v+'%)'+(s.c==='move'?' · 멈추면 사라짐':s.c==='hit'?' · 전투가 끝나면 사라짐':'');
   case 'ig':return '받는 피해를 '+s.v+'% 확률로 무시';
   case 'rd':return (s.c==='sup'?'보급 부족으로':AB_CLS[s.c]+'에게')+' 받는 피해 −'+s.v+'%'}return ''}
-const abOf=u=>u.gen&&u.gen.sp&&u.gen.sp.length?u.gen.sp:null;
+// 작은 나라 장군의 능력: 풀에서 2~3개를 한 번 뽑아 정해 둔 것
+const AB_FIX={
+ '칼 구스타프 에밀 만네르헤임':[{t:'rd',c:'mech',v:27},{t:'vs',c:'inf',v:13}],
+ '얄마르 실라스부오':[{t:'rd',c:'mech',v:15},{t:'sit',c:'halt',st:'def',v:17}],
+ '칼 렌나르트 외슈':[{t:'sit',c:'sea',st:'def',v:24},{t:'vs',c:'inf',v:21}],
+ '이온 안토네스쿠':[{t:'ig',v:19},{t:'rd',c:'air',v:13},{t:'sit',c:'cut',st:'def',v:26}],
+ '페트레 두미트레스쿠':[{t:'vs',c:'mech',v:32},{t:'sc',c:'lv',v:30}],
+ '야니 구스타브':[{t:'ter',c:'pl',st:'atk',v:12},{t:'rd',c:'sup',v:33}],
+ '러커토시 게저':[{t:'rd',c:'mech',v:27},{t:'ter',c:'pl',st:'lead',v:36},{t:'sc',c:'move',v:20}],
+ '알렉산드로스 파파고스':[{t:'rd',c:'inf',v:17},{t:'vs',c:'nav',v:30},{t:'ter',c:'mt',st:'lead',v:45}],
+ '두샨 시모비치':[{t:'ter',c:'mt',st:'lead',v:34},{t:'sit',c:'cut',st:'atk',v:17},{t:'rd',c:'mech',v:38}],
+ '드라자 미하일로비치':[{t:'ter',c:'fo',st:'lead',v:34},{t:'sit',c:'cut',st:'atk',v:22},{t:'rd',c:'art',v:11}],
+ '이스메트 이뇌뉘':[{t:'ig',v:15},{t:'ter',c:'pl',st:'atk',v:21}],
+ '페브지 차크마크':[{t:'ter',c:'mt',st:'def',v:11},{t:'sc',c:'rof',v:31}],
+ '해리 크레러':[{t:'ter',c:'fo',st:'lead',v:41},{t:'sit',c:'sea',st:'def',v:21},{t:'vs',c:'mech',v:39}],
+ '앤드루 맥노턴':[{t:'ig',v:12},{t:'rd',c:'air',v:38}],
+ '토머스 블레이미':[{t:'vs',c:'mech',v:16},{t:'ter',c:'mt',st:'lead',v:27},{t:'rd',c:'art',v:29}],
+ '레슬리 모스헤드':[{t:'sit',c:'halt',st:'atk',v:27},{t:'vs',c:'mech',v:29},{t:'rd',c:'air',v:35}],
+ '버나드 프라이버그':[{t:'ter',c:'mt',st:'mob',v:10},{t:'sit',c:'sea',st:'mob',v:25},{t:'rd',c:'sup',v:26}],
+ '얀 스뮈츠':[{t:'sc',c:'move',v:25},{t:'rd',c:'inf',v:39},{t:'ig',v:20}],
+ '헨리 빙켈만':[{t:'rd',c:'nav',v:31},{t:'ter',c:'pl',st:'mob',v:16},{t:'sit',c:'gar',st:'atk',v:29}],
+ '루드비크 스보보다':[{t:'vs',c:'mech',v:38},{t:'sc',c:'rof',v:36},{t:'ter',c:'fo',st:'lead',v:15}],
+ '얀 시로비':[{t:'ter',c:'pl',st:'lead',v:38},{t:'sit',c:'gar',st:'lead',v:15},{t:'sc',c:'rof',v:19}],
+ '오토 루게':[{t:'ig',v:13},{t:'sit',c:'halt',st:'atk',v:30},{t:'sc',c:'lv',v:24}],
+ '올로프 퇴르넬':[{t:'ig',v:18},{t:'vs',c:'inf',v:38}],
+ '앙리 기장':[{t:'ter',c:'mt',st:'lead',v:19},{t:'sc',c:'sup',v:37},{t:'sit',c:'halt',st:'def',v:26}],
+ '허를러깅 처이발상':[{t:'sc',c:'move',v:36},{t:'ter',c:'mt',st:'atk',v:29}],
+ '쁠랙 피분송크람':[{t:'sc',c:'lv',v:22},{t:'sit',c:'sea',st:'mob',v:18},{t:'rd',c:'nav',v:22}],
+ '주앙 바티스타 마스카레냐스 지 모라이스':[{t:'sc',c:'sup',v:25},{t:'rd',c:'inf',v:22},{t:'ter',c:'mt',st:'def',v:43}],
+ '페르디난트 차틀로시':[{t:'rd',c:'mech',v:22},{t:'vs',c:'inf',v:23},{t:'sit',c:'gar',st:'lead',v:27}]};
+const abGen=g=>g?(g.sp&&g.sp.length?g.sp:AB_FIX[g.name]||null):null;
+const abOf=u=>abGen(u.gen);
 const abOn=(s,u,st)=>s.st===st&&(s.t==='ter'?AB_TER[s.c][1](u):s.t==='sit'?AB_SIT[s.c][1](u):false);
 // a가 b를 칠 때의 피해 배수: 때리는 쪽의 능력과 맞는 쪽의 능력을 함께 본다
 function acadHit(a,b){let m=1;const A=abOf(a),B=abOf(b);
@@ -99,8 +131,8 @@ function acadHTML(){const S=acadS(),full=S.q.length>=ACAD_MAX,poor=(GOV.pc||0)<A
 function genHTML(){const L=acadMine().sort((a,b)=>(a.unit?0:1)-(b.unit?0:1)||(b.lead+b.atk+b.def+b.mob+b.sup)-(a.lead+a.atk+a.def+a.mob+a.sup)),idle=L.filter(g=>!g.unit).length;
   const PP=9,np=Math.max(1,Math.ceil(L.length/PP));genPg=Math.min(genPg,np-1);const V=L.slice(genPg*PP,genPg*PP+PP);
   return '<div class="head gh"><div><h2>장군</h2><div class="sub">'+L.length+'명 · 대기 '+idle+'명</div></div><button class="x" data-e="close">×</button></div>'+acadHTML()+
-   '<div class="cap gcap">명단'+(np>1?'<span class="gpg">'+Array.from({length:np},(_,i)=>'<button data-e="dip:gpg:'+i+'" aria-pressed="'+(i===genPg)+'">'+(i+1)+'</button>').join('')+'</span>':'')+'</div>'+(L.length?'<div class="gnl">'+V.map(g=>{const sp=(GSP[g.name]?GSP[g.name].slice(1):[]).concat((g.sp||[]).filter(s=>s&&s.t).map(abText));
+   '<div class="cap gcap">명단'+(np>1?'<span class="gpg">'+Array.from({length:np},(_,i)=>'<button data-e="dip:gpg:'+i+'" aria-pressed="'+(i===genPg)+'">'+(i+1)+'</button>').join('')+'</span>':'')+'</div>'+(L.length?'<div class="gnl">'+V.map(g=>{const sp=(GSP[g.name]?GSP[g.name].slice(1):[]).concat((abGen(g)||[]).filter(s=>s&&s.t).map(abText));
      return '<div class="gn'+(g.ace?' ace':'')+'">'+(PORTRAIT_FILES[g.name]?'<img src="'+PORTRAIT_FILES[g.name]+'" alt="">':'<i></i>')+'<b>'+g.name+'</b><small>'+BR[g.br]+' · '+(g.unit?g.unit.name:'대기')+'</small>'+
       '<em>'+GSTATS.map(([k,n])=>'<span>'+n[0]+'<u>'+g[k]+'</u></span>').join('')+'</em>'+(sp.length?'<p>'+sp.map(t=>'<span>'+t+'</span>').join('')+'</p>':'')+'</div>'}).join('')+'</div>':'<p class="gne">장군이 없습니다</p>')}
 // 사관학교 출신 장군의 특수능력 설명 (부대 카드용)
-function acadSpHTML(gn){const S=gn&&gn.sp?gn.sp.filter(s=>s&&s.t):[];return S.length?'<div class="gsp">'+S.map(s=>'<span>'+abText(s)+'</span>').join('')+'</div>':''}
+function acadSpHTML(gn){const S=(abGen(gn)||[]).filter(s=>s&&s.t);return S.length?'<div class="gsp">'+S.map(s=>'<span>'+abText(s)+'</span>').join('')+'</div>':''}

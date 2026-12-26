@@ -1,11 +1,13 @@
 /* 전선 — 세계 긴장도, 전쟁 없는 합병·주민투표, 포위, 항전 의지, 인력, 전쟁 피로 (index.html·gov.js·eco.js의 전역 값을 부를 때 쓴다) */
-const TENS_WAR=50,TENS_JOIN=35; // 민주주의 나라가 선전포고할 수 있는 긴장도, 동맹을 따라 참전하는 긴장도
+const TENS_WAR=50,TENS_JOIN=35; // 봇이 맡은 민주주의 나라가 먼저 선전포고하는 긴장도, 동맹을 따라 참전하는 긴장도 (플레이어는 막지 않고 warCost로 값을 치른다)
 const RL=()=>WD.rl||(WD.rl={tens:5,wear:{},mp:{},mp0:{},dead:{}});
 const rlIdeo=n=>{const G=typeof gvOf==='function'?gvOf(n):null;return G?G.ideo:IDEO0[NAT[n-1].c]||'auth'},rlDem=n=>rlIdeo(n)==='dem';
 const rlTens=()=>WD?RL().tens:0;
+// 최근 1년 안에 먼저 전쟁을 걸었거나 남의 땅을 삼킨 나라 — 이런 나라를 치는 전쟁은 민주주의 여론도 받아들인다
+const rlAggr=n=>!!(WD&&WD.agg&&WD.agg[n]!==undefined&&tDays-WD.agg[n]<=365*TSC),rlAggOn=n=>{if(WD&&n)(WD.agg||(WD.agg={}))[n]=tDays};
 function tensAdd(v){if(!WD)return;const R=RL(),t0=R.tens;R.tens=clamp(t0+v,0,100);
   if(t0<TENS_JOIN&&R.tens>=TENS_JOIN)wNews('세계 긴장 '+Math.round(R.tens)+'% — 민주주의 나라들이 동맹을 따라 참전할 수 있게 됐다',2,0);
-  if(t0<TENS_WAR&&R.tens>=TENS_WAR)wNews('세계 긴장 '+Math.round(R.tens)+'% — 민주주의 나라들도 먼저 선전포고할 수 있게 됐다',2,0);
+  if(t0<TENS_WAR&&R.tens>=TENS_WAR)wNews('세계 긴장 '+Math.round(R.tens)+'% — 민주주의 나라들의 여론이 전쟁을 받아들인다',2,0);
   if(typeof govV!=='undefined')govV++}
 // 동맹을 따라 전쟁에 들어가지 않고 남는 나라: 긴장도가 낮을 때의 민주주의 나라 (def: 침공당한 쪽의 동맹인가)
 const rlStay=(m,def)=>rlDem(m)&&rlTens()<(def?TENS_JOIN:TENS_WAR);

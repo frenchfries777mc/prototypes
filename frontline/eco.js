@@ -99,10 +99,52 @@ const modDef=g=>{const L=modList(g);return L.length?L[0][0]:''};
 let pops=[];
 
 /* ───── 시작 ───── */
-// 도시 내구도: 다 깎이기 전에는 도시와 둘레 칸이 적에게 넘어가지 않는다
-const cityHpMax=c=>(40+c.lvl*30)*(c.fort?1.5:1);
-function lockCity(c,v){} // 도시 체력은 없다: 도시 칸도 다른 땅과 똑같이 점령된다
-function siegeTick(d){}
+// 도시 내구도: 다 깎이기 전에는 도시 둘레가 넘어가지 않고, 그 도시를 떨어뜨려야 뒤쪽 주(州)로 전선이 넘어간다. 포병·폭격기·함포가 잘 깎고, 지키는 쪽 전투기는 폭격기를 막는다
+const cityHpMax=c=>(60+c.lvl*40)*(c.fort?1.5:1);
+let sgReg=null,sgLock=null,sgDirty=1,sgT=-1e9,sgArr=null;
+const SG_K=22,SG_AIR={strat:5,dive:2.5,luft:2.5},SG_FTR={fighter:1,luft:.5};
+function lockCity(c,v){sgDirty=1}
+function sgBuild(){ // 주: 땅으로 이어진 가장 가까운 도시. 이웃한 주, 도시 둘레 칸, 도시를 빨리 찾는 바둑판
+  const reg=new Int16Array(NC).fill(-1),q=new Int32Array(NC);let qh=0,qt=0;
+  cities.forEach((c,i)=>{if(reg[c.k]<0){reg[c.k]=i;q[qt++]=c.k}});
+  while(qh<qt){const k=q[qh++],x=k%GW,r=reg[k];for(const m of [x>0?k-1:-1,x<GW-1?k+1:-1,k-GW,k+GW]){if(m<0||m>=NC||!cellLand[m]||reg[m]>=0)continue;reg[m]=r;q[qt++]=m}}
+  const cells=cities.map(()=>[]),adj=cities.map(()=>new Set()),core=cities.map(()=>[]),B={};
+  for(let k=0;k<NC;k++){const r=reg[k];if(r<0)continue;cells[r].push(k);const a=(k+1)%GW?reg[k+1]:-1,b=k+GW<NC?reg[k+GW]:-1;if(a>=0&&a!==r){adj[r].add(a);adj[a].add(r)}if(b>=0&&b!==r){adj[r].add(b);adj[b].add(r)}}
+  cities.forEach((c,i)=>{const nx=Math.ceil((.45*DEG)/CW),ny=Math.ceil((.45*DEG)/CH),x0=c.k%GW,y0=(c.k/GW)|0;for(let dy=-ny;dy<=ny;dy++)for(let dx=-nx;dx<=nx;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=GW||y>=GH||Math.hypot(dx*CW,dy*CH)>(.45*DEG))continue;const m=y*GW+x;if(cellLand[m])core[i].push(m)}
+    const key=Math.floor(c.x/(2*DEG))+','+Math.floor(c.y/(2*DEG));(B[key]||(B[key]=[])).push(i)});
+  sgReg={reg,cells,adj:adj.map(s=>[...s]),core,B,n:cities.length}}
+const sgNear=(x,y,f)=>{const bx=Math.floor(x/(2*DEG)),by=Math.floor(y/(2*DEG));for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const L=sgReg.B[(bx+i)+','+(by+j)];if(L)for(const q of L)f(q)}};
+const sgUp=c=>c.nat&&warN[c.nat]&&own[c.k]===c.nat; // 제 주인이 쥐고 싸우는 도시
+function sgLocks(){ // 잠금: 3 도시 둘레(내구도가 남은 동안), 2 적의 도시와 맞닿지 않은 뒤쪽 주(서 있는 군단 발밑만 넘어간다)
+  if(!sgReg||sgReg.n!==cities.length)sgBuild();if(!sgLock||sgLock.length!==NC)sgLock=new Uint8Array(NC);sgArr=cityLock;sgDirty=0;sgT=tDays;
+  const S=sgReg,st=cities.map(c=>!!(sgUp(c)&&c.hp>0)),put=(k,v)=>{sgLock[k]=v;if(cityLock[k]!==1)cityLock[k]=v};
+  cities.forEach((c,i)=>{const C=S.cells[i];if(!st[i]){if(c.lk){for(const k of C)put(k,0);c.lk=0}return}
+    let open=S.adj[i].some(j=>rel(c.nat,cities[j].nat)<0);if(!open)for(const k of C){const o=own[k];if(o&&o!==c.nat&&rel(c.nat,o)<0){open=true;break}}
+    const v=open?0:2;for(const k of C){const o=own[k];put(k,o===c.nat||o&&rel(c.nat,o)>0?v:0)}c.lk=1});
+  cities.forEach((c,i)=>{if(st[i])for(const k of S.core[i]){const o=own[k];if(o===c.nat||o&&rel(c.nat,o)>0)put(k,3)}})}
+function siegeTick(d){if(!cities.length||typeof units==='undefined')return;if(sgDirty||cityLock!==sgArr||tDays-sgT>=1||tDays<sgT)sgLocks();
+  const S=sgReg,n=cities.length,gd=new Float32Array(n),ad=new Float32Array(n),ab=new Float32Array(n),nd=new Float32Array(n),near=new Uint8Array(n),df=new Float32Array(n),by={},A=[],F=[];
+  for(const c of cities){const m=cityHpMax(c);if(c.hp===undefined||!c.hpMax){c.hp=c.hpMax=m}else if(c.hpMax!==m){c.hp=c.hp/c.hpMax*m;c.hpMax=m}}
+  for(const u of units){if(u.dead||!warN[u.nat])continue;const K=KD(u);
+    if(u.type==='air'){if(SG_AIR[K.id])A.push(u);if(SG_FTR[K.id])F.push(u);continue}
+    if(u.type==='nav'){if(K.sub)continue;let b=-1,bd=1.6*DEG;sgNear(u.x,u.y,i=>{const c=cities[i];if(!c.coast||!sgUp(c)||rel(u.nat,c.nat)>=0)return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=i}});if(b>=0)nd[b]+=K.atk*(u.str/100)*u.q*(u.size||1)*2*SG_K*d;continue}
+    if(u.sea||u.rout)continue;const pw=Math.min(1.5,power(u)),p=(.12+.88*pw)*(K.cls==='art'?3:K.cls==='mech'?1.3:1)*SG_K*d;
+    sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c))return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(rel(u.nat,c.nat)<0){if(dd<2*DEG)near[i]=1}else if(dd<DEG&&(u.nat===c.nat||rel(u.nat,c.nat)>0))df[i]+=.6*pw*SG_K*d}); // 지키는 군단의 힘만큼은 깎이지 않는다
+    {let b=-1,bd=DEG;sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0)return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=i}});if(b>=0){gd[b]+=p;const M=by[b]||(by[b]={});M[u.nat]=(M[u.nat]||0)+p}}} // 가장 가까운 적 도시 하나만 친다
+  for(const u of A){const K=KD(u);let b=-1,bd=1e9; // 폭격기: 떠 있으면 발밑의 적 도시, 기지에 있으면 작전 반경 안에서 아군이 치고 있는 가장 가까운 도시
+    if(!u.atBase){bd=1.2*DEG;sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0)return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=i}})}
+    else if(u.stock>.5){bd=AIR_RANGE*K.range;for(const i in by){const c=cities[i];let ok=0;for(const m in by[i])if(+m===u.nat||rel(u.nat,+m)>0)ok=1;if(!ok)continue;const dd=Math.hypot(c.x-u.bx,c.y-u.by);if(dd<bd){bd=dd;b=+i}}}
+    if(b>=0){const w=(u.str/100)*(u.size||1);ad[b]+=w*u.q*SG_AIR[K.id]*(1+.6*gS(u,'atk'))*SG_K*d;ab[b]+=w;u.sgC=tDays}}
+  for(let i=0;i<n;i++){const c=cities[i];if(!sgUp(c)){continue}
+    if(ad[i]>0){let f=0;for(const u of F)if((u.nat===c.nat||rel(u.nat,c.nat)>0)&&Math.hypot(u.x-c.x,u.y-c.y)<2.5*DEG)f+=(u.str/100)*(u.size||1)*SG_FTR[KD(u).id];ad[i]*=clamp(1-f/ab[i],0,1)}
+    const t=Math.max(0,gd[i]-df[i])+ad[i]+nd[i];
+    if(t<=0){if(c.hp<c.hpMax&&!near[i])c.hp=Math.min(c.hpMax,c.hp+c.hpMax*.02*d);continue} // 적이 물러나야 다시 찬다
+    c.hp=Math.max(0,c.hp-t);c.sg=tDays;if(ad[i]+nd[i]>0&&Math.random()<d*3&&typeof fx!=='undefined'){const j=()=>(Math.random()-.5)*16;fx.push({k:'f',x:c.x+j(),y:c.y+j(),t:0,life:.3+Math.random()*.3})}
+    if(c.hp>0||!by[i])continue; // 내구도가 다해도 지상군이 닿아 있어야 함락된다. 지키던 군단은 무너져 물러난다
+    let w=0,wv=0;for(const m in by[i])if(by[i][m]>wv){wv=by[i][m];w=+m}const old=c.nat;
+    for(const u of units)if(!u.dead&&u.type!=='air'&&u.type!=='nav'&&!u.sea&&rel(u.nat,w)<0&&Math.hypot(u.x-c.x,u.y-c.y)<.45*DEG){u.org=Math.min(u.org,8);u.gar=null}
+    for(const k of S.core[i]){const o=own[k];if(!o||!(o===old||rel(w,o)<0))continue;own[k]=freed(w,k);ctl[k]=.6;hadSup[k]=1;sgLock[k]=0;cityLock[k]=0;dirtyCell(k%GW,(k/GW)|0)}
+    sgDirty=1;if(old===PID||w===PID||rel(PID,w)>0&&rel(PID,old)<0)log(c.name+' 함락',old===PID,c.lvl>=4)}}
 // 주(州) 경계: 도시마다 가까운 도시들과의 수직이등분선으로 칸을 잘라, 선 둘레가 서서히 옅어지는 그림을 만들어 지형 그리개에 넘긴다
 let statePath=null;
 const near1=(k,nt)=>cellNat[k-1]===nt&&cellNat[k+1]===nt&&cellNat[k-GW]===nt&&cellNat[k+GW]===nt; // 국경 바로 옆 칸에서는 멈춘다
@@ -149,7 +191,7 @@ function ecoInit(){
   cityLock=new Uint8Array(NC);
   // 길: 도시마다 같은 땅덩이의 가까운 도시 둘과 잇는다
   roadPath=new Path2D();{const seen={};for(const a of cities){const L=cities.filter(b=>b!==a&&Math.abs(b.x-a.x)<7*DEG&&(!landComp||landComp[b.k]===landComp[a.k])).map(b=>[Math.hypot(b.x-a.x,b.y-a.y),b]).sort((p,q)=>p[0]-q[0]).slice(0,2);
-    for(const [d,b] of L){const key=Math.min(a.id,b.id)+'-'+Math.max(a.id,b.id);if(seen[key]||d>7*DEG)continue;seen[key]=1;const mx=(a.x+b.x)/2+(b.y-a.y)*.12*(((a.id+b.id)%3)-1),my=(a.y+b.y)/2-(b.x-a.x)*.12*(((a.id+b.id)%3)-1);roadPath.moveTo(a.x,a.y);roadPath.quadraticCurveTo(mx,my,b.x,b.y)}}}
+    for(const [d,b] of L){const key=Math.min(a.id,b.id)+'-'+Math.max(a.id,b.id);if(seen[key]||d>7*DEG)continue;seen[key]=1;wavyLine(roadPath,a.x,a.y,b.x,b.y,(a.id*13+b.id*7)%97,-d*.06*(((a.id+b.id)%3)-1),true)}}} // 길: 크게 한 번 휘고 잘게 굽이친다
   ECO=ecoNew();pops=[];
   for(const u of units){u.gar=null;u.trench=false}
   ecoTick(0);ecoBar()}
@@ -180,7 +222,7 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
     if(arm&&!A.arm){A.arm=1;rlMp(n);RL().mp0[n]=Math.max(RL().mp0[n],30)}
     A.rp+=(NAT[n-1].c==='SOV'&&rlBigWar(n)?2.5:1)*armF*sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)*(arm?3:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
     if(A.rp>=1&&rlMp(n)>=1&&(cnt[n]||0)<(war||arm?capC:Math.min(capC,Math.round((A.cap-2)/1.5*1.15)+1))){let best=null;for(const c of C)if(ctl[c.k]>=.5&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
-      if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';kd=aiKd(n,A,kd);rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
+      if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';kd=aiKd(n,A,kd);{const af=A.n%7===6&&MAJ.includes(NAT[n-1].c)&&C.find(c=>ctl[c.k]>=.5&&c.fac.some(f=>f.t==='airfield'));if(af&&units.reduce((s,e)=>s+(!e.dead&&e.nat===n&&e.type==='air'),0)<6){const T=aiTech(n,A),b=T.stratbomb&&A.n%3===0?'strat':T.divebomb?'dive':'fighter';kd=A.n%2?'fighter':b;best=af}}rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
     else if(A.rp>3)A.rp=3;
     aiTech(n,A);A.tp=(A.tp||0)+dd*(.001+Math.min(fac,40)*.00015)/3;if(A.tp>=1){A.tp=0;const t=AI_ORD.find(t=>!A.tech[t]&&(TECH[t].req||[]).every(r=>A.tech[r]||!AI_ORD.includes(r)));if(t){A.tech[t]=1;for(const r of TECH[t].req||[])A.tech[r]=1;if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+TECH[t].n+' 연구 완료',0)}}}}
 function ecoStep(dt){aiEco(dt);ecoAcc+=dt;if(ecoAcc>=.25){const d=ecoAcc;ecoAcc=0;ecoTick(d);mpEco(d)}}
@@ -287,7 +329,7 @@ function cityAt(sx,sy){const s=view.s;let hit=null,bd=15;const nw=performance.no
 function cityCard(el){const c=selCity,mine=c.nat===PID,R=ECO.res;
   const key='C'+c.id+c.nat+Math.round(c.hp)+c.fac.map(f=>f.t+(f.line||'')+(f.job?f.job.g+Math.round(f.job.left*4):f.idle)).join()+(c.build?Math.ceil(c.build.left):'')+c.q.map(q=>q.kd+Math.ceil(q.left)+(q.wait?Object.keys(q.wait).join(''):'')).join()+recTab+recSel+recGun+(recSel?Math.floor(tDays*2):'')+Object.keys(ECO.tech).length+(c.nat===PID?Object.keys(FAC).map(t=>buildWhy(c,t)).join()+Object.values(KIND).filter(K=>K.cls===recTab&&(!K.nat||K.nat===myC())&&(!K.afr||cityAfr(c))).map(K=>recruitWhy(c,K.id)+lacking(K).join('')).join():'');
   if(key+(R.nuke||0)+(c.nk>tDays?'n':'')===cardKey2)return;cardKey2=key+(R.nuke||0)+(c.nk>tDays?'n':'');el.className='panel on';const r=rel(PID,c.nat);
-  let h='<div class="head"><div><h2>'+c.name+'</h2><div class="sub">'+(c.nat?natName(c.nat):'주인 없음')+' · 레벨 '+c.lvl+(c.coast?' · 해안':'')+' · '+(mine?'내 도시':r>0?'동맹':r<0?'적':'중립')+'</div></div><button class="x" data-a="close" aria-label="닫기">×</button></div>';
+  let h='<div class="head"><div><h2>'+c.name+'</h2><div class="sub">'+(c.nat?natName(c.nat):'주인 없음')+' · 레벨 '+c.lvl+(c.coast?' · 해안':'')+' · '+(mine?'내 도시':r>0?'동맹':r<0?'적':'중립')+' · 내구도 '+Math.round(c.hp)+' / '+Math.round(c.hpMax)+'</div></div><button class="x" data-a="close" aria-label="닫기">×</button></div>';
   if(c.nk>tDays)h+='<span class="tag">핵 공격으로 마비 · '+Math.ceil(c.nk-tDays)+'일 남음</span>';
   if(r<0&&(R.nuke||0)>=1){const w=nukeWhy(c);h+='<div class="blds"><button data-e="nuke"'+(w?' class="no"':'')+' title="'+(w||'이 도시에 핵폭탄을 떨어뜨린다')+'"><b>핵폭탄 투하</b><small>'+(w||'보유 '+Math.floor(R.nuke)+'발')+'</small></button></div>'}
   if(c.sp)h+='<span class="tag">특산: '+Object.keys(c.sp).map(k=>RNAME[k]+' +'+(c.sp[k]/TSC)+'/일').join(' · ')+'</span>';
@@ -358,14 +400,27 @@ function ecoClick(b){const e=b.dataset.e;if(!e)return false;const [a,x,y]=e.spli
 /* ───── 지도 위 도시 ───── */
 function drawRoads(s){if(statePath&&mode!=='terrain'&&s>.2){g.setLineDash([]);g.lineCap='round';g.strokeStyle='rgba(6,8,10,'+(.5*clamp((s-.2)*4,0,1))+')';g.lineWidth=clamp(1.1/s,.22,4);g.stroke(statePath)} // 주 경계: 가는 어두운 선
   if(!roadPath||s<.75)return;const a=clamp((s-.75)*2,0,1);g.setLineDash([]);g.lineCap='round';g.strokeStyle='rgba(10,12,14,'+(.3*a)+')';g.lineWidth=2.4/s;g.stroke(roadPath);g.strokeStyle='rgba(214,204,176,'+(.26*a)+')';g.lineWidth=1.1/s;g.stroke(roadPath)}
-const FICON={atomlab:'☢',silo:'▼',port:'⚓',factory:'⚙',airfield:'✈',academy:'★',fort:'▲',market:'¤',arms:'✚',lab:'⚗'};
-function drawCities(s,sup){const g2=g;if(pops.length&&performance.now()-pops[0].t>1900)pops.shift();
+// 시설 표지: 글꼴 기호는 기기에 따라 색 이모지로 바뀌므로 10×10 칸의 선 그림으로 직접 그린다. [길, 채움 여부]
+const FICON={atomlab:['M3.8 5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M.8 5a4.2 1.8 0 1 0 8.4 0a4.2 1.8 0 1 0-8.4 0M5 .8a1.8 4.2 0 1 0 0 8.4a1.8 4.2 0 1 0 0-8.4',0],silo:['M1 2h8L5 9z',1],port:['M5 2.6v6M2 6c0 1.8 1.4 2.8 3 2.8s3-1 3-2.8M3.4 4.2h3.2M4 1.6a1 1 0 1 0 2 0a1 1 0 1 0-2 0',0],
+ factory:['M1 9V5l2.7 1.6V5l2.6 1.6V1.5h2L9 9z',1],airfield:['M5 .8l.9 3 3.3 2v1l-3.3-.9-.3 2 1 .8v.7L5 9l-1.6.4v-.7l1-.8-.3-2-3.3.9v-1l3.3-2z',1],academy:['M'+[0,1,2,3,4,5,6,7,8,9].map(i=>{const a=-Math.PI/2+i*Math.PI/5,r=i%2?1.9:4.6;return (5+Math.cos(a)*r).toFixed(2)+' '+(5.3+Math.sin(a)*r).toFixed(2)}).join('L')+'z',1],
+ fort:['M1 8.5h8L5 1.5z',1],market:['M1.2 5a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0-7.6 0M5 2.9v4.2M3.6 5h2.8',0],arms:['M3.6 1h2.8v2.6H9v2.8H6.4V9H3.6V6.4H1V3.6h2.6z',1],lab:['M3.6 1h2.800M4.2 1v2.8L1.600 8.2a.6.6 0 0 0 .5.8h5.800a.6.6 0 0 0 .5-.8L5.800 3.800V1M3 6.600h4',0]};
+function facIcon(g2,t,x,y){const d=FICON[t];if(!d)return;const p=d.p||(d.p=new Path2D(d[0]));g2.save();g2.translate(x,y);g2.lineJoin='round';g2.lineCap='round';g2.lineWidth=d[1]?2.4:3.2;g2.strokeStyle='rgba(8,12,14,.85)';g2.stroke(p);
+  if(d[1]){g2.fillStyle='#ebe7dc';g2.fill(p)}else{g2.lineWidth=1.1;g2.strokeStyle='#ebe7dc';g2.stroke(p)}g2.restore()}
+// 시가지: 도시 둘레에 흩어 놓은 작은 건물 네모(도시 번호로 정한 자리라 늘 같은 모양)
+function cityBlocks(g2,c,x,y,k){const z=clamp(view.s/2.2,1,2.6),n=8+4*c.lvl,R=(5+2.2*c.lvl)*k*z,b=3.1*k*Math.sqrt(z);let h=(c.id*2654435761)>>>0;g2.fillStyle='rgba(14,17,20,.72)';g2.strokeStyle='rgba(235,231,220,.42)';g2.lineWidth=.8;
+  for(let i=0;i<n;i++){h=(h*1664525+1013904223)>>>0;const a=h/4294967296*6.2832;h=(h*1664525+1013904223)>>>0;const d=(.12+.88*h/4294967296)*R,bx=Math.round(x+Math.cos(a)*d-b/2),by=Math.round(y+Math.sin(a)*d*.72-b/2),bw=b*(1+((h>>8)&1)*.6);g2.fillRect(bx,by,bw,b);g2.strokeRect(bx+.5,by+.5,bw,b)}}
+function drawCities(s,sup,minX){const g2=g,vis=[];if(pops.length&&performance.now()-pops[0].t>1900)pops.shift();
   for(const t of trenches){const x=t.x*s+view.x,y=t.y*s+view.y;if(x<-30||y<-30||x>VW+30||y>VH+30||s<.9)continue;g2.strokeStyle='#1b1410';g2.lineWidth=3.2;g2.beginPath();for(let i=-3;i<=3;i++)g2[i===-3?'moveTo':'lineTo'](x+i*5,y+(i%2?3:-3));g2.stroke();g2.strokeStyle='#8a7350';g2.lineWidth=1.2;g2.stroke()}
-  for(const c of cities){const L=c.lvl;if(s<(L>=5?0:L>=4?.55:L>=3?1.1:1.6)&&!(sup&&s>.3&&L>=3))continue;const x=c.x*s+view.x,y=c.y*s+view.y;if(x<-80||y<-30||x>VW+30||y>VH+30)continue;
+  for(const c of cities){const L=c.lvl;if(s<(L>=5?0:L>=4?.55:L>=3?1.1:1.6)&&!(sup&&s>.3&&L>=3))continue;const x=c.x*s+view.x,y=c.y*s+view.y;if(x<-80||y<-30||x>VW+30||y>VH+30||x<minX)continue;vis.push(c)}
+  vis.sort((a,b)=>(b===selCity)-(a===selCity)||b.lvl-a.lvl||(b.hp<b.hpMax-.5)-(a.hp<a.hpMax-.5)||a.id-b.id); // 고른 도시, 큰 도시부터 명판 자리를 잡는다. 자리를 못 잡은 도시는 점만 남는다
+  if(s>1.6){const k=clamp(.62+s*.16,.78,1.25);for(const c of vis)cityBlocks(g2,c,c.x*s+view.x,c.y*s+view.y,k)}
+  for(const c of vis){const L=c.lvl,x=c.x*s+view.x,y=c.y*s+view.y;
     const r=rel(PID,c.nat),ring=r>0?COL[1][0]:r<0?COL[-1][0]:'#8d8a80',sel=selCity===c;
     if(s<.4){g2.fillStyle='#f1ead6';g2.strokeStyle='#0c1114';g2.lineWidth=1;g2.beginPath();g2.arc(x,y,2.2,0,7);g2.fill();g2.stroke();if(s>.17)label(c.name,x+6,y+4,11,'#e4dec8',500);continue}
     const k=clamp(.62+s*.16,.78,1.25),cap=L>=5,fs=(10.5+L*.9)*k,RX=4; // 도시: 나라 색 띠와 등급 눈금이 달린 명판. 수도는 밝은 테
-    g2.font=(L>=4?700:600)+' '+fs+'px "IBM Plex Sans KR",sans-serif';const tw=g2.measureText(c.name).width,w=tw+fs*1.5,hh=fs+9*k,px=x-w/2,py=y-7*k-hh;c.lb=[px,py,w,hh,performance.now()];
+    g2.font=(L>=4?700:600)+' '+fs+'px "IBM Plex Sans KR",sans-serif';const tw=g2.measureText(c.name).width,w=tw+fs*1.5,hh=fs+9*k,px=x-w/2,py=y-7*k-hh;
+    if(!sel&&occHit(px-1,py-1,w+2,hh+3*k+2)){g2.fillStyle='#ebe7dc';g2.strokeStyle='#0e1114';g2.lineWidth=1.2;g2.beginPath();g2.arc(x,y+1.5,2.4*k,0,7);g2.fill();g2.stroke();continue}
+    OCC.push([px-1,py-1,w+2,hh+3*k+2]);c.lb=[px,py,w,hh,performance.now()];
     g2.fillStyle='#0e1114';g2.beginPath();g2.moveTo(x,y);g2.lineTo(x-4.5*k,y-7*k);g2.lineTo(x+4.5*k,y-7*k);g2.closePath();g2.fill();
     g2.fillStyle='rgba(0,0,0,.35)';g2.fillRect(px+1.5,py+2,w,hh);g2.fillStyle='#0e1114';g2.fillRect(px,py,w,hh);
     g2.strokeStyle=sel?'#f1d78a':r?ring:cap?'#ebe7dc':'#55585a';g2.lineWidth=sel?2:cap||r?1.5:1;if(sel)g2.setLineDash([5,4]);g2.strokeRect(px,py,w,hh);g2.setLineDash([]);
@@ -373,9 +428,10 @@ function drawCities(s,sup){const g2=g;if(pops.length&&performance.now()-pops[0].
     for(let i=0;i<5;i++){g2.fillStyle=i<L?'#ebe7dc':'#3a3d40';g2.fillRect(px+9*k+i*5.2*k,py+hh-4.2*k,3.8*k,1.8*k)}
     g2.fillStyle='#f1ede2';g2.textAlign='left';g2.textBaseline='alphabetic';g2.fillText(c.name,px+9*k,py+fs*.98);
     g2.fillStyle='#ebe7dc';g2.strokeStyle='#0e1114';g2.lineWidth=1.2;g2.beginPath();g2.arc(x,y+1.5,2.4*k,0,7);g2.fill();g2.stroke();
+    if(c.hp<c.hpMax-.5){g2.fillStyle='#0e1114';g2.fillRect(px,py+hh,w,3*k);g2.fillStyle=r<0?COL[-1][0]:'#ebe7dc';g2.fillRect(px,py+hh,w*clamp(c.hp/c.hpMax,0,1),3*k)}
     if(c.key)drawKeyMark(g2,c,px+w,py+4,2.5*k); // 주요 도시: 명판 모서리의 금빛 왕관
     if(s>1.2){const nw=performance.now();let j=0;for(const q of pops)if(q.c===c){const a=(nw-q.t)/1800;if(a<1){g2.globalAlpha=1-a*a;label('+'+RNAME[q.g]+' '+q.n,x-RX,y-RX-8-a*22-j*13,11,'#f1d78a',700);g2.globalAlpha=1;j++}}}
-    if(s>2.1&&c.fac.length){g2.font='10px sans-serif';g2.textAlign='left';const t=c.fac.map(f=>FICON[f.t]).join(' ');g2.lineWidth=3;g2.strokeStyle='rgba(8,12,14,.85)';g2.strokeText(t,x+RX+7,y+16);g2.fillStyle='#e9d9a6';g2.fillText(t,x+RX+7,y+16)}}}
+    if(s>2.1&&c.fac.length)c.fac.forEach((f,i)=>facIcon(g2,f.t,x+RX+7+i*13,y+7))}}
 
 // 모집·건설 단추에 커서를 올리면 곧바로 필요한 재료를 네모 칸에 보여 준다
 {let tipEl=null,tipKey='';const hide=()=>{if(tipEl&&tipKey){tipEl.style.display='none';tipKey=''}};
