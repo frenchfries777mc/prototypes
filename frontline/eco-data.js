@@ -8,12 +8,11 @@ const GOODS=[ // 2차 가공품: [키, 이름, 만드는 시설, 재료, 산출�
  ['engine','엔진','factory',{parts:2,alu:1,copper:1},1],['spade','야전용 삽','factory',{wood:1,iron:1},2],['blade','냉병기','factory',{iron:1,wood:1},2],
  ['cannon','포신','arms',{barrel:1,steel:1},1],['shell','포탄','arms',{powder:2,iron:1},2],['boots','장화','arms',{rubber:1,meat:1},2],['mboots','산악화','arms',{boots:1,iron:1},1],
  ['rifle','볼트액션 소총','arms',{barrel:1,wood:1},1],['semi','반자동 소총','arms',{barrel:1,wood:1,parts:1},1],
- ['carbine','기병총(카빈)','arms',{barrel:1,wood:1},1],['lsemi','경량 반자동 소총','arms',{barrel:1,wood:1,parts:1},1],
+ ['carbine','카빈','arms',{barrel:1,wood:1},1],['lsemi','경량 반자동 소총','arms',{barrel:1,wood:1,parts:1},1],
  ['smg','기관단총','arms',{barrel:1,parts:1},1],['lmg','경기관총','arms',{barrel:1,parts:2},1],['ar','돌격소총','arms',{barrel:1,parts:2,wood:1},1],
  ['hmg','수랭식 중기관총','arms',{barrel:2,parts:2,iron:1},1],['hmg2','공랭식 중기관총','arms',{barrel:2,parts:3,iron:1},1],
  ['atr','대전차소총','arms',{barrel:2,iron:1,parts:1},1],['atr2','대구경 대전차소총','arms',{barrel:3,steel:1,parts:1},1],
- ['nuke','핵폭탄','arms',{steel:8,parts:8,powder:12,alu:6},1,20],['fineuni','고급군복','arms',{uniform:2},1,3],['finecap','고급모자','arms',{uniform:1,helmet:1},1,3],['rocketl','로켓포','arms',{barrel:2,steel:1},1],
- ['horse','말','',null,0]];
+ ['nuke','핵폭탄','arms',{steel:8,parts:8,powder:12,alu:6},1,20],['fineuni','고급군복','arms',{uniform:2},1,3],['finecap','고급모자','arms',{uniform:1,helmet:1},1,3],['rocketl','로켓포','arms',{barrel:2,steel:1},1]];
 const GNAT={fineuni:'GER',finecap:'GER',rocketl:'SOV'}; // 그 나라만 만들고 보는 물자
 const RNAME={};for(const r of RES)RNAME[r[0]]=r[1];for(const g of GOODS)RNAME[g[0]]=g[1];RNAME.rp='연구 포인트';
 // 총기 분류("~류"): 같은 분류의 총은 모집 재료로 서로 바꿔 넣을 수 있다. 값은 [총, 공격력 배수, 필요 연구]
@@ -23,17 +22,17 @@ const GUNC={
  auto:{n:'경기관총/돌격소총류',g:[['smg',1,''],['lmg',1.12,''],['ar',1.3,'assaultrifle']]},
  hmg:{n:'중기관총류',g:[['hmg',1,''],['hmg2',1.12,'massprod']]},
  atr:{n:'대전차소총류',g:[['atr',1,''],['atr2',1.2,'atweap']]}};
-// 실제 총기 모델: 총 종류마다 고를 수 있는 모델. [키, 이름, 나라, 데미지, 연사력(분당 발사 배수, 볼트액션=1), 상대별 추가 데미지{inf,mech,nav,air,cav}]
+// 실제 총기 모델: 총 종류마다 고를 수 있는 모델. [키, 이름, 나라, 데미지, 연사력(분당 발사 배수, 볼트액션=1), 상대별 추가 데미지{inf,mech,nav,air}]
 const GMODEL={
- rifle:[['kar98k','Kar98k','GER',1,1,{inf:1.05}],['mosin','모신나강 M1891/30','SOV',1.05,.9,{cav:1.08}],['smle','리-엔필드 SMLE Mk III','UKG',.98,1.35,{inf:1.1}],['mas36','MAS-36','FRA',.97,1,{}],
-  ['arisaka','아리사카 99식','JAP',1,.95,{air:1.08}],['m1903','스프링필드 M1903','USA',1.03,1,{inf:1.03}],['carcano','카르카노 M91','ITA',.9,1,{}],['wz29','카라비넥 wz.29','POL',1,1,{cav:1.04}],['no4','리-엔필드 No.4 Mk I','UKG',1,1.4,{inf:1.1}],['g98','게베어 98','GER',1.02,.95,{}],['m1917','엔필드 M1917','USA',1.03,1.05,{}],['lebel','르벨 M1886/93','FRA',.97,.85,{}],['berthier','베르티에 M1907/15','FRA',.95,.9,{}],['type38','아리사카 38식','JAP',.9,1,{}],['vz24','vz. 24','CZE',1,1,{inf:1.03}],['m95','만리허 M1895','AUT',.95,1.2,{}],['m96','스웨덴 마우저 m/96','SWE',.95,1.05,{}],['k31','K31','SWI',1,1.25,{inf:1.05}],['m39','모신나강 M/39','FIN',1.05,.95,{inf:1.05}],['fn24','FN M1924','BEL',1,1,{}],['m35hu','35M 소총','HUN',.98,1,{}],['hanyang','한양 88식','CHI',.95,.9,{}],['chiang','중정식 소총','CHI',1,1,{}]],
+ rifle:[['kar98k','Kar98k','GER',1,1,{inf:1.05}],['mosin','모신나강 M1891/30','SOV',1.05,.9,{}],['smle','리-엔필드 SMLE Mk III','UKG',.98,1.35,{inf:1.1}],['mas36','MAS-36','FRA',.97,1,{}],
+  ['arisaka','아리사카 99식','JAP',1,.95,{air:1.08}],['m1903','스프링필드 M1903','USA',1.03,1,{inf:1.03}],['carcano','카르카노 M91','ITA',.9,1,{}],['wz29','카라비넥 wz.29','POL',1,1,{}],['no4','리-엔필드 No.4 Mk I','UKG',1,1.4,{inf:1.1}],['g98','게베어 98','GER',1.02,.95,{}],['m1917','엔필드 M1917','USA',1.03,1.05,{}],['lebel','르벨 M1886/93','FRA',.97,.85,{}],['berthier','베르티에 M1907/15','FRA',.95,.9,{}],['type38','아리사카 38식','JAP',.9,1,{}],['vz24','vz. 24','CZE',1,1,{inf:1.03}],['m95','만리허 M1895','AUT',.95,1.2,{}],['m96','스웨덴 마우저 m/96','SWE',.95,1.05,{}],['k31','K31','SWI',1,1.25,{inf:1.05}],['m39','모신나강 M/39','FIN',1.05,.95,{inf:1.05}],['fn24','FN M1924','BEL',1,1,{}],['m35hu','35M 소총','HUN',.98,1,{}],['hanyang','한양 88식','CHI',.95,.9,{}],['chiang','중정식 소총','CHI',1,1,{}]],
  semi:[['garand','M1 개런드','USA',1.03,1.8,{inf:1.12}],['svt40','토카레프 SVT-40','SOV',1.02,1.7,{inf:1.08}],['g43','게베어 43','GER',1,1.7,{inf:1.08}],['g41','게베어 41','GER',1,1.5,{}],['avs36','시모노프 AVS-36','SOV',1,2,{inf:1.05}],['johnson','M1941 존슨','USA',1.03,1.8,{inf:1.08}],['zh29','ZH-29','CZE',1,1.5,{}],['rsc17','RSC M1917','FRA',.97,1.5,{}],['type4','4식 소총','JAP',1,1.7,{}],['mondragon','몬드라곤 M1908','MEX',.95,1.4,{}]],
- carbine:[['kar98a','Kar98a 기병총','GER',.95,1,{cav:1.05}],['mosin38','모신나강 M38 카빈','SOV',.97,.9,{cav:1.08}],['type38c','아리사카 38식 기병총','JAP',.88,1,{}],['mas36cr','MAS-36 CR39','FRA',.92,1,{air:1.03}],['smlec','리-엔필드 정글 카빈','UKG',.95,1.3,{inf:1.06}],['m91c','카르카노 M91 기병총','ITA',.85,1,{}],['wz29c','wz.29 기병총','POL',.95,1,{cav:1.04}],['vz33','vz. 33','CZE',.93,1,{}],['berthierc','베르티에 M1892 기병총','FRA',.9,.95,{}],['type44','44식 기병총','JAP',.88,1,{cav:1.06}]],
+ carbine:[['kar98a','Kar98a 기병총','GER',.95,1,{}],['mosin38','모신나강 M38 카빈','SOV',.97,.9,{}],['type38c','아리사카 38식 기병총','JAP',.88,1,{}],['mas36cr','MAS-36 CR39','FRA',.92,1,{air:1.03}],['smlec','리-엔필드 정글 카빈','UKG',.95,1.3,{inf:1.06}],['m91c','카르카노 M91 기병총','ITA',.85,1,{}],['wz29c','wz.29 기병총','POL',.95,1,{}],['vz33','vz. 33','CZE',.93,1,{}],['berthierc','베르티에 M1892 기병총','FRA',.9,.95,{}],['type44','44식 기병총','JAP',.88,1,{}]],
  lsemi:[['m1carbine','M1 카빈','USA',.75,2.2,{inf:1.1}],['skt40','토카레프 SKT-40','SOV',.95,1.7,{}],['m1a1','M1A1 카빈','USA',.75,2.2,{inf:1.08}]],
- smg:[['mp40','MP40','GER',.6,5.5,{inf:1.15}],['ppsh','PPSh-41','SOV',.6,9,{inf:1.25,cav:1.1}],['sten','스텐 Mk II','UKG',.58,5.5,{inf:1.1}],['thompson','톰슨 M1928','USA',.7,7,{inf:1.2}],['mab38','베레타 M38','ITA',.62,6,{inf:1.15}],['mp18','MP18','GER',.58,5,{inf:1.1}],['mp28','MP28','GER',.6,5.5,{inf:1.1}],['suomi','수오미 KP/-31','FIN',.65,8.5,{inf:1.25}],['ppd40','PPD-40','SOV',.6,8.5,{inf:1.2}],['pps43','PPS-43','SOV',.6,6.5,{inf:1.18}],['mas38','MAS-38','FRA',.5,6,{inf:1.08}],['type100','100식 기관단총','JAP',.55,5,{inf:1.08}],['m3','M3 그리스건','USA',.7,4.5,{inf:1.12}],['lanchester','란체스터','UKG',.6,6,{inf:1.1}],['zk383','ZK-383','CZE',.62,6,{inf:1.12}]],
+ smg:[['mp40','MP40','GER',.6,5.5,{inf:1.15}],['ppsh','PPSh-41','SOV',.6,9,{inf:1.25}],['sten','스텐 Mk II','UKG',.58,5.5,{inf:1.1}],['thompson','톰슨 M1928','USA',.7,7,{inf:1.2}],['mab38','베레타 M38','ITA',.62,6,{inf:1.15}],['mp18','MP18','GER',.58,5,{inf:1.1}],['mp28','MP28','GER',.6,5.5,{inf:1.1}],['suomi','수오미 KP/-31','FIN',.65,8.5,{inf:1.25}],['ppd40','PPD-40','SOV',.6,8.5,{inf:1.2}],['pps43','PPS-43','SOV',.6,6.5,{inf:1.18}],['mas38','MAS-38','FRA',.5,6,{inf:1.08}],['type100','100식 기관단총','JAP',.55,5,{inf:1.08}],['m3','M3 그리스건','USA',.7,4.5,{inf:1.12}],['lanchester','란체스터','UKG',.6,6,{inf:1.1}],['zk383','ZK-383','CZE',.62,6,{inf:1.12}]],
  lmg:[['mg34','MG34','GER',1,9,{inf:1.2,air:1.15}],['bren','브렌','UKG',1,5.2,{inf:1.12}],['dp28','데그탸료프 DP-28','SOV',1.03,5.5,{inf:1.12}],['bar','브라우닝 BAR M1918','USA',1.03,5,{inf:1.08}],['type96','96식 경기관총','JAP',.9,5.5,{inf:1.08}],['fm2429','FM 24/29','FRA',.98,4.5,{inf:1.08}],['mg13','MG13','GER',.98,6,{inf:1.1}],['mg42','MG42','GER',1,12,{inf:1.3,air:1.15}],['lewis','루이스 경기관총','UKG',1,5.5,{inf:1.1,air:1.1}],['zb26','ZB vz. 26','CZE',1,5.2,{inf:1.14}],['chauchat','쇼샤 M1915','FRA',.95,2.5,{}],['breda30','브레다 30','ITA',.9,5,{}],['type11','11식 경기관총','JAP',.88,5,{}],['type99l','99식 경기관총','JAP',1,8,{inf:1.12}],['ls26','라티-살로란타 M/26','FIN',1.03,5,{inf:1.08}],['wz28','wz.28 브라우닝','POL',1.02,5.5,{inf:1.1}],['madsen','마드센','DEN',.97,4.5,{}],['kg37','Kg m/37','SWE',1,5,{}],['johnsonl','존슨 M1941 경기관총','USA',1.03,5.5,{inf:1.1}]],
  ar:[['stg44','StG44','GER',.8,5.5,{inf:1.25}],['fg42','FG42','GER',1,7.5,{inf:1.2}],['fedorov','표도로프 자동소총','SOV',.7,6,{inf:1.12}]],
- hmg:[['mg08','MG08','GER',1,5,{inf:1.15}],['maxim','맥심 M1910','SOV',1.05,6,{inf:1.18,cav:1.2}],['vickers','빅커스','UKG',1,5,{inf:1.15,cav:1.15}],['hotchkiss','호치키스 M1914','FRA',1,4.5,{inf:1.12}],['type92','92식 중기관총','JAP',.95,4.5,{inf:1.1}],['schwarz','슈바르츠로제 M.07/12','AUT',.98,4.2,{inf:1.1}],['fiat14','피아트-레벨리 M1914','ITA',.9,4,{}],['breda37','브레다 M37','ITA',1.02,4.5,{inf:1.14}],['m1917mg','브라우닝 M1917','USA',1.03,5,{inf:1.18}],['zb37','ZB vz. 37','CZE',1,6,{inf:1.16}],['ckm30','Ckm wz.30','POL',1.02,5.5,{inf:1.15}],['type3','3식 중기관총','JAP',.9,4.2,{}],['type24','24식 중기관총','CHI',1,5,{inf:1.12}]],
+ hmg:[['mg08','MG08','GER',1,5,{inf:1.15}],['maxim','맥심 M1910','SOV',1.05,6,{inf:1.18}],['vickers','빅커스','UKG',1,5,{inf:1.15}],['hotchkiss','호치키스 M1914','FRA',1,4.5,{inf:1.12}],['type92','92식 중기관총','JAP',.95,4.5,{inf:1.1}],['schwarz','슈바르츠로제 M.07/12','AUT',.98,4.2,{inf:1.1}],['fiat14','피아트-레벨리 M1914','ITA',.9,4,{}],['breda37','브레다 M37','ITA',1.02,4.5,{inf:1.14}],['m1917mg','브라우닝 M1917','USA',1.03,5,{inf:1.18}],['zb37','ZB vz. 37','CZE',1,6,{inf:1.16}],['ckm30','Ckm wz.30','POL',1.02,5.5,{inf:1.15}],['type3','3식 중기관총','JAP',.9,4.2,{}],['type24','24식 중기관총','CHI',1,5,{inf:1.12}]],
  hmg2:[['m1919','브라우닝 M1919','USA',1.03,5,{inf:1.18}],['sg43','고류노프 SG-43','SOV',1.05,6,{inf:1.18}],['m2','브라우닝 M2','USA',1.6,5,{mech:1.3,air:1.3,nav:1.1}],['dshk','DShK','SOV',1.6,5.5,{mech:1.3,air:1.35}],['mg34l','MG34 삼각대형','GER',1,9,{inf:1.25,air:1.15}],['besa','베사','UKG',1,5.5,{inf:1.16}],['type93','93식 13mm 기관총','JAP',1.5,4.5,{air:1.3,mech:1.15}],['hotch13','호치키스 13.2mm','FRA',1.5,4.5,{air:1.3,mech:1.15}]],
  atr:[['pzb39','판처뷕세 39','GER',1,.5,{mech:1.25}],['boys','보이스 대전차소총','UKG',1.1,.5,{mech:1.2}],['wz35','wz.35 대전차소총','POL',.95,.6,{mech:1.3}],['pzb38','판처뷕세 38','GER',1,.4,{mech:1.22}],['tgew','T-게베어 M1918','GER',1.1,.3,{mech:1.2}],['s18100','졸로투른 S-18/100','SWI',1.4,.7,{mech:1.3}],['type97','97식 자동포','JAP',1.6,.9,{mech:1.35}]],
  atr2:[['ptrd','PTRD-41','SOV',1.5,.5,{mech:1.45}],['lahti','라티 L-39','FIN',1.7,.9,{mech:1.5,air:1.1}],['solothurn','졸로투른 S-18/1000','SWI',1.7,.8,{mech:1.45}],['ptrs','PTRS-41','SOV',1.5,.9,{mech:1.45}]]};
@@ -45,7 +44,7 @@ GUNC.lmgc={n:'경기관총류',g:[['lmg',1,'']]};GUNC.anyg={n:'모든 총류',g:
 // ───── 병종 ─────
 // cls: 분류, type: 엔진의 이동·전투 틀(inf 도보·arm 기계·air·nav), draw: 그림, atk/def/mob: 소총병=1 기준 배수,
 // rng: 교전 거리 배수(포병·함포), cost: 재료, gun: 총기 분류와 수, need: 모집에 필요한 시설, tech: 필요 연구, t: 모집 일수
-const CLSN={inf:'보병',art:'포병',mech:'기계',cav:'기병',nav:'함대',air:'항공기'};
+const CLSN={inf:'보병',art:'포병',mech:'기계',nav:'함대',air:'항공기'};
 const KIND={
  native:{cls:'inf',n:'원주민병',atk:.3,def:.3,mob:1,afr:1,cost:{pop:1},gun:['rifle',1],t:1,d:'창과 낡은 소총을 든 부족 전사들. 값이 싸고 빨리 모이지만 정규군 앞에서는 오래 버티지 못한다. 아프리카의 도시에서만 모집'},
  militia:{cls:'inf',n:'민병',atk:.45,def:.45,mob:.8,cost:{pop:1},gun:['rifle',1],t:1,d:'급히 무장시킨 민간인들. 숫자를 채우고 후방을 지키는 데 쓴다'},
@@ -77,9 +76,6 @@ const KIND={
  mtank:{cls:'mech',type:'arm',draw:'arm',n:'중형전차',atk:1.7,def:1.65,mob:1.83,cost:{pop:3,cannon:4,powder:4,parts:8,armor:5},need:'arms',tech:'mtank',t:10,d:'기갑 부대의 주력 전차. 경전차보다 강하고 조금 느리다'},
  htank:{cls:'mech',type:'arm',draw:'arm',n:'중전차',atk:2.2,def:2.3,mob:1.3,cost:{pop:4,cannon:5,powder:8,parts:12,armor:10},need:'arms',tech:'htank',t:14,d:'두꺼운 장갑과 큰 포를 단 전차. 공격·방어가 매우 강하지만 값비싸고 느리다'},
 
- lcav:{cls:'cav',draw:'cav',n:'경기병',atk:1,def:.5,mob:2,cost:{pop:1,horse:1,blade:1},t:3,d:'가볍게 무장한 기병. 매우 빠르지만 맞서 싸우면 쉽게 흩어진다'},
- shock:{cls:'cav',draw:'cav',n:'돌격기병',atk:1.3,def:.65,mob:2,cost:{pop:1,horse:1,iron:1,uniform:1,blade:1},tech:'shockcav',t:4,d:'돌격에 특화한 기병. 매우 빠르고 타격이 세지만 방어가 약하다'},
- dragoon:{cls:'cav',draw:'cav',n:'용기병',atk:1.3,def:.85,mob:1.7,cost:{pop:1,horse:1,iron:1,uniform:1},gun:['rifle',1],tech:'dragoon',t:4,d:'말로 이동해 내려서 싸우는 보병. 빠르면서도 기병보다 잘 버틴다'},
 
  sub:{cls:'nav',type:'nav',n:'잠수함',atk:.9,def:.6,mob:1.3,rng:.6,sub:1,cost:{steel:4,parts:2,pop:1,armor:1,turbine:1},need:'port',tech:'subwar',t:10,d:'물밑에 숨어 다니는 배. 함대와 수송선만 공격하며 사거리가 짧다'},
  dd:{cls:'nav',type:'nav',n:'구축함',atk:.9,def:.6,mob:1.3,rng:.8,cost:{steel:5,parts:2,pop:3,armor:2,turbine:1,cannon:1},need:'port',t:10,d:'작고 빠른 군함. 화력은 보통이고 장갑이 얇다'},
@@ -95,13 +91,12 @@ const KIND={
 for(const k in KIND){const K=KIND[k];K.cost=Object.assign({money:Math.max(10,Math.round(K.t*6/5)*5)},K.cost)} // 모집에는 돈도 든다: 편성 기간에 비례
 
 // 분류별 기준점: "높다·낮다"는 같은 분류 안에서의 말이다.
-//  공격력·방어력: 보병 = 기병 < 항공기 = 포병 < 함대 = 기계      기동력: 포병 < 보병 < 함대 < 기병 = 기계 < 항공기(항공기는 따로 난다)
-const BASE_AD={inf:1,cav:1,air:1.3,art:1.3,nav:1.6,mech:1.6}, BASE_M={art:.85,inf:1,nav:1.3,cav:1.7,mech:1.275,air:1};
+//  공격력·방어력: 보병 < 항공기 = 포병 < 함대 = 기계      기동력: 포병 < 보병 < 함대 < 기계 < 항공기(항공기는 따로 난다)
+const BASE_AD={inf:1,air:1.3,art:1.3,nav:1.6,mech:1.6}, BASE_M={art:.85,inf:1,nav:1.3,mech:1.275,air:1};
 // 단계: 매우 낮음 .5 · 낮음 .65 · 조금 낮음 .85 · 중간 1 · 조금 높음 1.15 · 높음 1.3 · 더 높음 1.45 · 매우 높음 1.6    [공격, 방어, 기동]
 const LV={native:[.3,.3,1],militia:[.5,.5,.65],mountain:[.85,.85,1],light:[.85,.85,1.3],rifle:[1,1,.85],assault:[1.3,.65,1.3],mg:[1.6,1,.65],engineer:[.65,.65,.65],at:[.85,.85,.85],
  mortar:[.65,.65,.65],howitzer:[1.15,.85,1],lightgun:[1,.65,1],field:[1.3,1.3,1],aa:[1,1,1],
  acar:[1,1,1.6],ltank:[1.3,1.3,1.3],mtank:[1.45,1.45,1.15],htank:[1.6,1.6,1],
- lcav:[1,.5,1.6],shock:[1.3,.65,1.6],dragoon:[1.3,.85,1.3],
  sub:[1,.65,1.3],dd:[1,.65,1.3],ca:[1,1,1],bb:[1.6,1.6,.85],cv:[1.3,1.6,1],
  ss:[1.6,1.6,1.15],homeguard:[.5,.35,.85],commando:[1.3,.65,1.3],katyusha:[1.6,.5,1.15],panther:[1.15,1.9,1.6],t34:[.65,.65,1],luft:[1.3,.65,1.3],
  recon:[.65,.65,1.6],fighter:[1,.65,1.3],dive:[1.3,.65,1.3],strat:[1.3,1,1]};
@@ -127,7 +122,7 @@ const SLOTS=[0,1,2,3,5,7];   // 도시 레벨(1~5)별 시설 칸 수
 // ───── 연구 ─────
 // era: 0 1차 대전기 · 1 전간기 · 2 대전 초기(1939~) · 3 대전 중기(1941~) · 4 대전 후기(1943~)
 const ERAS=[['1차 대전기',-9999],['전간기',-9999],['대전 초기',-9999],['대전 중기',2192],['대전 후기',2922]];
-const BRANCH=[['inf','보병'],['art','포병'],['mech','기계'],['cav','기병'],['nav','함대'],['air','항공기'],['ind','산업']];
+const BRANCH=[['inf','보병'],['art','포병'],['mech','기계'],['nav','함대'],['air','항공기'],['ind','산업']];
 const TSC=2; // 날짜 배율: 하루가 그만큼 짧다. 군단의 하루 이동·전투량은 그만큼 줄고, 연구·생산·중점 일수는 그만큼 길다
 const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금 병종, 설명
  std:{n:'표준화',b:'inf',rp:3,t:6,era:0,un:['rifle','light'],d:'소총병 · 경보병 해금'},
@@ -150,8 +145,6 @@ const TECH={ // 이름, 갈래, 연구 포인트, 일수, 시대, 선행, 해금
  rocket:{n:'로켓포',b:'art',rp:6,t:12,era:2,req:['fieldart'],un:['katyusha'],nat:'SOV',d:'카츄샤 로켓포병 해금'},
  raid:{n:'기습 부대',b:'inf',rp:5,t:10,era:2,req:['machining'],un:['commando'],nat:'UKG',d:'코만도 해금'},
  htank:{n:'중전차 설계',b:'mech',rp:10,t:20,era:3,req:['mtank','logistics'],un:['htank'],d:'중전차 해금'},
- shockcav:{n:'충격 기병',b:'cav',rp:2,t:4,era:0,un:['shock'],d:'돌격기병 해금'},
- dragoon:{n:'승마 보병',b:'cav',rp:3,t:6,era:0,req:['shockcav'],un:['dragoon'],d:'용기병 해금'},
  subwar:{n:'바닷속 전함',b:'nav',rp:4,t:8,era:1,req:['ship'],un:['sub'],d:'잠수함 해금'},
  capital:{n:'주력함 건조',b:'nav',rp:6,t:12,era:1,req:['ship'],un:['bb'],d:'전함 해금'},
  carrier:{n:'함대 항공',b:'nav',rp:10,t:20,era:2,req:['capital','divebomb','radio'],un:['cv'],d:'항공모함 해금'},
@@ -174,7 +167,7 @@ Object.assign(TECH,{
 for(const k in TECH){TECH[k].id=k;TECH[k].t*=TSC*3;for(const u of TECH[k].un||[])KIND[u].tech=k}
 // 아프리카 도시인가(원주민병을 모집할 수 있는 곳)
 const cityAfr=c=>{const lo=LON(c.x),la=LAT(c.y);return la<37.5&&la>-36&&lo>-18.5&&(lo<34.5||(la<12&&lo<52))};
-const START_KINDS=['native','militia','mortar','lcav','acar'];
+const START_KINDS=['native','militia','mortar','acar'];
 // 시작할 때 끝나 있는 연구: 유럽·아메리카(와 영연방 자치령)는 표준화·조선술·제조술, 그 밖의 나라는 없음
 const TECH_NONE=['CHI','MAN','SIA','MON','TIB','AFG','NEP','BHU','IRN','IRQ','SAU','YEM','OMA','EGY','ETH','LIB'];
 const START_TECH={GER:['tank','aero','divebomb','subwar','mtank','blitz'],FRA:['tank','aero'],UKG:['tank','aero'],ITA:['tank','aero'],JAP:['tank','aero'],SOV:['tank']};

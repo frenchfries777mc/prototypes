@@ -211,7 +211,7 @@ function mpAs(n,fn){const c=MP.ctx[n];if(!c||n===PID||MP.as)return fn();const p=
 function mpEco(d){if(!MP.on||!MP.host||!MP.started)return;for(const k in MP.ctx){const n=+k;if(n===PID||!natCnt[n])continue;mpAs(n,()=>{try{ecoTick(d)}catch(e){console.warn(e)}})}}
 function mpCtxSend(now){for(const p of MP.players){if(p.id===MP.id||!p.nat||p.out||!MP.conns[p.id])continue;const n=p.nat,X=n===PID?{ECO,GOV}:MP.ctx[n];if(!X)continue;const C=MP.cs[p.id]||(MP.cs[p.id]={t:0});
     if(MP.ctx[n]&&MP.ctx[n].dirty){C.dirty=1}if(!C.dirty&&now-C.t<1000)continue;if(C.busy)continue;C.dirty=0;C.t=now;C.busy=1;
-    let s;try{s=JSON.stringify(svPack({E:X.ECO,G:X.GOV,W:{vas:WD.vas||{},scd:WD.scd||{},out:WD.out||{},ethM:WD.ethM||{},pl:WD.pl||[]},C:cities.filter(c=>c.nat===n),gen:generals.map(g=>g.unit?g.unit.id:-1)}))}catch(e){C.busy=0;continue}
+    let s;try{s=JSON.stringify(svPack({E:X.ECO,G:X.GOV,W:{vas:WD.vas||{},scd:WD.scd||{},out:WD.out||{},ethM:WD.ethM||{},pl:WD.pl||[],agg:WD.agg||{}},C:cities.filter(c=>c.nat===n),gen:generals.map(g=>g.unit?g.unit.id:-1)}))}catch(e){C.busy=0;continue}
     svZip(s).then(r=>{C.busy=0;mpSend({t:'ctx',z:r.z,d:r.d},p.id)},()=>{C.busy=0})}
   for(const k in MP.ctx)MP.ctx[k].dirty=0}
 function mpApplyCtx(S){if(!MP.ready||!S||!S.E||!S.G)return;const drag=typeof govDrag!=='undefined'&&govDrag;ECO=S.E;if(drag){for(const k of ['tax','wel','pol','con','mob','edu','milb','bg'])S.G[k]=GOV[k]}GOV=S.G;MP.cc=S.C;if(S.W&&WD)Object.assign(WD,S.W);
@@ -219,7 +219,7 @@ function mpApplyCtx(S){if(!MP.ready||!S||!S.E||!S.G)return;const drag=typeof gov
   if(S.gen)S.gen.forEach((ui,i)=>{const gn=generals[i];if(!gn)return;const u=ui>=0?units[ui]:null;if(gn.unit!==u){if(gn.unit&&gn.unit.gen===gn)gn.unit.gen=null;gn.unit=u||null;if(u)u.gen=gn}});
   govV++;if(!drag){ecoKey='';cardKey2=''}propRender()}
 // 참가자가 보내는 '하라': 이름이 여기 있는 것만 받는다
-const MPDO={research:1,setLine:1,build:1,recruit:1,ecoPref:1,ecoPmod:1,govEv:1,govLaw:1,govPty:1,govMarket:1,govAct:1,govSet:1,govPTs:1,assign:1,declareWar:1,unitAuto:1,armSet:1,mpGive:1,mpLend:1,mpDeal:1,ethPol:1,mpCmd:1,terrSign:1,mpPledge:1,govTrade:1,govTradeCut:1,botSet:1,focPick:1,ideoPick:1};
+const MPDO={research:1,setLine:1,build:1,recruit:1,ecoPref:1,ecoPmod:1,acadStart:1,govLaw:1,govPty:1,govMarket:1,govAct:1,govSet:1,govPTs:1,assign:1,declareWar:1,unitAuto:1,armSet:1,mpGive:1,mpLend:1,mpDeal:1,ethPol:1,mpCmd:1,terrSign:1,mpPledge:1,govTrade:1,govTradeCut:1,botSet:1,focPick:1,ideoPick:1};
 const mpCli=()=>MP.on&&!MP.host&&!MP.net;
 function mpEnc(a){if(a&&typeof a==='object'){if(units[a.id]===a)return {$u:a.id};if(cities[a.id]===a)return {$c:a.id};const gi=generals.indexOf(a);if(gi>=0)return {$g:gi};for(const c of cities){const i=c.fac.indexOf(a);if(i>=0)return {$f:[c.id,i]}}if(a instanceof Set)a=[...a];if(Array.isArray(a))return a.slice(0,800).map(x=>+x|0);return null}return a===undefined?null:a}
 function mpDec(a,nat){if(a===null)return null;const t=typeof a;if(t==='string')return a.slice(0,40);if(t==='number')return isFinite(a)?a:undefined;if(t==='boolean')return a;if(t!=='object')return undefined;

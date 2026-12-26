@@ -1,11 +1,13 @@
 /* 전선 — 세계 긴장도, 전쟁 없는 합병·주민투표, 포위, 항전 의지, 인력, 전쟁 피로 (index.html·gov.js·eco.js의 전역 값을 부를 때 쓴다) */
-const TENS_WAR=50,TENS_JOIN=35; // 민주주의 나라가 선전포고할 수 있는 긴장도, 동맹을 따라 참전하는 긴장도
+const TENS_WAR=50,TENS_JOIN=35; // 봇이 맡은 민주주의 나라가 먼저 선전포고하는 긴장도, 동맹을 따라 참전하는 긴장도 (플레이어는 막지 않고 warCost로 값을 치른다)
 const RL=()=>WD.rl||(WD.rl={tens:5,wear:{},mp:{},mp0:{},dead:{}});
 const rlIdeo=n=>{const G=typeof gvOf==='function'?gvOf(n):null;return G?G.ideo:IDEO0[NAT[n-1].c]||'auth'},rlDem=n=>rlIdeo(n)==='dem';
 const rlTens=()=>WD?RL().tens:0;
+// 최근 1년 안에 먼저 전쟁을 걸었거나 남의 땅을 삼킨 나라 — 이런 나라를 치는 전쟁은 민주주의 여론도 받아들인다
+const rlAggr=n=>!!(WD&&WD.agg&&WD.agg[n]!==undefined&&tDays-WD.agg[n]<=365*TSC),rlAggOn=n=>{if(WD&&n)(WD.agg||(WD.agg={}))[n]=tDays};
 function tensAdd(v){if(!WD)return;const R=RL(),t0=R.tens;R.tens=clamp(t0+v,0,100);
   if(t0<TENS_JOIN&&R.tens>=TENS_JOIN)wNews('세계 긴장 '+Math.round(R.tens)+'% — 민주주의 나라들이 동맹을 따라 참전할 수 있게 됐다',2,0);
-  if(t0<TENS_WAR&&R.tens>=TENS_WAR)wNews('세계 긴장 '+Math.round(R.tens)+'% — 민주주의 나라들도 먼저 선전포고할 수 있게 됐다',2,0);
+  if(t0<TENS_WAR&&R.tens>=TENS_WAR)wNews('세계 긴장 '+Math.round(R.tens)+'% — 민주주의 나라들의 여론이 전쟁을 받아들인다',2,0);
   if(typeof govV!=='undefined')govV++}
 // 동맹을 따라 전쟁에 들어가지 않고 남는 나라: 긴장도가 낮을 때의 민주주의 나라 (def: 침공당한 쪽의 동맹인가)
 const rlStay=(m,def)=>rlDem(m)&&rlTens()<(def?TENS_JOIN:TENS_WAR);
@@ -48,7 +50,7 @@ function rlWill(n){const L=KEY[n];if(!L||!L.length)return 100;let lost=0;for(con
   return Math.round(clamp(100-(b?35:60)*lost/L.length-(cap?(b?8:15):0)-35*w-(fearOn(n)?30:0),0,100))}
 function rlMp(n){const R=RL();if(R.mp[n]===undefined){let c=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u))c++;R.mp0[n]=c*.6+2;R.mp[n]=Math.max(2,c*.3)}return R.mp[n]}
 function rlMpUse(n){rlMp(n);RL().mp[n]-=1}
-function rlDay(dd){const R=RL();nukeTick(dd);if(typeof achDay==='function')achDay();if(typeof gspDay==='function')gspDay();
+function rlDay(dd){const R=RL();nukeTick(dd);if(typeof achDay==='function')achDay();if(typeof gspDay==='function')gspDay();if(typeof acadDay==='function')acadDay();
   for(const u of units){if(u.dead||u.sea||!isG(u))continue;const o=own[cellAt(u.x,u.y)];if(o&&o!==u.nat&&rel(u.nat,o)===0&&!accOK(u.nat,o)){u.nz=(u.nz||0)+1;if(u.nz<2)continue;const t=u.nat===PID&&u.path.length?u.path[u.path.length-1]:null;unitHome(u);if(t&&typeof order==='function')order(u,t.x,t.y,false,true)}else u.nz=0} // 땅 주인이 바뀌어 중립국 안에 갇힌 군단은 가장 가까운 제 편 땅으로 물러난다(폴란드 분할 뒤 소련 몫에 남은 독일군 등)
  R.tens=Math.max(0,R.tens-.004*dd); // 긴장은 한 해에 0.7%쯤 가라앉는다
   const lv={},cnt={};for(const c of cities)if(c.nat)lv[c.nat]=(lv[c.nat]||0)+c.lvl;for(const u of units)if(u.dead&&isG(u)&&!u.rlD){u.rlD=1;cnt[u.nat]=(cnt[u.nat]||0)+1}
