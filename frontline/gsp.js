@@ -5,7 +5,7 @@ const GSP={
  '에르빈 롬멜':['rommel','사막에서 기동력·공격력 +15%','보급이 바닥나면 방어력 +15%','적의 뒤를 치면 피해 +10%'],
  '에리히 폰 만슈타인':['manstein','물러날 때 기동력 +15%','적의 옆을 치면 피해 +20%'],
  '하인츠 구데리안':['guderian','숲에서 기동력·공격력 +15%','지형이 속도에 주는 영향 절반','포위되면 공격력·방어력 +15%'],
- '발터 모델':['model','도시에 주둔하면 방어력 +50%','싸우지 않는 동안 병력이 조금씩 회복'],
+ '발터 모델':['model','도시에 주둔하면 방어력 +50%','싸우지 않는 동안 병력 회복'],
  '필리프 페탱':['petain','제자리를 지키면 사흘마다 공격력·방어력 +2.5% (최대 25%)'],
  '샤를 드 골':['degaulle','프랑스 본토와 동맹국 땅에서 사기가 떨어지지 않음','프랑스 본토에서는 싸우는 중에도 병력 회복'],
  '무스타파 케말 아타튀르크':['ataturk','곁에 아군 군단 둘이 있으면 셋 중 하나가 무너질 때까지 전선을 지킴'],
@@ -136,9 +136,9 @@ function gspMob(u,back){const m=typeof acadMob==='function'?acadMob(u):1;switch(
 const gspTF=u=>{const t=kTF(u),g=gsp(u);return g==='guderian'?(1+t)/2:g==='yamashita'?1-(1-t)*.7:t};
 // 걸음마다: 회복·사기·제자리 누적·전투 직후 판정
 function gspStep(u,dt){const g=gsp(u);if(!g)return;
-  if(g==='model'){if(!u.combat)u.str=Math.min(100,u.str+.6*dt)}
+  if(g==='model'){if(!u.combat)u.str=Math.min(100,u.str+1.2*dt)}
   else if(g==='degaulle'){const o=own[cellAt(u.x,u.y)],F=NID.FRA,home=cellNat[cellAt(u.x,u.y)]===F,fr=home||(o&&(o===u.nat||rel(u.nat,o)>0));
-    if(fr){if(u.dgM!==undefined&&u.mor<u.dgM)u.mor=u.dgM;u.dgM=u.mor}else u.dgM=undefined;if(home)u.str=Math.min(100,u.str+1.2*dt)}
+    if(fr){if(u.dgM!==undefined&&u.mor<u.dgM)u.mor=u.dgM;u.dgM=u.mor}else u.dgM=undefined;if(home)u.str=Math.min(100,u.str+2.4*dt)}
   else if(g==='petain'){if(u.path.length){u.pet=0;u.petT=0}else{u.petT=(u.petT||0)+dt*TSC;u.pet=Math.min(.25,Math.floor(u.petT/3)*.025)}}
   else if(g==='patton'){if(u.combat0&&!u.combat)u.patT=tDays+5}
   else if(g==='kleist'){if(u.combat&&!u.combat0&&!(u.klT>tDays)&&Math.random()<.25){u.klT=tDays+3;if(u.nat===PID)log(u.gen.name+' — '+u.name+', 적을 지나쳐 진격',0,0)}}
