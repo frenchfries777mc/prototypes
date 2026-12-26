@@ -33,6 +33,11 @@ const GSP={
  '프랑수아 다를랑':['darlan','싸우지 않는 동안 지휘하는 함대가 날마다 조금씩 수리됨'],
  '모리스 가믈랭':['gamelin','적을 정면에서 치면 주는 피해 +15%'],
  '필리프 르클레르':['leclerc','사막에서 기동력·보급력 +20%'],
+ '이탈로 발보':['balbo','항공기를 맡으면 날아다니는 동안 연료가 절반만 줄어듦'],
+ '조반니 메세':['messe','맞붙은 적 군단의 공격력·방어력·기동력 −15%'],
+ '우고 카발레로':['cavallero','보급이 끊겨도 사흘 동안은 보급 부족의 영향을 받지 않음'],
+ '아메데오 디 사보이아아오스타':['aosta','평지에서 공격력 +10%','산지에서 방어력 +15%'],
+ '이니고 캄피오니':['campioni','물러나는 동안 받는 피해 −45%'],
  '야마모토 이소로쿠':['yamamoto','교전 중 하루 15% 확률로 병력 10%를 바쳐 적에게 공격력의 500% 피해']};
 const gsp=u=>u.gen&&GSP[u.gen.name]?GSP[u.gen.name][0]:'';
 const gspDes=u=>{const lo=LON(u.x),la=LAT(u.y);let s=0;for(const b of DESERTS){const dx=(lo-b[0])/b[2],dy=(la-b[1])/b[3];s+=b[4]*Math.exp(-(dx*dx+dy*dy))}return s>.4},gspFor=u=>cellFor[cellAt(u.x,u.y)]>.3;
@@ -55,6 +60,7 @@ function gspAtk(a,b){switch(gsp(a)){
   case 'raeder':return b.sea&&isG(b)?1.4:1;
   case 'weygand':return a.wgOn?1.2:1;
   case 'gamelin':return gspSide(a,b)>0?1.15:1;
+  case 'aosta':return AB_TER.pl[1](a)?1.1:1;
   case 'vasilevsky':return GSPB[a.nat]?1.2:1;
   case 'rokossovsky':return b.cut?1.5:1;
   case 'konev':return a.knT>tDays?1.15:1;
@@ -63,7 +69,7 @@ function gspAtk(a,b){switch(gsp(a)){
 const GSPB={},GSPH={};
 // 호트: 군단의 기동력(병종 × 장군)을 0~1로. 보병 군단은 낮고 빠른 기갑 군단은 1에 가깝다
 const gspFast=u=>clamp((kMob(u)*(1+.5*gS(u,'mob'))-1)/1.2,0,1);
-function gspDef(u){switch(gsp(u)){
+function gspDef(u,a){switch(gsp(u)){
   case 'rommel':return u.stock<.15?1.15:1;
   case 'guderian':return u.cut?1.15:1;
   case 'model':return u.gar?1.5:1;
@@ -71,10 +77,12 @@ function gspDef(u){switch(gsp(u)){
   case 'macarthur':return u.sea?1.3:1;
   case 'donitz':return KD(u).sub?1.1:1;
   case 'kleist':return u.klT>tDays?1e9:1;
+  case 'aosta':return abMt(u)?1.15:1;
+  case 'campioni':return u.rout||(a&&u.path.length&&u.hx*(a.x-u.x)+u.hy*(a.y-u.y)<0)?1/.55:1;
   case 'weygand':return u.wgOn?1.2:1;
   case 'konev':return u.knT>tDays?1.15:1;
   case 'timoshenko':return 1+.08*(u.tmN||0)}return 1}
-const gspHit=(a,b)=>((a.gen||b.gen)?gspAtk(a,b)/gspDef(b)*(typeof acadHit==='function'?acadHit(a,b):1):1)*(a.rsT>tDays?1.1:1);
+const gspHit=(a,b)=>((a.gen||b.gen)?gspAtk(a,b)/gspDef(b,a)*(typeof acadHit==='function'?acadHit(a,b):1):1)*(a.rsT>tDays?1.1:1)*(a.msT>tDays?.85:1)/(b.msT>tDays?.85:1);
 function gspMob(u,back){const m=typeof acadMob==='function'?acadMob(u):1;switch(gsp(u)){
   case 'rommel':return m*(gspDes(u)?1.15:1);
   case 'manstein':return m*(back?1.15:1);
@@ -97,6 +105,8 @@ function gspStep(u,dt){const g=gsp(u);if(!g)return;
   else if(g==='kleist'){if(u.combat&&!u.combat0&&!(u.klT>tDays)&&Math.random()<.25){u.klT=tDays+3;if(u.nat===PID)log(u.gen.name+' — '+u.name+', 적을 지나쳐 진격',0,0)}}
   else if(g==='weygand'){if(!(u.wgC>tDays)){u.wgC=tDays+.2;u.wgOn=!u.sea&&gspRiver(u)}}
   else if(g==='leclerc'){u.gen.bon=gspDes(u)?{sup:u.gen.sup*.2}:null}
+  else if(g==='messe'){if(u.combat&&!(u.msC>tDays)){u.msC=tDays+.1;for(const e of units)if(!e.dead&&e.combat&&rel(u.nat,e.nat)<0&&Math.abs(e.x-u.x)<1.2*DEG&&Math.hypot(e.x-u.x,e.y-u.y)<1.2*DEG)e.msT=tDays+.3}}
+  else if(g==='cavallero'){if(u.sup<=0||u.cut){if(u.cvT===undefined){u.cvT=tDays+3;u.cvS=u.stock;u.cvM=u.mor}if(tDays<u.cvT){u.stock=Math.max(u.stock,u.cvS);u.mor=Math.max(u.mor,u.cvM)}}else u.cvT=undefined}
   else if(g==='konev'){const k=cellAt(u.x,u.y);if(!u.sea&&cellNat[k]===u.nat&&(own[k]!==u.nat||ctl[k]<.98))u.knT=tDays+2}
   else if(g==='timoshenko'){if(!(u.tmC>tDays)){u.tmC=tDays+.2;let n=0;for(const e of units)if(!e.dead&&isG(e)&&rel(u.nat,e.nat)<0&&Math.abs(e.x-u.x)<2*DEG&&Math.hypot(e.x-u.x,e.y-u.y)<2*DEG&&++n>=4)break;u.tmN=n}}
   else if(g==='auchinleck'){if(u.combat&&u.eng){const e=units[u.hb];if(e&&!e.dead&&rel(u.nat,e.nat)<0&&Math.hypot(e.x-u.x,e.y-u.y)<2*DEG){e.str-=.15*power(e)*6/e.size*dt;e.hb=u.id}}}
@@ -151,7 +161,10 @@ function gspActive(u){const g=gsp(u),A=[];if(!g)return A;const X=gspX(u),now=per
    case 'rokossovsky':if(fight)A.push('atk');break;
    case 'konev':if(u.knT>tDays)A.push('mob','atk','def');break;
    case 'timoshenko':if((u.tmN||0)>0)A.push('atk','def');break;
-   case 'auchinleck':case 'gamelin':if(fight)A.push('atk');break;
+   case 'auchinleck':case 'gamelin':case 'messe':if(fight)A.push('atk');break;
+   case 'cavallero':if(u.cvT!==undefined&&tDays<u.cvT)A.push('def');break;
+   case 'aosta':if(fight){if(AB_TER.pl[1](u))A.push('atk');if(abMt(u))A.push('def')}break;
+   case 'campioni':if(fight&&u.path.length)A.push('def');break;
    case 'weygand':if(u.wgOn&&fight)A.push('atk','def');break;
    case 'darlan':if(!fight&&u.str<99.5)A.push('heal');break;
    case 'leclerc':if(gspDes(u)&&mv)A.push('mob');break;
