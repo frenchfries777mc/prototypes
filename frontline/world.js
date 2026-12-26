@@ -67,7 +67,7 @@ function drawKeyMark(g2,c,x,y,RX){ // 주요 도시 표지: 도시 위의 작은
 // ───── 전장의 안개 ─────
 // 적 부대는 내 쪽(나와 동맹) 부대·도시의 시야 안에서만 또렷이 보이고, 시야 가장자리나 내 땅 안에서는 흐릿한 표지로만 보인다.
 // 어느 나라든 적에게 보이지 않던 부대가 교전을 시작하면 반나절 동안 기습 보너스를 받는다.
-const SEE={inf:.9,art:.8,mech:1,cav:1.6,nav:1.8,air:2.4};
+const SEE={inf:.9,art:.8,mech:1,nav:1.8,air:2.4};
 const seeR=u=>(KD(u).id==='recon'?2.6:SEE[KD(u).cls]||.9)*DEG*(u.type==='air'&&u.atBase?.4:1);
 const hideF=u=>{if(!isG(u)||u.sea)return 1;const t=cellTF[cellAt(u.x,u.y)];return t<.6?.6:t<.8?.8:1}; // 산과 고원에 있으면 눈에 덜 띈다
 let fogT=-1;

@@ -219,7 +219,7 @@ function mpApplyCtx(S){if(!MP.ready||!S||!S.E||!S.G)return;const drag=typeof gov
   if(S.gen)S.gen.forEach((ui,i)=>{const gn=generals[i];if(!gn)return;const u=ui>=0?units[ui]:null;if(gn.unit!==u){if(gn.unit&&gn.unit.gen===gn)gn.unit.gen=null;gn.unit=u||null;if(u)u.gen=gn}});
   govV++;if(!drag){ecoKey='';cardKey2=''}propRender()}
 // 참가자가 보내는 '하라': 이름이 여기 있는 것만 받는다
-const MPDO={research:1,setLine:1,build:1,recruit:1,ecoPref:1,ecoPmod:1,govEv:1,govLaw:1,govPty:1,govMarket:1,govAct:1,govSet:1,govPTs:1,assign:1,declareWar:1,unitAuto:1,armSet:1,mpGive:1,mpLend:1,mpDeal:1,ethPol:1,mpCmd:1,terrSign:1,mpPledge:1,govTrade:1,govTradeCut:1,botSet:1,focPick:1,ideoPick:1};
+const MPDO={research:1,setLine:1,build:1,recruit:1,ecoPref:1,ecoPmod:1,acadStart:1,govLaw:1,govPty:1,govMarket:1,govAct:1,govSet:1,govPTs:1,assign:1,declareWar:1,unitAuto:1,armSet:1,mpGive:1,mpLend:1,mpDeal:1,ethPol:1,mpCmd:1,terrSign:1,mpPledge:1,govTrade:1,govTradeCut:1,botSet:1,focPick:1,ideoPick:1};
 const mpCli=()=>MP.on&&!MP.host&&!MP.net;
 function mpEnc(a){if(a&&typeof a==='object'){if(units[a.id]===a)return {$u:a.id};if(cities[a.id]===a)return {$c:a.id};const gi=generals.indexOf(a);if(gi>=0)return {$g:gi};for(const c of cities){const i=c.fac.indexOf(a);if(i>=0)return {$f:[c.id,i]}}if(a instanceof Set)a=[...a];if(Array.isArray(a))return a.slice(0,800).map(x=>+x|0);return null}return a===undefined?null:a}
 function mpDec(a,nat){if(a===null)return null;const t=typeof a;if(t==='string')return a.slice(0,40);if(t==='number')return isFinite(a)?a:undefined;if(t==='boolean')return a;if(t!=='object')return undefined;

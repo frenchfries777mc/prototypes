@@ -33,12 +33,12 @@ function gspDef(u){switch(gsp(u)){
   case 'model':return u.gar?1.5:1;
   case 'petain':return 1+(u.pet||0);
   case 'macarthur':return u.sea?1.3:1}return 1}
-const gspHit=(a,b)=>(a.gen||b.gen)?gspAtk(a,b)/gspDef(b):1;
-function gspMob(u,back){switch(gsp(u)){
-  case 'rommel':return gspDes(u)?1.15:1;
-  case 'manstein':return back?1.15:1;
-  case 'guderian':return gspFor(u)?1.15:1;
-  case 'patton':return u.patT>tDays?1.2:1}return 1}
+const gspHit=(a,b)=>(a.gen||b.gen)?gspAtk(a,b)/gspDef(b)*(typeof acadHit==='function'?acadHit(a,b):1):1;
+function gspMob(u,back){const m=typeof acadMob==='function'?acadMob(u):1;switch(gsp(u)){
+  case 'rommel':return m*(gspDes(u)?1.15:1);
+  case 'manstein':return m*(back?1.15:1);
+  case 'guderian':return m*(gspFor(u)?1.15:1);
+  case 'patton':return m*(u.patT>tDays?1.2:1)}return m}
 const gspTF=u=>{const t=kTF(u);return gsp(u)==='guderian'?(1+t)/2:t};
 // 걸음마다: 회복·사기·제자리 누적·전투 직후 판정
 function gspStep(u,dt){const g=gsp(u);if(!g)return;

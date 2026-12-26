@@ -2,7 +2,40 @@
    정치력을 들여 생도를 받으면 과정(병과)을 마친 뒤 장군으로 임관한다. 이름은 그 나라 말의 성과 이름을 무작위로 잇는다.
    능력은 대개 10~50의 평범한 수준이고, 드물게 명장이 나온다. 특수능력은 ACAD_POOL에서 1~3개를 무작위로 받는다(풀이 비어 있으면 없음). */
 const ACAD_PC=20, ACAD_DAYS=150, ACAD_MAX=3, ACAD_ACE=.07;
-const ACAD_POOL=[]; // [id, 설명] — 임관할 때 여기서 1~3개를 뽑는다
+/* 특수능력 풀: 임관할 때 여섯 갈래 가운데 1~3갈래를 뽑고, 갈래마다 조건과 수치를 무작위로 정한다.
+   ter 지형에서 능력 증가 · sit 상황에서 능력 증가 · vs 병과에게 주는 피해 · sc 무엇에 비례해 느는 피해 · ig 피해 무시 · rd 받는 피해 감소 */
+const AB_ST={def:'방어력',mob:'기동력',atk:'공격력',lead:'통솔력'};
+const abCell=u=>cellAt(u.x,u.y),abMt=u=>!u.sea&&cellTF[abCell(u)]<.6;
+const AB_TER={mt:['산지에서',abMt],fo:['숲에서',u=>!u.sea&&gspFor(u)],de:['사막에서',u=>!u.sea&&gspDes(u)],pl:['평지에서',u=>!u.sea&&!abMt(u)&&!gspFor(u)&&!gspDes(u)]};
+const AB_SIT={gar:['도시에 주둔하면',u=>!!u.gar],sea:['수송선에 탄 동안',u=>!!u.sea],halt:['멈춰 있는 동안',u=>!u.path.length],cut:['보급이 끊기면',u=>!!u.cut||u.stock<.05]};
+const AB_CLS={inf:'보병',mech:'기계',nav:'함대',art:'포병',air:'항공기'};
+const AB_SC={str:['병력이 많을수록',u=>u.str/100],lv:['레벨이 높을수록',u=>(u.lv||0)/LVMAX],sup:['보급이 넉넉할수록',u=>u.stock],
+ rof:['총의 연사력이 높을수록',u=>{const m=u.gmod&&GMOF[u.gmod];return m?Math.min(1,Math.log(1+m.rof)/Math.log(10)):.3}],
+ move:['움직이는 동안 쌓여',u=>Math.min(1,(u.acMv||0)/5)],hit:['피해를 받을수록 쌓여',u=>Math.min(1,(u.acHt||0)/5)]};
+const abR=(a,b)=>Math.round(a+Math.random()*(b-a)),abK=o=>acadPick(Object.keys(o));
+const AB_ROLL={ter:()=>({t:'ter',c:abK(AB_TER),st:abK(AB_ST),v:abR(10,45)}),sit:()=>({t:'sit',c:abK(AB_SIT),st:abK(AB_ST),v:abR(15,30)}),
+ vs:()=>({t:'vs',c:acadPick(['inf','mech','nav','art']),v:abR(10,40)}),sc:()=>({t:'sc',c:abK(AB_SC),v:abR(15,40)}),ig:()=>({t:'ig',v:abR(5,20)}),
+ rd:()=>({t:'rd',c:acadPick(['sup','inf','mech','art','nav','air']),v:abR(10,40)})};
+function abRoll(){const T=Object.keys(AB_ROLL),n=1+Math.floor(Math.random()*3),o=[];while(o.length<n)o.push(AB_ROLL[T.splice(Math.floor(Math.random()*T.length),1)[0]]());return o}
+function abText(s){switch(s.t){
+  case 'ter':return AB_TER[s.c][0]+' '+AB_ST[s.st]+' +'+s.v+'%';
+  case 'sit':return AB_SIT[s.c][0]+' '+AB_ST[s.st]+' +'+s.v+'%';
+  case 'vs':return AB_CLS[s.c]+'에게 주는 피해 +'+s.v+'%';
+  case 'sc':return AB_SC[s.c][0]+' 주는 피해 증가 (최대 +'+s.v+'%)'+(s.c==='move'?' · 멈추면 사라짐':s.c==='hit'?' · 전투가 끝나면 사라짐':'');
+  case 'ig':return '받는 피해를 '+s.v+'% 확률로 무시';
+  case 'rd':return (s.c==='sup'?'보급 부족으로':AB_CLS[s.c]+'에게')+' 받는 피해 −'+s.v+'%'}return ''}
+const abOf=u=>u.gen&&u.gen.sp&&u.gen.sp.length?u.gen.sp:null;
+const abOn=(s,u,st)=>s.st===st&&(s.t==='ter'?AB_TER[s.c][1](u):s.t==='sit'?AB_SIT[s.c][1](u):false);
+// a가 b를 칠 때의 피해 배수: 때리는 쪽의 능력과 맞는 쪽의 능력을 함께 본다
+function acadHit(a,b){let m=1;const A=abOf(a),B=abOf(b);
+  if(A)for(const s of A){if(s.t==='vs'){if(KD(b).cls===s.c)m*=1+s.v/100}else if(s.t==='sc')m*=1+s.v/100*clamp(AB_SC[s.c][1](a),0,1);else if(abOn(s,a,'atk'))m*=1+s.v/100}
+  if(B)for(const s of B){if(s.t==='ig'){if(Math.random()<s.v/100)return 0}else if(s.t==='rd'){if(KD(a).cls===s.c)m*=1-s.v/100}else if(abOn(s,b,'def'))m/=1+s.v/100}
+  return m}
+function acadMob(u){let m=1;const S=abOf(u);if(S)for(const s of S)if(abOn(s,u,'mob'))m*=1+s.v/100;return m}
+const acadSupR=u=>{let m=1;const S=abOf(u);if(S)for(const s of S)if(s.t==='rd'&&s.c==='sup')m*=1-s.v/100;return m};
+// 걸음마다: 쌓이는 능력의 누적과 통솔력 가산
+function acadStep(u,dt){const S=abOf(u);if(!S)return;const d=dt*TSC;u.acMv=u.path.length?(u.acMv||0)+d:0;u.acHt=u.combat?(u.acHt||0)+d:0;
+  let ld=0;for(const s of S)if(abOn(s,u,'lead'))ld+=s.v/100;u.gen.bon=ld?{lead:u.gen.lead*ld}:null}
 // 이름 풀: [성, 이름, 성을 앞에 쓰는가]
 const ANAME={
  de:['뮐러 슈미트 슈나이더 피셔 베버 마이어 바그너 베커 호프만 셰퍼 코흐 리히터 클라인 볼프 노이만 슈바르츠 브라운 크뤼거 하르트만 랑게 베르너 크라우제 레만 쾰러 헤르만 발터 쾨니히 후버 카이저 푹스 폰 아르님 폰 베르크','한스 카를 프리드리히 빌헬름 오토 하인리히 에른스트 발터 헤르만 쿠르트 루트비히 게오르크 요하네스 파울 리하르트 막스 알프레트 에리히 프란츠 귄터 헬무트 베르너 요아힘 디트리히'],
@@ -45,17 +78,29 @@ function acadS(){const G=GOV;if(!G.ac)G.ac={q:[],n:0};return G.ac}
 function acadRoll(br){const ace=Math.random()<ACAD_ACE,r=(a,b)=>Math.round(a+Math.random()*(b-a)),o={};
   for(const [k] of GSTATS)o[k]=ace?r(58,92):r(10,50);
   if(!ace&&Math.random()<.3)o[acadPick(GSTATS)[0]]=r(50,68); // 평범한 장군도 가끔 한 가지는 쓸 만하다
-  const sp=[];if(ACAD_POOL.length){const n=Math.min(ACAD_POOL.length,1+Math.floor(Math.random()*3)),B=ACAD_POOL.slice();while(sp.length<n)sp.push(B.splice(Math.floor(Math.random()*B.length),1)[0][0])}
+  const sp=abRoll();
   return Object.assign(o,{ace,sp,br})}
-function acadGrad(c){const code=SCEN.player,o=acadRoll(c.br),gn={id:generals.length,side:1,name:acadName(code),lead:o.lead,atk:o.atk,def:o.def,mob:o.mob,sup:o.sup,unit:null,nat:code,br:o.br,sp:o.sp,ac:1,ace:o.ace?1:0};
-  generals.push(gn);acadS().n++;log('사관학교: '+gn.name+' 임관 ('+BR[gn.br]+')'+(o.ace?' — 교관들이 입을 모아 칭찬하는 인재':''),0,o.ace?1:0);cardKey2='';govV++;ecoKey='';return gn}
-function acadStart(br){const S=acadS();if(MP.on||S.q.length>=ACAD_MAX||(GOV.pc||0)<ACAD_PC||!BR[br])return;GOV.pc-=ACAD_PC;S.q.push({br,t0:tDays,t1:tDays+ACAD_DAYS});govV++;ecoKey=''}
-function acadDay(){if(!GOV||!GOV.ac||MP.on)return;const S=GOV.ac;for(let i=S.q.length-1;i>=0;i--)if(tDays>=S.q[i].t1){const c=S.q.splice(i,1)[0];acadGrad(c)}}
-function acadHTML(){if(MP.on)return '';const S=acadS(),full=S.q.length>=ACAD_MAX,poor=(GOV.pc||0)<ACAD_PC,mine=generals.filter(g=>g.side>0&&g.ac);
-  let h='<div class="cap gcap">사관학교 <small>정치력 '+ACAD_PC+' · '+ACAD_DAYS+'일 · 생도 '+S.q.length+'/'+ACAD_MAX+'</small></div><div class="acd">'+
+function acadGrad(c){const code=NAT[PID-1].c,o=acadRoll(c.br),gn={id:generals.length,side:MP.as?0:1,name:acadName(code),lead:o.lead,atk:o.atk,def:o.def,mob:o.mob,sup:o.sup,unit:null,nat:code,br:o.br,sp:o.sp,ac:1,ace:o.ace?1:0};
+  generals.push(gn);acadS().n++;{const m='사관학교: '+gn.name+' 임관 ('+BR[gn.br]+')'+(o.ace?' — 교관들이 입을 모아 칭찬하는 인재':'');if(MP.as){if(typeof mpTell==='function')mpTell(MP.as,m,0)}else log(m,0,o.ace?1:0)}cardKey2='';govV++;ecoKey='';return gn}
+function acadStart(br){const S=acadS();if(S.q.length>=ACAD_MAX||(GOV.pc||0)<ACAD_PC||!BR[br])return;GOV.pc-=ACAD_PC;S.q.push({br,t0:tDays,t1:tDays+ACAD_DAYS});govV++;ecoKey=''}
+function acadRun(){const S=GOV&&GOV.ac;if(!S)return 0;let n=0;for(let i=S.q.length-1;i>=0;i--)if(tDays>=S.q[i].t1){acadGrad(S.q.splice(i,1)[0]);n++}return n}
+// 하루에 한 번. 여럿이 하는 판에서는 방장이 참가자 나라의 사관학교도 함께 돌리고, 새 장군이 나오면 모두에게 알린다
+function acadDay(){if(!GOV||(MP.on&&!MP.host))return;let n=acadRun();
+  if(MP.on&&MP.host&&MP.ctx)for(const k in MP.ctx){const c=+k;if(c===PID)continue;const g=mpAs(c,acadRun);if(g){n+=g;MP.ctx[k].dirty=1}}
+  if(n&&MP.on&&MP.host&&typeof mpFull==='function')mpFull()}
+let genPg=0;
+const acadMine=()=>{const c=NAT[PID-1].c;return generals.filter(g=>g.nat===c)};
+function acadHTML(){const S=acadS(),full=S.q.length>=ACAD_MAX,poor=(GOV.pc||0)<ACAD_PC;
+  let h='<div class="cap">사관학교 <small>정치력 '+Math.floor(GOV.pc||0)+' · 생도 한 명에 '+ACAD_PC+' · '+ACAD_DAYS+'일 · '+S.q.length+'/'+ACAD_MAX+'</small></div><div class="acd">'+
     Object.keys(BR).map(b=>'<button data-e="dip:acad:'+b+'"'+(full||poor?' disabled':'')+'><b>'+BR[b]+' 과정</b><small>생도 받기</small></button>').join('')+'</div>';
   if(S.q.length)h+='<div class="acq">'+S.q.map(c=>{const p=clamp((tDays-c.t0)/(c.t1-c.t0),0,1);return '<span><b>'+BR[c.br]+' 생도</b><u><i style="width:'+(p*100).toFixed(1)+'%"></i></u><em>'+Math.max(0,Math.ceil(c.t1-tDays))+'일</em></span>'}).join('')+'</div>';
-  if(mine.length)h+='<div class="acg">'+mine.map(g=>'<span'+(g.ace?' class="ace"':'')+'><b>'+g.name+'</b><small>'+BR[g.br]+' · '+(g.unit?g.unit.name:'대기')+'</small><em>통'+g.lead+' 공'+g.atk+' 방'+g.def+' 기'+g.mob+' 보'+g.sup+'</em></span>').join('')+'</div>';
   return h}
+// 장군 창: 사관학교와 우리 나라 장군 명단
+function genHTML(){const L=acadMine().sort((a,b)=>(a.unit?0:1)-(b.unit?0:1)||(b.lead+b.atk+b.def+b.mob+b.sup)-(a.lead+a.atk+a.def+a.mob+a.sup)),idle=L.filter(g=>!g.unit).length;
+  const PP=9,np=Math.max(1,Math.ceil(L.length/PP));genPg=Math.min(genPg,np-1);const V=L.slice(genPg*PP,genPg*PP+PP);
+  return '<div class="head gh"><div><h2>장군</h2><div class="sub">'+L.length+'명 · 대기 '+idle+'명</div></div><button class="x" data-e="close">×</button></div>'+acadHTML()+
+   '<div class="cap gcap">명단'+(np>1?'<span class="gpg">'+Array.from({length:np},(_,i)=>'<button data-e="dip:gpg:'+i+'" aria-pressed="'+(i===genPg)+'">'+(i+1)+'</button>').join('')+'</span>':'')+'</div>'+(L.length?'<div class="gnl">'+V.map(g=>{const sp=(GSP[g.name]?GSP[g.name].slice(1):[]).concat((g.sp||[]).filter(s=>s&&s.t).map(abText));
+     return '<div class="gn'+(g.ace?' ace':'')+'">'+(PORTRAIT_FILES[g.name]?'<img src="'+PORTRAIT_FILES[g.name]+'" alt="">':'<i></i>')+'<b>'+g.name+'</b><small>'+BR[g.br]+' · '+(g.unit?g.unit.name:'대기')+'</small>'+
+      '<em>'+GSTATS.map(([k,n])=>'<span>'+n[0]+'<u>'+g[k]+'</u></span>').join('')+'</em>'+(sp.length?'<p>'+sp.map(t=>'<span>'+t+'</span>').join('')+'</p>':'')+'</div>'}).join('')+'</div>':'<p class="gne">장군이 없습니다</p>')}
 // 사관학교 출신 장군의 특수능력 설명 (부대 카드용)
-function acadSpHTML(gn){if(!gn||!gn.sp||!gn.sp.length)return '';return '<div class="gsp">'+gn.sp.map(id=>{const p=ACAD_POOL.find(q=>q[0]===id);return p?'<span>'+p[1]+'</span>':''}).join('')+'</div>'}
+function acadSpHTML(gn){const S=gn&&gn.sp?gn.sp.filter(s=>s&&s.t):[];return S.length?'<div class="gsp">'+S.map(s=>'<span>'+abText(s)+'</span>').join('')+'</div>':''}
