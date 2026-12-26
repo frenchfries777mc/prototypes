@@ -20,6 +20,7 @@ const GSP={
  '에발트 폰 클라이스트':['kleist','전투가 시작될 때 25% 확률로 사흘 동안 피해를 받지 않고 적을 지나쳐 진격'],
  '페도어 폰 보크':['bock','가까이에 적 군단이 있으면 기동력 +20%'],
  '에리히 레더':['raeder','수송선에게 주는 피해 +40%'],
+ '게오르기 주코프':['zhukov','아군 군단과 같은 적을 함께 치면 주는 피해 +30%'],
  '야마모토 이소로쿠':['yamamoto','교전 중 하루 15% 확률로 병력 10%를 바쳐 적에게 공격력의 500% 피해']};
 const gsp=u=>u.gen&&GSP[u.gen.name]?GSP[u.gen.name][0]:'';
 const gspDes=u=>{const lo=LON(u.x),la=LAT(u.y);let s=0;for(const b of DESERTS){const dx=(lo-b[0])/b[2],dy=(la-b[1])/b[3];s+=b[4]*Math.exp(-(dx*dx+dy*dy))}return s>.4},gspFor=u=>cellFor[cellAt(u.x,u.y)]>.3;
@@ -38,6 +39,7 @@ function gspAtk(a,b){switch(gsp(a)){
   case 'kesselring':{const c=KD(b).cls;return (b.gar&&isG(b)?1.3:1)*(c==='mech'||c==='nav'?1.15:1)}
   case 'donitz':return (KD(a).sub?1.1:1)*(KD(b).cls==='nav'?1.2:1);
   case 'hoth':return 1+.3*gspFast(a);
+  case 'zhukov':{if(!(a.zkC>tDays)||a.zkB!==b.id){a.zkC=tDays+.1;a.zkB=b.id;a.zkOn=false;for(const e of units)if(e!==a&&!e.dead&&e.combat&&isG(e)&&(e.nat===a.nat||rel(a.nat,e.nat)>0)&&Math.hypot(e.x-b.x,e.y-b.y)<=.85*DEG*KD(e).rng){a.zkOn=true;break}}return a.zkOn?1.3:1}
   case 'raeder':return b.sea&&isG(b)?1.4:1}return 1}
 // 호트: 군단의 기동력(병종 × 장군)을 0~1로. 보병 군단은 낮고 빠른 기갑 군단은 1에 가깝다
 const gspFast=u=>clamp((kMob(u)*(1+.5*gS(u,'mob'))-1)/1.2,0,1);
@@ -107,6 +109,7 @@ function gspActive(u){const g=gsp(u),A=[];if(!g)return A;const X=gspX(u),now=per
    case 'kesselring':case 'donitz':case 'raeder':if(fight)A.push('atk');break;
    case 'hoth':if(fight&&gspFast(u)>.3)A.push('atk');break;
    case 'kleist':if(u.klT>tDays)A.push('mobB','def');break;
+   case 'zhukov':if(fight&&u.zkOn)A.push('atk');break;
    case 'bock':if(u.bkOn&&mv)A.push('mob');break}
   return A}
 // px,py,pr: 초상(또는 마름모 표식)의 자리와 반지름
