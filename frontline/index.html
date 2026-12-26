@@ -1147,8 +1147,8 @@ function stepAux(u,dt,live){
   for(const e of live){if(e.dead||rel(u.nat,e.nat)>=0)continue;const d=Math.hypot(e.x-u.x,e.y-u.y),df=(KU.nodef?stDef(e.nat):(1-.45*gS(e,'def'))/KD(e).def*stDef(e.nat))/(e.gen?gspDef(e,u):1)*(u.gen?gspAtk(u,e):1)*(u.gen||e.gen?acadHit(u,e):1);
     if(e.type==='air'){if(air&&d<1.4*DEG&&!(u.atBase&&e.atBase)){e.str-=1/e.size*10*hit*(KU.vsAirA||1)*kVs(u,e)*df*dt;e.hb=u.id;e.org-=10*hit*df*dt;u.combat=true}continue} // 총기 모델의 대공 추가 데미지
     if(d>R||(air&&u.atBase))continue;
-    if(e.type==='nav'||e.sea){e.str-=1/e.size*(air?6:7)*hit*kVs(u,e)*df*dt;e.hb=u.id;u.combat=true}
-    else{if(KU.sub)continue;const eff=hit*df*kVs(u,e)*(air?1.5*(.4+.6*u.stock):.8);e.str-=1/e.size*2*eff*dt;e.hb=u.id;e.org-=9*eff*dt;e.mor-=2.5*eff*dt;u.str-=.5*dt*(air&&KD(e).vsAir?KD(e).vsAir:1)*kVs(e,u);u.combat=true} // 지상군의 응사에도 총기 모델의 대공·대함 추가 데미지가 걸린다
+    if(e.type==='nav'||e.sea){e.str-=1/e.size*(air?6:7)*hit*kVs(u,e)*df*dt;e.hb=u.id;u.combat=true;if(isG(e)){e.hitT=tDays;if(!e.eng){e.ex=u.x;e.ey=u.y}}}
+    else{if(KU.sub)continue;const eff=hit*df*kVs(u,e)*(air?1.5*(.4+.6*u.stock):.8);e.str-=1/e.size*2*eff*dt;e.hb=u.id;e.org-=9*eff*dt;e.mor-=2.5*eff*dt;u.str-=.5*dt*(air&&KD(e).vsAir?KD(e).vsAir:1)*kVs(e,u);u.combat=true;e.hitT=tDays;if(!e.eng){e.ex=u.x;e.ey=u.y}} // 맞는 지상군도 응사한다: 전투 자세로 그린다 // 지상군의 응사에도 총기 모델의 대공·대함 추가 데미지가 걸린다
     if(Math.random()<dt*14){const j=()=>(Math.random()-.5)*18;fx.push({k:'f',x:e.x+j(),y:e.y+j(),t:0,life:.3+Math.random()*.3});if(Math.random()<.4)fx.push({k:'s',x:e.x+j(),y:e.y+j(),t:0,life:3+Math.random()*2,vx:5,vy:-2})}}
   if(u.str<9){lost(u,air?' 전력 상실':' 격침');return}
   let tg=u.path[0];
@@ -1885,8 +1885,9 @@ function portrait(c,x,y,r,u,tail){ // 장군 초상 (그림 파일이 없으면 
   c.fillStyle='#1b1d20';c.beginPath();c.moveTo(-r*.36,-r*.3);c.quadraticCurveTo(0,-r*.16,r*.36,-r*.3);c.quadraticCurveTo(0,-r*.34,-r*.36,-r*.3);c.fill();
   c.restore();c.restore()}
 
+const underFire=u=>u.hitT<=tDays&&u.hitT>tDays-.5; // 폭격·함포에 맞고 있는 지상군
 function drawSquad(c,cx,fy,k,u,now,kind,lod){ // 병종별 대열. fy: 앞줄 발밑. lod: 축소 화면에서는 소총병 인원을 줄여 겹침을 던다
-  if(u.eng||u.combat)u.cT=now;const P=kitOf(u),K=KD(u),cb=(u.eng||u.combat||(now>=(u.cT||-1e9)&&now-(u.cT||-1e9)<1400))&&speed>0&&!u.rout,face=u.hx<0?-1:1,t=now/110,mv=(isG(u)?(u.mvA||0)>.02*DEG:u.path.length&&!u.rout)&&speed>0;
+  if(u.eng||u.combat||underFire(u))u.cT=now;const P=kitOf(u),K=KD(u),cb=(u.eng||u.combat||(now>=(u.cT||-1e9)&&now-(u.cT||-1e9)<1400))&&speed>0&&!u.rout,face=u.hx<0?-1:1,t=now/110,mv=(isG(u)?(u.mvA||0)>.02*DEG:u.path.length&&!u.rout)&&speed>0;
   if(lod&&K.id==='rifle'){for(let i=0;i<3;i++)trooperX(c,cx+(-8+i*8)*k,fy-(i===1?0:2.5)*k,k*.93,P,u.side,t+i*2.1,mv,face,cb?aimOpt(now,u.id,i,1.6):null)}
   else if(cb)fightX(c,u,K.id,cx,fy,k*(lod?.92:1),P,u.side,now,face);   // 전투 자세: 조준 사격, 장전·귀 막기·발사, 칼 휘두르기
   else drawKindX(c,K.id,cx,fy,k*(lod?.92:1),P,u.side,t,mv,face)}
@@ -2069,7 +2070,7 @@ const hpCol=u=>u.nat===PID?'#5cc46a':rel(PID,u.nat)>0?'#4f9bea':rel(PID,u.nat)<0
 function log(msg,bad,big,body,img){if(mpLog(msg,bad,big,body,img))return;const d=Math.floor(tDays+.25);logItems.unshift({d,msg,bad});logItems.length=Math.min(logItems.length,4);
   $('log').innerHTML=logItems.map(l=>'<li><time>D+'+l.d+'</time><span'+(l.bad?' class="bad"':'')+'>'+l.msg+'</span></li>').join('');if(big===2)news(msg,bad,body,img);else if(big)toast(msg,bad)}
 const status=u=>{const r=status0(u);return u.auto&&!u.dead?[r[0]+' · 봇 지휘',r[1]]:r};
-const status0=u=>u.dead?['전투력 상실','bad']:u.type==='air'?(u.path.length?[u.combat?'폭격 중':'출격 중',u.combat?'warn':'']:[u.atBase?'기지 대기':'귀환 중','']):u.type==='nav'?[u.combat?'포격 중':u.path.length?'항해 중':'정박',u.combat?'warn':'']:u.sea?['해상 수송 중','warn']:u.cut?['포위됨 · 보급 차단','bad']:u.rout?['재편성 중','bad']:u.combat?['교전 중','warn']:u.path.length?['진격 중','']:u.gar?[u.gar.name+' 주둔','']:['방어 태세',''];
+const status0=u=>u.dead?['전투력 상실','bad']:u.type==='air'?(u.path.length?[u.combat?'폭격 중':'출격 중',u.combat?'warn':'']:[u.atBase?'기지 대기':'귀환 중','']):u.type==='nav'?[u.combat?'포격 중':u.path.length?'항해 중':'정박',u.combat?'warn':'']:u.sea?['해상 수송 중','warn']:u.cut?['포위됨 · 보급 차단','bad']:u.rout?['재편성 중','bad']:u.combat||typeof underFire==='function'&&underFire(u)?['교전 중','warn']:u.path.length?['진격 중','']:u.gar?[u.gar.name+' 주둔','']:['방어 태세',''];
 function buildList(){if(MP.as)return;const el=$('list');el.innerHTML='';
   for(const u of units){if(u.nat!==PID)continue;const b=document.createElement('button');b.className='row';b.dataset.id=u.id;
     b.innerHTML='<span class="ic '+u.type+'"></span><span class="nm">'+u.name+'</span><span class="st"></span><span class="mb"><i></i></span>';el.appendChild(b)}
