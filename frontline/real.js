@@ -35,12 +35,12 @@ function rlAct(kind,n){const G=GOV,D=G.dip[n],nm=natName(n),w=rlWhy(kind,n);
     log(nm+' 주민투표 — '+ethCul(PID)+'이 다수인 주가 '+natName(PID)+'에 넘어왔습니다',0,2);wNews(nm+'의 '+ethCul(PID)+' 거주 지역, 주민투표로 '+natName(PID)+'에 귀속',2,0)}
   natCnt.fill(0);for(let k=0;k<NC;k++)natCnt[own[k]]++;govCount();govSync();pruneSel();updateList();dirtyAll();govV++;ecoKey='';cardKey2=''}
 
-/* ── 포위: 세 방향 넘게 적 군단에 둘러싸이면 더 크게 얻어맞고, 보급까지 끊긴 채 사흘을 넘기면 항복한다 ── */
+/* ── 포위: 세 방향 넘게 적 군단에 둘러싸이면 더 크게 얻어맞고 (항복하지는 않는다: 없애려면 싸워서 무너뜨려야 한다) ── */
 let rlEncA=0,rlDayA=0;
 function rlEnc(dt){const W=[];for(const u of units)if(!u.dead&&!u.sea&&isG(u)&&warN[u.nat])W.push(u);const R=2*DEG;
   for(const u of W){let m=0;for(const e of W){if(e.nat===u.nat||REL[u.nat*RN+e.nat]>=0)continue;const dx=e.x-u.x,dy=e.y-u.y;if(dx>R||dx<-R||dy>R||dy<-R||dx*dx+dy*dy>R*R)continue;m|=Math.abs(dx)>Math.abs(dy)?(dx>0?1:2):(dy>0?4:8);if(m===15)break}
     u.flk=(m&1)+((m>>1)&1)+((m>>2)&1)+((m>>3)&1);
-    if(u.cut&&u.flk>=3){u.encT=(u.encT||0)+dt;if(u.encT>=3){u.dead=true;if(u.gen)assign(u.gen,null);const me=u.nat===PID||rel(PID,u.nat)!==0;log(u.name+' — 포위된 채 보급이 끊겨 항복',u.nat===PID||rel(PID,u.nat)>0,me?1:0)}}else u.encT=0}}
+    }}
 const rlFlank=u=>1+.2*Math.max(0,(u.flk||0)-1); // 두 방향 +20%, 세 방향 +40%, 네 방향 +60%
 
 /* ── 전쟁 피로(봇), 인력(봇), 항전 의지 ── */
