@@ -1038,10 +1038,11 @@ FEV.anton={d:0,nd:2830,text:'독일, 비시 프랑스 전역을 점령',body:['�
 FEV.vichyEnd={d:0,nd:2831,text:'파리 해방 — 비시 정부 붕괴',body:['연합군이 파리에 들어서자 비시 정부는 하루아침에 무너졌다. 남부의 관청마다 삼색기가 다시 걸렸다.','비시가 다스리던 땅은 프랑스 임시정부의 손으로 넘어갔다.'],annex:[['VIC','FRA']]};
 FEV.norway={d:0,nd:1924,text:'독일, 덴마크와 노르웨이를 침공',body:['독일군이 새벽에 덴마크 국경을 넘고, 같은 시각 노르웨이의 주요 항구에 상륙했다. 덴마크 정부는 몇 시간 만에 저항을 멈췄다.','노르웨이는 항전을 선언하고 영국과 프랑스에 도움을 청했다. 북해와 스웨덴 철광석 수송로를 누가 쥐느냐가 걸린 싸움이다.'],ally:[['NOR','UKG'],['NOR','FRA']],war:[['GER','DEN'],['GER','NOR']]};
 let evQ=[];function evFire(id){if(FEV[id]){evQ.push(FEV[id]);if(id==='rearm')tensAdd(10)}}
+const evFoe=(a,b)=>typeof wRel!=='function'||!WD||wRel(NID[a],NID[b])<30; // 사이가 좋은 두 나라(관계 30 이상) 사이에는 역사 속 전쟁이 일어나지 않는다. 중점이나 직접 하는 선전포고는 이 조건과 상관없다
 function fireEvents(){vichyChk();while(evQ.length||(evI<SCEN.events.length&&tDays>=SCEN.events[evI].d)){let e=evQ.length?evQ.shift():SCEN.events[evI++];if(e.dyn){e=e.dyn(e);if(!e)continue}let txt=e.text,body=e.body,did=0,tried=0;
   if(MP.on){const H=c=>{const n=NID[c];return !!(n&&MP.hum[n])};let hit=false;for(const k of ['annex','to39','war','ally','peace'])for(const p of e[k]||[])if(H(p[0])||H(p[1]))hit=true;for(const k of ['split','settle','when'])if(e[k]&&(H(e[k][0])||H(e[k][1])))hit=true;if(e.axis&&(H(e.axis)||H('GER')))hit=true;if(e.raise&&H(e.raise[0]))hit=true;for(const u of e.units||[])if(H(u[0]))hit=true;if(hit)continue} // 사람이 맡은 나라가 얽힌 사건은 일어나지 않는다
   if(e.when&&rel(NID[e.when[0]],NID[e.when[1]])>=0)continue;
-  {const al=c=>{const n=NID[c];return !!(n&&natCnt[n])},ok=q=>al(q[0])&&al(q[1])&&rel(NID[q[0]],NID[q[1]])===0; // 조건: 얽힌 나라가 살아 있고, 아직 그 관계가 아닐 때만 일어난다(이미 사라졌거나 이미 싸우는 나라의 사건은 건너뛴다)
+  {const al=c=>{const n=NID[c];return !!(n&&natCnt[n])},ok=q=>al(q[0])&&al(q[1])&&rel(NID[q[0]],NID[q[1]])===0&&evFoe(q[0],q[1]); // 조건: 얽힌 나라가 살아 있고, 아직 그 관계가 아닐 때만 일어난다(이미 사라졌거나 이미 싸우는 나라의 사건은 건너뛴다)
     if(e.war&&!(e.any?e.war.some(ok):ok(e.war[0])))continue;
     if(e.need&&!(e.need.every(al)&&e.need.every(a=>e.need.every(b=>a===b||rel(NID[a],NID[b])>=0))))continue;
     if(e.when&&!(al(e.when[0])&&al(e.when[1])))continue;
@@ -1067,7 +1068,7 @@ function fireEvents(){vichyChk();while(evQ.length||(evI<SCEN.events.length&&tDay
       setRel(a,b,0);natCede(b,()=>a);NAT[a-1].n=NAT[NID[e.settle[0]]-1].n.replace(/ .*$/,'');txt+=' — '+(a===NID[e.settle[1]]?'프랑코의 국민파가 승리':'공화국 정부가 승리');did++}}
   if(tried&&!did&&!(e.war||e.ally||e.peace||e.units||e.raise))continue;
   for(const [a,b] of e.peace||[])if(NID[a]&&NID[b]&&rel(NID[a],NID[b])<0)setRel(a,b,0);for(const [a,b] of e.ally||[])if(NID[a]&&NID[b]&&natCnt[NID[a]]&&natCnt[NID[b]]&&rel(NID[a],NID[b])===0)setRel(a,b,1);
-  if(e.phoney&&WD)RL().phoney=e.phoney;for(const [a,b] of e.war||[])if(NID[a]&&NID[b]&&natCnt[NID[a]]&&natCnt[NID[b]]&&rel(NID[a],NID[b])<=0){if(rel(NID[a],NID[b])===0){if(!rlDem(NID[a])&&!rlAggr(NID[b]))rlAggOn(NID[a]);const k=(MAJ.includes(a)?1:0)+(MAJ.includes(b)?1:0);tensAdd(k===2?15:k?6:3)}setRel(a,b,-1)}
+  if(e.phoney&&WD)RL().phoney=e.phoney;for(const [a,b] of e.war||[])if(NID[a]&&NID[b]&&natCnt[NID[a]]&&natCnt[NID[b]]&&rel(NID[a],NID[b])<=0&&evFoe(a,b)){if(rel(NID[a],NID[b])===0){if(!rlDem(NID[a])&&!rlAggr(NID[b]))rlAggOn(NID[a]);const k=(MAJ.includes(a)?1:0)+(MAJ.includes(b)?1:0);tensAdd(k===2?15:k?6:3)}setRel(a,b,-1)}
   if(did)tensAdd(5*((e.annex||[]).length+(e.to39||[]).length)); // 전쟁 없는 병합·할양도 긴장을 올린다
   if(e.axis&&NID[e.axis]){const t=NID[e.axis],g=NID.GER;for(let m=1;m<RN;m++)if(m!==t&&m!==g&&rel(g,m)>0&&rel(m,t)===0)setRel(m,t,-1)} // 독일의 동맹도 함께 참전
   natCnt.fill(0);for(let k=0;k<NC;k++)natCnt[own[k]]++;
@@ -2206,7 +2207,7 @@ function order(u,wx,wy,ctrl,quiet){if(MP.on&&MP.share&&!quiet&&!MP.rem&&!MP.net&
   if(!tsea&&!canEnter(u,tk)){const q=snapEnter(u,wx,wy,5);if(!q)return no('교전하지 않는 나라의 땅으로는 갈 수 없습니다');wx=p.x=q.x;wy=p.y=q.y;tk=cellAt(wx,wy)} // 국경 너머를 살짝 눌렀으면 국경 앞까지 간다
   const chain=(ctrl||addMode)&&u.path.length;if(chain&&u.path.length>=6)return no('경유지는 다섯 곳까지 둘 수 있습니다');   // Ctrl: 기존 목적지를 경유지로 두고 이어서 진격
   const from=chain?u.path[u.path.length-1]:u;
-  if(tsea||u.sea||blockedLine(u,from.x,from.y,wx,wy)){const r=amphRoute(u,from.x,from.y,wx,wy);if(!r)return no(tsea||!cellLand[cellAt(u.x,u.y)]?'바다로 나가려면 가까운 해안 도시에 항구가 있어야 합니다':'그곳까지 갈 수 있는 길이 없습니다');p.via=r} // 바다를 건너거나 막힌 땅을 돌아가는 길
+  if(tsea||u.sea||blockedLine(u,from.x,from.y,wx,wy)){const r=amphRoute(u,from.x,from.y,wx,wy);if(!r)return no(tsea||!cellLand[cellAt(u.x,u.y)]?'그곳까지 갈 수 있는 길이 없습니다':'그곳까지 갈 수 있는 길이 없습니다');p.via=r} // 바다를 건너거나 막힌 땅을 돌아가는 길
   if(chain)u.path.push(p);else u.path=[p];
   u.rout=false;return true}
 const holdL=[];
@@ -2214,14 +2215,14 @@ function blockedLine(u,ax,ay,bx,by){const n=Math.ceil(Math.hypot(bx-ax,by-ay)/(C
 function snapEnter(u,wx,wy,R){const k0=cellAt(wx,wy),x0=k0%GW,y0=(k0/GW)|0;let b=-1,bd=1e9;for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const x=x0+dx,y=y0+dy;if(x<1||y<1||x>=GW-1||y>=GH-1)continue;const m=y*GW+x,d=dx*dx+dy*dy;if(d<bd&&d<=R*R&&cellLand[m]&&!blocked[m]&&canEnter(u,m)){bd=d;b=m}}return b<0?null:{x:GX0+(b%GW+.5)*CW,y:GY0+(((b/GW)|0)+.5)*CH}} // 누른 곳에서 가장 가까운, 들어갈 수 있는 땅
 function blockedFat(u,ax,ay,bx,by){const n=Math.ceil(Math.hypot(bx-ax,by-ay)/(CW*.4)),o=CW*.45;for(let i=1;i<n;i++){const x=lerp(ax,bx,i/n),y=lerp(ay,by,i/n);for(const [ox,oy] of [[0,0],[o,0],[-o,0],[0,o],[0,-o]]){const k=cellAt(x+ox,y+oy);if(ox||oy?cellLand[k]&&!canEnter(u,k):!cellLand[k]||!canEnter(u,k))return true}}return false}
 let rD=null,rP=null;
-function amphRoute(u,sx,sy,tx,ty){ // 땅(드나들 수 있는 나라)과 바다를 함께 지나는 가장 싼 길. 바다는 조금 비싸고 배에 오를 때 값을 더 치러, 가능하면 육로를 고른다
+function amphRoute(u,sx,sy,tx,ty){ // 땅(드나들 수 있는 나라)과 바다를 함께 지나는 가장 싼 길. 바다는 땅의 네 배 값이고 배에 오를 때 큰 값을 더 치러, 육로가 있으면 멀리 돌아도 육로로 가고 바다는 가장 짧게만 건넌다
   if(!rD){rD=new Float32Array(NC);rP=new Int32Array(NC)}rD.fill(Infinity);const s0=cellAt(sx,sy),t0=cellAt(tx,ty);let n=0;
   const push=(i,d)=>{if(n>=heapI.length)return;let k=n++;while(k>0){const p=(k-1)>>1;if(heapD[p]<=d)break;heapI[k]=heapI[p];heapD[k]=heapD[p];k=p}heapI[k]=i;heapD[k]=d};
   const pop=()=>{const ri=heapI[0];n--;if(n>0){const li=heapI[n],ld=heapD[n];let k=0;for(;;){let c=2*k+1;if(c>=n)break;if(c+1<n&&heapD[c+1]<heapD[c])c++;if(heapD[c]>=ld)break;heapI[k]=heapI[c];heapD[k]=heapD[c];k=c}heapI[k]=li;heapD[k]=ld}return ri};
   rD[s0]=0;rP[s0]=s0;push(s0,0);let ok=false;const st=cellLand[s0]&&!canEnter(u,s0)?own[s0]:0; // 휴전 등으로 남의 땅에 남은 군단: 그 나라 땅을 지나 걸어 나오거나, 항구 없이도 배에 오를 수 있다
   while(n>0){const dTop=heapD[0],c=pop();if(dTop>rD[c])continue;if(c===t0){ok=true;break}const x=c%GW,y=(c/GW)|0,cl=cellLand[c];
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<1||ny<1||nx>=GW-1||ny>=GH-1)continue;const m=ny*GW+nx,ml=cellLand[m];
-      if(ml&&!canEnter(u,m)&&!(st&&own[m]===st))continue;const nd=Math.fround(dTop+(dx&&dy?1.414:1)*(ml?1:1.25)+(cl&&!ml?7:0));if(nd<rD[m]){rD[m]=nd;rP[m]=c;push(m,nd)}}}
+      if(ml&&!canEnter(u,m)&&!(st&&own[m]===st))continue;const nd=Math.fround(dTop+(dx&&dy?1.414:1)*(ml?1:4)+(cl&&!ml?25:0));if(nd<rD[m]){rD[m]=nd;rP[m]=c;push(m,nd)}}}
   if(!ok)return null;const path=[];for(let c=rP[t0];c!==s0;c=rP[c])path.unshift({x:GX0+(c%GW+.5)*CW,y:GY0+(((c/GW)|0)+.5)*CH});
   // 길 펴기: 뭍에서 곧게 갈 수 있는 구간은 사이의 점을 빼 직선으로 간다(바다를 지나는 구간은 그대로)
   const P=[{x:sx,y:sy}].concat(path,[{x:tx,y:ty}]),out=[];let a=0;while(a<P.length-1){let b=a+1;if(cellLand[cellAt(P[a].x,P[a].y)])for(let j=P.length-1;j>a+1;j--){if(cellLand[cellAt(P[j].x,P[j].y)]&&!blockedFat(u,P[a].x,P[a].y,P[j].x,P[j].y)){b=j;break}}if(b<P.length-1)out.push(P[b]);a=b}

@@ -99,9 +99,9 @@ const modDef=g=>{const L=modList(g);return L.length?L[0][0]:''};
 let pops=[];
 
 /* ───── 시작 ───── */
-// 도시 내구도: 다 깎이기 전에는 도시 둘레가 넘어가지 않고, 그 도시를 떨어뜨려야 뒤쪽 주(州)로 전선이 넘어간다. 포병·폭격기·함포가 잘 깎고, 지키는 쪽 전투기는 폭격기를 막는다
+// 도시 내구도: 다 깎이기 전에는 도시 둘레가 넘어가지 않고, 그 도시를 떨어뜨려야 도시 뒤쪽으로 전선이 넘어간다. 포병·폭격기·함포가 잘 깎고, 지키는 쪽 전투기는 폭격기를 막는다
 const cityHpMax=c=>(60+c.lvl*40)*(c.fort?1.5:1);
-let sgReg=null,sgLock=null,sgDirty=1,sgT=-1e9,sgArr=null;
+let sgReg=null,sgLock=null,sgDirty=1,sgT=-1e9,sgArr=null;const sgSet=[];
 const SG_K=26,SG_AIR={strat:5,dive:2.5,luft:2.5},SG_FTR={fighter:1,luft:.5};
 function lockCity(c,v){sgDirty=1}
 function sgBuild(){ // 주: 땅으로 이어진 가장 가까운 도시. 이웃한 주, 도시 둘레 칸, 도시를 빨리 찾는 바둑판
@@ -115,13 +115,15 @@ function sgBuild(){ // 주: 땅으로 이어진 가장 가까운 도시. 이웃�
   sgReg={reg,cells,adj:adj.map(s=>[...s]),core,B,n:cities.length}}
 const sgNear=(x,y,f)=>{const bx=Math.floor(x/(2*DEG)),by=Math.floor(y/(2*DEG));for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const L=sgReg.B[(bx+i)+','+(by+j)];if(L)for(const q of L)f(q)}};
 const sgUp=c=>c.nat&&warN[c.nat]&&own[c.k]===c.nat; // 제 주인이 쥐고 싸우는 도시
-function sgLocks(){ // 잠금: 3 도시 둘레(내구도가 남은 동안), 2 적의 도시와 맞닿지 않은 뒤쪽 주(서 있는 군단 발밑만 넘어간다)
-  if(!sgReg||sgReg.n!==cities.length)sgBuild();if(!sgLock||sgLock.length!==NC)sgLock=new Uint8Array(NC);sgArr=cityLock;sgDirty=0;sgT=tDays;
-  const S=sgReg,st=cities.map(c=>!!(sgUp(c)&&c.hp>0)),put=(k,v)=>{sgLock[k]=v;if(cityLock[k]!==1)cityLock[k]=v};
-  cities.forEach((c,i)=>{const C=S.cells[i];if(!st[i]){if(c.lk){for(const k of C)put(k,0);c.lk=0}return}
-    let open=S.adj[i].some(j=>rel(c.nat,cities[j].nat)<0);if(!open)for(const k of C){const o=own[k];if(o&&o!==c.nat&&rel(c.nat,o)<0){open=true;break}}
-    const v=open?0:2;for(const k of C){const o=own[k];put(k,o===c.nat||o&&rel(c.nat,o)>0?v:0)}c.lk=1});
-  cities.forEach((c,i)=>{if(st[i])for(const k of S.core[i]){const o=own[k];if(o===c.nat||o&&rel(c.nat,o)>0)put(k,3)}})}
+function sgLocks(){ // 잠금: 3 도시 둘레(내구도가 남은 동안), 2 도시의 뒤쪽(적이 오는 반대편 반원. 서 있는 군단 발밑만 넘어간다). 도시에서 떨어진 옆쪽 땅은 그대로 밀린다
+  if(!sgReg||sgReg.n!==cities.length)sgBuild();if(!sgLock||sgLock.length!==NC)sgLock=new Uint8Array(NC);
+  if(sgArr===cityLock)for(const k of sgSet){sgLock[k]=0;if(cityLock[k]!==1)cityLock[k]=0}sgSet.length=0;sgArr=cityLock;sgDirty=0;sgT=tDays;
+  const S=sgReg,put=(k,v)=>{if(sgLock[k]<v){if(!sgLock[k])sgSet.push(k);sgLock[k]=v;if(cityLock[k]!==1)cityLock[k]=v}},G=units.filter(u=>!u.dead&&isG(u)&&!u.sea&&warN[u.nat]),R=1.2*DEG,nx=Math.ceil(R/CW),ny=Math.ceil(R/CH);
+  cities.forEach((c,i)=>{if(!(sgUp(c)&&c.hp>0))return;const mine=o=>o===c.nat||o&&rel(c.nat,o)>0;
+    for(const k of S.core[i])if(mine(own[k]))put(k,3);
+    let e=null,ed=6*DEG;for(const u of G)if(rel(u.nat,c.nat)<0){const d=Math.hypot(u.x-c.x,u.y-c.y);if(d<ed){ed=d;e=u}}if(!e||ed<1)return;
+    const ax=(c.x-e.x)/ed,ay=(c.y-e.y)/ed,x0=c.k%GW,y0=(c.k/GW)|0; // 적에게서 도시로 가는 방향: 그 너머가 뒤쪽
+    for(let dy=-ny;dy<=ny;dy++)for(let dx=-nx;dx<=nx;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=GW||y>=GH)continue;const px=dx*CW,py=dy*CH,d=Math.hypot(px,py);if(d>R||px*ax+py*ay<.25*d)continue;const m=y*GW+x;if(cellLand[m]&&mine(own[m]))put(m,2)}})}
 function siegeTick(d){if(!cities.length||typeof units==='undefined')return;if(sgDirty||cityLock!==sgArr||tDays-sgT>=1||tDays<sgT)sgLocks();
   const S=sgReg,n=cities.length,gd=new Float32Array(n),ad=new Float32Array(n),ab=new Float32Array(n),nd=new Float32Array(n),near=new Uint8Array(n),df=new Float32Array(n),by={},A=[],F=[],N=[];
   for(const c of cities){const m=cityHpMax(c);if(c.hp===undefined||!c.hpMax){c.hp=c.hpMax=m}else if(c.hpMax!==m){c.hp=c.hp/c.hpMax*m;c.hpMax=m}}
