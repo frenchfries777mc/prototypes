@@ -240,7 +240,7 @@ function ecoTick(d){
       else if(f.t==='lab'){f.p+=d;if(f.p>=5){f.p-=5;ECO.rp++}}
     }
     if(c.build){c.build.left-=d*TSC;if(c.build.left<=0){c.fac.push({t:c.build.t,job:null,p:0,idle:'',line:null,eff:.1});c.fort=c.fac.some(f=>f.t==='fort');c.hpMax=cityHpMax(c);log(c.name+'에 '+FAC[c.build.t].n+' 완공',0,1);c.build=null;ecoKey=''}}
-    if(c.q.length){const q=c.q[0];if(!q.wait){q.left-=d*TSC;if(q.left<=0){c.q.shift();const nu=spawnUnit(c,q.kd,q.gm*(q.mod&&GMOF[q.mod]?GMOF[q.mod].m:1),PID);if(nu&&q.mod)nu.gmod=q.mod;if(nu)nu.armed=1;ecoKey=''}}}}
+    if(c.q.length){const q=c.q[0];if(!q.wait){q.left-=d*TSC;if(q.left<=0){c.q.shift();const nu=spawnUnit(c,q.kd,q.gm*(q.mod&&GMOF[q.mod]?GMOF[q.mod].m:1),PID);if(nu&&q.mod)nu.gmod=q.mod;if(nu)nu.armed=1;if(nu&&q.bot&&canAuto(nu))nu.auto=true;ecoKey=''}}}}
   for(const k in inc)R[k]=(R[k]||0)+inc[k]*d;
   planTick(d);
   // 유지: 식량·연료·돈

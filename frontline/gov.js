@@ -66,6 +66,14 @@ function wTrades(n){if(!WD)return 0;let c=0;for(let m=1;m<RN;m++)if(m!==n&&wF(n,
 function wNews(t,big,bad){WD.news.unshift({d:Math.floor(tDays),t});if(WD.news.length>30)WD.news.length=30;if(big)log(t,bad,big>1)}
 function natBorder(a,b){for(let k=GW;k<NC-GW;k++){if(own[k]!==a)continue;if(own[k-1]===b||own[k+1]===b||own[k-GW]===b||own[k+GW]===b)return true}return false}
 // 교전국 지원: 장비(받는 나라 전투력 +20%, 한 번에 30일·최대 180일)와 의용군(받는 나라의 군단 하나, 나라마다 셋까지)
+// 의용군: 내 군단 하나를 싸우고 있는 나라에 넘긴다(나라마다 셋까지). 그 나라의 가장 가까운 도시로 옮겨 가 그 나라 군단이 된다
+function volTo(u){if(!u||u.nat!==PID||u.dead)return [];const L=[];for(let n=1;n<RN;n++)if(n!==PID&&warN[n]&&natCnt[n]&&rel(PID,n)>=0&&((WD.vol||{})[PID*RN+n]||0)<3&&cities.some(c=>c.nat===n))L.push(n);
+  const d=n=>{let b=1e9;for(const c of cities)if(c.nat===n){const q=Math.hypot(c.x-u.x,c.y-u.y);if(q<b)b=q}return b};return L.sort((a,b)=>d(a)-d(b)).slice(0,6)}
+function volSend(id,n){const u=units[id];if(!u||!isG(u)||u.sea||!volTo(u).includes(n))return;let c=null,bd=1e9;for(const ct of cities)if(ct.nat===n){const q=Math.hypot(ct.x-u.x,ct.y-u.y);if(q<bd){bd=q;c=ct}}if(!c)return;
+  if(!WD.vol)WD.vol={};WD.vol[PID*RN+n]=(WD.vol[PID*RN+n]||0)+1;if(u.gen)assign(u.gen,null);const me=PID;
+  u.name=NAT[me-1].n+' 의용군 '+u.name;u.nat=n;u.x=u.bx=c.x;u.y=u.by=c.y;u.path=[];u.route=null;u.gar=null;u.auto=false;u.combat=false;u.side=rel(me,n)>0?1:0;
+  const D=GOV.dip[n];if(D)D.rel=clamp(D.rel+10,-100,100);for(const m of aidFoes(n))if(GOV.dip[m])GOV.dip[m].rel=clamp(GOV.dip[m].rel-10,-100,100);
+  log(u.name+', '+natName(n)+'(으)로 떠남',0,1);wNews(jo(natName(me),'이','가')+' '+natName(n)+'에 의용군 파견',1);govV++;if(typeof updateList==='function')updateList()}
 function aidFoes(n){const L=[];for(let m=1;m<RN;m++)if(m!==n&&rel(n,m)<0&&GOV.cnt[m]>0)L.push(m);return L}
 function aidDo(a,b,kind,cap){const W=WD;if(!W.aid)W.aid={};if(!W.vol)W.vol={};
   if(kind==='vol'){const key=a*RN+b;if((W.vol[key]||0)>=(cap||3))return false;let c=null,bd=1e9;const A=NAT[a-1];for(const ct of cities)if(ct.nat===b){const d=Math.hypot(ct.x-X(A.lon),ct.y-Y(A.lat));if(d<bd){bd=d;c=ct}}if(!c)return false;
@@ -488,7 +496,7 @@ function govDipRow(n){const D=GOV.dip[n],N=NAT[n-1],r=rel(PID,n),st=(r>0?'동맹
     '<div class="de"><label class="gs sm"><span class="gl"><b>외교 노력</b><em>'+['없음','조금','보통','전력'][D.eff]+'</em></span><input type="range" min="0" max="3" step="1" value="'+D.eff+'" data-g="eff:'+n+'"></label>'+
     '</div>'+(D.trade&&!(MP.on&&MP.hum[n])?'<div class="ops"><button class="op" data-e="trd:open:'+n+'"><b>거래한다</b><span>무역 창</span><em></em></button></div>':'')+
     vasHTML(n)+giveHTML(n)+(typeof lendHTML==='function'?lendHTML(n):'')+plHTML(n)+
-    '<div class="cap gcap">전문 보내기</div><div class="ops">'+govOp('gift',n,'원조를 보낸다','자금 30 → 관계 +12')+(warN[n]&&r>=0?govOp('aideq',n,'장비를 지원한다','자금 150 → 30일 동안 전투력 +20%')+govOp('aidvol',n,'의용군을 보낸다','자금 100 · 인력 2 → 군단 하나'):'')+
+    '<div class="cap gcap">전문 보내기</div><div class="ops">'+govOp('gift',n,'원조를 보낸다','자금 30 → 관계 +12')+(warN[n]&&r>=0?govOp('aideq',n,'장비를 지원한다','자금 150 → 30일 동안 전투력 +20%'):'')+
      (r>0?govOp('unally',n,'동맹을 파기한다','관계 −20, 지지율 −2. 이 나라는 우리 전쟁에서 빠집니다'):
       govOp('denounce',n,'규탄 성명을 낸다','관계 −20, 이 나라의 적국과 관계 +6, 지지율 +2')+govOp('just',n,'선전포고를 정당화한다','120일')+govOp('war',n,'선전포고',warTxt(n)))+'</div>')+spyHTML(n)+'</div>'}
 function govRender(el){const G=GOV;if(!G)return;if(govDrag)return;if(selOpen(el))return;const key=ecoPanel+govV+Math.floor(tDays);if(key===ecoKey)return;ecoKey=key;let h='';
