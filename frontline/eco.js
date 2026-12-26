@@ -1,7 +1,7 @@
 /* 전선 — 경제·도시·시설·모집·연구 (index.html의 전역 값을 부를 때 쓴다) */
 let cityLock=new Uint8Array(1), roadPath=null, cities=[], ECO=null, selCity=null, ecoPanel='', ecoKey='', trenches=[], ecoAcc=0, recTab='inf';
 const KD=u=>KIND[u.kd]||KIND.rifle;
-for(const k in KIND){const K=KIND[k];if(K.rng===undefined)K.rng=1;if(K.cls==='inf')K.rng*=.3125;else if(K.cls==='mech')K.rng*=.3125;else if(K.cls==='art')K.rng*=.6} // 보병·기계·기병은 교전 거리가 절반
+for(const k in KIND){const K=KIND[k];if(K.rng===undefined)K.rng=1;if(K.cls==='inf')K.rng*=.55;else if(K.cls==='mech')K.rng*=.55;else if(K.cls==='art')K.rng*=.75} // 보병·전차는 군단 그림이 맞닿을 거리(약 0.47도)에서 싸운다. 포병은 그보다 멀리서 쏜다
 const defKind=(type,nat)=>type==='arm'?(['GER','SOV','FRA','UKG','USA'].includes(nat)?'mtank':'ltank'):type==='air'?(nat==='GER'?'dive':'fighter'):type==='nav'?(['UKG','USA','JAP','FRA','ITA'].includes(nat)?'bb':'ca'):'rifle';
 const unitTitle=u=>{const K=KD(u);return K.n+(K.cls==='nav'?' 함대':K.cls==='air'?' 비행단':' 군단')};
 const natTech=(n,t)=>n===PID?!!(ECO&&ECO.tech[t]):!!(typeof AIE!=='undefined'&&AIE[n]&&AIE[n].tech&&AIE[n].tech[t]); // 교리는 봇에게도 똑같이 적용된다
