@@ -29,6 +29,10 @@ const GSP={
  '앨런 브룩':['brooke','항구가 없는 해안에서도 바로 수송선에 올라 바다로 나감'],
  '휴 다우딩':['dowding','부대를 맡는 동안 우리 나라의 모든 부대가 적 항공기를 50% 더 먼 곳에서 발견'],
  '리처드 오코너':['oconnor','가까이에 적 군단이 있으면 기동력 +30%'],
+ '막심 베이강':['weygand','강을 끼고 있으면 공격력·방어력 +20%'],
+ '프랑수아 다를랑':['darlan','싸우지 않는 동안 지휘하는 함대가 날마다 조금씩 수리됨'],
+ '모리스 가믈랭':['gamelin','적을 정면에서 치면 주는 피해 +15%'],
+ '필리프 르클레르':['leclerc','사막에서 기동력·보급력 +20%'],
  '야마모토 이소로쿠':['yamamoto','교전 중 하루 15% 확률로 병력 10%를 바쳐 적에게 공격력의 500% 피해']};
 const gsp=u=>u.gen&&GSP[u.gen.name]?GSP[u.gen.name][0]:'';
 const gspDes=u=>{const lo=LON(u.x),la=LAT(u.y);let s=0;for(const b of DESERTS){const dx=(lo-b[0])/b[2],dy=(la-b[1])/b[3];s+=b[4]*Math.exp(-(dx*dx+dy*dy))}return s>.4},gspFor=u=>cellFor[cellAt(u.x,u.y)]>.3;
@@ -49,6 +53,8 @@ function gspAtk(a,b){switch(gsp(a)){
   case 'hoth':return 1+.3*gspFast(a);
   case 'zhukov':{if(!(a.zkC>tDays)||a.zkB!==b.id){a.zkC=tDays+.1;a.zkB=b.id;a.zkOn=false;for(const e of units)if(e!==a&&!e.dead&&e.combat&&isG(e)&&(e.nat===a.nat||rel(a.nat,e.nat)>0)&&Math.hypot(e.x-b.x,e.y-b.y)<=.85*DEG*KD(e).rng){a.zkOn=true;break}}return a.zkOn?1.3:1}
   case 'raeder':return b.sea&&isG(b)?1.4:1;
+  case 'weygand':return a.wgOn?1.2:1;
+  case 'gamelin':return gspSide(a,b)>0?1.15:1;
   case 'vasilevsky':return GSPB[a.nat]?1.2:1;
   case 'rokossovsky':return b.cut?1.5:1;
   case 'konev':return a.knT>tDays?1.15:1;
@@ -65,6 +71,7 @@ function gspDef(u){switch(gsp(u)){
   case 'macarthur':return u.sea?1.3:1;
   case 'donitz':return KD(u).sub?1.1:1;
   case 'kleist':return u.klT>tDays?1e9:1;
+  case 'weygand':return u.wgOn?1.2:1;
   case 'konev':return u.knT>tDays?1.15:1;
   case 'timoshenko':return 1+.08*(u.tmN||0)}return 1}
 const gspHit=(a,b)=>((a.gen||b.gen)?gspAtk(a,b)/gspDef(b)*(typeof acadHit==='function'?acadHit(a,b):1):1)*(a.rsT>tDays?1.1:1);
@@ -75,6 +82,7 @@ function gspMob(u,back){const m=typeof acadMob==='function'?acadMob(u):1;switch(
   case 'patton':return m*(u.patT>tDays?1.2:1);
   case 'rundstedt':return m*(1+.05*Math.min(5,u.rsN||0));
   case 'bock':return m*(u.bkOn?1.2:1);
+  case 'leclerc':return m*(gspDes(u)?1.2:1);
   case 'oconnor':return m*(u.bkOn?1.3:1);
   case 'vasilevsky':return m*(GSPB[u.nat]?1.2:1);
   case 'konev':return m*(u.knT>tDays?1.15:1)}return m}
@@ -87,6 +95,8 @@ function gspStep(u,dt){const g=gsp(u);if(!g)return;
   else if(g==='petain'){if(u.path.length){u.pet=0;u.petT=0}else{u.petT=(u.petT||0)+dt*TSC;u.pet=Math.min(.25,Math.floor(u.petT/3)*.025)}}
   else if(g==='patton'){if(u.combat0&&!u.combat)u.patT=tDays+5}
   else if(g==='kleist'){if(u.combat&&!u.combat0&&!(u.klT>tDays)&&Math.random()<.25){u.klT=tDays+3;if(u.nat===PID)log(u.gen.name+' — '+u.name+', 적을 지나쳐 진격',0,0)}}
+  else if(g==='weygand'){if(!(u.wgC>tDays)){u.wgC=tDays+.2;u.wgOn=!u.sea&&gspRiver(u)}}
+  else if(g==='leclerc'){u.gen.bon=gspDes(u)?{sup:u.gen.sup*.2}:null}
   else if(g==='konev'){const k=cellAt(u.x,u.y);if(!u.sea&&cellNat[k]===u.nat&&(own[k]!==u.nat||ctl[k]<.98))u.knT=tDays+2}
   else if(g==='timoshenko'){if(!(u.tmC>tDays)){u.tmC=tDays+.2;let n=0;for(const e of units)if(!e.dead&&isG(e)&&rel(u.nat,e.nat)<0&&Math.abs(e.x-u.x)<2*DEG&&Math.hypot(e.x-u.x,e.y-u.y)<2*DEG&&++n>=4)break;u.tmN=n}}
   else if(g==='auchinleck'){if(u.combat&&u.eng){const e=units[u.hb];if(e&&!e.dead&&rel(u.nat,e.nat)<0&&Math.hypot(e.x-u.x,e.y-u.y)<2*DEG){e.str-=.15*power(e)*6/e.size*dt;e.hb=u.id}}}
@@ -95,9 +105,13 @@ function gspStep(u,dt){const g=gsp(u);if(!g)return;
 function gspHold(live){for(const u of live){if(u.dead||gsp(u)!=='ataturk'||!isG(u)||u.sea)continue;const N=[];for(const e of live)if(e!==u&&!e.dead&&isG(e)&&!e.sea&&(e.nat===u.nat||rel(u.nat,e.nat)>0)&&Math.hypot(e.x-u.x,e.y-u.y)<1.3*DEG)N.push(e);
     if(N.length<2){gspX(u).trio=null;continue}N.sort((p,q)=>Math.hypot(p.x-u.x,p.y-u.y)-Math.hypot(q.x-u.x,q.y-u.y));gspX(u).trio=[N[0],N[1]];for(const e of [u,N[0],N[1]]){e.rout=false;if(e.org<16)e.org=16;if(e.mor<18)e.mor=18}}}
 // 하루에 한 번: 아이젠하워의 능력치 가산, 이소로쿠의 결사 공격
+// 베이강: 강줄기에서 0.5도(약 55km) 안인가
+function gspRiver(u){const lo=LON(u.x),la=LAT(u.y),R=.5;for(const r of RIVERS)for(let i=0;i+3<r.length;i+=2){const ax=r[i],ay=r[i+1],bx=r[i+2],by=r[i+3];if(Math.min(ax,bx)-R>lo||Math.max(ax,bx)+R<lo||Math.min(ay,by)-R>la||Math.max(ay,by)+R<la)continue;
+    const dx=bx-ax,dy=by-ay,t=clamp(((lo-ax)*dx+(la-ay)*dy)/(dx*dx+dy*dy||1),0,1);if(Math.hypot(lo-ax-t*dx,la-ay-t*dy)<R)return true}return false}
 function gspDay(){{const d=Math.floor(tDays);for(const g of generals)if(g.unit&&GSP[g.name]&&GSP[g.name][0]==='vasilevsky'){const n=g.unit.nat,H=GSPH[n]||(GSPH[n]=[]);if(!H.length||H[H.length-1][0]!==d)H.push([d,natCnt[n]||0]);while(H.length>15)H.shift();GSPB[n]=H.length>1&&H[H.length-1][1]<H[0][1]*.995}}
   for(const u of units){if(u.dead||!u.gen)continue;const g=gsp(u);
-    if(g==='rundstedt'){let n=0;if(isG(u))for(const e of units)if(e!==u&&!e.dead&&isG(e)&&(e.nat===u.nat||rel(u.nat,e.nat)>0)&&Math.hypot(e.x-u.x,e.y-u.y)<1.5*DEG){e.rsT=tDays+1.5;n++}u.rsN=n}
+    if(g==='darlan'){if(u.type==='nav'&&!u.combat&&u.str<100)u.str=Math.min(100,u.str+3)}
+    else if(g==='rundstedt'){let n=0;if(isG(u))for(const e of units)if(e!==u&&!e.dead&&isG(e)&&(e.nat===u.nat||rel(u.nat,e.nat)>0)&&Math.hypot(e.x-u.x,e.y-u.y)<1.5*DEG){e.rsT=tDays+1.5;n++}u.rsN=n}
     if(g==='ike'){const B={};let nb=null,nd=1e9;for(const e of units){if(e.dead||e===u||!e.gen||!(e.nat===u.nat||rel(u.nat,e.nat)>0))continue;const d=Math.hypot(e.x-u.x,e.y-u.y);if(d>2*DEG)continue;if(d<nd){nd=d;nb=e}for(const [k] of GSTATS)B[k]=Math.max(B[k]||0,e.gen[k]*.2)}u.gen.bon=B;gspX(u).link=nb}
     else if(g==='yamamoto'&&(u.combat||u.combat0)&&u.str>25&&Math.random()<.15){let b=null,bd=2.2*DEG;for(const e of units){if(e.dead||rel(u.nat,e.nat)>=0)continue;const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;b=e}}
       if(b){const hit=(1+.6*gS(u,'atk'))*(u.str/100)*u.q*KD(u).atk*(u.gm||1),dmg=Math.min(60,5*7*hit/b.size);u.str*=.9;b.str-=dmg;b.hb=u.id;gspMark(u,'st',b,0);if(typeof fx!=='undefined')fx.push({k:'f',x:b.x,y:b.y,t:0,life:.6});
@@ -137,7 +151,10 @@ function gspActive(u){const g=gsp(u),A=[];if(!g)return A;const X=gspX(u),now=per
    case 'rokossovsky':if(fight)A.push('atk');break;
    case 'konev':if(u.knT>tDays)A.push('mob','atk','def');break;
    case 'timoshenko':if((u.tmN||0)>0)A.push('atk','def');break;
-   case 'auchinleck':if(fight)A.push('atk');break;
+   case 'auchinleck':case 'gamelin':if(fight)A.push('atk');break;
+   case 'weygand':if(u.wgOn&&fight)A.push('atk','def');break;
+   case 'darlan':if(!fight&&u.str<99.5)A.push('heal');break;
+   case 'leclerc':if(gspDes(u)&&mv)A.push('mob');break;
    case 'bock':case 'oconnor':if(u.bkOn&&mv)A.push('mob');break}
   return A}
 // px,py,pr: 초상(또는 마름모 표식)의 자리와 반지름
