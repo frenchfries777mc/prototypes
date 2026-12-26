@@ -143,7 +143,7 @@ function siegeTick(d){if(!cities.length||typeof units==='undefined')return;if(sg
     if(c.hp>0||!by[i])continue; // 내구도가 다해도 지상군이 닿아 있어야 함락된다. 지키던 군단은 무너져 물러난다
     let w=0,wv=0;for(const m in by[i])if(by[i][m]>wv){wv=by[i][m];w=+m}const old=c.nat;
     for(const u of units)if(!u.dead&&u.type!=='air'&&u.type!=='nav'&&!u.sea&&rel(u.nat,w)<0&&Math.hypot(u.x-c.x,u.y-c.y)<.45*DEG){u.org=Math.min(u.org,8);u.gar=null}
-    for(const k of S.core[i]){const o=own[k];if(!o||!(o===old||rel(w,o)<0))continue;own[k]=freed(w,k);ctl[k]=.6;hadSup[k]=1;sgLock[k]=0;cityLock[k]=0;dirtyCell(k%GW,(k/GW)|0)}
+    for(const k of S.core[i]){const o=own[k];if(S.reg[k]!==i||!o||!(o===old||rel(w,o)<0))continue;own[k]=freed(w,k);ctl[k]=.6;hadSup[k]=1;sgLock[k]=0;cityLock[k]=0;dirtyCell(k%GW,(k/GW)|0)}
     sgDirty=1;if(old===PID||w===PID||rel(PID,w)>0&&rel(PID,old)<0)log(c.name+' 함락',old===PID,c.lvl>=4)}}
 // 주(州) 경계: 도시마다 가까운 도시들과의 수직이등분선으로 칸을 잘라, 선 둘레가 서서히 옅어지는 그림을 만들어 지형 그리개에 넘긴다
 let statePath=null;

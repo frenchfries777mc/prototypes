@@ -2216,7 +2216,7 @@ function amphRoute(u,sx,sy,tx,ty){ // 땅(드나들 수 있는 나라)과 바다
   rD[s0]=0;rP[s0]=s0;push(s0,0);let ok=false;const st=cellLand[s0]&&!canEnter(u,s0)?own[s0]:0; // 휴전 등으로 남의 땅에 남은 군단: 그 나라 땅을 지나 걸어 나오거나, 항구 없이도 배에 오를 수 있다
   while(n>0){const dTop=heapD[0],c=pop();if(dTop>rD[c])continue;if(c===t0){ok=true;break}const x=c%GW,y=(c/GW)|0,cl=cellLand[c];
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<1||ny<1||nx>=GW-1||ny>=GH-1)continue;const m=ny*GW+nx,ml=cellLand[m];
-      if(ml&&!canEnter(u,m)&&!(st&&own[m]===st))continue;if(cl&&!ml&&!portNear(u,c)&&!(st&&own[c]===st)&&gsp(u)!=='brooke')continue;const nd=Math.fround(dTop+(dx&&dy?1.414:1)*(ml?1:1.25)+(cl&&!ml?7:0));if(nd<rD[m]){rD[m]=nd;rP[m]=c;push(m,nd)}}}
+      if(ml&&!canEnter(u,m)&&!(st&&own[m]===st))continue;const nd=Math.fround(dTop+(dx&&dy?1.414:1)*(ml?1:1.25)+(cl&&!ml?7:0));if(nd<rD[m]){rD[m]=nd;rP[m]=c;push(m,nd)}}}
   if(!ok)return null;const path=[];for(let c=rP[t0];c!==s0;c=rP[c])path.unshift({x:GX0+(c%GW+.5)*CW,y:GY0+(((c/GW)|0)+.5)*CH});
   // 길 펴기: 뭍에서 곧게 갈 수 있는 구간은 사이의 점을 빼 직선으로 간다(바다를 지나는 구간은 그대로)
   const P=[{x:sx,y:sy}].concat(path,[{x:tx,y:ty}]),out=[];let a=0;while(a<P.length-1){let b=a+1;if(cellLand[cellAt(P[a].x,P[a].y)])for(let j=P.length-1;j>a+1;j--){if(cellLand[cellAt(P[j].x,P[j].y)]&&!blockedFat(u,P[a].x,P[a].y,P[j].x,P[j].y)){b=j;break}}if(b<P.length-1)out.push(P[b]);a=b}
