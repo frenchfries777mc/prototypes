@@ -25,7 +25,7 @@ let achGot={};try{achGot=JSON.parse(achLS('fl_ach')||'{}')||{}}catch(e){achGot={
 let achDev=achLS('fl_dev');if(!/^[0-9a-f-]{36}$/.test(achDev||'')){achDev='xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:r&3|8).toString(16)});achLS('fl_dev',achDev)}
 let achStat=null; // 서버 집계: {stats:{id:명수},players:명수}
 const achNet=()=>typeof mpRpc==='function'&&!navigator.webdriver;
-const achOn=()=>typeof MP==='undefined'||!MP.on;
+const achOn=()=>(typeof MP==='undefined'||!MP.on)&&!(typeof sbOn==='function'&&sbOn()); // 샌드박스에서는 도전과제를 주지 않는다
 const achS=()=>WD?(WD.ach||(WD.ach={t0:tDays,n:{}})):{t0:0,n:{}};
 function achUnlock(id){if(achGot[id]||!achOn())return;achGot[id]=Date.now();achLS('fl_ach',JSON.stringify(achGot));const A=ACH.find(a=>a[0]===id);
   if(A){const t=document.createElement('div');t.className='toast ach';t.innerHTML='<small>도전과제 달성</small><b></b>';t.lastChild.textContent=A[1];const box=document.getElementById('toasts');if(box){box.appendChild(t);setTimeout(()=>t.remove(),9000)}if(typeof log==='function')log('도전과제 달성 — '+A[1],0)}
