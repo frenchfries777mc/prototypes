@@ -85,7 +85,7 @@ function botAid(t){const W=WD;if(W.aid)for(const k in W.aid){W.aid[k]-=t*TSC;if(
       const same=ib===ia,anti=F.some(m=>{const im=IDEO0[NAT[m-1].c];return (ia==='fas'&&im==='com')||(ia==='com'&&im==='fas')});if(!(same||anti)||F.some(m=>IDEO0[NAT[m-1].c]===ia)&&!same)continue;
       const nsp=NAT[b-1].c==='NSP'&&(ac==='GER'||ac==='ITA'); // 독일과 이탈리아는 스페인 국민파를 크게 돕는다
       if(Math.random()<(nsp?.4:.06)*t/5){const v=Math.random()<(nsp?.6:.35)&&aidDo(a,b,'vol',nsp?6:3);if(!v)aidDo(a,b,'eq');wNews(jo(natName(a),'이','가')+' '+natName(b)+'에 '+(v?'의용군 파견':'장비 지원'),b===PID||rel(PID,b)!==0?2:1,rel(PID,b)<0)}}}}
-function botWar(a,t){if(MP.hum[a]&&!MP.cmd)return;if(vasOf(a))return;if(!MP.cmd&&rlDem(a)&&rlTens()<TENS_WAR)return;if(!rlAggr(t))rlAggOn(a); // 사람이 맡은 나라는 봇이 대신 선전포고하지 않는다. 긴장도 문턱은 봇 민주주의에만 건다
+function botWar(a,t){if(MP.hum[a]&&!MP.cmd)return;{const T=RL().truce;if(T&&T[Math.min(a,t)*RN+Math.max(a,t)]>tDays)return}if(vasOf(a))return;if(!MP.cmd&&rlDem(a)&&rlTens()<TENS_WAR)return;if(!rlAggr(t))rlAggOn(a); // 사람이 맡은 나라는 봇이 대신 선전포고하지 않는다. 긴장도 문턱은 봇 민주주의에만 건다
   const al=[a],en=[t];for(let m=1;m<RN;m++){if(m===a||m===t)continue;if(rel(a,m)>0&&rel(t,m)===0){if(!rlStay(m))al.push(m)}else if(rel(t,m)>0&&rel(a,m)===0&&(!rlStay(m,1)||rlBound(m,t)))en.push(m)}
   for(const x of al)for(const y of en)if(rel(x,y)===0)setRel(x,y,-1);tensAdd((rlMaj(a)||rlMaj(t)?12:5));
   WD.war[Math.min(a,t)*RN+Math.max(a,t)]=tDays;govSync();
