@@ -1148,7 +1148,7 @@ function stepAux(u,dt,live){
     if(e.type==='air'){if(air&&d<1.4*DEG&&!(u.atBase&&e.atBase)){e.str-=1/e.size*10*hit*(KU.vsAirA||1)*kVs(u,e)*df*dt;e.hb=u.id;e.org-=10*hit*df*dt;u.combat=true}continue} // 총기 모델의 대공 추가 데미지
     if(d>R||(air&&u.atBase))continue;
     if(e.type==='nav'||e.sea){e.str-=1/e.size*(air?6:7)*hit*kVs(u,e)*df*dt;e.hb=u.id;u.combat=true;if(isG(e)){e.hitT=tDays;if(!e.eng){e.ex=u.x;e.ey=u.y}}}
-    else{if(KU.sub)continue;const eff=hit*df*kVs(u,e)*(air?1.5*(.4+.6*u.stock):.8);e.str-=1/e.size*2*eff*dt;e.hb=u.id;e.org-=9*eff*dt;e.mor-=2.5*eff*dt;u.str-=.5*dt*(air&&KD(e).vsAir?KD(e).vsAir:1)*kVs(e,u);u.combat=true;e.hitT=tDays;if(!e.eng){e.ex=u.x;e.ey=u.y}} // 맞는 지상군도 응사한다: 전투 자세로 그린다 // 지상군의 응사에도 총기 모델의 대공·대함 추가 데미지가 걸린다
+    else{if(KU.sub)continue;const eff=hit*df*kVs(u,e)*(air?.75*(.4+.6*u.stock):.8);e.str-=1/e.size*2*eff*dt;e.hb=u.id;e.org-=9*eff*dt;e.mor-=2.5*eff*dt;u.str-=.5*dt*(air&&KD(e).vsAir?KD(e).vsAir:1)*kVs(e,u);u.combat=true;e.hitT=tDays;if(!e.eng){e.ex=u.x;e.ey=u.y}} // 맞는 지상군도 응사한다: 전투 자세로 그린다 // 지상군의 응사에도 총기 모델의 대공·대함 추가 데미지가 걸린다
     if(Math.random()<dt*14){const j=()=>(Math.random()-.5)*18;fx.push({k:'f',x:e.x+j(),y:e.y+j(),t:0,life:.3+Math.random()*.3});if(Math.random()<.4)fx.push({k:'s',x:e.x+j(),y:e.y+j(),t:0,life:3+Math.random()*2,vx:5,vy:-2})}}
   if(u.str<9){lost(u,air?' 전력 상실':' 격침');return}
   let tg=u.path[0];
