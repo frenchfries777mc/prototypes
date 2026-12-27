@@ -1,4 +1,5 @@
 /* 전선 — 경제·도시·시설·모집·연구 (index.html의 전역 값을 부를 때 쓴다) */
+let SBOX=false;const sbOn=()=>!!(ECO&&ECO.sb)&&!(typeof MP!=='undefined'&&MP.on); // 샌드박스: 재화 무한, 중점·연구 즉시, 외교 관계 직접 조절
 let cityLock=new Uint8Array(1), roadPath=null, cities=[], ECO=null, selCity=null, ecoPanel='', ecoKey='', trenches=[], ecoAcc=0, recTab='inf';
 const KD=u=>KIND[u.kd]||KIND.rifle;
 for(const k in KIND){const K=KIND[k];if(K.rng===undefined)K.rng=1;if(K.cls==='inf')K.rng*=.55;else if(K.cls==='mech')K.rng*=.55;else if(K.cls==='art')K.rng*=.75} // 보병·전차는 군단 그림이 맞닿을 거리(약 0.47도)에서 싸운다. 포병은 그보다 멀리서 쏜다
@@ -195,7 +196,7 @@ function ecoInit(){
   // 길: 도시마다 같은 땅덩이의 가까운 도시 둘과 잇는다
   roadPath=new Path2D();{const seen={};for(const a of cities){const L=cities.filter(b=>b!==a&&Math.abs(b.x-a.x)<7*DEG&&(!landComp||landComp[b.k]===landComp[a.k])).map(b=>[Math.hypot(b.x-a.x,b.y-a.y),b]).sort((p,q)=>p[0]-q[0]).slice(0,2);
     for(const [d,b] of L){const key=Math.min(a.id,b.id)+'-'+Math.max(a.id,b.id);if(seen[key]||d>7*DEG)continue;seen[key]=1;wavyLine(roadPath,a.x,a.y,b.x,b.y,(a.id*13+b.id*7)%97,-d*.06*(((a.id+b.id)%3)-1),true)}}} // 길: 크게 한 번 휘고 잘게 굽이친다
-  ECO=ecoNew();pops=[];
+  ECO=ecoNew();ECO.sb=SBOX?1:0;pops=[];
   for(const u of units){u.gar=null;u.trench=false}
   ecoTick(0);ecoBar()}
 const myC=()=>NAT[PID-1]?NAT[PID-1].c:'';
@@ -223,15 +224,16 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
     // 징집: 전쟁 중이면 공장 수에 비례해 새 군단을 뽑는다(상한은 처음 병력의 1.8배+2)
     const arm=NAT[n-1].c==='GER'&&WD&&WD.bf&&WD.bf[n]&&WD.bf[n].done.a?1:0; // 재군비를 선언한 독일은 평시에도 전시처럼 군을 늘린다
     if(arm&&!A.arm){A.arm=1;rlMp(n);RL().mp0[n]=Math.max(RL().mp0[n],30)}
-    A.rp+=(NAT[n-1].c==='SOV'&&rlBigWar(n)?2.5:1)*armF*sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)*(arm?3:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
+    A.rp+=(NAT[n-1].c==='SOV'&&rlBigWar(n)?2.5:NAT[n-1].c==='CHI'&&war?1.4:1)*armF*sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)*(arm?3:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
     if(A.rp>=1&&rlMp(n)>=1&&(cnt[n]||0)<(war||arm?capC:Math.min(capC,Math.round((A.cap-2)/1.5*1.15)+1))){let best=null;for(const c of C)if(ctl[c.k]>=.5&&cityGar(c,n)<2&&(!best||c.lvl+c.fac.length*.3>best.lvl+best.fac.length*.3))best=c;
-      if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';kd=aiKd(n,A,kd);{const af=A.n%7===6&&MAJ.includes(NAT[n-1].c)&&C.find(c=>ctl[c.k]>=.5&&c.fac.some(f=>f.t==='airfield'));if(af&&units.reduce((s,e)=>s+(!e.dead&&e.nat===n&&e.type==='air'),0)<6){const T=aiTech(n,A),b=T.stratbomb&&A.n%3===0?'strat':T.divebomb?'dive':'fighter';kd=A.n%2?'fighter':b;best=af}}rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
+      if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';kd=aiKd(n,A,kd);{A.rn=(A.rn||0)+1;const af=A.rn%6===5&&MAJ.includes(NAT[n-1].c)&&C.find(c=>ctl[c.k]>=.5&&c.fac.some(f=>f.t==='airfield'));if(af&&units.reduce((s,e)=>s+(!e.dead&&e.nat===n&&e.type==='air'),0)<6){const T=aiTech(n,A),an=(A.an=(A.an||0)+1),b=T.stratbomb&&an%3===0?'strat':T.divebomb?'dive':'fighter';kd=an%2?'fighter':b;best=af}}rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
     else if(A.rp>3)A.rp=3;
     aiTech(n,A);A.tp=(A.tp||0)+dd*(.001+Math.min(fac,40)*.00015)/3;if(A.tp>=1){A.tp=0;const t=AI_ORD.find(t=>!A.tech[t]&&(TECH[t].req||[]).every(r=>A.tech[r]||!AI_ORD.includes(r)));if(t){A.tech[t]=1;for(const r of TECH[t].req||[])A.tech[r]=1;if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+TECH[t].n+' 연구 완료',0)}}}}
 function ecoStep(dt){aiEco(dt);ecoAcc+=dt;if(ecoAcc>=.25){const d=ecoAcc;ecoAcc=0;ecoTick(d);mpEco(d)}}
 function ecoTick(d){
   const R=ECO.res,inc={},use={},add=(k,v)=>{inc[k]=(inc[k]||0)+v},mp=ECO.tech.massprod?1.25:1,ag=ECO.tech.agri?1.25:1;
   const sub=MP.as; // 방장 화면에서 다른 사람의 나라 살림을 돌리는 중이면 세계 전체에 한 번만 할 일은 건너뛴다
+  if(sbOn()){for(const k in R)if(!(R[k]>=9999))R[k]=9999;ECO.rp=Math.max(ECO.rp,999);if(GOV)GOV.pc=Math.max(GOV.pc||0,999);ECO.short={}}
   if(d>0&&!sub)siegeTick(d);
   for(const c of cities){const o=own[c.k];if(o&&ctl[c.k]>=.25&&o!==c.nat){c.nat=o;if(o===PID&&typeof achCity==='function')achCity(c);if(typeof gspCity==='function')gspCity(c,o);c.hpMax=cityHpMax(c);c.hp=Math.max(c.hp,c.hpMax*.35);lockCity(c,1)}
     if(c.nat!==PID)continue;const M=NRES[c.on?NAT[c.on-1].c:'_']||NRES._,m=k=>M[k]===undefined?1:M[k],L=c.lvl;
@@ -285,8 +287,8 @@ function spawnUnit(c,kd,gm,nat){const K=KIND[kd],code=NAT[nat-1].c;ECO.n[kd+nat]
 /* ───── 건설·모집·연구 ───── */
 const fmtCost=(cost,gun)=>Object.keys(cost).map(k=>RNAME[k]+' '+cost[k]).concat(gun?[GUNC[gun[0]].n+' '+gun[1]]:[]).join(' · ');
 function pickGun(cls,n){const P=ECO.pref[cls],L=GUNC[cls].g.slice().sort((a,b)=>(b[0]===P)-(a[0]===P)||b[1]-a[1]);for(const g of L)if((ECO.res[g[0]]||0)>=n)return g;return null}
-function canPay(cost){for(const k in cost)if((ECO.res[k]||0)<cost[k])return k;return ''}
-function pay(cost){for(const k in cost)ECO.res[k]-=cost[k]}
+function canPay(cost){if(sbOn())return '';for(const k in cost)if((ECO.res[k]||0)<cost[k])return k;return ''}
+function pay(cost){if(sbOn())return;for(const k in cost)ECO.res[k]-=cost[k]}
 const recF=()=>Math.max(.2,1+((GOV&&GOV.stF&&GOV.stF.rec)||0)/100); // 중점으로 줄어든 모집 시간
 // 도시에 서 있는 그 나라 지상 군단 수: 둘이 넘게 쌓이지 않도록 모집을 막는 데 쓴다
 const cityGar=(c,n)=>{let g=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u)&&!u.sea&&Math.hypot(u.x-c.x,u.y-c.y)<.3*DEG)g++;return g};
@@ -304,15 +306,15 @@ function build(c,t){const w=buildWhy(c,t);if(w){toast(w,1);return}pay(FAC[t].cos
 function techWhy(id){const T=TECH[id];if(T.nat&&T.nat!==myC())return '다른 나라의 연구';if(ECO.tech[id])return '완료';if(T.foc&&!(GOV&&GOV.foc&&GOV.foc.done[T.foc])){const N=(focOf()||{tree:[]}).tree.find(f=>f.id===T.foc);return '중점 필요: '+(N?N.n:'')}if(ECO.cur)return ECO.cur.id===id?'연구 중':'다른 연구 진행 중';
   if(T.ex)for(const k in TECH)if(k!==id&&TECH[k].ex===T.ex&&(ECO.tech[k]||ECO.cur&&ECO.cur.id===k))return '다른 교리를 골랐음: '+TECH[k].n;
   {const L=(T.req||[]).filter(r=>!ECO.tech[r]);if(L.length)return '선행: '+L.map(r=>TECH[r].n).join(' · ')}if(ECO.rp<T.rp)return '연구 포인트 부족';return ''}
-function research(id){const w=techWhy(id);if(w){toast(w,1);return}ECO.rp-=TECH[id].rp;ECO.cur={id,left:TECH[id].t,t:TECH[id].t};ecoKey=''}
+function research(id){const w=techWhy(id);if(w){toast(w,1);return}ECO.rp-=TECH[id].rp;ECO.cur={id,left:sbOn()?0:TECH[id].t,t:TECH[id].t};ecoKey=''}
 const portNear=(u,k)=>{const x=GX0+(k%GW+.5)*CW,y=GY0+(((k/GW)|0)+.5)*CH;for(const c of cities)if(c.coast&&rel(u.nat,c.nat)>0&&Math.abs(c.x-x)<1.3*DEG&&Math.hypot(c.x-x,c.y-y)<1.3*DEG&&c.fac.some(f=>f.t==='port'))return true;return false};
 
 /* ───── 화면 ───── */
-const num=v=>v>=1000?(v/1000).toFixed(1)+'천':v>=100?Math.round(v):v>=10?v.toFixed(0):v.toFixed(1);
+const num=v=>sbOn()?'∞':v>=1000?(v/1000).toFixed(1)+'천':v>=100?Math.round(v):v>=10?v.toFixed(0):v.toFixed(1);
 function ecoBar(){if(MP.as)return;const el=$('res');if(!el||!ECO)return;const R=ECO.res;
   if(!el.firstChild)el.innerHTML='<div id="resw"><div id="resv"></div><div id="mods" hidden></div></div><button data-e="focw" id="focB" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="8" r="6.3"/><circle cx="8" cy="8" r="2.4"/><path d="M8 .8v2.4M8 12.8v2.4M.8 8h2.4M12.8 8h2.4"/></svg>중점</button><button data-e="open:res"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 14.5v-6l4 2.5V8.5l4 2.5V3.5h3l1 11z"/></svg>생산</button><button data-e="open:tech"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M6 1.5h4M6.8 1.5v4.2L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9.2 5.7V1.5M5 10h6"/></svg>연구</button><button data-e="open:gov"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 6L8 2l6.5 4zM3 6.5v6M6.3 6.5v6M9.7 6.5v6M13 6.5v6M1.5 14.5h13"/></svg>내정</button><button data-e="open:gen"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M8 1.5l1.9 4 4.4.5-3.3 3 .9 4.3L8 11.2l-3.9 2.1.9-4.3-3.300-3 4.400-.5z"/></svg>장군</button><button data-e="open:dip"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="8" r="6.3"/><path d="M1.7 8h12.6M8 1.7c2.4 2 2.4 10.600 0 12.600M8 1.7c-2.400 2-2.400 10.600 0 12.600"/></svg>외교</button><button data-e="open:trade"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 5.5h11l-3-3M14.5 10.5h-11l3 3"/></svg>무역</button>';
   $('resv').innerHTML=RES.map(([k,n])=>{const net=(ECO.inc[k]||0)-(ECO.use[k]||0);return '<span class="'+(ECO.short[k]?'lo':'')+'" title="'+n+' · 하루 '+(net>=0?'+':'')+net.toFixed(1)+'"><svg class="ic" viewBox="0 0 24 24" aria-label="'+n+'">'+ICO[k]+'</svg>'+num(Math.max(0,R[k]||0))+'</span>'}).join('')+
-   '<span class="rp" title="연구 포인트"><svg class="ic" viewBox="0 0 24 24" aria-label="연구 포인트">'+ICO.rp+'</svg>'+Math.floor(ECO.rp)+(ECO.cur?' · '+TECH[ECO.cur.id].n+' '+Math.ceil(ECO.cur.left)+'일':'')+'</span>';
+   '<span class="rp" title="연구 포인트"><svg class="ic" viewBox="0 0 24 24" aria-label="연구 포인트">'+ICO.rp+'</svg>'+(sbOn()?'∞':Math.floor(ECO.rp))+(ECO.cur?' · '+TECH[ECO.cur.id].n+' '+Math.ceil(ECO.cur.left)+'일':'')+'</span>';
   {const fb=$('focB');if(fb)fb.hidden=!(typeof focOf==='function'&&focOf())}
   {const m=$('mods'),h=modsHTML();if(m._h!==h){m._h=h;m.innerHTML=h;m.hidden=!h}} // 내용이 바뀔 때만 다시 그린다(올려 둔 설명이 깜빡이지 않게)
   if(ecoPanel)ecoRender()}
