@@ -712,7 +712,7 @@ const SCEN={name:'1935년 1월 1일 — 전간기',player:PLAYER,intro:'1935년 
  wars:[],
  fixed:['GER','POL','FRA','UKG','SOV','SLO'],                         // 본토 부대를 시나리오가 직접 정한 나라(그 밖은 자동 편성)
  later:u=>u[0]==='SLO'||u[0]==='NSP'||u[2]==='영국 원정군', // 처음에는 없고 사건으로 생기는 부대
- ai:{GER:'attack',SLO:'attack',SOV:'attack',POL:'defend',ITA:'attack',JAP:'attack',NSP:'attack'},
+ ai:{GER:'attack',SLO:'attack',SOV:'attack',POL:'defend',ITA:'attack',JAP:'attack',NSP:'attack',CHI:'defend'}, // 중국은 지구전: 도시와 내륙에서 버틴다
  q:{GER:1,POL:.72,FRA:.85,UKG:.9,SOV:.7,SLO:.6,USA:.85,JAP:.9,ITA:.72,CHI:.5,MAN:.5,FIN:.85,SWE:.75,SWI:.75,TUR:.7,CAN:.8,AUS:.8,NZL:.8,SAF:.75,NET:.7,BEL:.7,HUN:.68,ROM:.62,YUG:.62,GRE:.66,SPA:.6,NSP:.8,CZE:.8,AUT:.68,ETH:.42,ALB:.4},                      // 부대 질
  events:[
   {d:563,text:"스페인 내전 발발 — 군부가 공화국 정부에 맞서 봉기",body:["스페인령 모로코에서 시작된 군부의 봉기가 본토로 번졌다. 봉기군은 갈리시아·카스티야·나바라와 남쪽의 세비야·카디스를 손에 넣었다.", "마드리드·바르셀로나·발렌시아와 북쪽 해안은 공화국 정부가 지켜 냈다. 나라는 두 쪽으로 갈라져 긴 전쟁을 앞두고 있다.", "독일과 이탈리아는 봉기군을, 소련은 공화국을 도울 뜻을 내비치고 있다. 영국과 프랑스는 불간섭을 내세운다."],ch:[['스페인을 위대하게','NSP'],['인민을 위하여','SPA']],split:['SPA','NSP','spain'],raise:['NSP',['inf','arm','air']]},
@@ -1077,7 +1077,7 @@ function fireEvents(){vichyChk();while(evQ.length||(evI<SCEN.events.length&&tDay
       setRel(a,b,0);natCede(b,()=>a);NAT[a-1].n=NAT[NID[e.settle[0]]-1].n.replace(/ .*$/,'');txt+=' — '+(a===NID[e.settle[1]]?'프랑코의 국민파가 승리':'공화국 정부가 승리');did++}}
   if(e.winter){tried++;const S=NID.SOV,F=NID.FIN;if(S&&F&&natCnt[S]&&natCnt[F]&&rel(S,F)<0){const LL=k=>[LON(GX0+(k%GW+.5)*CW),LAT(GY0+(((k/GW)|0)+.5)*CH)]; // 모스크바 강화: 카렐리야 지협·라도가 카렐리야·살라만 소련에 넘기고 나머지 핀란드 땅은 돌려받는다
       for(let k=0;k<NC;k++){if(cellNat[k]!==F||!cellLand[k])continue;const [lo,la]=LL(k),z=(lo>28.2&&la>60&&la<62.3)||(lo>29&&la>66.3&&la<67.2);if(z){if(own[k]===F||own[k]===S){own[k]=S;ctl[k]=1;hadSup[k]=1}}else if(own[k]===S){own[k]=F;ctl[k]=1;hadSup[k]=1}}
-      setRel(S,F,0);for(const c of cities)if(cellNat[c.k]===F&&(own[c.k]===S||own[c.k]===F))c.nat=own[c.k];did++}}
+      (RL().truce||(RL().truce={}))[Math.min(S,F)*RN+Math.max(S,F)]=2364;setRel(S,F,0);for(const c of cities)if(cellNat[c.k]===F&&(own[c.k]===S||own[c.k]===F))c.nat=own[c.k];did++}}
   if(tried&&!did&&!(e.war||e.ally||e.peace||e.units||e.raise))continue;
   for(const [a,b] of e.peace||[])if(NID[a]&&NID[b]&&rel(NID[a],NID[b])<0)setRel(a,b,0);for(const [a,b] of e.ally||[])if(NID[a]&&NID[b]&&natCnt[NID[a]]&&natCnt[NID[b]]&&rel(NID[a],NID[b])===0)setRel(a,b,1);
   if(e.phoney&&WD)RL().phoney=e.phoney;for(const [a,b] of e.war||[])if(NID[a]&&NID[b]&&natCnt[NID[a]]&&natCnt[NID[b]]&&rel(NID[a],NID[b])<=0&&evFoe(a,b)){if(rel(NID[a],NID[b])===0){if(!rlDem(NID[a])&&!rlAggr(NID[b]))rlAggOn(NID[a]);const k=(MAJ.includes(a)?1:0)+(MAJ.includes(b)?1:0);tensAdd(k===2?15:k?6:3)}setRel(a,b,-1)}
@@ -1121,7 +1121,7 @@ const heapI=new Int32Array(NC*2), heapD=new Float32Array(NC*2);
 function dijkstra(nat,dist){dist.fill(Infinity);let n=0;
   const push=(i,d)=>{if(n>=heapI.length)return;let k=n++;while(k>0){const p=(k-1)>>1;if(heapD[p]<=d)break;heapI[k]=heapI[p];heapD[k]=heapD[p];k=p}heapI[k]=i;heapD[k]=d};
   const pop=()=>{const ri=heapI[0];n--;if(n>0){const li=heapI[n],ld=heapD[n];let k=0;for(;;){let c=2*k+1;if(c>=n)break;if(c+1<n&&heapD[c+1]<heapD[c])c++;if(heapD[c]>=ld)break;heapI[k]=heapI[c];heapD[k]=heapD[c];k=c}heapI[k]=li;heapD[k]=ld}return ri};
-  for(const d of depots)if(rel(nat,d.nat)>0){const c=cellAt(d.x,d.y);if(rel(nat,own[c])>0){dist[c]=0;push(c,0)}}
+  for(const d of depots)if(rel(nat,d.nat)>0){const c=cellAt(d.x,d.y);if(rel(nat,own[c])>0){const cn=cellNat[c],v=cn&&cn!==own[c]&&natCnt[cn]&&rel(nat,cn)<0?Math.fround(SUP_RANGE*.45):0;if(v<dist[c]){dist[c]=v;push(c,v)}}} /* 싸우고 있는 적에게서 빼앗은 거점은 절반쯤만 구실을 한다: 적지 깊숙이 들어갈수록 보급이 달린다 */
   {const bd=Math.fround(SUP_RANGE*.45);for(const u of units){if(u.dead||u.sea||u.nat!==nat||!isG(u))continue;const c=cellAt(u.x,u.y);if(rel(nat,own[c])<=0||dist[c]<=bd)continue;const x=c%GW,y=(c/GW)|0;let sea=0;for(let dy=-3;dy<=3&&!sea;dy++)for(let dx=-3;dx<=3;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=GW||ny>=GH)continue;if(!cellLand[ny*GW+nx]){sea=1;break}}if(sea){dist[c]=bd;push(c,bd)}}} // 교두보: 바다 가까이 선 군단은 바닷길로 보급을 받아 그 둘레 땅을 먹여 살린다
   while(n>0){const dTop=heapD[0],i=pop();if(dTop>dist[i])continue;const x=i%GW,y=(i/GW)|0;
     for(let q=0;q<4;q++){const nx=x+(q===0)-(q===1),ny=y+(q===2)-(q===3);if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const j=ny*GW+nx;
@@ -1291,7 +1291,7 @@ const stance={};
 function aiStance(){ // 나라마다: 제 편 전력이 적의 0.8배를 넘으면 공세, 아니면 수세. 시나리오가 정한 나라는 그대로
   const pw=new Float64Array(RN);for(const u of units)if(!u.dead&&isG(u))pw[u.nat]+=u.str*u.q*(u.type==='arm'?1.7:1);
   for(let n=1;n<RN;n++){if(!warN[n]){stance[n]='defend';continue}const ph=WD&&WD.rl&&tDays<(WD.rl.phoney||0),cd=NAT[n-1].c;if(ph&&(cd==='GER'||cd==='SLO')&&!(NID.POL&&natCnt[NID.POL]&&rel(n,NID.POL)<0)){stance[n]='defend';continue} // 폴란드를 끝낸 뒤 서부 공세 날까지는 독일도 서부에서 움직이지 않는다
-    const f=SCEN.ai[cd];if(f){stance[n]=cd==='NSP'&&tDays<1500&&((tDays-563)%180+180)%180>=60?'defend':f;continue} // 스페인 내전: 국민파의 공세는 몇 달씩 쉬어 가며 이어졌다if(ph&&rel(n,NID.GER)<0&&cd!=='POL'){stance[n]='defend';continue} // 가짜 전쟁: 서부 공세 전까지 연합국은 국경을 넘지 않는다
+    const f=SCEN.ai[cd];if(f){stance[n]=cd==='NSP'&&tDays<1500&&((tDays-563)%180+180)%180>=60?'defend':f;continue}if(ph&&rel(n,NID.GER)<0&&cd!=='POL'){stance[n]='defend';continue} // 스페인 내전: 국민파의 공세는 몇 달씩 쉬어 가며 이어졌다 // 가짜 전쟁: 서부 공세 전까지 연합국은 국경을 넘지 않는다
     let a=0,b=0;for(let m=1;m<RN;m++){const r=rel(n,m);if(r>0)a+=pw[m];else if(r<0)b+=pw[m]}stance[n]=a>=b*.8?'attack':'defend'}}
 function markCut(){ // 보급이 끊긴 땅이 있는 줄을 통제 갱신 대상으로 올린다
   for(let j=1;j<GH-1;j++){const b=j*GW;for(let i=1;i<GW-1;i++){const k=b+i,o=own[k];if(!warN[o]||blocked[k]||!hadSup[k]||ctl[k]<=.031)continue;const D=supD[o];if(D&&!isFinite(D[k])){rowLow[j]=1;if(i<rowL0[j])rowL0[j]=i;rowL1[j]=GW-2;if(i<lowI0)lowI0=i;lowI1=GW-2;break}}}} // 이미 올라 있는 줄도 다시 본다(왼쪽 끝이 창 밖에 남으면 네모난 얼룩이 생긴다)
