@@ -1371,7 +1371,7 @@ function step(dt){ // dt: 일
     if(u.org<14||u.mor<15){if(!u.rout){gspWin(u);const h=units[u.hb];if(h&&!h.dead&&h.id===u.hb&&KD(h).cls==='mech'&&rel(h.nat,u.nat)<0)h.brk=tDays+3*TSC}u.rout=true} // 돌파: 맞붙은 적을 무너뜨린 전차·차량화 군단은 사흘 동안 교전에 붙잡히지 않고 적 땅에서도 제 속도로 달린다
     if(false){}else if(u.org>42&&u.mor>30)u.rout=false;
     if(!u.sea&&(u.nat!==PID?!MP.hum[u.nat]:(u.fb||!u.path.length))){ // 군단은 무너지면(내 군단은 다른 명령이 없을 때) 그 자리에 굳어 맞아 죽지 않고, 가장 가까운 아군 도시로 물러나 재편성한다
-      if(u.rout&&!u.fb&&!u.gar){let h=null,hd=6*DEG;for(const c of cities)if(c.nat===u.nat||c.nat&&rel(u.nat,c.nat)>0){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<hd&&canEnter(u,c.k)){hd=d;h=c}}u.fb=1;if(h&&order(u,h.x,h.y,false,true))u.fb=2;else u.path=[]}
+      if(u.rout&&!u.fb&&!u.gar&&!(u.sgE&&tDays-u.sgE<1)){let h=null,hd=6*DEG;for(const c of cities)if(c.nat===u.nat||c.nat&&rel(u.nat,c.nat)>0){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<hd&&canEnter(u,c.k)){hd=d;h=c}}u.fb=1;if(h&&order(u,h.x,h.y,false,true))u.fb=2;else u.path=[]}
       else if(u.fb&&(u.gar||!u.rout)){if(u.fb===2||u.rout)u.path=[];u.fb=0}
       else if(u.nat!==PID&&u.rout&&u.gar&&u.path.length&&!u.fb)u.path=[]}
     if(u.gar&&!u.path.length)u.rout=false; // 도시에 주둔한 군단은 명령 없이는 물러서지 않는다
