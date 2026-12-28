@@ -940,10 +940,11 @@ let units=[], depots=[], battles=[], scorch=[], tDays=0, speed=1, mode='front', 
 const rel=(a,b)=>a===b?(a?1:0):REL[a*RN+b];
 const natName=n=>NAT[n-1].n;
 function setRel(a,b,v){a=NID[a]||a;b=NID[b]||b;REL[a*RN+b]=REL[b*RN+a]=v}
-function refreshRel(){if(MP.as)MP.rr=1;warN.fill(0);for(let a=1;a<RN;a++)for(let b=1;b<RN;b++)if(REL[a*RN+b]<0)warN[a]=1;
+function refreshRel(){try{dirtyAll()}catch(e){}if(MP.as)MP.rr=1;warN.fill(0);for(let a=1;a<RN;a++)for(let b=1;b<RN;b++)if(REL[a*RN+b]<0)warN[a]=1;
   for(const u of units)u.side=u.nat===PID?1:rel(PID,u.nat)<0?-1:0;if(typeof MP==='undefined'||!MP.as){const c=NAT[PID-1].c;for(const g of generals)g.side=g.nat===c?1:0}rowLow.fill(1);rowL0.fill(1);rowL1.fill(GW-2);lowI0=1;lowI1=GW-2;dirtyAll()}
 const cellAt=(x,y)=>{const i=clamp(Math.floor((x-GX0)/CW),0,GW-1),j=clamp(Math.floor((y-GY0)/CH),0,GH-1);return j*GW+i};
 // 통행 협약을 맺은 나라의 땅인가(보급도 지나간다)
+const occK=k=>{const o=own[k],cn=cellNat[k];return !!(o&&cn&&cn!==o&&natCnt[cn]&&rel(o,cn)<0)},occCity=c=>occK(c.k); // 점령지: 아직 싸우고 있는 나라에게서 빼앗은 땅. 그 나라가 항복하거나 강화를 맺으면 내 땅이 된다
 const accOK=(nat,o)=>nat===PID&&!!(GOV&&GOV.dip[o]&&GOV.dip[o].acc);
 // 통행권이 사라진 나라 안에 남은 내 군단은 가장 가까운 내 땅이나 동맹 땅으로 물러난다
 function accOut(n){let c=0;for(const u of units){if(u.dead||u.sea||u.nat!==PID||!isG(u))continue;const k=cellAt(u.x,u.y);if(own[k]!==n)continue;let best=-1,bd=1e9;for(let m=0;m<NC;m+=2)if(!blocked[m]&&own[m]&&rel(PID,own[m])>0){const d=Math.hypot(m%GW-k%GW,((m/GW)|0)-((k/GW)|0));if(d<bd){bd=d;best=m}}if(best<0)continue;u.x=u.bx=GX0+(best%GW+.5)*CW;u.y=u.by=GY0+(((best/GW)|0)+.5)*CH;u.path=[];u.gar=null;c++}if(c)log(natName(n)+'에 있던 군단 '+c+'개가 국경 안으로 물러났습니다',0,1);return c}
@@ -1085,8 +1086,8 @@ function fireEvents(){vichyChk();while(evQ.length||(evI<SCEN.events.length&&tDay
   if(e.axis&&NID[e.axis]){const t=NID[e.axis],g=NID.GER;for(let m=1;m<RN;m++)if(m!==t&&m!==g&&rel(g,m)>0&&rel(m,t)===0)setRel(m,t,-1)} // 독일의 동맹도 함께 참전
   natCnt.fill(0);for(let k=0;k<NC;k++)natCnt[own[k]]++;
   if(did){for(const pr of [...(e.annex||[]),...(e.to39||[]),...(e.settle?[[e.settle[0]],[e.settle[1]]]:[])]){const f=NID[pr[0]];if(f&&!natCnt[f]&&f!==PID){for(let a=1;a<RN;a++)REL[a*RN+f]=REL[f*RN+a]=0;if(hadCity)hadCity[f]=0}}
-    for(const c of cities)if(c.nat!==c.on&&natCnt[c.nat]&&cellNat39&&(e.annex||e.to39||e.split||e.settle)&&own[c.k]===c.nat&&e.d<1704)c.on=c.nat;if(typeof keyInit==='function')keyInit()}
-  if(e.spawn){const n=NID[e.spawn[0]],C=n?cities.filter(c=>c.nat===n&&own[c.k]===n).sort((a,b)=>b.lvl-a.lvl):[];let q=0;if(C.length)for(const [kd,m] of e.spawn.slice(1))for(let x=0;x<m;x++){const o=spawnUnit(C[q++%C.length],kd,1,n);if(o){o.org=70;o.lv=Math.max(0,natLv(e.spawn[0])[0]-1);o.x+=((q*37)%9-4)*3;o.y+=((q*53)%9-4)*3;o.bx=o.x;o.by=o.y}}did++} // 사건으로 생기는 군단: 큰 도시부터 돌아가며 선다
+    for(const c of cities)if(c.nat!==c.on&&natCnt[c.nat]&&cellNat39&&(e.annex||e.to39||e.split||e.settle)&&own[c.k]===c.nat&&e.d<1704)c.on=c.nat;if(typeof keyInit==='function')keyInit(1)}
+  if(e.spawn){const n=NID[e.spawn[0]],C=n?cities.filter(c=>c.nat===n&&own[c.k]===n&&!occCity(c)).sort((a,b)=>b.lvl-a.lvl):[];let q=0;if(C.length)for(const [kd,m] of e.spawn.slice(1))for(let x=0;x<m;x++){const o=spawnUnit(C[q++%C.length],kd,1,n);if(o){o.org=70;o.lv=Math.max(0,natLv(e.spawn[0])[0]-1);o.x+=((q*37)%9-4)*3;o.y+=((q*53)%9-4)*3;o.bx=o.x;o.by=o.y}}did++} // 사건으로 생기는 군단: 큰 도시부터 돌아가며 선다
   if(e.raise&&natCnt[NID[e.raise[0]]])for(const u of SCEN.units)if(u[0]===e.raise[0]&&e.raise[1].includes(u[1])&&!units.some(x=>x.name===u[2]&&NAT[x.nat-1].c===u[0])){const o=addUnit([u[0],u[1],u[2],u[3],u[4],null]),k=cellAt(o.x,o.y);
     if(own[k]!==o.nat&&!(own[k]&&rel(o.nat,own[k])>0)&&isG(o)){let best=-1,bd=1e9;for(let m=0;m<NC;m+=3)if(own[m]===o.nat&&!blocked[m]){const d=Math.hypot(m%GW-k%GW,((m/GW)|0)-((k/GW)|0));if(d<bd){bd=d;best=m}}if(best>=0){o.x=o.bx=GX0+(best%GW+.5)*CW;o.y=o.by=GY0+(((best/GW)|0)+.5)*CH}}o.mor=clamp(morBase(o)+10,1,100)}
   for(const u of e.units||[]){const o=addUnit(u);o.mor=clamp(morBase(o)+10,1,100)}
@@ -1134,11 +1135,11 @@ function computeSupply(){if(mode==='supply')dirtyAll();const need={};for(const u
   for(const n in supD)if(!need[n])delete supD[n];for(const n in need)dijkstra(+n,supD[n]||(supD[n]=new Float32Array(NC)));supplyShow();
   for(const u of units){if(u.dead)continue;const D=supD[u.nat];if(!isG(u)||!D){u.cut=false;u.sup=1;u.cutN=0;continue}const uk=cellAt(u.x,u.y),d=D[uk];
     if(u.sea||(!isFinite(d)&&!hadSup[uk])){u.cut=false;u.sup=u.sea?.6:.5;u.cutN=0;continue} // 수송 중이거나, 처음부터 보급 거점과 떨어진 땅(섬·해외 영토)에서는 현지 조달
-    u.cut=!isFinite(d);u.sup=u.cut?0:clamp(1-d/SUP_RANGE,.2,1);if(u.cut&&u.gar&&own[u.gar.k]===u.gar.nat){u.cut=false;u.sup=.6} // 도시에 주둔한 군단은 도시의 비축으로 버틴다
+    u.cut=!isFinite(d);u.sup=u.cut?0:d>SUP_RANGE?clamp(.4-.3*(d/SUP_RANGE-1),.1,.4):clamp(1-d/SUP_RANGE,.4,1);if(u.cut&&u.gar&&own[u.gar.k]===u.gar.nat){u.cut=false;u.sup=.6} // 도시에 주둔한 군단은 도시의 비축으로 버틴다
     u.cutN=u.cut?u.cutN+1:0;
     if(u.cutN===4&&!u.cutLogged){u.cutLogged=true;if(u.side)log(u.name+' 보급로 차단, 포위됨',u.side>0,u.side>0)}if(!u.cut&&u.cutLogged){u.cutLogged=false;if(u.side>0)log(u.name+' 보급로 회복')}}}
 
-const aidB=n=>typeof WD!=='undefined'&&WD&&WD.aid&&WD.aid[n]>0?1.2:1; // 외국의 장비 지원을 받는 동안 전투력 +20%
+const aidB=n=>typeof WD!=='undefined'&&WD&&WD.aid&&WD.aid[n]>0?1.2:1; // 외국의 장비 지원을 받는 동안 전투력 +20% // 외국의 장비 지원을 받는 동안 전투력 +20%
 function power(u){return aidB(u.nat)*stPow(u)*climU(u).at*(u.gen?1+.25*(u.path.length?gS(u,'atk'):gS(u,'def')):.9)*(.6+.8*u.mor/100)*u.q*kAtk(u)*(u.str/100)*(.3+.7*u.org/100)*(.3+.7*u.stock)*(u.sea?.5:1)*u.size} // 합친 부대는 규모만큼 강하다. 수송선에 탄 동안은 전투력이 절반
 
 /* 공군과 해군: 땅의 통제·보급·교전 계산에는 끼지 않고, 가까운 적을 깎는다.
@@ -1146,9 +1147,14 @@ function power(u){return aidB(u.nat)*stPow(u)*climU(u).at*(u.gen?1+.25*(u.path.l
    함대는 바다로만 움직이며 해안의 적 지상군을 포격하고 적 함대와 싸운다. */
 const AIR_RANGE=5.5*DEG;
 const seaAt=(x,y)=>x>GX0&&y>GY0&&x<GX0+GWW&&y<GY0+GHH&&!cellLand[cellAt(x,y)];
+// 운하: 지협 양쪽의 바다 칸을 잇는다. 운하 도시를 쥔 나라와 적대하지 않는 함대만 지난다
+const CANALS=[['수에즈',[32.35,31.9],[33.4,28.3],'UKG'],['파나마시티',[-79.9,9.9],[-79.4,8.3],'USA'],['이스탄불',[26.0,40.0],[27.6,40.6]],['이스탄불',[28.9,40.85],[29.2,41.45]],['함부르크',[8.6,54.1],[10.4,54.55]],[null,[15.3,37.6],[15.75,38.5]]];let canalC=null; // 수에즈, 파나마, 다르다넬스, 보스포루스, 킬 운하, 메시나 해협. 넷째 칸: 운하를 실제로 쥔 강대국(그 나라의 적도 못 지난다)
+function canalInit(){canalC=[];const near=(lo,la)=>{const k0=cellAt(X(lo),Y(la)),x0=k0%GW,y0=(k0/GW)|0;let b=-1,bd=1e9;for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){const nx=x0+dx,ny=y0+dy;if(nx<1||ny<1||nx>=GW-1||ny>=GH-1||cellLand[ny*GW+nx])continue;const d=dx*dx+dy*dy;if(d<bd){bd=d;b=ny*GW+nx}}return b};
+  for(const [nm,A,B,g] of CANALS){const c=nm?cities.find(c=>c.name===nm):null,a=near(A[0],A[1]),b=near(B[0],B[1]);if(a>=0&&b>=0)canalC.push({c,a,b,g:g&&NID[g]||0})}}
 function seaRoute(u,tx,ty){ // 바다 칸만 따라가는 가장 짧은 길
+  if(!canalC)canalInit();const cn={};for(const C of canalC){const o=C.c?C.c.nat:0;if(o&&o!==u.nat&&rel(u.nat,o)<0)continue;if(C.g&&o&&C.g!==u.nat&&rel(u.nat,C.g)<0&&rel(o,C.g)>=0&&natCnt[C.g])continue;cn[C.a]=C.b;cn[C.b]=C.a}
   const s0=cellAt(u.x,u.y),t0=cellAt(tx,ty),prev=new Int32Array(NC).fill(-1),q=[s0];prev[s0]=s0;
-  for(let h=0;h<q.length;h++){const c=q[h];if(c===t0)break;const x=c%GW,y=(c/GW)|0;
+  for(let h=0;h<q.length;h++){const c=q[h];if(c===t0)break;const x=c%GW,y=(c/GW)|0;{const j=cn[c];if(j!==undefined&&prev[j]<0){prev[j]=c;q.push(j)}}
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<1||ny<1||nx>=GW-1||ny>=GH-1)continue;const n=ny*GW+nx;
       if(prev[n]>=0||cellLand[n]||(dx&&dy&&(cellLand[y*GW+nx]||cellLand[ny*GW+x])))continue;prev[n]=c;q.push(n)}}
   if(prev[t0]<0)return null;const path=[{x:tx,y:ty}];for(let c=prev[t0];c!==s0;c=prev[c])path.unshift({x:GX0+(c%GW+.5)*CW,y:GY0+(((c/GW)|0)+.5)*CH});return path}
@@ -1227,9 +1233,17 @@ const ldC={};function landTg(n,live){const c=ldC[n];if(c&&tDays-c.t<10&&tDays>=c
 const dryLine=(x0,y0,x1,y1)=>{let w=0;for(let i=1;i<24;i++){const k=cellAt(x0+(x1-x0)*i/24,y0+(y1-y0)*i/24);if(!cellLand[k]&&++w>2)return false}return true}; // 바다를 건너지 않고 곧장 닿는 곳인가
 // 본토가 밀릴 때: 제 나라 땅에 들어온 적 군단들(사흘마다 다시 센다). 전선에서 떨어져 있는 군단은 공세 중이라도 이들을 막으러 돌아온다
 const invC={};function homeInv(n,live){const c=invC[n];if(c&&tDays-c.t<3&&tDays>=c.t)return c.L;const L=[];for(const e of live)if(isG(e)&&!e.sea&&!e.dead&&rel(n,e.nat)<0&&cellNat[cellAt(e.x,e.y)]===n)L.push(e);invC[n]={t:tDays,L};return L}
+let keyGd={};
+function keyStay(u){const c=u.gar;if(!c||c.key!==u.nat||c.nat!==u.nat||!isG(u))return false;const G=keyGd[u.nat],want=G&&G.have&&G.have[c.id]||(c===KEY[u.nat][0]?2:1);let r=0;for(const e of units)if(!e.dead&&e.nat===u.nat&&e.gar===c&&!e.path.length&&e.id<u.id&&isG(e))r++;return r<want} // 본토 수비대: 전쟁 중에는 수도에 둘, 다른 주요 도시에 하나는 늘 남는다. 이 군단들은 공세나 해외 원정에 나가지 않는다
+function aiKey(u,live){const L=KEY[u.nat];if(!L||u.gar&&u.gar.key===u.nat)return false; // 주요 도시 수비: 전쟁 중에는 수도에 군단 둘, 다른 주요 도시에 하나를 둔다
+  let G=keyGd[u.nat];if(!G||tDays-G.t>3){G=keyGd[u.nat]={t:tDays,need:[]};G.have={};for(const c of L){if(c.nat!==u.nat)continue;let en=0,me=0;for(const e of live){if(!isG(e)||e.sea)continue;const d=Math.hypot(e.x-c.x,e.y-c.y);if(rel(u.nat,e.nat)<0){if(d<10*DEG)en=1}else if(e.nat===u.nat){const P=e.path.length?e.path[e.path.length-1]:e;if(Math.hypot(P.x-c.x,P.y-c.y)<.4*DEG)me++}}const want=c===L[0]?2:1;G.have[c.id]=want;if(me<want)G.need.push({c,n:want-me})}}
+  for(const q of G.need){if(q.n<=0)continue;const c=q.c;if(Math.hypot(c.x-u.x,c.y-u.y)>14*DEG||landComp[c.k]!==landComp[cellAt(u.x,u.y)])continue;if(order(u,c.x,c.y,false,true)){q.n--;return true}}return false}
 function aiRescue(u,live){const L=homeInv(u.nat,live);if(!L.length||u.id%4===3)return false;let ne=1e9;for(const e of live)if(isG(e)&&!e.sea&&rel(u.nat,e.nat)<0){const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<ne)ne=d}if(ne<3*DEG)return false;
   const cu=landComp[cellAt(u.x,u.y)];let b=null,bd=40*DEG;for(const e of L){if(landComp[cellAt(e.x,e.y)]!==cu)continue;const d=Math.hypot(e.x-u.x,e.y-u.y);if(d<bd){bd=d;b=e}}if(!b)return false;aiGo(u,b.x+(Math.random()-.5)*30,b.y+(Math.random()-.5)*30,b);return u.path.length>0}
 // 낫질 작전: 공세에 나선 봇의 기갑은 흩어지지 않고 한데 모여, 적 주력 뒤쪽에서 가장 허술한 거점으로 파고든다(닷새마다 다시 고른다)
+const mainC={};function mainTg(n,live){const c=mainC[n];if(c&&tDays-c.t<6&&tDays>=c.t&&(!c.g||(c.g.hp>0&&rel(n,c.g.nat)<0)))return c.g;const G=live.filter(u=>isG(u)&&!u.sea&&!u.dead),me=G.filter(u=>u.nat===n),foe=G.filter(u=>rel(n,u.nat)<0);let g=null,bs=0;
+  for(const ct of cities){if(!(ct.hp>0)||!ct.nat||own[ct.k]!==ct.nat||rel(n,ct.nat)>=0)continue;let a=0,na=0,b=0;for(const u of me){const d=Math.hypot(u.x-ct.x,u.y-ct.y);if(d<5*DEG){a+=power(u);na++}}if(na<2)continue;for(const u of foe)if(Math.hypot(u.x-ct.x,u.y-ct.y)<3*DEG)b+=power(u);const sc=a/(b+.3+ct.hp/Math.max(1,ct.hpMax)*.3);if(sc>bs){bs=sc;g=ct}}
+  mainC[n]={t:tDays,g};return g} // 주공: 내 전력이 둘 이상 닿는 적 도시 가운데 병력비가 가장 좋은 한 곳. 전차는 모두, 보병은 셋 중 둘이 그리로 모이고 나머지는 제 구역을 맡는다. 조직력이 50에 못 미치는 군단은 뒤에서 쉰다
 const sickC={};function sickle(n,live){const c=sickC[n];if(c&&tDays-c.t<5&&tDays>=c.t&&(!c.g||rel(n,c.g.nat)<0))return c.g;let sx=0,sy=0,m=0;for(const u of live)if(u.nat===n&&u.type==='arm'&&!u.sea&&!u.dead){sx+=u.x;sy+=u.y;m++}let g=null;
   if(m>=2){sx/=m;sy/=m;const E=[];let ne=1e9;const cu0=landComp[cellAt(sx,sy)],uc={};for(const e of live)if(isG(e)&&!e.dead)uc[e.nat]=(uc[e.nat]||0)+1;
     {let bd=10*DEG;for(const k in KEY){const e=+k;if(rel(n,e)>=0||(uc[e]||0)>12)continue;for(const c of KEY[e]){if(c.nat!==e||landComp[c.k]!==cu0)continue;const d=Math.hypot(c.x-sx,c.y-sy);if(d<bd&&dryLine(sx,sy,c.x,c.y)){bd=d;g=c}}}} // 작은 적국이 곁에 있으면 그 주요 도시부터 끝낸다
@@ -1288,6 +1302,7 @@ function occWho(n,h){const C=occC&&tDays-occC.t<=5&&tDays>=occC.t?occC:occMap(),
   if(r!==PID&&!MP.hum[r]){const L=(typeof vasOf==='function'&&vasOf(r))||(NAT[r-1].c==='MAN'?NID.JAP:0);if(L&&natCnt[L]&&rel(r,L)>0&&rel(L,h)<0)r=L} // 속국·만주국이 차지한 땅은 종주국 땅이 된다
   return C.W[key]=r}
 const stance={};
+const chiHold=u=>{if(tDays<1393||tDays>=3394)return false;const c=NAT[u.nat-1].c;return (c==='JAP'||c==='MAN')&&cellNat[cellAt(u.x,u.y)]===NID.CHI}; // 중일전쟁의 대치: 우한 함락(1938년 10월) 뒤 대륙타통작전(1944년 4월)까지 일본군은 중국 내륙으로 더 밀고 들어가지 않고 점령지를 지켰다
 function aiStance(){ // 나라마다: 제 편 전력이 적의 0.8배를 넘으면 공세, 아니면 수세. 시나리오가 정한 나라는 그대로
   const pw=new Float64Array(RN);for(const u of units)if(!u.dead&&isG(u))pw[u.nat]+=u.str*u.q*(u.type==='arm'?1.7:1);
   for(let n=1;n<RN;n++){if(!warN[n]){stance[n]='defend';continue}const ph=WD&&WD.rl&&tDays<(WD.rl.phoney||0),cd=NAT[n-1].c;if(ph&&(cd==='GER'||cd==='SLO')&&!(NID.POL&&natCnt[NID.POL]&&rel(n,NID.POL)<0)){stance[n]='defend';continue} // 폴란드를 끝낸 뒤 서부 공세 날까지는 독일도 서부에서 움직이지 않는다
@@ -1318,18 +1333,23 @@ function tidyFront(){if(!tdSeen){tdSeen=new Uint8Array(NC);tdUnit=new Uint8Array
       for(let d=0;d<4;d++){const nx=x+(d===0)-(d===1),ny=y+(d===2)-(d===3);if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const m=ny*GW+nx,q=own[m];if(!cellLand[m]||blocked[m]||!q)continue;
         if(q===o){if(tdSeen[m]===2){keep=true;continue}if(!tdSeen[m]){tdSeen[m]=1;if(qt<NC)tdQ[qt++]=m}}else if(rel(o,q)<0){if(q===hn)hc++;else if(hc<=0){hn=q;hc=1}else hc--}else if(!fall)keep=true}}
     if(!keep&&hn)for(let q=0;q<qt;q++){const k=tdQ[q];own[k]=freed(hn,k);ctl[k]=Math.max(ctl[k],.6);hadSup[k]=1;dirtyCell(k%GW,(k/GW)|0)}}}
+const FRONT_W=3;
+function dfM(u){const k=cellAt(u.x,u.y),rough=cellTF[k]<.6;return (!u.path.length?.7*(1-(rough?.45:.35)*(u.dig||0)):1)*(rough?.6:1)*(1-.2*cellFor[k])*(u.cut?1.5:u.rout?.3:1)} // 받는 피해: 멈춰 있으면 −30%, 진지를 오래 팔수록 더(한 달이면 −35%, 산에서는 −45%), 숲 −20%. 포위되면 +50%, 무너져 물러나는 중에는 −70%
+function retCity(u){const cu=landComp[cellAt(u.x,u.y)];let h=null,hd=8*DEG;for(const c of cities)if(c.nat&&(c.nat===u.nat||rel(u.nat,c.nat)>0)&&own[c.k]===c.nat&&landComp[c.k]===cu){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<hd){hd=d;h=c}}return h} // 물러날 아군 도시(8도 안, 같은 땅덩이)
 function step(dt){ // dt: 일
   tDays+=dt;fireEvents();dt/=TSC;ecoStep(dt);rlStep(dt);supplyClock+=dt; // 날짜만 빨리 간다: 그 밖의 모든 것(이동·전투·살림·정치)은 날짜 배율만큼 천천히, 일수로 세는 기한은 그만큼 길다
   if(supplyClock>.4){supplyClock=0;if(++tidyN%4===0)tidyFront();updateDepots();computeSupply();checkDefeat();aiStance();markCut();keyTick()}
   const live=units.filter(u=>!u.dead),gnd=live.filter(isG);for(const u of live)if(!u.armed)armU(u);
   // 교전: 서로 교전 중인 나라의 지상군이 가까이 있으면 싸운다
-  fogTick(live);for(const u of live){u._tp=u._tn||1;u._tn=0;u.combat0=u.combat;u.combat=false;u.eng=u.sgE>tDays-.3&&tDays>=u.sgE;if(u.eng){u.ex=u.sgX;u.ey=u.sgY}} // 도시를 치는 군단도 전투 자세로 쏜다
+  fogTick(live);for(const u of live){u._tp=u._tn||1;u._tn=0;u._w=0;u.combat0=u.combat;u.combat=false;u.eng=u.sgE>tDays-.3&&tDays>=u.sgE&&Math.hypot(u.x-u.sgX,u.y-u.sgY-6)<.3*DEG;if(u.eng){u.ex=u.sgX;u.ey=u.sgY}} // 도시를 치는 군단도 전투 자세로 쏜다
   battles.length=0;const RC=.85*DEG;
   const wg=gnd.filter(u=>warN[u.nat]);for(let i=0;i<wg.length;i++)for(let j=i+1;j<wg.length;j++){let a=wg[i],b=wg[j];if(a.nat===b.nat||REL[a.nat*RN+b.nat]>=0)continue;const d=Math.hypot(a.x-b.x,a.y-b.y),ra=RC*KD(a).rng,rb=RC*KD(b).rng;if(d>ra&&d>rb)continue;if(!a.sea&&!b.sea&&seaBetween(a,b))continue;if(b.side>a.side){const t=a;a=b;b=t}
+    if((a.str<15&&a.org<20&&!a.cut)||(b.str<15&&b.org<20&&!b.cut))continue; // 완전히 무너진 군단은 더 싸우지 못하고 적을 막아서지도 못한다: 도시에 남아 있어도 공격군이 안으로 들어와 도시를 깎는다
+    if(KD(a).cls!=='art'&&KD(b).cls!=='art'){if(a._w>=FRONT_W||b._w>=FRONT_W){a.combat=b.combat=true;continue}a._w++;b._w++} // 정면 폭: 한 군단은 한 번에 셋까지만 맞붙는다. 나머지는 뒤에서 기다렸다가 자리가 나면 들어간다(포병은 뒤에서 쏘므로 세지 않는다)
     a.combat=b.combat=true;a.ex=b.x;a.ey=b.y;b.ex=a.x;b.ey=a.y;if(d<=RC*KD(a).rng)a.eng=true;if(d<=RC*KD(b).rng)b.eng=true;for(const [x,y] of [[a,b],[b,a]])if(!x.combat0&&(x.seenT===undefined||x.seenT===null||tDays-x.seenT<1.5)&&!(x.amb>tDays-3)){x.amb=tDays+.5;if(x.nat===PID||y.nat===PID)log(x.name+(x.nat===PID?'이(가) 기습에 성공':'의 기습 — '+y.name+' 피습'),x.nat!==PID,0)} // 상대가 미처 보지 못한 채 붙으면 반나절 기습 보너스
     if(d<=RC*KD(a).rng)a._tn++;if(d<=RC*KD(b).rng)b._tn++;const shA=KD(a).cls==='art'&&!KD(a).splash?1/a._tp:1,shB=KD(b).cls==='art'&&!KD(b).splash?1/b._tp:1; // 포병은 사거리 안의 적에게 화력을 나눠 쏜다: 겹쳐 선 군단이 저마다 온전한 화력을 맞지 않는다
     const pa=d>RC*KD(a).rng?0:power(a)*kVs(a,b)*(a.amb>tDays?1.3:1)*shA,pb=d>RC*KD(b).rng?0:power(b)*kVs(b,a)*(b.amb>tDays?1.3:1)*shB;battles.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,pa,pb}); // 사거리가 닿는 쪽만 때린다(포병은 멀리서 쏜다)
-    const defA=(!a.path.length?.7:1)*(cellTF[cellAt(a.x,a.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(a.x,a.y)]), defB=(!b.path.length?.7:1)*(cellTF[cellAt(b.x,b.y)]<.6?.6:1)*(1-.2*cellFor[cellAt(b.x,b.y)]); // 숲에 든 부대는 피해를 덜 받는다
+    const defA=dfM(a),defB=dfM(b); // 숲에 든 부대는 피해를 덜 받는다
     const armA=kDef(a),armB=kDef(b);
     const hitA=(1+.6*gS(a,'atk'))*(1-.45*gS(b,'def'))*lvM(a)/lvM(b)*rlFlank(b)*blitzF(a,b)*gspHit(a,b),hitB=(1+.6*gS(b,'atk'))*(1-.45*gS(a,'def'))*lvM(b)/lvM(a)*rlFlank(a)*blitzF(b,a)*gspHit(b,a); // 공격력은 주는 피해, 방어력은 받는 피해
     const ldA=1-.3*gS(a,'lead'),ldB=1-.3*gS(b,'lead');                                              // 통솔력은 조직력·사기 손실을 줄인다
@@ -1352,21 +1372,24 @@ function step(dt){ // dt: 일
     {const ws=u.sea;u.sea=!cellLand[cellAt(u.x,u.y)];if(ws&&!u.sea)u.landT=tDays}if(u.sea){u.rout=false;u.cut=false}
     {const es=Math.min(1,u.sup*(1+.4*gS(u,'sup')));u.stock=clamp(u.sup>0?u.stock+(es-u.stock)*1.6*dt:u.stock-.3*(1-.6*gS(u,'sup'))*dt,0,1)}
     if(u.stock<=0){const sr=u.gen?acadSupR(u):1;if(u.str>25)u.str=Math.max(25,u.str-4*sr*dt);if(u.org>30)u.org=Math.max(30,u.org-25*sr*dt)} // 조직력은 30 밑으로는 보급 때문에 떨어지지 않는다: 보급이 없어도 공격 명령은 수행한다 // 보급이 끊기면 약해질 뿐, 굶어서 항복하지는 않는다. 없애려면 싸워서 무너뜨려야 한다
-    if(!u.combat)u.org+=9*dt*(.2+.8*u.stock)*(1+.8*gS(u,'lead'));else xpGain(u,dt);
+    if(u.cut&&u.cutN>=4)u.org=Math.max(0,u.org-10*dt);else if(!u.combat)u.org+=9*dt*(.2+.8*u.stock)*(1+.8*gS(u,'lead'));if(u.combat)xpGain(u,dt); // 포위된 군단은 쉬어도 회복하지 못하고 조직력이 날마다 깎인다
+    if(!u.path.length&&!u.rout&&!u.sea)u.dig=Math.min(1,(u.dig||0)+dt/15);else u.dig=0; // 진지: 한자리에 머문 날수만큼 쌓이고(한 달이면 다 찬다) 움직이면 사라진다
     {const fl=gS(u,'lead');if(u.cut)u.mor-=10*(1-.4*fl)*dt;else if(u.stock<.25&&u.mor>25)u.mor=Math.max(25,u.mor-5*(1-.4*fl)*dt);   // 사기: 포위·보급 부족에 떨어지고, 쉬면 통솔력에 따른 기준값으로 돌아간다
       if(!u.combat&&!u.cut){const d=morBase(u)-u.mor;u.mor+=d>0?Math.min(d,6*(1+fl)*dt):Math.max(d,-3*dt)}if(KD(u).id==='homeguard'&&homeIsle(u))u.mor=Math.max(u.mor,morBase(u));u.mor=clamp(u.mor,1,100)}
     if(u.gen){gspStep(u,dt);acadStep(u,dt)}u.org=clamp(u.org,0,100);u.str=clamp(u.str,0,100);
     {const cl=climU(u);if(cl.frost&&!u.gar&&!u.sea)u.str-=1.2*cl.frost*dt} // 혹한: 도시 밖에 있으면 동상으로 전력이 준다
-    if(u.str<9){lost(u,u.cut?' 항복, 포로 발생':' 전투력 상실');continue}
-    if(u.org<14||u.mor<15){if(!u.rout)gspWin(u);u.rout=true}else if(u.org>42&&u.mor>30)u.rout=false;
-    if(u.nat!==PID&&!MP.hum[u.nat]&&!u.sea){ // 봇 군단은 무너지면 그 자리에 굳어 맞아 죽지 않고, 가장 가까운 아군 도시로 물러나 재편성한다
-      if(u.rout&&!u.fb&&!u.gar){let h=null,hd=6*DEG;for(const c of cities)if(c.nat===u.nat||c.nat&&rel(u.nat,c.nat)>0){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<hd&&canEnter(u,c.k)){hd=d;h=c}}u.fb=1;if(h&&order(u,h.x,h.y,false,true))u.fb=2;else u.path=[]}
+    if(u.str<9){if(u.cut||u.sea||(!u.gar&&u.pinT&&tDays-u.pinT>20)||!retCity(u)){lost(u,u.cut?' 항복, 포로 발생':' 전투력 상실');continue}u.str=9;u.org=Math.min(u.org,5);if(!u.pinT)u.pinT=tDays}else if(u.pinT&&(u.gar||u.str>20))u.pinT=0; // 물러날 아군 도시가 있는 군단은 무너져도 죽지 않고 빠져나간다. 포위됐거나, 갈 곳이 없거나, 스무 날 넘게 들판에서 붙잡혀 있으면 끝난다
+    if(u.org<14||u.mor<15){if(!u.rout){gspWin(u);const h=units[u.hb];if(h&&!h.dead&&h.id===u.hb&&KD(h).cls==='mech'&&rel(h.nat,u.nat)<0)h.brk=tDays+3*TSC}u.rout=true} // 돌파: 맞붙은 적을 무너뜨린 전차·차량화 군단은 사흘 동안 교전에 붙잡히지 않고 적 땅에서도 제 속도로 달린다
+    if(false){}else if(u.org>42&&u.mor>30)u.rout=false;
+    if(!u.sea&&(u.nat!==PID?!MP.hum[u.nat]:(u.fb||!u.path.length))){ // 군단은 무너지면(내 군단은 다른 명령이 없을 때) 그 자리에 굳어 맞아 죽지 않고, 가장 가까운 아군 도시로 물러나 재편성한다
+      if(u.rout&&!u.fb&&!u.gar&&!(u.sgE&&tDays-u.sgE<1)){let h=null,hd=6*DEG;for(const c of cities)if(c.nat===u.nat||c.nat&&rel(u.nat,c.nat)>0){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<hd&&canEnter(u,c.k)){hd=d;h=c}}u.fb=1;if(h&&order(u,h.x,h.y,false,true))u.fb=2;else u.path=[]}
       else if(u.fb&&(u.gar||!u.rout)){if(u.fb===2||u.rout)u.path=[];u.fb=0}
-      else if(u.rout&&u.gar&&u.path.length&&!u.fb)u.path=[]}
+      else if(u.nat!==PID&&u.rout&&u.gar&&u.path.length&&!u.fb)u.path=[]}
     if(u.gar&&!u.path.length)u.rout=false; // 도시에 주둔한 군단은 명령 없이는 물러서지 않는다
     if(u.nat===PID){if(u.auto&&warN[PID]&&isG(u)&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&Math.random()<dt*2){botUnit(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}}
-    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]==='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.gar&&u.org<45)&&!(u.aiT>tDays)&&Math.random()<dt*2){const fr=aiRescue(u,live)||aiFront(u,live),sg=fr?null:u.type==='arm'?sickle(u.nat,live):null;if(fr||u.path.length);else if(sg)aiGo(u,sg.x+(Math.random()-.5)*20,sg.y+(Math.random()-.5)*20,sg);else aiOrder(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
-    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]!=='attack'&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&u.org>55&&Math.random()<dt*1.2){if(!aiRescue(u,live))aiCounter(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
+    else if(u.nat!==PID&&warN[u.nat]&&!MP.hum[u.nat]&&!u.path.length&&keyStay(u)){}
+    else if(u.nat!==PID&&warN[u.nat]&&stance[u.nat]==='attack'&&!chiHold(u)&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.gar&&u.org<45)&&(u.org>=50||u.stock<.3)&&!(u.aiT>tDays)&&Math.random()<dt*2){const fr=aiKey(u,live)||aiRescue(u,live)||aiFront(u,live),sg=fr?null:u.type==='arm'?sickle(u.nat,live):null;if(fr||u.path.length);else if(sg)aiGo(u,sg.x+(Math.random()-.5)*20,sg.y+(Math.random()-.5)*20,sg);else{const M=(u.type==='arm'||u.id%3)?mainTg(u.nat,live):null;if(M&&Math.hypot(M.x-u.x,M.y-u.y)<8*DEG&&landComp[M.k]===landComp[cellAt(u.x,u.y)])aiGo(u,M.x+(Math.random()-.5)*10,M.y+(Math.random()-.5)*10,M);else aiOrder(u,live)}if(!u.path.length)u.aiT=tDays+.8+Math.random()}
+    else if(u.nat!==PID&&warN[u.nat]&&(stance[u.nat]!=='attack'||chiHold(u))&&!MP.hum[u.nat]&&!u.sea&&!u.path.length&&!u.rout&&!(u.aiT>tDays)&&u.org>55&&Math.random()<dt*1.2){if(!aiKey(u,live)&&!aiRescue(u,live))aiCounter(u,live);if(!u.path.length)u.aiT=tDays+.8+Math.random()}
     const here=relAt(u.nat,u.x,u.y);let dx=0,dy=0,retreat=false;const tg=u.path[0];
     const obey=(u.nat===PID||u.fb)&&!!tg; // 내 부대는 사기가 무너져도 명령은 따른다(느리게)
     if(tg&&(!u.rout||obey)){const wp=tg.via&&tg.via.length?tg.via[0]:tg;dx=wp.x-u.x;dy=wp.y-u.y;const d=Math.hypot(dx,dy);if(d<(wp===tg?4:CW*.35)){if(wp===tg)u.path.shift();else tg.via.shift();dx=dy=0}else{dx/=d;dy/=d}} // via: 바다나 막힌 땅을 돌아가는 길
@@ -1377,7 +1400,7 @@ function step(dt){ // dt: 일
     if(dx||dy){const v0=.3*DEG*(u.arm&&armM[u.arm]?armM[u.arm]:kMob(u)*(1+.5*gS(u,'mob')))*(u.gen?gspMob(u,retreat||u.rout):1)*(u.rsT>tDays?1.1:1)*(u.msT>tDays?.85:1);let v=v0;
       const ahead=relAt(u.nat,u.x+dx*10,u.y+dy*10);
       if(u.sea)v=.405*DEG*(1+.3*gS(u,'mob'))*(KD(u).id==='commando'?1.15:1);   // 수송선 속도
-      else{v*=(u.gen?gspTF(u):kTF(u))*(retreat?1:lerp(.5,1,sstep(-.5,.2,ahead)))*(.55+.45*u.stock)*(u.combat&&!retreat&&!u.sea&&!(u.klT>tDays)?(u.eng&&dx*(u.ex-u.x)+dy*(u.ey-u.y)>-.35*Math.hypot(u.ex-u.x,u.ey-u.y)?0:u.eng?.55:1):1); // 적과 맞붙으면 멈춰 싸우고, 교전이 끝나야 다시 목표로 간다(적에게서 멀어지는 명령은 빠져나갈 수 있다)
+      else{v*=(u.gen?gspTF(u):kTF(u))*(retreat||u.brk>tDays?1:lerp(.5,1,sstep(-.5,.2,ahead)))*(.55+.45*u.stock)*(u.combat&&!retreat&&!u.sea&&!(u.klT>tDays)&&!(u.brk>tDays)?(u.eng&&dx*(u.ex-u.x)+dy*(u.ey-u.y)>-.35*Math.hypot(u.ex-u.x,u.ey-u.y)?0:u.eng?.55:1):1); // 적과 맞붙으면 멈춰 싸우고, 교전이 끝나야 다시 목표로 간다(적에게서 멀어지는 명령은 빠져나갈 수 있다)
       if(u.type==='arm'&&u.stock<.15)v*=.45;if(u.rout&&obey)v*=.6;
       if(v>0)v=Math.max(v,v0*.3)*climU(u).mv} // 날씨·진흙철은 그 뒤에 곱한다. 교전으로 멈춘 게 아니면 너무 느려 멈춘 것처럼 보이지 않게
       const nx=u.x+dx*v*dt,ny=u.y+dy*v*dt;
@@ -1542,18 +1565,18 @@ void main(){
  vec3 nc=vec3(0.);float has=0.,zw=clamp(s/.7,.12,1.),pdx=99.,line=0.;
  if(ins<.5){vec4 po=edge(uPol,uPol,1.,uv,uTex);nc=po.rgb;has=step(.05,max(nc.r,max(nc.g,nc.b))); // 작전 구역 밖(지금은 전 세계가 구역이라 쓰이지 않는다)
   float px2=min(2.*po.a,.9995),pv=1.414*sqrt(-1.5708*log(1.-px2*px2));pdx=pv*uUT*s/zw;line=1.-smoothstep(1.-.5/uDpr,1.+.5/uDpr,pv*uUT*s);}
- float fpx=99.,cst=1.,supq=1.,mine=0.,fl=0.;
+ float fpx=99.,cst=1.,supq=1.,mine=0.,fl=0.,occ=0.;
  if(ins>.5){
   float cw=uGR.z/uGrid.x,dA=bic(uCtl,gv,uGrid).a*8.;vec4 k2=bic(uCt2,gv,uGrid);
   vec4 ed=edge(uCtl,uCt3,0.,gv,uGrid);nc=ed.rgb;has=step(.05,max(nc.r,max(nc.g,nc.b)));
   float gx=min(2.*ed.a,.9995),dc=.707*sqrt(-1.5708*log(1.-gx*gx));dc=mix(dc,max(dA-.45,dc),smoothstep(.75,1.05,dc)); // 경계까지 거리(칸): 가까이는 위 값, 멀리는 거리장
   float bpx=dc*cw*s;pdx=bpx/zw;line=1.-smoothstep(1.-.5/uDpr,1.+.5/uDpr,bpx);
-  float ff=1.-smoothstep(1.5,2.1,k2.r*8.);fpx=mix(99.,bpx,ff);fl=ff*line;cst=k2.g;supq=k2.b;mine=step(.75,texture2D(uCt2,gv).a);
+  float ff=1.-smoothstep(1.5,2.1,k2.r*8.);fpx=mix(99.,bpx,ff);fl=ff*line;cst=k2.g;supq=k2.b;mine=step(.75,texture2D(uCt2,gv).a);occ=bic(uCt3,gv,uGrid).g;
  }
  float t=1.; // 통제가 약한 회색 지대는 전선 가까이에서만 어둡게 보인다(후방 식민지까지 어두워지지 않게)
  if(uMode<.5||uMode>1.5){
   float al=.8;float lum=dot(col,vec3(.3,.59,.11));vec3 nd=clamp(mix(vec3(dot(nc,vec3(.3,.59,.11))),nc,.8)*.74+.13,0.,1.);vec3 tc=min(nd*(1.+(sh-1.)*.9)*ao,vec3(1.));float lc=clamp((lum-.34)*1.3+.34,0.,1.);tc=mix(nd,min(mix(vec3(lc),col*lc/max(lum,.02),.45)*nd*2.8,vec3(1.)),.78); // 나라 색은 반투명한 물감처럼 얹어, 밑의 숲·산·눈이 그대로 비친다 // 채도를 낮춘 나라 색에 약한 지형 음영 // 나라 색에 지형의 밝기를 곱해, 진하게 칠해도 기복이 남는다
-  if(ins>.5){float hatch=step(.5,fract((p.x+p.y)/(7.*uDpr)));tc=mix(vec3(.15,.157,.165)*(1.-.35*hatch),tc,t);al=mix(.6,al,t); // 통제가 약한 회색 지대
+  if(ins>.5){float hatch=step(.5,fract((p.x+p.y)/(7.*uDpr)));tc=mix(vec3(.15,.157,.165)*(1.-.35*hatch),tc,t);al=mix(.6,al,t);if(occ>.5){float h2=step(.6,fract((p.x-p.y)/(9.*uDpr)));tc=mix(tc,tc*.5,h2);} // 통제가 약한 회색 지대
    if(uMode>1.5){al*=.45;if(mine>.5){vec3 sc=supq>.985?vec3(.59,.16,.16):mix(vec3(.24,.6,.28),mix(vec3(.85,.66,.27),vec3(.85,.31,.27),smoothstep(.6,1.,supq)),smoothstep(.1,.7,supq));tc=mix(tc,sc,.8);al=supq>.985?.55:.4;}}}
   col=mix(col,tc,al*land*has);
  }
@@ -1641,7 +1664,7 @@ function buildRect(){ // 소유국 색 + 국경까지의 거리(dA) + 교전 경
   smoothR(dA,e0,e1,f0,f1);smoothR(dF,e0,e1,f0,f1);const D=supD[PID]||supShow;
   for(let j=g0;j<=g1;j++)for(let i=w0;i<=w1;i++){const k=j*GW+i,o=k*4,l=nearL[k],n=l>=0?own[l]:0;if(n){const c=NAT[n-1].col;ctlBuf[o]=c[0];ctlBuf[o+1]=c[1];ctlBuf[o+2]=c[2]}else ctlBuf[o]=ctlBuf[o+1]=ctlBuf[o+2]=0;
     ctlBuf[o+3]=Math.min(255,dA[k]*31.9);ct2Buf[o]=Math.min(255,dF[k]*31.9);ct2Buf[o+1]=(cellLand[k]?ctl[k]:1)*255;
-    const d=D?D[k]:Infinity,r=rel(PID,own[k]);ct2Buf[o+2]=isFinite(d)?Math.min(250,d/SUP_RANGE*250):255;ct2Buf[o+3]=r>0?255:r<0?128:0}
+    const d=D?D[k]:Infinity,r=rel(PID,own[k]);ct2Buf[o+2]=isFinite(d)?Math.min(250,d/SUP_RANGE*250):255;ct2Buf[o+3]=r>0?255:r<0?128:0;ct3Buf[o+1]=occK(k)?255:0}
   return [g0,g1]}
 let fieldsNext=0;
 function renderGL(now){

@@ -32,8 +32,9 @@ const KEYC={GER:'베를린 함부르크 뮌헨',POL:'바르샤바 크라쿠프 �
  NOR:'오슬로 베르겐 트론헤임',FIN:'헬싱키 투르쿠 탐페레',DEN:'코펜하겐 오르후스 오덴세',POR:'리스본 포르투',SWI:'베른 취리히 제네바',BUL:'소피아 플로브디프 바르나',SLO:'브라티슬라바 코시체',
  CAN:'오타와 토론토 몬트리올',AUS:'시드니 멜버른 브리즈번',MAN:'신징 펑톈 하얼빈',EGY:'카이로 알렉산드리아',IRN:'테헤란 이스파한 타브리즈',IRQ:'바그다드 모술 바스라'};
 let KEY={},NCAP={};
-function keyInit(){KEY={};NCAP={};for(const c of cities){c.key=0;c.keyLost=false}
-  for(let n=1;n<RN;n++){const N=NAT[n-1];if(!N||N.c==='REB')continue;const own=cities.filter(c=>c.nat===n&&c.on===n),L=[];
+function keyInit(keep){const K0=keep?KEY:{};KEY={};if(!keep)NCAP={};for(const c of cities){c.key=0;if(!keep)c.keyLost=false}
+  for(let n=1;n<RN;n++){const N=NAT[n-1];if(!N||N.c==='REB')continue;if(K0[n]&&K0[n].every(c=>c.on===n)){KEY[n]=K0[n];for(const c of K0[n])c.key=n;continue} // 판 도중의 영토 변동으로 다시 정할 때: 적에게 빼앗긴 주요 도시를 다른 도시로 바꿔치지 않는다
+    const own=cities.filter(c=>c.nat===n&&c.on===n),L=[];
     for(const nm of (KEYC[N.c]||'').split(' ')){const c=own.find(x=>x.name===nm);if(c)L.push(c)}
     for(const c of own.slice().sort((a,b)=>b.lvl-a.lvl||a.id-b.id)){if(L.length>=3)break;if(!L.includes(c))L.push(c)}
     if(L.length){KEY[n]=L;for(const c of L)c.key=n}}}

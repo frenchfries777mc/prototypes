@@ -2,7 +2,7 @@
 let SBOX=false;const sbOn=()=>!!(ECO&&ECO.sb)&&!(typeof MP!=='undefined'&&MP.on); // 샌드박스: 재화 무한, 중점·연구 즉시, 외교 관계 직접 조절
 let cityLock=new Uint8Array(1), roadPath=null, cities=[], ECO=null, selCity=null, ecoPanel='', ecoKey='', trenches=[], ecoAcc=0, recTab='inf';
 const KD=u=>KIND[u.kd]||KIND.rifle;
-for(const k in KIND){const K=KIND[k];if(K.rng===undefined)K.rng=1;if(K.cls==='inf')K.rng*=.55;else if(K.cls==='mech')K.rng*=.55;else if(K.cls==='art')K.rng*=.75} // 보병·전차는 군단 그림이 맞닿을 거리(약 0.47도)에서 싸운다. 포병은 그보다 멀리서 쏜다
+for(const k in KIND){const K=KIND[k];if(K.rng===undefined)K.rng=1;if(K.cls==='inf')K.rng*=.3;else if(K.cls==='mech')K.rng*=.3;else if(K.cls==='art')K.rng*=.75} // 보병·전차는 군단 그림이 겹칠 만큼 바짝 붙어(약 0.25도) 싸운다. 포병은 그보다 멀리서 쏜다
 const defKind=(type,nat)=>type==='arm'?(['GER','SOV','FRA','UKG','USA'].includes(nat)?'mtank':'ltank'):type==='air'?(nat==='GER'?'dive':'fighter'):type==='nav'?(['UKG','USA','JAP','FRA','ITA'].includes(nat)?'bb':'ca'):'rifle';
 const unitTitle=u=>{const K=KD(u);return K.n+(K.cls==='nav'?' 함대':K.cls==='air'?' 비행단':' 군단')};
 const natTech=(n,t)=>n===PID?!!(ECO&&ECO.tech[t]):!!(typeof AIE!=='undefined'&&AIE[n]&&AIE[n].tech&&AIE[n].tech[t]); // 교리는 봇에게도 똑같이 적용된다
@@ -87,7 +87,7 @@ function planTick(d){const R=ECO.res,need={},mine=cities.filter(c=>c.nat===PID),
   const mp=ECO.tech.massprod?1.25:1;
   for(const [c,f] of myFacs()){
     if(f.line===undefined){const L=DEF_LINE[f.t].filter(techOK);f.line=L[defCnt[f.t]++%L.length];f.eff=.5} // 처음부터 있던 공장은 기본 라인을 받고 시작한다
-    if(f.job){const SF=(GOV&&GOV.stF)||{};f.job.left-=d*TSC*(.35+.65*f.eff)*glutF(f.job.g)*(ECO.govF||1)*(f.t==='arms'?1+(SF.armsp||0)/100:1)*(['barrel','cannon','armor'].includes(f.job.g)?1+(SF.gunp||0)/100:1);f.eff=Math.min(1,f.eff+.012*d*(1+((GOV&&GOV.stF&&GOV.stF.eff)||0)/100));if(f.job.left<=0){R[f.job.g]=(R[f.job.g]||0)+f.job.n;ECO.made[f.job.g]=(ECO.made[f.job.g]||0)+f.job.n;if(pops.length<40)pops.push({c,g:f.job.g,n:f.job.n,t:performance.now()});f.job=null;ecoKey=''}}
+    if(f.job){const SF=(GOV&&GOV.stF)||{};f.job.left-=(occCity(c)?.5:1)*d*TSC*(.35+.65*f.eff)*glutF(f.job.g)*(ECO.govF||1)*(f.t==='arms'?1+(SF.armsp||0)/100:1)*(['barrel','cannon','armor'].includes(f.job.g)?1+(SF.gunp||0)/100:1);f.eff=Math.min(1,f.eff+.012*d*(1+((GOV&&GOV.stF&&GOV.stF.eff)||0)/100));if(f.job.left<=0){R[f.job.g]=(R[f.job.g]||0)+f.job.n;ECO.made[f.job.g]=(ECO.made[f.job.g]||0)+f.job.n;if(pops.length<40)pops.push({c,g:f.job.g,n:f.job.n,t:performance.now()});f.job=null;ecoKey=''}}
     if(!f.job){f.idle='';const k=f.line;if(!k||!techOK(k))continue;const r=REC[k];let lack='';if(r.in)for(const i in r.in)if((R[i]||0)<r.in[i]){lack=i;break}
       if(lack){f.idle=lack;continue}
       if(r.in)for(const i in r.in)R[i]-=r.in[i];const T=2*TSC*(r.t||1)*speedF();f.job={g:k,n:(c.lvl>=4?2:1)*mp*r.n,left:T,t0:T}}}
@@ -131,16 +131,16 @@ function siegeTick(d){if(!cities.length||typeof units==='undefined')return;if(sg
   for(const u of units){if(u.dead||!warN[u.nat])continue;const K=KD(u);
     if(u.type==='air'){if(SG_AIR[K.id])A.push(u);if(SG_FTR[K.id])F.push(u);continue}
     if(u.type==='nav'){if(!K.sub)N.push(u);continue}
-    if(u.sea||u.rout)continue;const pw=Math.min(1.5,power(u)),p=(.12+.88*pw)*(K.cls==='art'?3:K.cls==='mech'?1.3:1)*SG_K*d;
+    if(u.sea||(u.rout&&!u.cut&&u.stock>.05))continue;const pw=Math.min(1.5,power(u)),p=(.35+.65*pw)*(K.cls==='art'?3:K.cls==='mech'?1.3:1)*SG_K*d;
     sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c))return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(rel(u.nat,c.nat)<0){if(dd<2*DEG)near[i]=1}else if(dd<DEG&&(u.nat===c.nat||rel(u.nat,c.nat)>0))df[i]+=.5*pw*SG_K*d}); // 지키는 군단의 힘만큼은 깎이지 않는다
-    {let b=-1,bd=.3*DEG;const L=u.path.length?u.path[u.path.length-1]:u;sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0||Math.hypot(c.x-L.x,c.y-L.y)>.3*DEG)return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=i}});if(b>=0){gd[b]+=p;const M=by[b]||(by[b]={});M[u.nat]=(M[u.nat]||0)+p;u.sgE=tDays;u.sgX=cities[b].x;u.sgY=cities[b].y-6}}} // 적 도시 안에 들어가 자리 잡은 군단만 깎는다: 가는 중이거나 근처에 있기만 해서는 깎이지 않는다
+    {let b=-1,bd=(u.path.length?.9:.3)*DEG;const L=u.path.length?u.path[u.path.length-1]:u;sgNear(u.x,u.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0||Math.hypot(c.x-L.x,c.y-L.y)>.3*DEG)return;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=i}});if(b>=0){gd[b]+=p;const M=by[b]||(by[b]={});M[u.nat]=(M[u.nat]||0)+p;u.sgE=tDays;u.sgX=cities[b].x;u.sgY=cities[b].y-6}}} // 적 도시를 목적지로 삼고 그 앞까지 온 군단이 깎는다: 수비대와 맞붙어 문 앞에 멈춰 서도 깎고, 보급이 끊겨도 힘의 3분의 1은 낸다
   for(const u of N){let b=-1,bd=1.6*DEG;for(const i in by){const c=cities[i];if(!c.coast)continue;let ok=0;for(const m in by[i])if(+m===u.nat||rel(u.nat,+m)>0)ok=1;if(!ok)continue;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<bd){bd=dd;b=+i}}if(b>=0)nd[b]+=KD(u).atk*(u.str/100)*u.q*(u.size||1)*2*SG_K*d} // 함포: 아군 지상군이 치고 있는 해안 도시만
   for(const u of A){const K=KD(u);let b=-1,bd=1e9; // 폭격기: 떠 있으면 발밑의 적 도시, 기지에 있으면 작전 반경 안에서 아군이 치고 있는 가장 가까운 도시
     if(!u.atBase){const L=u.path.length?u.path[u.path.length-1]:u;bd=.6*DEG;sgNear(L.x,L.y,i=>{const c=cities[i];if(!sgUp(c)||rel(u.nat,c.nat)>=0||Math.hypot(c.x-u.x,c.y-u.y)>1.2*DEG)return;const dd=Math.hypot(c.x-L.x,c.y-L.y);if(dd<bd){bd=dd;b=i}})}
     else if(u.stock>.5){bd=AIR_RANGE*K.range;for(const i in by){const c=cities[i];let ok=0;for(const m in by[i])if(+m===u.nat||rel(u.nat,+m)>0)ok=1;if(!ok)continue;const dd=Math.hypot(c.x-u.bx,c.y-u.by);if(dd<bd){bd=dd;b=+i}}}
     if(b>=0){const w=(u.str/100)*(u.size||1);ad[b]+=w*u.q*SG_AIR[K.id]*(1+.6*gS(u,'atk'))*SG_K*d;ab[b]+=w;u.sgC=tDays}}
   for(let i=0;i<n;i++){const c=cities[i];if(!sgUp(c)){continue}
-    if(ad[i]>0){let f=0;for(const u of F)if((u.nat===c.nat||rel(u.nat,c.nat)>0)&&Math.hypot(u.x-c.x,u.y-c.y)<2.5*DEG)f+=(u.str/100)*(u.size||1)*SG_FTR[KD(u).id];ad[i]*=clamp(1-f/ab[i],0,1)}
+    if(ad[i]>0){let f=0;for(const u of F)if((u.nat===c.nat||rel(u.nat,c.nat)>0)&&Math.hypot(u.x-c.x,u.y-c.y)<2.5*DEG)f+=(u.str/100)*(u.size||1)*SG_FTR[KD(u).id];ad[i]*=clamp(1-f/ab[i],0,1);if(c.fac.length&&Math.random()<ad[i]/(SG_K*5)*.008){const q=Math.floor(Math.random()*c.fac.length),ft=c.fac.splice(q,1)[0];c.fort=c.fac.some(x=>x.t==='fort');c.hpMax=cityHpMax(c);c.hp=Math.min(c.hp,c.hpMax);ecoKey='';if(typeof log==='function'&&(c.nat===PID||rel(PID,c.nat)!==0))log(c.name+' 폭격 — '+FAC[ft.t].n+' 파괴',c.nat===PID||rel(PID,c.nat)>0,1)}} // 폭격: 전략폭격기 한 군단이 반년에 한 번꼴로 그 도시 시설 하나를 부순다
     const t=Math.max(0,gd[i]-df[i])+ad[i]+nd[i];
     if(t<=0){if(c.hp<c.hpMax&&!near[i])c.hp=Math.min(c.hpMax,c.hp+c.hpMax*.02*d);continue} // 적이 물러나야 다시 찬다
     c.hp=Math.max(0,c.hp-t);c.sg=tDays;if(ad[i]+nd[i]>0&&Math.random()<d*3&&typeof fx!=='undefined'){const j=()=>(Math.random()-.5)*16;fx.push({k:'f',x:c.x+j(),y:c.y+j(),t:0,life:.3+Math.random()*.3})}
@@ -216,7 +216,7 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
   for(const c of cities){if(c.nat&&c.nat!==PID&&!MP.hum[c.nat]&&!(c.nk>tDays))(by[c.nat]||(by[c.nat]=[])).push(c)}
   for(const u of units)if(!u.dead&&isG(u))cnt[u.nat]=(cnt[u.nat]||0)+1;
   for(const k in by){const n=+k,C=by[k],A=AIE[n]||(AIE[n]={bp:0,rp:0,n:0,cap:Math.max(3,Math.round((cnt[n]||0)*1.5)+2)}),war=!!warN[n];
-    let fac=0,lvs=0;for(const c of C){fac+=c.fac.length;lvs+=c.lvl}const capC=rlCap(n),armF=1-clamp(((cnt[n]||0)/capC-1)*.5,0,.35); // 도시가 받쳐 주는 군단 수와, 그것을 넘겼을 때의 생산 불이익
+    let fac=0,lvs=0;for(const c of C){fac+=c.fac.length*(occCity(c)?.5:1);lvs+=c.lvl}const capC=rlCap(n),armF=1-clamp(((cnt[n]||0)/capC-1)*.5,0,.35); // 도시가 받쳐 주는 군단 수와, 그것을 넘겼을 때의 생산 불이익
     // 건설: 빈 칸이 있는 가장 큰 도시에 공장·군수공장을 번갈아 짓는다
     const sb=(A.sab&&A.sab>tDays?.5:1)*(fearOn(n)?.5:1); // 파업 선동을 당한 나라는 건설·징집이 더디다
     A.bp+=armF*sb*dd*(.012+fac*.0016)*(war?1.4:1)*(1+.05*Math.min(6,wTrades(n))); // 무역 상대가 많을수록 빨리 짓는다
@@ -225,7 +225,7 @@ function aiEco(d){aiAcc+=d;if(aiAcc<1)return;const dd=aiAcc;aiAcc=0;const by={},
     const arm=NAT[n-1].c==='GER'&&WD&&WD.bf&&WD.bf[n]&&WD.bf[n].done.a?1:0; // 재군비를 선언한 독일은 평시에도 전시처럼 군을 늘린다
     if(arm&&!A.arm){A.arm=1;rlMp(n);RL().mp0[n]=Math.max(RL().mp0[n],30)}
     A.rp+=(war&&typeof rlLow==='function'?rlLow(n,rlCap(n)):1)*(NAT[n-1].c==='SOV'&&rlBigWar(n)?2.5:NAT[n-1].c==='CHI'&&war?1.6:1)*armF*sb*dd*(war?.02+Math.min(fac,40)*.003:(.003+Math.min(fac,40)*.0004)*(A.thr?2.2:1)*(arm?3:1)); // 시설이 많아도(식민지 도시 포함) 징집 속도는 40곳분까지만
-    if(A.rp>=1&&rlMp(n)>=1&&(cnt[n]||0)<(war||arm?capC:Math.min(capC,Math.round((A.cap-2)/1.5*1.15)+1))){let best=null,bs=-1e9;const foe=war?units.filter(e=>!e.dead&&!e.sea&&isG(e)&&rel(n,e.nat)<0):[];for(const c of C)if(ctl[c.k]>=.5&&cityGar(c,n)<2){let nd=9;for(const e of foe){const q=Math.hypot(e.x-c.x,e.y-c.y)/DEG;if(q<nd)nd=q}const sc=c.lvl+c.fac.length*.3-(nd<3?100-nd*10:0);if(sc>bs){bs=sc;best=c}} /* 적이 3도 안에 와 있는 도시에서는 뽑지 않는다(다른 도시가 없을 때만 가장 먼 곳에서): 갓 뽑은 군단이 전선에서 바로 죽지 않게 */
+    if(A.rp>=1&&rlMp(n)>=1&&(cnt[n]||0)<(war||arm?capC:Math.min(capC,Math.round((A.cap-2)/1.5*1.15)+1))){let best=null,bs=-1e9;const foe=war?units.filter(e=>!e.dead&&!e.sea&&isG(e)&&rel(n,e.nat)<0):[];for(const c of C)if(ctl[c.k]>=.5&&!occCity(c)&&cityGar(c,n)<2){let nd=9;for(const e of foe){const q=Math.hypot(e.x-c.x,e.y-c.y)/DEG;if(q<nd)nd=q}const sc=c.lvl+c.fac.length*.3-(nd<3?100-nd*10:0);if(sc>bs){bs=sc;best=c}} /* 적이 3도 안에 와 있는 도시에서는 뽑지 않는다(다른 도시가 없을 때만 가장 먼 곳에서): 갓 뽑은 군단이 전선에서 바로 죽지 않게 */
       if(best){A.rp-=1;let kd=AI_KD[(A.n+(cnt[n]||0))%AI_KD.length];if(!KIND[kd]||KIND[kd].cls==='nav'||KIND[kd].cls==='air'||fac<4&&kd!=='rifle'&&kd!=='light')kd='rifle';kd=aiKd(n,A,kd);{A.rn=(A.rn||0)+1;const af=A.rn%6===5&&MAJ.includes(NAT[n-1].c)&&C.find(c=>ctl[c.k]>=.5&&c.fac.some(f=>f.t==='airfield'));if(af&&units.reduce((s,e)=>s+(!e.dead&&e.nat===n&&e.type==='air'),0)<6){const T=aiTech(n,A),an=(A.an=(A.an||0)+1),b=T.stratbomb&&an%3===0?'strat':T.divebomb?'dive':'fighter';kd=an%2?'fighter':b;best=af}}rlMpUse(n);const u=spawnUnit(best,kd,1,n);if(!war&&MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 창설',0);if(war&&rel(PID,n)<0)log(natName(n)+': '+best.name+'에서 '+KIND[kd].n+' 군단 징집',rel(PID,n)<0)}}
     else if(A.rp>3)A.rp=3;
     aiTech(n,A);A.tp=(A.tp||0)+dd*(.001+Math.min(fac,40)*.00015)/3;if(A.tp>=1){A.tp=0;const t=AI_ORD.find(t=>!A.tech[t]&&(TECH[t].req||[]).every(r=>A.tech[r]||!AI_ORD.includes(r)));if(t){A.tech[t]=1;for(const r of TECH[t].req||[])A.tech[r]=1;if(MAJ.includes(NAT[n-1].c)&&typeof wNews==='function')wNews(natName(n)+': '+TECH[t].n+' 연구 완료',0)}}}}
@@ -272,7 +272,7 @@ function ecoTick(d){
   if(d>0)govTick(d);
   // 다른 나라: 전쟁 중이면 수도권 도시에서 소총병을 조금씩 보충한다
   if(d>0&&!sub){ECO.aiT-=d;if(ECO.aiT<=0){ECO.aiT=15;const cnt={};for(const u of units)if(!u.dead)cnt[u.nat]=(cnt[u.nat]||0)+1;
-    for(let n=1;n<RN;n++){if(n===PID||MP.hum[n]||!warN[n]||natOut[n])continue;const cs=cities.filter(c=>c.nat===n&&c.on===n&&c.lvl>=3);if(!cs.length||(cnt[n]||0)>=cs.length*2+2||rlMp(n)<1)continue;rlMpUse(n);
+    for(let n=1;n<RN;n++){if(n===PID||MP.hum[n]||!warN[n]||natOut[n])continue;const cs=cities.filter(c=>c.nat===n&&c.on===n&&c.lvl>=3&&!occCity(c));if(!cs.length||(cnt[n]||0)>=cs.length*2+2||rlMp(n)<1)continue;rlMpUse(n);
       spawnUnit(cs.sort((a,b)=>b.lvl-a.lvl)[Math.floor(Math.random()*Math.min(3,cs.length))],aiKd(n,AIE[n]||(AIE[n]={bp:0,rp:0,n:0,cap:3}),'rifle'),1,n)}}}
 }
 function spawnUnit(c,kd,gm,nat){const K=KIND[kd],code=NAT[nat-1].c;ECO.n[kd+nat]=(ECO.n[kd+nat]||0)+1;
@@ -292,7 +292,7 @@ function pay(cost){if(sbOn())return;for(const k in cost)ECO.res[k]-=cost[k]}
 const recF=()=>Math.max(.2,1+((GOV&&GOV.stF&&GOV.stF.rec)||0)/100); // 중점으로 줄어든 모집 시간
 // 도시에 서 있는 그 나라 지상 군단 수: 둘이 넘게 쌓이지 않도록 모집을 막는 데 쓴다
 const cityGar=(c,n)=>{let g=0;for(const u of units)if(!u.dead&&u.nat===n&&isG(u)&&!u.sea&&Math.hypot(u.x-c.x,u.y-c.y)<.3*DEG)g++;return g};
-function recruitWhy(c,kd){const K=KIND[kd];if(c.nk>tDays)return '핵 공격으로 마비됨';if(K.afr&&!cityAfr(c))return '아프리카 도시에서만 모집';if(!hasKind(kd))return K.foc?'중점 필요: '+focName(K):'연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';if(K.cls!=='air'&&K.cls!=='nav'&&cityGar(c,PID)>=2)return '주둔군이 둘 이상';return ''}
+function recruitWhy(c,kd){const K=KIND[kd];if(c.nk>tDays)return '핵 공격으로 마비됨';if(occCity(c))return '점령지에서는 모집할 수 없음';if(K.afr&&!cityAfr(c))return '아프리카 도시에서만 모집';if(!hasKind(kd))return K.foc?'중점 필요: '+focName(K):'연구 필요: '+TECH[K.tech].n;if(K.need&&!c.fac.some(f=>f.t===K.need))return FAC[K.need].n+' 필요';if(c.q.length>=3)return '대기열이 가득 참';if(K.cls!=='air'&&K.cls!=='nav'&&cityGar(c,PID)>=2)return '주둔군이 둘 이상';return ''}
 const lacking=K=>{const L=Object.keys(K.cost).filter(k=>(ECO.res[k]||0)<K.cost[k]);if(K.gun&&!pickGun(K.gun[0],K.gun[1]))L.push('gun');return L};
 // 도시에 주둔한 장군에 따른 모집 재료·기간 배수: 오자와(함대 기간 −50%, 재료 −25%), 시코르스키(속도 +30%, 재료 −10%), 마셜(부대를 맡으면 모든 도시 속도 +20%)
 const recMul=(c,K)=>{let cm=1,tm=1;if(typeof gspOzawa==='function'){if(K.cls==='nav'&&gspOzawa(c)){cm*=.75;tm*=.5}if(gspSikorski(c)){cm*=.9;tm/=1.3}if(gspMarshall())tm/=1.2}return [cm,tm]};
