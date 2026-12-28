@@ -1135,7 +1135,7 @@ function computeSupply(){if(mode==='supply')dirtyAll();const need={};for(const u
   for(const n in supD)if(!need[n])delete supD[n];for(const n in need)dijkstra(+n,supD[n]||(supD[n]=new Float32Array(NC)));supplyShow();
   for(const u of units){if(u.dead)continue;const D=supD[u.nat];if(!isG(u)||!D){u.cut=false;u.sup=1;u.cutN=0;continue}const uk=cellAt(u.x,u.y),d=D[uk];
     if(u.sea||(!isFinite(d)&&!hadSup[uk])){u.cut=false;u.sup=u.sea?.6:.5;u.cutN=0;continue} // 수송 중이거나, 처음부터 보급 거점과 떨어진 땅(섬·해외 영토)에서는 현지 조달
-    u.cut=!isFinite(d);u.sup=u.cut?0:clamp(1-d/SUP_RANGE,.2,1);if(u.cut&&u.gar&&own[u.gar.k]===u.gar.nat){u.cut=false;u.sup=.6} // 도시에 주둔한 군단은 도시의 비축으로 버틴다
+    u.cut=!isFinite(d);u.sup=u.cut?0:clamp(1-d/SUP_RANGE,.4,1);if(u.cut&&u.gar&&own[u.gar.k]===u.gar.nat){u.cut=false;u.sup=.6} // 도시에 주둔한 군단은 도시의 비축으로 버틴다
     u.cutN=u.cut?u.cutN+1:0;
     if(u.cutN===4&&!u.cutLogged){u.cutLogged=true;if(u.side)log(u.name+' 보급로 차단, 포위됨',u.side>0,u.side>0)}if(!u.cut&&u.cutLogged){u.cutLogged=false;if(u.side>0)log(u.name+' 보급로 회복')}}}
 
