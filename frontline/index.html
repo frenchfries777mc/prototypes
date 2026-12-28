@@ -1333,6 +1333,7 @@ function step(dt){ // dt: 일
   fogTick(live);for(const u of live){u._tp=u._tn||1;u._tn=0;u._w=0;u.combat0=u.combat;u.combat=false;u.eng=u.sgE>tDays-.3&&tDays>=u.sgE;if(u.eng){u.ex=u.sgX;u.ey=u.sgY}} // 도시를 치는 군단도 전투 자세로 쏜다
   battles.length=0;const RC=.85*DEG;
   const wg=gnd.filter(u=>warN[u.nat]);for(let i=0;i<wg.length;i++)for(let j=i+1;j<wg.length;j++){let a=wg[i],b=wg[j];if(a.nat===b.nat||REL[a.nat*RN+b.nat]>=0)continue;const d=Math.hypot(a.x-b.x,a.y-b.y),ra=RC*KD(a).rng,rb=RC*KD(b).rng;if(d>ra&&d>rb)continue;if(!a.sea&&!b.sea&&seaBetween(a,b))continue;if(b.side>a.side){const t=a;a=b;b=t}
+    if((a.str<15&&a.org<20&&!a.cut)||(b.str<15&&b.org<20&&!b.cut))continue; // 완전히 무너진 군단은 더 싸우지 못하고 적을 막아서지도 못한다: 도시에 남아 있어도 공격군이 안으로 들어와 도시를 깎는다
     if(KD(a).cls!=='art'&&KD(b).cls!=='art'){if(a._w>=FRONT_W||b._w>=FRONT_W){a.combat=b.combat=true;continue}a._w++;b._w++} // 정면 폭: 한 군단은 한 번에 셋까지만 맞붙는다. 나머지는 뒤에서 기다렸다가 자리가 나면 들어간다(포병은 뒤에서 쏘므로 세지 않는다)
     a.combat=b.combat=true;a.ex=b.x;a.ey=b.y;b.ex=a.x;b.ey=a.y;if(d<=RC*KD(a).rng)a.eng=true;if(d<=RC*KD(b).rng)b.eng=true;for(const [x,y] of [[a,b],[b,a]])if(!x.combat0&&(x.seenT===undefined||x.seenT===null||tDays-x.seenT<1.5)&&!(x.amb>tDays-3)){x.amb=tDays+.5;if(x.nat===PID||y.nat===PID)log(x.name+(x.nat===PID?'이(가) 기습에 성공':'의 기습 — '+y.name+' 피습'),x.nat!==PID,0)} // 상대가 미처 보지 못한 채 붙으면 반나절 기습 보너스
     if(d<=RC*KD(a).rng)a._tn++;if(d<=RC*KD(b).rng)b._tn++;const shA=KD(a).cls==='art'&&!KD(a).splash?1/a._tp:1,shB=KD(b).cls==='art'&&!KD(b).splash?1/b._tp:1; // 포병은 사거리 안의 적에게 화력을 나눠 쏜다: 겹쳐 선 군단이 저마다 온전한 화력을 맞지 않는다
