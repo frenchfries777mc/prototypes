@@ -164,6 +164,7 @@ export function knockF(f, fromX, fromY, power, t = .18) {
   f.knock = { vx: Math.cos(a) * v, vy: Math.sin(a) * v, t };
 }
 export function addDot(f, o) { f.dots.push(Object.assign({ tick: .5, acc: 0 }, o)); }
+export const REGEN_WAIT = 5, REGEN_RATE = .08;
 export function heal(f, amt, by) {
   if (f.dead || amt <= 0) return 0;
   const n = Math.min(f.mhp - f.hp, amt); if (n <= 0) return 0;
@@ -367,6 +368,8 @@ function stepFighter(f, dt) {
   const tt = tileAt(f.x, f.y);
   if (tt === 'h' && S.phase === 'play') { f.st.pad = (f.st.pad || 0) + dt; if (f.st.pad >= .5) { f.st.pad -= .5; heal(f, f.mhp * .025, null); } }
   if (tt === 'p') buff(f, 'haste', 1.5, .5);
+  // 자연회복: 5초 동안 안 맞으면 초당 최대 체력의 8%씩 찬다 (조용히, 숫자 안 띄움)
+  if (S.phase === 'play' && f.hp < f.mhp && S.t - (f.lastHurt ?? -99) > REGEN_WAIT) f.hp = Math.min(f.mhp, f.hp + f.mhp * REGEN_RATE * dt);
   f.inBush = bushAt(f.x, f.y);
   // 조준 (마우스는 매 프레임)
   if (!f.dead && (Math.abs(inp.ax - f.x) + Math.abs(inp.ay - f.y)) > .01 && f.stun <= 0) { f.aim = Math.atan2(inp.ay - f.y, inp.ax - f.x); f.tx = inp.ax; f.ty = inp.ay; }
