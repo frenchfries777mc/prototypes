@@ -342,6 +342,8 @@ function airX(c,id,sx,cy,k,P,ang,now,uid,mode){const O=PLANEX[id]||PLANEX.fighte
     if(cb&&!bomber&&Math.sin(now/70+q.a*3+uid)>.55)flashX(c,x+ca*O.len*.5*k,y+sa*O.len*.5*k,1.5*k,.9)}}
 // 전투 중인 지상군·군함 한 부대를 그린다
 function fightX(c,u,id,cx,fy,k,P,side,now,face){if(ART[id])return artX(c,u,id,cx,fy,k,P,side,now,face);
+  if(id==='katyusha'){const per=2600,tt=now+u.id*397,ph=(tt%per)/per;drawKindX(c,id,cx,fy,k,P,side,now/110,false,face); // 카츄샤: 로켓을 연달아 쏘아 올린다
+    if(ph<.45){const n=Math.floor(ph/.09),f=(ph%.09)/.09,x=cx+(3+10*f)*k*face,y=fy-(22+16*f)*k;c.save();c.globalAlpha=1-f;c.strokeStyle='rgba(255,214,140,.95)';c.lineWidth=1.6*k;c.beginPath();c.moveTo(cx+3*k*face,fy-22*k);c.lineTo(x,y);c.stroke();c.fillStyle='rgba(255,170,70,.9)';c.beginPath();c.arc(cx+2*k*face,fy-21*k,(2.5+2*(1-f))*k,0,7);c.fill();c.restore();if(f<.2&&u._kn!==n){u._kn=n;if(typeof shellX==='function')shellX(u,cx,fy-22*k,1)}}return}
   const F=Object.assign({now,uid:u.id,u},FK[id]);
   if(id==='lcav'||id==='shock'){const lunge=(Math.sin(now/260+u.id)*.5+.5)*7*k,hop=Math.abs(Math.sin(now/130+u.id))*1.6*k;return drawKindX(c,id,cx+face*lunge,fy-hop,k,P,side,now/110,true,face,F)}
   if(MECHX[id]){const st=fireState(u,now),M=MUZ[id],dt=st.idx<0?-1:st.ph*M[M.length-1]*1000,e=dt<0?0:dt<40?dt/40:Math.exp(-(dt-40)/230),rc=(id==='acar'?st.kick*.5:e*3.4)*k,rock=id==='acar'?0:e*.035; // 쏘면 차체가 뒤로 밀리며 들썩였다가 천천히 돌아온다
