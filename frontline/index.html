@@ -1307,7 +1307,7 @@ const chiHold=u=>{if(tDays<1393||tDays>=3394)return false;const c=NAT[u.nat-1].c
 function aiStance(){ // 나라마다: 제 편 전력이 적의 0.8배를 넘으면 공세, 아니면 수세. 시나리오가 정한 나라는 그대로
   const pw=new Float64Array(RN);for(const u of units)if(!u.dead&&isG(u))pw[u.nat]+=u.str*u.q*(u.type==='arm'?1.7:1);
   for(let n=1;n<RN;n++){if(!warN[n]){stance[n]='defend';continue}const ph=WD&&WD.rl&&tDays<(WD.rl.phoney||0),cd=NAT[n-1].c;if(ph&&(cd==='GER'||cd==='SLO')&&!(NID.POL&&natCnt[NID.POL]&&rel(n,NID.POL)<0)){stance[n]='defend';continue} // 폴란드를 끝낸 뒤 서부 공세 날까지는 독일도 서부에서 움직이지 않는다
-    const f=SCEN.ai[cd];if(f){stance[n]=cd==='NSP'&&tDays<1500&&((tDays-563)%180+180)%180>=60?'defend':f;continue}if(ph&&rel(n,NID.GER)<0&&cd!=='POL'){stance[n]='defend';continue} // 스페인 내전: 국민파의 공세는 몇 달씩 쉬어 가며 이어졌다 // 가짜 전쟁: 서부 공세 전까지 연합국은 국경을 넘지 않는다
+    const f=cd==='SOV'&&NID.GER&&rel(n,NID.GER)<0?null:SCEN.ai[cd];if(f){stance[n]=cd==='NSP'&&tDays<1500&&((tDays-563)%180+180)%180>=60?'defend':f;continue}if(ph&&rel(n,NID.GER)<0&&cd!=='POL'){stance[n]='defend';continue} // 스페인 내전: 국민파의 공세는 몇 달씩 쉬어 가며 이어졌다 // 가짜 전쟁: 서부 공세 전까지 연합국은 국경을 넘지 않는다
     let a=0,b=0;for(let m=1;m<RN;m++){const r=rel(n,m);if(r>0)a+=pw[m];else if(r<0)b+=pw[m]}stance[n]=a>=b*.8?'attack':'defend'}}
 function markCut(){ // 보급이 끊긴 땅이 있는 줄을 통제 갱신 대상으로 올린다
   for(let j=1;j<GH-1;j++){const b=j*GW;for(let i=1;i<GW-1;i++){const k=b+i,o=own[k];if(!warN[o]||blocked[k]||!hadSup[k]||ctl[k]<=.031)continue;const D=supD[o];if(D&&!isFinite(D[k])){rowLow[j]=1;if(i<rowL0[j])rowL0[j]=i;rowL1[j]=GW-2;if(i<lowI0)lowI0=i;lowI1=GW-2;break}}}} // 이미 올라 있는 줄도 다시 본다(왼쪽 끝이 창 밖에 남으면 네모난 얼룩이 생긴다)
@@ -1335,7 +1335,7 @@ function tidyFront(){if(!tdSeen){tdSeen=new Uint8Array(NC);tdUnit=new Uint8Array
         if(q===o){if(tdSeen[m]===2){keep=true;continue}if(!tdSeen[m]){tdSeen[m]=1;if(qt<NC)tdQ[qt++]=m}}else if(rel(o,q)<0){if(q===hn)hc++;else if(hc<=0){hn=q;hc=1}else hc--}else if(!fall)keep=true}}
     if(!keep&&hn)for(let q=0;q<qt;q++){const k=tdQ[q];own[k]=freed(hn,k);ctl[k]=Math.max(ctl[k],.6);hadSup[k]=1;dirtyCell(k%GW,(k/GW)|0)}}}
 const FRONT_W=3;
-function dfM(u){const k=cellAt(u.x,u.y),rough=cellTF[k]<.6;return (!u.path.length?.7*(1-(rough?.45:.35)*(u.dig||0)):1)*(rough?.6:1)*(1-.2*cellFor[k])*(u.cut?1.5:u.rout?.3:1)} // 받는 피해: 멈춰 있으면 −30%, 진지를 오래 팔수록 더(한 달이면 −35%, 산에서는 −45%), 숲 −20%. 포위되면 +50%, 무너져 물러나는 중에는 −70%
+function dfM(u){const k=cellAt(u.x,u.y),rough=cellTF[k]<.6;return (!u.path.length?.7*(1-(rough?.45:.35)*(u.dig||0)):1)*(rough?.6:1)*(1-.2*cellFor[k])*(u.cut?1.5:u.rout?.8:1)} // 받는 피해: 멈춰 있으면 −30%, 진지를 오래 팔수록 더(한 달이면 −35%, 산에서는 −45%), 숲 −20%. 포위되면 +50%, 무너져 물러나는 중에는 −70%
 function retCity(u){const cu=landComp[cellAt(u.x,u.y)];let h=null,hd=8*DEG;for(const c of cities)if(c.nat&&(c.nat===u.nat||rel(u.nat,c.nat)>0)&&own[c.k]===c.nat&&landComp[c.k]===cu){const d=Math.hypot(c.x-u.x,c.y-u.y);if(d<hd){hd=d;h=c}}return h} // 물러날 아군 도시(8도 안, 같은 땅덩이)
 function step(dt){ // dt: 일
   tDays+=dt;fireEvents();dt/=TSC;ecoStep(dt);rlStep(dt);supplyClock+=dt; // 날짜만 빨리 간다: 그 밖의 모든 것(이동·전투·살림·정치)은 날짜 배율만큼 천천히, 일수로 세는 기한은 그만큼 길다
@@ -1379,7 +1379,7 @@ function step(dt){ // dt: 일
       if(!u.combat&&!u.cut){const d=morBase(u)-u.mor;u.mor+=d>0?Math.min(d,6*(1+fl)*dt):Math.max(d,-3*dt)}if(KD(u).id==='homeguard'&&homeIsle(u))u.mor=Math.max(u.mor,morBase(u));u.mor=clamp(u.mor,1,100)}
     if(u.gen){gspStep(u,dt);acadStep(u,dt)}u.org=clamp(u.org,0,100);u.str=clamp(u.str,0,100);
     {const cl=climU(u);if(cl.frost&&!u.gar&&!u.sea)u.str-=1.2*cl.frost*dt} // 혹한: 도시 밖에 있으면 동상으로 전력이 준다
-    if(u.str<9){if(u.cut||u.sea||(!u.gar&&u.pinT&&tDays-u.pinT>20)||!retCity(u)){lost(u,u.cut?' 항복, 포로 발생':' 전투력 상실');continue}u.str=9;u.org=Math.min(u.org,5);if(!u.pinT)u.pinT=tDays}else if(u.pinT&&(u.gar||u.str>20))u.pinT=0; // 물러날 아군 도시가 있는 군단은 무너져도 죽지 않고 빠져나간다. 포위됐거나, 갈 곳이 없거나, 스무 날 넘게 들판에서 붙잡혀 있으면 끝난다
+    if(u.str<9){if(u.cut||u.sea||(!u.gar&&u.pinT&&tDays-u.pinT>5*TSC)||!retCity(u)){lost(u,u.cut?' 항복, 포로 발생':' 전투력 상실');continue}u.str=9;u.org=Math.min(u.org,5);if(!u.pinT)u.pinT=tDays}else if(u.pinT&&(u.gar||u.str>20))u.pinT=0; // 물러날 아군 도시가 있는 군단은 무너져도 죽지 않고 빠져나간다. 포위됐거나, 갈 곳이 없거나, 스무 날 넘게 들판에서 붙잡혀 있으면 끝난다
     if(u.org<14||u.mor<15){if(!u.rout){gspWin(u);const h=units[u.hb];if(h&&!h.dead&&h.id===u.hb&&KD(h).cls==='mech'&&rel(h.nat,u.nat)<0)h.brk=tDays+3*TSC}u.rout=true} // 돌파: 맞붙은 적을 무너뜨린 전차·차량화 군단은 사흘 동안 교전에 붙잡히지 않고 적 땅에서도 제 속도로 달린다
     if(false){}else if(u.org>42&&u.mor>30)u.rout=false;
     if(!u.sea&&(u.nat!==PID?!MP.hum[u.nat]:(u.fb||!u.path.length))){ // 군단은 무너지면(내 군단은 다른 명령이 없을 때) 그 자리에 굳어 맞아 죽지 않고, 가장 가까운 아군 도시로 물러나 재편성한다
