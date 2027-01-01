@@ -1196,7 +1196,7 @@ function aiGo(u,x,y,b){ // 곧장 갈 수 없으면(바다·중립국) 길을 �
   if(u.aiN>tDays)return;if(!cellLand[cellAt(x,y)]||!canEnter(u,cellAt(x,y))){x=b.x;y=b.y}
   if(!blockedLine(u,u.x,u.y,x,y)){u.path=[{x,y}];return}
   if(!order(u,x,y,false,true)){u.aiN=tDays+4+Math.random()*3;return}
-  {const p=u.path[u.path.length-1],V=p&&p.via;if(V&&V.some(q=>!cellLand[cellAt(q.x,q.y)])&&rel(u.nat,own[cellAt(x,y)])<0&&!(navSup(u.nat)&&ldC[u.nat]&&ldC[u.nat].g===b)){u.path=[];u.aiBn=own[cellAt(x,y)];u.aiBt=tDays+20*TSC;u.aiN=tDays+.5}}} // 적 해안으로 바다를 건너는 길은 제해권이 있고, 상륙 부대가 함께 고른 상륙지일 때만 쓴다(독일이 영국 함대를 두고 해협을 건너지 않고, 군단 하나가 혼자 건너가지도 않는다)
+  {const p=u.path[u.path.length-1],V=p&&p.via;const kb=b&&b.k!==undefined?b.k:cellAt(x,y);if(V&&(V.some(q=>!cellLand[cellAt(q.x,q.y)])||landComp[kb]!==landComp[cellAt(u.x,u.y)])&&(rel(u.nat,own[cellAt(x,y)])<0||b&&b.nat&&rel(u.nat,b.nat)<0)&&!(navSup(u.nat)&&ldC[u.nat]&&ldC[u.nat].g===b)){u.path=[];u.aiBn=b&&b.nat&&rel(u.nat,b.nat)<0?b.nat:own[cellAt(x,y)];u.aiBt=tDays+20*TSC;u.aiN=tDays+.5}}} // 적 해안으로 바다를 건너는 길은 제해권이 있고, 상륙 부대가 함께 고른 상륙지일 때만 쓴다(독일이 영국 함대를 두고 해협을 건너지 않고, 군단 하나가 혼자 건너가지도 않는다)
 const nvC={};function navSup(n){const c=nvC[n];if(c&&tDays-c.t<10&&tDays>=c.t)return c.v;const nv={};for(const e of units)if(!e.dead&&e.type==='nav')nv[e.nat]=(nv[e.nat]||0)+1;let mine=0,foe=0;for(let m=1;m<RN;m++){const r=m===n?1:rel(n,m);if(r>0)mine+=nv[m]||0;else if(r<0)foe+=nv[m]||0}const v=mine>foe;nvC[n]={t:tDays,v};return v}
 function aiOrder(u,live){ // 공세에 나선 AI 군단: 가까운 적 보급 거점, 없으면 가까운 적 부대. 멀리 있으면 같은 땅덩이의 적을 찾아간다
   const cu=landComp[cellAt(u.x,u.y)],wet=o=>landComp[cellAt(o.x,o.y)]===cu?1:2.5,bn=u.aiBt>tDays?u.aiBn:0;let best=null,bd=9*DEG;
