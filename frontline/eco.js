@@ -262,7 +262,7 @@ function ecoTick(d){
   if(ECO.cur){ECO.cur.left-=d*TSC/(1-Math.min(.6,((GOV&&GOV.stF&&GOV.stF.rsch)||0)/100));if(ECO.cur.left<=0){ECO.tech[ECO.cur.id]=1;if(ECO.cur.id==='nuke4')nukeNews();log('연구 완료: '+TECH[ECO.cur.id].n,0,1);toast('연구 완료: '+TECH[ECO.cur.id].n);ECO.cur=null;ecoKey=''}}
   // 주둔: 도시 가까이 머무는 부대는 시설에 따라 회복하고 방어시설의 덕을 본다
   for(const u of units){if(sub)break;if(u.dead)continue;let g=null,bd=.45*DEG;const air=u.type==='air',px=air?u.bx:u.x,py=air?u.by:u.y;
-    for(const c of cities){const dx=c.x-px;if(dx>bd||dx<-bd)continue;const dd=Math.hypot(dx,c.y-py);if(dd<bd&&rel(u.nat,c.nat)>0){bd=dd;g=c}}
+    for(const c of cities){const dx=c.x-px;if(dx>bd||dx<-bd)continue;const dd=Math.hypot(dx,c.y-py);if(dd<bd&&rel(u.nat,c.nat)>0&&(air||u.type==='nav'||landComp[cellAt(px,py)]===landComp[c.k])){bd=dd;g=c}}
     if(!g&&u.type==='nav')for(const c of cities){if(!c.coast)continue;const dd=Math.hypot(c.x-u.x,c.y-u.y);if(dd<1.1*DEG&&rel(u.nat,c.nat)>0&&c.fac.some(f=>f.t==='port')){g=c;break}}
     u.gar=g;if(g&&!u.combat&&d>0&&(!air||u.atBase)){const K=KD(u),need={inf:'academy',art:'academy',mech:'arms',nav:'port',air:'airfield'}[K.cls];if(g.fac.some(f=>f.t===need))u.str=Math.min(100,u.str+5*d)}
     if(u.nat!==PID&&!MP.hum[u.nat]&&isG(u)&&!u.sea&&!u.combat&&!u.cut&&d>0&&u.str<100&&!u.path.length){const o=own[cellAt(u.x,u.y)];if(o===u.nat||rel(u.nat,o)>0)u.str=Math.min(100,u.str+1.2*d)} // 봇 군단은 제 편 땅에서 싸우지 않고 쉬면 병력을 조금씩 되채운다
